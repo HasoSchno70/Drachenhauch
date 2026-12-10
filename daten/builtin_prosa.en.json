@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2925,
+ "count": 2927,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -1563,6 +1563,7 @@
   "IMAGE_FROM_BUFFER": "IMAGE — an image from the bytes of an image file (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF, on Windows also HEIC), for example from HTTP_BYTES or BUFFER_FROM_BASE64; the format is in the first bytes",
   "IMAGE_FROM_SVG": "the same from a text -- an icon right in the program, or an SVG the program puts together itself",
   "IMAGE_GET_ALPHA": "opacity at (x, y), 0..255; -1 for an index outside. Needed because GETPIXEL returns a colour, and there opacity 0 means *opaque* — a transparent pixel would come back as a black one — formerly GETALPHA",
+  "IMAGE_GET_AUTO_ORIENT": "the setting of IMAGE_SET_AUTO_ORIENT",
   "IMAGE_GET_PIXEL": "read the pixel colour (&HRRGGBB) at (x, y); -1 for an index outside. Counterpart to PLOT (write) — for per-pixel collision, masking, colour sampling — formerly GETPIXEL",
   "IMAGE_GET_SMOOTH": "BOOLEAN — whether the image is enlarged smoothly (after IMAGE_SET_SMOOTH or IMAGE_MIPMAPS)",
   "IMAGE_GIF_DELAYS": "ARRAY OF INTEGER — the duration of each frame in milliseconds, in the same order; the counterpart of the array that IMAGE_SAVE_GIF takes (core, no window needed)",
@@ -1588,6 +1589,7 @@
   "IMAGE_SAVE_GIF": "write several images as an animated GIF",
   "IMAGE_SCALE": "IMAGE (new, in w × h) — bilinearly smoothed; with filter$ (lanczos, bicubic, box, hamming, linear) computed like Pillow's Image.resize, number for number",
   "IMAGE_SCALE_NN": "IMAGE (new, in w × h) — without interpolation (nearest neighbour), for pixel art",
+  "IMAGE_SET_AUTO_ORIENT": "do IMAGE_LOAD and IMAGE_FROM_BUFFER turn a photo by its EXIF orientation, so that a portrait photo from a phone stands upright? Default TRUE (since 2026.62, before that it lay on its side); FALSE loads the pixels as they are stored. Applies to images loaded afterwards",
   "IMAGE_SET_SMOOTH": "enlarges smoothly instead of in sharp points (bilinear) -- for a small map shown large (light, fog, heights), without creating mipmaps; FALSE makes the points sharp again. A new image (a copy too) starts sharp",
   "IMAGE_TEXT": "IMAGE — a new image exactly as large as the text (as wide as TEXT_WIDTH measures it), on a transparent background — for signs, labels on textures, billboards with text",
   "IMAGE_TINT": "IMAGE (new, RGB-multiplied); a colour with opacity multiplies that too",

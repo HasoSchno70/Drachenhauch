@@ -386,3 +386,21 @@ gueltiges UTF-8). Rust-Test und Fall in kodierung.dhtest, englische Vorlage.
 GETENV$ je System selbst zusammensetzen -- und ein installiertes Programm
 schrieb seine Datenbank neben die Exe, wo es unter "Programme" nicht darf
 (Buch "Fenster, Formulare, Daten", Kapitel 23).
+
+## Fotos nach EXIF-Ausrichtung (2026-12-10)
+Offener Punkt aus 2026.61: `LOADIMAGE` drehte ein Foto nicht nach seiner
+EXIF-Ausrichtung -- Handys speichern hochkant aufgenommene Bilder quer und
+schreiben nur die Drehung dazu; Bildzwilling drehte darum selbst
+(`bildLadenAufrecht` in seiner `kern.dh`). Jetzt dreht `bild_dekodieren`
+(graphics.rs, der eine Weg fuer LOADIMAGE, IMAGE_FROM_BUFFER und
+`--symbol`) nach `exif::ausrichtung`, mit raylibs Drehen/Spiegeln
+(`exif::schritte`: 2 spiegeln, 3 zweimal rechts, 4 senkrecht spiegeln,
+5 rechts + spiegeln, 6 rechts, 7 rechts + senkrecht spiegeln, 8 links).
+Vorgabe an, wie in jedem Browser; `IMAGE_SET_AUTO_ORIENT(FALSE)` laedt die
+Punkte wie gespeichert. Der Cache von LOADIMAGE haengt an der Einstellung
+(ohne Drehung geladen ist ein anderes Bild). Pruefung: Rust-Test
+`schritte_ergeben_die_ausrichtung_nach_exif` (alle acht gegen die
+Festlegung in EXIF 2.32) und der Fall "fotos stehen nach ihrer
+exif-ausrichtung aufrecht" in `grafik/image_io` (ein echtes WebP mit jeder
+Ausrichtung). Gegenproben: ohne Drehung faellt Zeile 2, mit dem alten
+Cache-Schluessel die letzte.

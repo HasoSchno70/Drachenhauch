@@ -840,6 +840,62 @@ a.webp 3x2 FF0000 FF00 FF FFFF00 128
 a.tif 3x2 FF0000 FF00 FF FFFF00 255
 puffer 3 FF00
 
+=== fotos stehen nach ihrer exif-ausrichtung aufrecht
+' Ein Hochkant-Foto vom Handy lag quer: die Kamera speichert die Punkte
+' quer und schreibt nur die Drehung in die EXIF-Daten. Seit 2026.62 drehen
+' IMAGE_FROM_BUFFER und LOADIMAGE es selbst (IMAGE_SET_AUTO_ORIENT schaltet
+' es ab). Das WebP aus "webp und tiff laden" (rot gruen blau / weiss schwarz
+' gelb) bekommt nacheinander jede Ausrichtung 1..8 -- erwartet nach EXIF
+' 2.32, Tag 0x0112. Zuletzt LOADIMAGE derselben Datei ohne und mit Drehung:
+' es darf nicht das vorher geladene Bild zurueckgeben.
+IMPORT "imgfx"
+FUNCTION zeilen$(b AS IMAGE) AS STRING
+    DIM s AS STRING = STR$(IMAGEWIDTH(b)) + "x" + STR$(IMAGEHEIGHT(b))
+    DIM x AS INTEGER, y AS INTEGER
+    FOR y = 0 TO IMAGEHEIGHT(b) - 1
+        s = s + " "
+        FOR x = 0 TO IMAGEWIDTH(b) - 1
+            SELECT CASE GETPIXEL(b, x, y)
+                CASE &HFF0000 : s = s + "R"
+                CASE &H00FF00 : s = s + "G"
+                CASE &H0000FF : s = s + "B"
+                CASE &HFFFFFF : s = s + "W"
+                CASE 0 : s = s + "K"
+                CASE &HFFFF00 : s = s + "Y"
+                CASE ELSE : s = s + "?"
+            END SELECT
+        NEXT
+    NEXT
+    RETURN s
+END FUNCTION
+SCREEN(160, 80, "t", 1)
+DIM roh AS BUFFER = BUFFER_FROM_BASE64("UklGRm4BAABXRUJQVlA4WAoAAAAYAAAAAgAAAQAAVlA4TLgAAAAvAkAAEM1VICICHogEAAAAAIAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAHggmwAAAAAA598DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgHkgggAAAAAA598DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D2QAAAAAACA8w8AAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAyOCxETtrRVhJRpAAAABJSSoACAAAAAQADwECAAwAAAA+AAAAEAECAAgAAABKAAAAEgEDAAEAAAABAAAAaYcEAAEAAABSAAAAAAAAAERyYWNoZW53ZXJrAEZ1bmtlIDcAAwADkAIAFAAAAHwAAAACoAQAAQAAAMAPAAADoAQAAQAAANALAAAAAAAAMjAyMzoxMjoyNCAxODozMDowMAA=")
+DIM ort AS INTEGER = BUFFER_INDEXOF(roh, BUFFER_FROM_HEX("1201030001000000")) + 8
+DIM o AS INTEGER
+FOR o = 1 TO 8
+    BUFFER_SET(roh, ort, o)
+    PRINT o; " "; zeilen$(IMAGE_FROM_BUFFER(roh))
+NEXT
+BUFFER_SET(roh, ort, 6)
+FILE_WRITE_BYTES("hoch.webp", roh)
+IMAGE_SET_AUTO_ORIENT(FALSE)
+PRINT IMAGE_GET_AUTO_ORIENT(); " "; zeilen$(IMAGE_FROM_BUFFER(roh)); " "; zeilen$(LOADIMAGE("hoch.webp"))
+IMAGE_SET_AUTO_ORIENT(TRUE)
+PRINT IMAGE_GET_AUTO_ORIENT(); " "; zeilen$(LOADIMAGE("hoch.webp"))
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+1 3x2 RGB WKY
+2 3x2 BGR YKW
+3 3x2 YKW BGR
+4 3x2 WKY RGB
+5 2x3 RW GK BY
+6 2x3 WR KG YB
+7 2x3 YB KG WR
+8 2x3 BY GK RW
+FALSE 3x2 RGB WKY 3x2 RGB WKY
+TRUE 2x3 WR KG YB
+
 === heic sagt, warum es nicht geht
 ' Ein iPhone-Foto ist kein "kaputtes Bild" -- die Meldung nennt den Grund
 ' und den Ausweg (hier ein HEIC, das nur aus dem Kopf besteht).

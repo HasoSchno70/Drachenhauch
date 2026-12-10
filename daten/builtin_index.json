@@ -14297,6 +14297,16 @@
    "module": "core"
   },
   {
+   "name": "IMAGE_SET_AUTO_ORIENT",
+   "signature": "IMAGE_SET_AUTO_ORIENT(on: BOOLEAN)",
+   "module": "core"
+  },
+  {
+   "name": "IMAGE_GET_AUTO_ORIENT",
+   "signature": "IMAGE_GET_AUTO_ORIENT() AS BOOLEAN",
+   "module": "core"
+  },
+  {
    "name": "IMAGE_FROM_BUFFER",
    "signature": "IMAGE_FROM_BUFFER(buffer) AS IMAGE",
    "module": "imgfx"
