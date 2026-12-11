@@ -11,6 +11,11 @@ on:
         type: string
         required: false
         default: ""
+      vorschau:
+        description: "Kennung einer Vorschau (<datum>.<commit>, vorschau.yml), sonst leer"
+        type: string
+        required: false
+        default: ""
 
 # Die Pakete OHNE Python fuer macOS und Linux, manuell ueber den Actions-Tab
 # ("Run workflow") -- NICHT Teil der push/PR-CI, weil ein Lauf mit Grafik
@@ -51,6 +56,8 @@ jobs:
     env:
       CFLAGS: -DMAX_CHAR_PRESSED_QUEUE=256
       CARGO_PROFILE_RELEASE_LTO: thin
+      # Leer ausser in vorschau.yml: dann nennt dhrt --version Datum und Commit.
+      DHRT_VORSCHAU: ${{ inputs.vorschau }}
       # Die Proben unten erwarten deutsche Meldungen ("Kein Fenster moeglich").
       # Seit 2026.52 spricht dhrt ohne DHRT_LANG die Sprache des Systems, und
       # die Laeufer sprechen Englisch -- der erste Release-Lauf fiel daran.

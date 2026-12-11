@@ -758,11 +758,12 @@ pub fn load_program(j: &J) -> Result<Program, String> {
     // geaendert haben -- lieber klar abweisen als still anders rechnen. Eine
     // .dhc ohne Stempel (vor 2026.52) laeuft wie bisher.
     if let Some(f) = obj.get("dhrt").and_then(|v| v.as_str()) {
-        let eigen = env!("CARGO_PKG_VERSION");
+        // Bei einer Vorschau samt Datum und Commit (paket::bau_kennung).
+        let eigen = crate::paket::bau_kennung();
         if f != eigen {
             return Err(format!(
                 "Diese .dhc stammt aus dhrt {}, diese Laufzeit ist {} -- die Quelle mit dieser Fassung neu uebersetzen",
-                f.trim_end_matches(".0"), eigen.trim_end_matches(".0")));
+                crate::paket::kennung_anzeigen(f), crate::paket::kennung_anzeigen(&eigen)));
         }
     }
     // Eigene Module zuerst: die Befehle unten fragen nach ihren Handle-Arten.

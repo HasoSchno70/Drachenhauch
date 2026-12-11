@@ -149,6 +149,8 @@ Nachzulesen im [Handbuch](docs/README.md); wie es dazu kam, steht in der
 
 Python muss dafür **nicht** installiert sein. Mit dabei sind die komplette Entwicklungsumgebung, die Runtime `dhrt`, alle Beispiele samt Assets, die Bücher (*Der Einstieg*, *Das Lehrbuch* in beiden Sprachen, *Kleine Wunder* und *Fenster, Formulare, Daten*) als `.docx` und `.epub` sowie das ESP32-Grundgerüst. Der Windows-Installer ist nicht signiert, SmartScreen meldet sich also beim ersten Start; die macOS-App ist noch nicht beglaubigt.
 
+Eine stabile Fassung erscheint je Vierteljahr; den neuesten Stand der Entwicklung bringt jede Woche die [Vorschau](https://github.com/HasoSchno70/Drachenhauch/releases/tag/vorschau).
+
 ## Aus dem Quelltext arbeiten
 
 Gebraucht werden Rust (`cargo`, über [rustup](https://rustup.rs)) und ein beliebiges Python 3 — nur für das
