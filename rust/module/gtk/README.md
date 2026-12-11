@@ -102,12 +102,30 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_FRAME(label = "")` | frame / Rahmen |
 | `GTK_ADD(parent, child, expand = FALSE)` | into a box or container / hinein |
 | `GTK_ATTACH(grid, child, column, row, width = 1, height = 1)` | into the grid / ins Raster |
-| `GTK_BUTTON(label)`, `GTK_BUTTON_CLICK(button)` | button (`_` = Alt key) / Knopf |
+| `GTK_BUTTON(label, icon = "")`, `GTK_BUTTON_CLICK(button)` | button (`_` = Alt key), optionally with a theme icon (`"edit-find-symbolic"`), label "" = icon only / Knopf, wahlweise mit Sinnbild |
+| `GTK_TOGGLE_BUTTON(label, icon = "", checked = FALSE)` | toggle button (`toggled`) / Umschaltknopf |
+| `GTK_ICON(name, size = 16)` | an icon from the theme / Sinnbild aus dem Thema |
+| `GTK_ICON_PATH_ADD(path)` | a folder of your own icons (laid out like `hicolor`) / Ordner mit eigenen Sinnbildern |
+| `GTK_HEADERBAR(window, title = "", subtitle = "")` | header bar in place of the title bar; `GTK_SET_TEXT` = title / Kopfleiste statt Titelleiste |
+| `GTK_HEADERBAR_ADD(headerbar, child, end = FALSE)` | left, or right with `end` / links oder rechts hinein |
+| `GTK_MENU_BUTTON(icon = "open-menu-symbolic")` | a button that pops up `GTK_MENU(button, "")` / Menüknopf |
+| `GTK_LISTBOX()`, `GTK_LISTBOX_CLEAR(listbox)` | a list of any widgets (`row-selected`, `row-activated`) / Liste |
+| `GTK_PANED(vertical = FALSE)` | two panes with a movable divider (`position`) / zwei Flächen mit Teiler |
+| `GTK_REVEALER()` | shows and hides its child with a transition (`reveal-child`) / blendet ein und aus |
 | `GTK_LABEL(text)` | label / Beschriftung |
 | `GTK_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
 | `GTK_DROPDOWN(items)`, `GTK_DROPDOWN_ADD(dropdown, text)`, `GTK_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
-| `GTK_TEXTAREA()` | multi-line text / Textbereich |
+| `GTK_TEXTAREA()` | multi-line text; takes its buffer's signals too (`changed`, `notify::cursor-position`) / Textbereich |
+| `GTK_TEXT_GET_CURSOR(widget)`, `GTK_TEXT_SET_CURSOR(widget, pos)` | cursor in characters from 0 like `MID$`, -1 = end; setting scrolls it into view / Schreibmarke |
+| `GTK_TEXT_GET_SELECTION_START`, `GTK_TEXT_GET_SELECTION_END` `(widget)`, `GTK_TEXT_SELECT(widget, start, end)` | the selection / Auswahl |
+| `GTK_TEXT_INSERT(widget, text)` | at the cursor, replacing the selection; one undo step / an der Schreibmarke einfügen |
+| `GTK_TEXT_REPLACE(widget, start, end, text)` | one undo step / ersetzen |
+| `GTK_TEXT_SCROLL_TO(widget, pos, align = -1)` | into view; `align` 0..1 = at that height / in Sicht rollen |
+| `GTK_TEXT_TAG_SET(widget, name, property, value)` | create a tag or set its property (`weight`, `style`, `scale`, `foreground`, `family` ...) / Auszeichnung anlegen |
+| `GTK_TEXT_TAG_APPLY(widget, name, start, end)`, `GTK_TEXT_TAG_REMOVE(widget, name = "", start = 0, end = -1)`, `GTK_TEXT_HAS_TAG(widget, name, pos)` | apply, remove (`""` = all), ask / auszeichnen, abnehmen, fragen |
+| `GTK_TEXT_UNDO`, `GTK_TEXT_REDO` `(widget) AS BOOLEAN` | undo and redo; FALSE when there is nothing / Rückgängig, Wiederholen |
+| `GTK_TEXT_CAN_UNDO`, `GTK_TEXT_CAN_REDO`, `GTK_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
 | `GTK_SPINBUTTON(min, max, step = 1)` | spin button / Drehfeld |
 | `GTK_PROGRESS()` | progress bar (value 0..1) / Fortschritt |
@@ -116,13 +134,16 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_MENUBAR()` | menu bar / Menüleiste |
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
 | `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "")` | item, `"<Control>s"`; label `"-"` = separator / Menüpunkt |
+| `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
 | `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
 | `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |
-| `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box |
-| `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page (from 0, -1 = none) |
-| `GTK_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"` / jede Eigenschaft |
+| `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, check menu item |
+| `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row (from 0, -1 = none) |
+| `GTK_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"image"`) / jede Eigenschaft |
 | `GTK_GET_PROPERTY$`, `GTK_GET_PROPERTY_INT`, `GTK_GET_PROPERTY_FLOAT`, `GTK_GET_PROPERTY_BOOL` `(widget, name)` | read a property / lesen |
-| `GTK_CSS(css)` | CSS for all windows / für alle Fenster |
+| `GTK_CSS(css, name = "")` | CSS for all windows; with a name it replaces the previous CSS of that name / für alle Fenster, mit Namen ersetzt sie die vorige |
+| `GTK_SET_SETTING(name, value)`, `GTK_GET_SETTING$(name)` | GTK settings (`gtk-application-prefer-dark-theme`, `gtk-theme-name` ...) / Einstellungen von GTK |
+| `GTK_WINDOW_SET_FULLSCREEN(window, on)` | full screen / Vollbild |
 | `GTK_ADD_CLASS(widget, class)`, `GTK_REMOVE_CLASS(widget, class)` | CSS classes |
 | `GTK_BUILDER(source) AS GTKBUILDER` | a Glade/Cambalache UI from a file or text; `<signal handler="x">` becomes tag `x` / Oberfläche laden |
 | `GTK_BUILDER_GET(builder, id) AS GTKWIDGET` | a widget by id |

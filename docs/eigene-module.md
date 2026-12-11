@@ -428,7 +428,9 @@ PRINT QR_READ$("code.png")
 Kisten, Raster und Reiter, die üblichen Widgets, Menüs mit Tastenkürzeln,
 Meldungsdialog und die Dateiwahl des Systems, jede Eigenschaft von GTK
 (`GTK_SET_PROPERTY`), Oberflächen aus Glade oder Cambalache
-(`GTK_BUILDER`) und CSS. Signale tragen ein Kennwort: `GTK_MAIN` ruft für
+(`GTK_BUILDER`) und CSS, dazu Kopfleiste, Listen, Umschaltknöpfe mit
+Sinnbildern und ein Textbereich mit Schreibmarke, Auswahl,
+Auszeichnungen und Rückgängig. Signale tragen ein Kennwort: `GTK_MAIN` ruft für
 jedes eine Funktion des Programms, `GTK_ITERATE` macht sie zu Ereignissen
 für die eigene Schleife (auch neben `SCREEN`). Statt des Kennworts nimmt
 `GTK_CONNECT` auch eine Funktion: das Signal ruft sie mit dem Widget, in
