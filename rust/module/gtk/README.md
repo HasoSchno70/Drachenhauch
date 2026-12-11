@@ -133,7 +133,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK_MENUBAR()` | menu bar / Menüleiste |
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
-| `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "")` | item, `"<Control>s"`; label `"-"` = separator / Menüpunkt |
+| `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "")` | item, `"<Control>s"`; label `"-"` = separator; the shortcut works while the item is sensitive, also behind a menu button and in full screen / Menüpunkt, das Kürzel gilt, solange er bedienbar ist |
 | `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
 | `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
 | `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |

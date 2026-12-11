@@ -1008,6 +1008,79 @@ GTK_SET_PROPERTY: die Eigenschaft 'popup' erwartet GtkMenu, nicht GtkListBox
 GTK_ICON_PATH_ADD: 'gibtsnicht' ist kein Ordner
 GTK_ICON: size muss zwischen 1 und 512 liegen, nicht 0
 
+=== ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
+' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
+' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste
+' weg) auch die Menueleiste nicht. Das Modul antwortet darum selbst auf
+' "can-activate-accel": das Kuerzel gilt, solange der Punkt bedienbar ist.
+' Gesendet wird eine echte Taste (ESC) an das Fenster; die Menueleiste ist
+' die Gegenprobe, dass die Nachricht ueberhaupt ankommt.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+DIM modus AS STRING
+FOR EACH modus IN ["leiste", "knopf", "voll"]
+    DIM aus AS STRING = sende$(skript$(), "main.dh", "esc", modus)
+    IF INSTR(aus, "KEIN GTK") >= 0 OR INSTR(aus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+        END
+    END IF
+    PRINT modus; ": "; TRIM$(REPLACE$(REPLACE$(aus, CHR$(13), ""), CHR$(10), " "))
+NEXT
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW(ARG$(0), 300, 200)
+DIM menue AS GTKWIDGET
+IF ARG$(1) = "leiste" THEN
+    DIM b AS GTKWIDGET = GTK_BOX()
+    GTK_ADD(f, b)
+    DIM leiste AS GTKWIDGET = GTK_MENUBAR()
+    menue = GTK_MENU(leiste, "_Datei")
+    GTK_ADD(b, leiste)
+ELSE
+    DIM kopf AS GTKWIDGET = GTK_HEADERBAR(f, ARG$(0))
+    DIM mk AS GTKWIDGET = GTK_MENU_BUTTON()
+    GTK_HEADERBAR_ADD(kopf, mk, TRUE)
+    ' im Untermenue: das fragt den Weg ueber zwei Menues hinauf
+    menue = GTK_MENU(GTK_MENU(mk, ""), "Unter")
+END IF
+DIM punkt AS GTKWIDGET = GTK_MENU_ITEM(menue, "Zurueck", "esc", "Escape")
+' ein abgeschalteter Punkt nimmt sein Kuerzel nicht
+DIM aus AS GTKWIDGET = GTK_MENU_ITEM(menue, "Aus", "aus", "Escape")
+GTK_SET_PROPERTY(aus, "sensitive", FALSE)
+GTK_SHOW(f)
+IF ARG$(1) = "voll" THEN GTK_WINDOW_SET_FULLSCREEN(f, TRUE)
+GTK_TIMEOUT(6000, "frist")
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag
+    GTK_FREE(f)
+    RETURN FALSE
+END FUNCTION
+GTK_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+IMPORT "{sammlung}/../_hilfen/fenstersender.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+FUNCTION skript$() AS STRING
+    RETURN "{sammlung}/../_hilfen/fenstersender.ps1"
+END FUNCTION
+--- system windows
+--- erwartet
+leiste: gesendet esc
+knopf: gesendet esc
+voll: gesendet esc
+
 === der wecker ist in gtk und gtk4 dieselbe datei
 ' rust/module/gtk/src/wecker.rs und rust/module/gtk4/src/wecker.rs sind eine
 ' Datei in zwei Modulen; gemessen wird der Wecker vor allem mit gtk4 (unter

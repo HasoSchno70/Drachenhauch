@@ -265,6 +265,7 @@ tafel! {
     gtk gtk_accel_group_new: F0;
     gtk gtk_accelerator_parse: unsafe extern "C" fn(*const c_char, *mut c_uint, *mut c_uint);
     gtk gtk_widget_add_accelerator: unsafe extern "C" fn(P, *const c_char, P, c_uint, c_uint, c_int);
+    gtk gtk_widget_is_sensitive: unsafe extern "C" fn(P) -> GBool;
     // allgemein
     gtk gtk_widget_show_all: FP;
     gtk gtk_widget_destroy: FP;
@@ -1536,6 +1537,13 @@ fn menu(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn menu_item(r: &mut Ruf) -> Result<(), Fehler> { menue_punkt(r, false) }
 
+unsafe extern "C" fn kuerzel_erlaubt(punkt: P, _signal: c_uint, _d: P) -> GBool {
+    match GTK.get() {
+        Some(g) => (g.gtk_widget_is_sensitive)(punkt),
+        None => 0,
+    }
+}
+
 /// Ein Menuepunkt mit Haekchen: "toggled" und "activate" kommen bei jedem
 /// Wechsel, auch wenn das Programm ihn setzt -- der Rueckruf liest den Stand
 /// mit GTK_GET_CHECKED, statt umzuschalten.
@@ -1573,7 +1581,15 @@ fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
                 return Err(r.fehler(&format!("das Kuerzel '{}' versteht GTK nicht (etwa \"<Control>s\" oder \"F5\")", kuerzel)));
             }
             if let Some(gruppe) = KUERZEL.get() {
-                unsafe { (g.gtk_widget_add_accelerator)(punkt, c"activate".as_ptr(), *gruppe as P, taste, mods, 1 /* VISIBLE */) };
+                unsafe {
+                    (g.gtk_widget_add_accelerator)(punkt, c"activate".as_ptr(), *gruppe as P, taste, mods, 1 /* VISIBLE */);
+                    // GTK laesst ein Kuerzel nur gelten, wenn das Menue bis
+                    // hinauf zu seinem Knopf gezeichnet ist: in einem Menue
+                    // hinter GTK_MENU_BUTTON nie, in der Menueleiste nicht im
+                    // Vollbild ohne Kopfleiste. Hier gilt es, solange der
+                    // Punkt selbst bedienbar ist.
+                    (g.g_signal_connect_data)(punkt, c"can-activate-accel".as_ptr(), kuerzel_erlaubt as *const () as P, std::ptr::null_mut(), std::ptr::null_mut(), 0);
+                }
             }
         }
     }
