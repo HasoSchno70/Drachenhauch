@@ -54,6 +54,7 @@ use std::sync::OnceLock;
 
 mod wecker;
 mod puffer;
+mod ziehen;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -364,6 +365,28 @@ tafel! {
     gobject g_value_get_flags: unsafe extern "C" fn(P) -> c_uint;
     // GLib
     glib g_timeout_add: unsafe extern "C" fn(c_uint, P, P) -> c_uint;
+    glib g_idle_add: unsafe extern "C" fn(P, P) -> c_uint;
+    // Ziehen und Ablegen, Rollen (ziehen.rs)
+    gobject g_object_ref: FPP;
+    gtk gtk_drag_source_set: unsafe extern "C" fn(P, c_uint, P, c_int, c_int);
+    gtk gtk_drag_source_unset: FP;
+    gtk gtk_drag_dest_set: unsafe extern "C" fn(P, c_int, P, c_int, c_int);
+    gtk gtk_drag_dest_unset: FP;
+    gtk gtk_drag_finish: unsafe extern "C" fn(P, GBool, GBool, c_uint);
+    gtk gtk_drag_set_icon_pixbuf: unsafe extern "C" fn(P, P, c_int, c_int);
+    gtk gtk_widget_get_window: FPP;
+    gtk gtk_widget_get_parent: FPP;
+    gtk gtk_widget_get_allocation: unsafe extern "C" fn(P, P);
+    gtk gtk_widget_get_pointer: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
+    gtk gtk_widget_get_ancestor: unsafe extern "C" fn(P, GType) -> P;
+    gtk gtk_widget_translate_coordinates: unsafe extern "C" fn(P, P, c_int, c_int, *mut c_int, *mut c_int) -> GBool;
+    gdk gdk_pixbuf_get_from_window: unsafe extern "C" fn(P, c_int, c_int, c_int, c_int) -> P;
+    gtk gtk_scrolled_window_get_hadjustment: FPP;
+    gtk gtk_scrolled_window_get_vadjustment: FPP;
+    gtk gtk_adjustment_get_value: FPd;
+    gtk gtk_adjustment_set_value: FPsetd;
+    gtk gtk_adjustment_clamp_page: unsafe extern "C" fn(P, f64, f64);
+    gtk gtk_container_remove: unsafe extern "C" fn(P, P);
     // fuer den Wecker (wecker.rs)
     glib g_main_context_default: F0;
     glib g_main_context_acquire: FPb;
@@ -1206,6 +1229,12 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Reiter => return Err(r.fehler("in ein Reiterwerk mit GTK_NOTEBOOK_ADD (Beschriftung)")),
             Art::Menue | Art::Menueleiste => return Err(r.fehler("in ein Menue mit GTK_MENU oder GTK_MENU_ITEM")),
             _ if ist(g, ep, t.bin) => {
+                // GTK_BUTTON("") hat eine leere Beschriftung: an ihre Stelle
+                // tritt das Kind.
+                let da = (g.gtk_bin_get_child)(ep);
+                if !da.is_null() && ist(g, ep, t.button) && ist(g, da, t.label) && aus_c((g.gtk_label_get_text)(da)).is_empty() {
+                    (g.gtk_container_remove)(ep, da);
+                }
                 if !(g.gtk_bin_get_child)(ep).is_null() {
                     return Err(r.fehler(&format!("{} hat schon ein Kind -- erst eine Kiste oder ein Raster hinein", eart.name())));
                 }
@@ -2250,6 +2279,13 @@ modul!("gtk",
         befehl!("GTK_NOTEBOOK", "GTK_NOTEBOOK() AS GTKWIDGET", notebook),
         befehl!("GTK_NOTEBOOK_ADD", "GTK_NOTEBOOK_ADD(notebook: GTKWIDGET, child: GTKWIDGET, label: STRING) AS INTEGER", notebook_add),
         befehl!("GTK_SCROLLED", "GTK_SCROLLED() AS GTKWIDGET", scrolled),
+        befehl!("GTK_SCROLL_TO", "GTK_SCROLL_TO(widget: GTKWIDGET)", ziehen::scroll_to),
+        befehl!("GTK_DRAG_SOURCE", "GTK_DRAG_SOURCE(widget: GTKWIDGET, text: STRING)", ziehen::drag_source),
+        befehl!("GTK_DROP_TARGET", "GTK_DROP_TARGET(widget: GTKWIDGET, tag)", ziehen::drop_target),
+        befehl!("GTK_DROP_SEND", "GTK_DROP_SEND(widget: GTKWIDGET, text: STRING, x: INTEGER = 0, y: INTEGER = 0)", ziehen::drop_send),
+        befehl!("GTK_DRAG_GET_TEXT$", "GTK_DRAG_GET_TEXT$() AS STRING", ziehen::drag_get_text),
+        befehl!("GTK_DRAG_GET_X", "GTK_DRAG_GET_X() AS INTEGER", ziehen::drag_get_x),
+        befehl!("GTK_DRAG_GET_Y", "GTK_DRAG_GET_Y() AS INTEGER", ziehen::drag_get_y),
         befehl!("GTK_FRAME", "GTK_FRAME(label: STRING = \"\") AS GTKWIDGET", frame),
         befehl!("GTK_ADD", "GTK_ADD(parent: GTKWIDGET, child: GTKWIDGET, expand: BOOLEAN = FALSE)", add),
         befehl!("GTK_ATTACH", "GTK_ATTACH(grid: GTKWIDGET, child: GTKWIDGET, column: INTEGER, row: INTEGER, width: INTEGER = 1, height: INTEGER = 1)", attach),
@@ -2340,7 +2376,7 @@ ruft_code![
     "GTK_MENU_CHECK", "GTK_LISTBOX_CLEAR", "GTK_HEADERBAR", "GTK_HEADERBAR_ADD", "GTK_WINDOW_SET_FULLSCREEN",
     "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
-    "GTK_TEXT_REDO",
+    "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET",
 ];
 
 doku!(
@@ -2364,6 +2400,13 @@ doku!(
         ("GTK_NOTEBOOK", "ein Reiterwerk (GTK_NOTEBOOK_ADD)", "a notebook with tabs (GTK_NOTEBOOK_ADD)"),
         ("GTK_NOTEBOOK_ADD", "eine Seite mit Beschriftung; liefert ihre Stelle", "adds a page with a label; returns its index"),
         ("GTK_SCROLLED", "ein Rollbereich fuer ein grosses Kind", "a scrolled area for a large child"),
+        ("GTK_SCROLL_TO", "rollt das Widget in Sicht, in jedem Rollbereich um es herum", "scrolls the widget into view, in every scrolled area around it"),
+        ("GTK_DRAG_SOURCE", "das Widget laesst sich mit der Maus ziehen und nimmt text mit; ein Bild von ihm haengt am Zeiger; \"\" = nicht mehr", "the widget can be dragged with the mouse and carries text; a picture of it follows the pointer; \"\" = no longer"),
+        ("GTK_DROP_TARGET", "hier laesst sich ablegen, was aus GTK_DRAG_SOURCE kommt: danach das Signal \"drop\" mit dem Kennwort -- oder ruft die Funktion tag(widget); \"\" = nicht mehr. Unterwegs: GTK_CONNECT mit \"drag-motion\", \"drag-leave\"", "takes what comes from GTK_DRAG_SOURCE: then the signal \"drop\" with the tag -- or calls the function tag(widget); \"\" = no longer. On the way: GTK_CONNECT with \"drag-motion\", \"drag-leave\""),
+        ("GTK_DROP_SEND", "legt text an x, y auf dem Ziel ab, als haette es die Maus getan", "drops text at x, y on the target, as if the mouse had done it"),
+        ("GTK_DRAG_GET_TEXT$", "was gezogen wird oder zuletzt wurde", "what is being dragged, or was last"),
+        ("GTK_DRAG_GET_X", "wo im Ziel der Zeiger beim Ziehen steht oder abgelegt hat, von links", "where in the target the pointer is while dragging, or dropped, from the left"),
+        ("GTK_DRAG_GET_Y", "dasselbe von oben", "the same from the top"),
         ("GTK_FRAME", "ein Rahmen mit Beschriftung", "a frame with a label"),
         ("GTK_ADD", "ein Kind in eine Kiste oder einen Behaelter; expand: es waechst mit", "adds a child to a box or container; expand: it grows"),
         ("GTK_ATTACH", "ein Kind ins Raster an Spalte, Zeile", "attaches a child to the grid at column, row"),
@@ -2451,6 +2494,7 @@ doku!(
         ("{} hat keine Eigenschaft '{}'", "{} has no property '{}'"),
         ("{} hat keinen Text", "{} has no text"),
         ("{} nimmt keine Kinder auf", "{} takes no children"),
+        ("hier laesst sich nichts ablegen -- erst GTK_DROP_TARGET", "nothing can be dropped here -- call GTK_DROP_TARGET first"),
         ("{} hat schon ein Kind -- erst eine Kiste oder ein Raster hinein", "{} already has a child -- put a box or grid in first"),
         ("die Eigenschaft '{}' erwartet {}", "the property '{}' expects {}"),
         ("die Eigenschaft '{}' laesst sich nur lesen", "the property '{}' is read-only"),
