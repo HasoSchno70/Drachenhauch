@@ -1213,6 +1213,257 @@ offen TRUE
 GTK_TEXT_GET_MENU: das Rechtsklick-Menue gibt es nur, waehrend das Signal "populate-popup" dieses Textbereichs laeuft -- GTK_CONNECT(widget, "populate-popup", funktion)
 eins
 
+=== ziehen und ablegen: was faellt, wohin, und das programm darf danach aufraeumen
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 oder ein Bildschirm fehlt"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("Ziehen", 200, 200)
+GTK_SET_PROPERTY(f, "focus-on-map", FALSE)
+DIM kiste AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(f, kiste)
+DIM k AS ARRAY OF GTKWIDGET
+DIM i AS INTEGER
+FOR i = 0 TO 2
+    ' ein leerer Knopf nimmt ein Kind auf
+    DIM b AS GTKWIDGET = GTK_BUTTON("")
+    GTK_ADD(b, GTK_LABEL("Karte " + STR$(i)))
+    GTK_DRAG_SOURCE(b, "k" + STR$(i))
+    GTK_ADD(kiste, b)
+    ARRAY_PUSH(k, b)
+NEXT
+FUNCTION satz$(was AS FUNCREF) AS STRING
+    TRY
+        was()
+    CATCH m
+        RETURN m
+    END TRY
+    RETURN "kein Fehler"
+END FUNCTION
+SUB nochEinKind()
+    GTK_ADD(k[0], GTK_LABEL("x"))
+END SUB
+SUB beschriftet()
+    GTK_ADD(GTK_BUTTON("Los"), GTK_LABEL("x"))
+END SUB
+SUB keinZiel()
+    GTK_DROP_SEND(k[2], "k0")
+END SUB
+PRINT satz$(nochEinKind)
+PRINT satz$(beschriftet)
+PRINT satz$(keinZiel)
+PRINT "vorher ["; GTK_DRAG_GET_TEXT$(); "] "; GTK_DRAG_GET_X(); " "; GTK_DRAG_GET_Y()
+FUNCTION abgelegt(w AS GTKWIDGET) AS BOOLEAN
+    PRINT "funktion "; w = k[1]; " "; GTK_DRAG_GET_TEXT$(); " "; GTK_DRAG_GET_X(); " "; GTK_DRAG_GET_Y()
+    ' das Ziel selbst darf weg
+    GTK_FREE(k[1])
+    RETURN FALSE
+END FUNCTION
+GTK_DROP_TARGET(k[0], "erst")
+GTK_DROP_TARGET(k[0], "ziel")               ' das neue Kennwort gilt
+GTK_DROP_TARGET(k[1], abgelegt)
+GTK_SHOW(f)
+GTK_SCROLL_TO(k[2])                          ' ohne Rollbereich geschieht nichts
+DIM schritt AS INTEGER = 0
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag; " "; signal; " "; GTK_DRAG_GET_TEXT$(); " "; GTK_DRAG_GET_X(); " "; GTK_DRAG_GET_Y()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK_DROP_SEND(k[0], "k2", 7, 9)
+            PRINT "noch im Rueckruf"
+        CASE 2
+            GTK_DROP_SEND(k[1], "k0", 3)
+            GTK_TIMEOUT(100, "weiter")
+        CASE 3
+            ' abgemeldet, bevor es faellt: niemand hoert es
+            GTK_DROP_SEND(k[0], "k2")
+            GTK_DROP_TARGET(k[0], "")
+            GTK_DRAG_SOURCE(k[0], "")
+            PRINT satz$(zuSpaet)
+            ' freigegeben, bevor es faellt
+            GTK_DROP_TARGET(k[2], "weg")
+            GTK_DROP_SEND(k[2], "k0")
+            GTK_FREE(k[2])
+            GTK_TIMEOUT(100, "schluss")
+        CASE 4
+            GTK_QUIT()
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+SUB zuSpaet()
+    GTK_DROP_SEND(k[0], "k1")
+END SUB
+GTK_TIMEOUT(50, "los")
+GTK_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+GTK_ADD: ein Knopf hat schon ein Kind -- erst eine Kiste oder ein Raster hinein
+GTK_ADD: ein Knopf hat schon ein Kind -- erst eine Kiste oder ein Raster hinein
+GTK_DROP_SEND: hier laesst sich nichts ablegen -- erst GTK_DROP_TARGET
+vorher [] 0 0
+los timeout  0 0
+noch im Rueckruf
+ziel drop k2 7 9
+funktion TRUE k0 3 0
+weiter timeout k0 3 0
+GTK_DROP_SEND: hier laesst sich nichts ablegen -- erst GTK_DROP_TARGET
+schluss timeout k0 0 0
+kritisch FALSE
+
+=== mit der maus gezogen: klick bleibt klick, am rand rollt es, in sicht rollen
+' Echte Mausbewegungen (xdotool) auf einem eigenen Bildschirm (xvfb-run):
+' niemandes Zeiger bewegt sich. Fehlt eins davon, ueberspringt er sich.
+IMPORT "helfer.dh"
+IF NOT FILEEXISTS("/usr/bin/xdotool") OR NOT FILEEXISTS("/usr/bin/xvfb-run") THEN
+    PRINT "UEBERSPRINGEN: xdotool oder xvfb-run fehlt"
+    END
+END IF
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+SETENV("GDK_BACKEND", "x11")
+DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "-s", "-screen 0 800x600x24", "sh", "maus.sh", SYSTEM_EXE_PATH$())
+DIM aus AS STRING
+DIM leer AS INTEGER = 0
+DIM t0 AS INTEGER = MILLIS()
+WHILE MILLIS() - t0 < 60000 AND leer < 5
+    DIM a AS STRING = PROCESS_READ$(p) + PROCESS_ERR$(p)
+    aus = aus + a
+    IF a = "" AND NOT PROCESS_RUNNING(p) THEN leer = leer + 1
+    SLEEP(20)
+WEND
+IF INSTR(aus, "KEIN") >= 0 THEN aus = "UEBERSPRINGEN: GTK 3 fehlt"
+PRINT aus;
+--- datei maus.sh
+"$1" run main.dh > aus.txt 2>&1 &
+i=0
+while [ $i -lt 100 ] && ! grep -q "bereit\|KEIN" aus.txt; do sleep 0.1; i=$((i+1)); done
+sleep 0.5
+zu() { xdotool mousemove $1 $2; sleep 0.05; }
+# nur ein Klick
+zu 100 25; xdotool click 1; sleep 0.3
+# Karte 1 auf Karte 3
+zu 100 75; xdotool mousedown 1; sleep 0.1
+for y in 80 90 100 120 140 160 170; do zu 110 $y; done
+xdotool mouseup 1; sleep 0.5
+# Karte 0 an den unteren Rand und dort warten. Der letzte Sprung wechselt das
+# Ziel: GTK meldet das neue, bevor es das alte verlaesst.
+zu 100 25; xdotool mousedown 1; sleep 0.1
+for y in 40 60 100 200 290; do zu 120 $y; done
+sleep 1.5; zu 121 291; sleep 0.1; xdotool mouseup 1; sleep 0.5
+# jetzt steht unten die letzte, nach GTK_SCROLL_TO oben wieder die erste
+zu 100 275; xdotool click 1; sleep 0.5
+zu 100 25; xdotool click 1; sleep 0.3
+wait
+cat aus.txt
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("Ziehen", 300, 300)
+GTK_SET_PROPERTY(f, "border-width", 0)
+DIM roll AS GTKWIDGET = GTK_SCROLLED()
+DIM kiste AS GTKWIDGET = GTK_BOX(TRUE, 0)
+DIM k AS ARRAY OF GTKWIDGET
+DIM i AS INTEGER
+FOR i = 0 TO 19
+    DIM b AS GTKWIDGET = GTK_BUTTON("")
+    GTK_ADD(b, GTK_LABEL("Karte " + STR$(i)))
+    GTK_SET_PROPERTY(b, "height-request", 50)
+    GTK_DRAG_SOURCE(b, "k" + STR$(i))
+    GTK_DROP_TARGET(b, "ziel" + STR$(i))
+    GTK_CONNECT(b, "clicked", "klick" + STR$(i))
+    GTK_CONNECT(b, "drag-end", "ende" + STR$(i))
+    GTK_ADD(kiste, b)
+    ARRAY_PUSH(k, b)
+NEXT
+GTK_ADD(roll, kiste)
+GTK_ADD(f, roll)
+GTK_SHOW(f)
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag <> "bereit" THEN PRINT tag; " "; signal;
+    IF signal = "drop" THEN PRINT " "; GTK_DRAG_GET_TEXT$(); " "; GTK_DRAG_GET_X(); " "; GTK_DRAG_GET_Y() >= 0 AND GTK_DRAG_GET_Y() < 50;
+    PRINT IIF(tag = "bereit", tag, "")
+    IF tag = "klick19" THEN GTK_SCROLL_TO(k[0])
+    IF tag = "klick0" THEN klicks = klicks + 1
+    IF klicks = 2 OR tag = "frist" THEN GTK_QUIT()
+    RETURN FALSE
+END FUNCTION
+DIM klicks AS INTEGER = 0
+GTK_TIMEOUT(200, "bereit")
+GTK_TIMEOUT(20000, "frist")
+GTK_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+--- system linux
+--- erwartet
+bereit
+klick0 clicked
+ende1 drag-end
+ziel3 drop k1 110 TRUE
+ende0 drag-end
+ziel19 drop k0 121 TRUE
+klick19 clicked
+klick0 clicked
+
 === der wecker ist in gtk und gtk4 dieselbe datei
 ' rust/module/gtk/src/wecker.rs und rust/module/gtk4/src/wecker.rs sind eine
 ' Datei in zwei Modulen; gemessen wird der Wecker vor allem mit gtk4 (unter

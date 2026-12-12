@@ -99,10 +99,11 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_GRID(spacing = 6)` | a grid / ein Raster |
 | `GTK_NOTEBOOK()`, `GTK_NOTEBOOK_ADD(notebook, child, label) AS INTEGER` | tabs / Reiterwerk |
 | `GTK_SCROLLED()` | scrolled area / Rollbereich |
+| `GTK_SCROLL_TO(widget)` | scrolls the widget into view / rollt das Widget in Sicht |
 | `GTK_FRAME(label = "")` | frame / Rahmen |
 | `GTK_ADD(parent, child, expand = FALSE)` | into a box or container / hinein |
 | `GTK_ATTACH(grid, child, column, row, width = 1, height = 1)` | into the grid / ins Raster |
-| `GTK_BUTTON(label, icon = "")`, `GTK_BUTTON_CLICK(button)` | button (`_` = Alt key), optionally with a theme icon (`"edit-find-symbolic"`), label "" = icon only / Knopf, wahlweise mit Sinnbild |
+| `GTK_BUTTON(label, icon = "")`, `GTK_BUTTON_CLICK(button)` | button (`_` = Alt key), optionally with a theme icon (`"edit-find-symbolic"`), label "" = icon only, or empty to take a child with `GTK_ADD` / Knopf, wahlweise mit Sinnbild; leer nimmt er mit `GTK_ADD` ein Kind auf |
 | `GTK_TOGGLE_BUTTON(label, icon = "", checked = FALSE)` | toggle button (`toggled`) / Umschaltknopf |
 | `GTK_ICON(name, size = 16)` | an icon from the theme / Sinnbild aus dem Thema |
 | `GTK_ICON_PATH_ADD(path)` | a folder of your own icons (laid out like `hicolor`) / Ordner mit eigenen Sinnbildern |
@@ -133,6 +134,10 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_PROGRESS()` | progress bar (value 0..1) / Fortschritt |
 | `GTK_IMAGE(path)` | image from a file / Bild |
 | `GTK_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
+| `GTK_DRAG_SOURCE(widget, text)` | can be dragged with the mouse, carrying `text`; a picture of it follows the pointer; `""` = no longer / lässt sich mit der Maus ziehen und nimmt `text` mit |
+| `GTK_DROP_TARGET(widget, tag)` | takes what is dragged in this program: signal `drop`, or calls the function `tag(widget)`, once the drag is over (so the widgets may be freed); `""` = no longer. At its edge the scrolled area around it scrolls along / hier lässt sich ablegen: Signal `drop` oder die Funktion, wenn das Ziehen vorbei ist (die Widgets dürfen dann weg); am Rand rollt der Rollbereich mit |
+| `GTK_DRAG_GET_TEXT$()`, `GTK_DRAG_GET_X()`, `GTK_DRAG_GET_Y()` | what is (or was last) dragged, and where in the target the pointer is -- in `drop` and in `GTK_CONNECT(target, "drag-motion", ...)`; `drag-motion` of the new target comes before `drag-leave` of the old / was gezogen wird oder wurde, und wo im Ziel der Zeiger steht |
+| `GTK_DROP_SEND(widget, text, x = 0, y = 0)` | drops `text` as if the mouse had done it (like `GTK_BUTTON_CLICK`) / legt ab, als hätte es die Maus getan |
 | `GTK_MENUBAR()` | menu bar / Menüleiste |
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
 | `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item, `"<Control>s"`; label `"-"` = separator; `position` = its place from 0; the shortcut works while the item is sensitive, also behind a menu button and in full screen / Menüpunkt, das Kürzel gilt, solange er bedienbar ist |
