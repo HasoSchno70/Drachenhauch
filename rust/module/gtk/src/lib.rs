@@ -183,6 +183,15 @@ tafel! {
     gtk gtk_combo_box_set_active: FPseti;
     gtk gtk_text_view_new: F0;
     gtk gtk_text_view_get_buffer: FPP;
+    gtk gtk_text_view_get_window_type: unsafe extern "C" fn(P, P) -> c_int;
+    gtk gtk_text_view_window_to_buffer_coords: unsafe extern "C" fn(P, c_int, c_int, c_int, *mut c_int, *mut c_int);
+    gtk gtk_text_view_get_iter_at_location: unsafe extern "C" fn(P, P, c_int, c_int) -> GBool;
+    gtk gtk_get_current_event: F0;
+    gdk gdk_event_get_coords: unsafe extern "C" fn(P, *mut f64, *mut f64) -> GBool;
+    gdk gdk_event_get_window: FPP;
+    gdk gdk_event_free: FP;
+    gdk gdk_rgba_parse: unsafe extern "C" fn(P, *const c_char) -> GBool;
+    gdk gdk_rgba_to_string: unsafe extern "C" fn(P) -> *mut c_char;
     gtk gtk_text_buffer_set_text: unsafe extern "C" fn(P, *const c_char, c_int);
     gtk gtk_text_buffer_get_bounds: unsafe extern "C" fn(P, P, P);
     gtk gtk_text_buffer_get_text: unsafe extern "C" fn(P, P, P, GBool) -> *mut c_char;
@@ -262,6 +271,7 @@ tafel! {
     gtk gtk_check_menu_item_get_active: FPb;
     gtk gtk_check_menu_item_set_active: FPsetb;
     gtk gtk_menu_shell_append: unsafe extern "C" fn(P, P);
+    gtk gtk_menu_shell_insert: unsafe extern "C" fn(P, P, c_int);
     gtk gtk_accel_group_new: F0;
     gtk gtk_accelerator_parse: unsafe extern "C" fn(*const c_char, *mut c_uint, *mut c_uint);
     gtk gtk_widget_add_accelerator: unsafe extern "C" fn(P, *const c_char, P, c_uint, c_uint, c_int);
@@ -309,6 +319,8 @@ tafel! {
     gobject g_signal_parse_name: unsafe extern "C" fn(*const c_char, GType, *mut c_uint, *mut u32, GBool) -> GBool;
     gobject g_object_ref_sink: FPP;
     gobject g_value_set_object: unsafe extern "C" fn(P, P);
+    gobject g_value_set_boxed: unsafe extern "C" fn(P, P);
+    gobject g_value_get_boxed: FPP;
     gobject g_object_unref: FP;
     gobject g_object_get_data: unsafe extern "C" fn(P, *const c_char) -> P;
     gobject g_object_set_data: unsafe extern "C" fn(P, *const c_char, P);
@@ -734,6 +746,9 @@ thread_local! {
     static FEHLER_TIEFE: Cell<Option<u32>> = const { Cell::new(None) };
     /// Die CSS mit Namen (GTK_CSS(css, name)), damit eine neue sie ersetzt.
     static CSS_NAMEN: RefCell<HashMap<String, usize>> = RefCell::new(HashMap::new());
+    /// Das Rechtsklick-Menue eines Textbereichs, solange sein Signal
+    /// "populate-popup" laeuft: (Textbereich, Menue) -- GTK_TEXT_GET_MENU.
+    static RECHTSKLICK: Cell<(P, P)> = const { Cell::new((std::ptr::null_mut(), std::ptr::null_mut())) };
 }
 
 /// Ein Rueckruf auf Tiefe `tiefe` ist gescheitert (der Fehler steht schon im
@@ -840,9 +855,12 @@ fn rufen_jetzt(r: &Ruf, tag: &str, signal: &str) -> GBool {
 /// Der Rueckruf an GTK, mit G_CONNECT_SWAPPED verbunden: die Daten kommen
 /// ZUERST, das Objekt zuletzt -- so passt EINE Form auf Signale mit null,
 /// einem oder zwei weiteren Argumenten ("clicked", "delete-event" ...).
-unsafe extern "C" fn signal_kam(daten: P, _a: P, _b: P) -> GBool {
+unsafe extern "C" fn signal_kam(daten: P, a: P, _b: P) -> GBool {
     let v = &*(daten as *const Verbindung);
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ausliefern(v))).unwrap_or(0)
+    let vorher = (v.signal == "populate-popup").then(|| RECHTSKLICK.with(|m| m.replace((v.objekt, a))));
+    let antwort = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ausliefern(v))).unwrap_or(0);
+    if let Some(m) = vorher { RECHTSKLICK.with(|r| r.set(m)) }
+    antwort
 }
 
 unsafe extern "C" fn verbindung_frei(daten: P, _closure: P) {
@@ -1555,6 +1573,8 @@ fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
     let tag = if r.anzahl() > 2 { r.text(2)? } else { "" };
     let kuerzel = if r.anzahl() > 3 { r.text(3)? } else { "" };
     let an = if haken && r.anzahl() > 4 { r.schalter(4)? } else { false };
+    let platz = if !haken && r.anzahl() > 4 { r.ganz(4)? } else { -1 };
+    if !(-1..=10_000).contains(&platz) { return Err(r.fehler(&format!("position muss zwischen -1 (ans Ende) und 10000 liegen, nicht {}", platz))); }
     if haken && text == "-" { return Err(r.fehler("ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, \"-\")")); }
     let eltern = menue_eltern(r)?;
     let punkt = unsafe {
@@ -1593,7 +1613,12 @@ fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
             }
         }
     }
-    unsafe { (g.gtk_menu_shell_append)(eltern, punkt) };
+    unsafe {
+        (g.gtk_menu_shell_insert)(eltern, punkt, platz as c_int);
+        // Das Rechtsklick-Menue zeigt GTK gleich nach dem Signal: was jetzt
+        // hineinkommt, muss schon sichtbar sein.
+        if RECHTSKLICK.with(|m| m.get().1) == eltern { (g.gtk_widget_show_all)(punkt) }
+    }
     neues(r, g, punkt)
 }
 
@@ -1901,6 +1926,17 @@ unsafe fn wert_setzen(r: &Ruf, g: &Gtk, pv: P, typ: GType, grund: GType, name: &
             };
             (g.g_value_set_flags)(pv, n)
         }
+        // Eine Farbe ("underline-rgba" ...) wie in der CSS: "#b3541e",
+        // "rgba(0,0,0,0.5)", "red". struct GdkRGBA sind vier gdouble.
+        _ if typname(g, typ) == "GdkRGBA" => {
+            let t = text().ok_or_else(|| falsch("STRING"))?;
+            let c = c_text(r, &t)?;
+            let mut farbe = [0.0f64; 4];
+            if (g.gdk_rgba_parse)(farbe.as_mut_ptr() as P, c.as_ptr()) == 0 {
+                return Err(r.fehler(&format!("'{}' ist kein Wert von {} (Eigenschaft '{}')", t, typname(g, typ), name)));
+            }
+            (g.g_value_set_boxed)(pv, farbe.as_mut_ptr() as P)
+        }
         _ => return Err(r.fehler(&format!("die Eigenschaft '{}' hat den Typ {}, den GTK_SET_PROPERTY nicht setzt", name, typname(g, typ)))),
     }
     Ok(())
@@ -1958,6 +1994,10 @@ pub(crate) fn objekt_lesen(r: &Ruf, g: &Gtk, p: P, name: &str) -> Result<Gelesen
                 Ok(Gelesen::Text(t))
             }
             T_FLAGS => Ok(Gelesen::Ganz((g.g_value_get_flags)(pv) as i64)),
+            _ if typname(g, typ) == "GdkRGBA" => {
+                let farbe = (g.g_value_get_boxed)(pv);
+                Ok(Gelesen::Text(if farbe.is_null() { String::new() } else { aus_c_frei(g, (g.gdk_rgba_to_string)(farbe)) }))
+            }
             _ => Err(r.fehler(&format!("die Eigenschaft '{}' hat den Typ {}, den GTK_GET_PROPERTY nicht liest", name, typname(g, typ)))),
         };
         (g.g_value_unset)(pv);
@@ -2228,6 +2268,8 @@ modul!("gtk",
         befehl!("GTK_TEXT_SELECT", "GTK_TEXT_SELECT(widget: GTKWIDGET, start: INTEGER, end: INTEGER)", puffer::select),
         befehl!("GTK_TEXT_INSERT", "GTK_TEXT_INSERT(widget: GTKWIDGET, text: STRING)", puffer::insert),
         befehl!("GTK_TEXT_REPLACE", "GTK_TEXT_REPLACE(widget: GTKWIDGET, start: INTEGER, end: INTEGER, text: STRING)", puffer::replace),
+        befehl!("GTK_TEXT_POS_AT", "GTK_TEXT_POS_AT(widget: GTKWIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", puffer::pos_at),
+        befehl!("GTK_TEXT_GET_MENU", "GTK_TEXT_GET_MENU(widget: GTKWIDGET) AS GTKWIDGET", puffer::get_menu),
         befehl!("GTK_TEXT_SCROLL_TO", "GTK_TEXT_SCROLL_TO(widget: GTKWIDGET, pos: INTEGER, align: FLOAT = -1)", puffer::scroll_to),
         befehl!("GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_SET(widget: GTKWIDGET, name: STRING, property: STRING, value)", puffer::tag_set),
         befehl!("GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_APPLY(widget: GTKWIDGET, name: STRING, start: INTEGER, end: INTEGER)", puffer::tag_apply),
@@ -2245,7 +2287,7 @@ modul!("gtk",
         befehl!("GTK_SEPARATOR", "GTK_SEPARATOR(vertical: BOOLEAN = FALSE) AS GTKWIDGET", separator),
         befehl!("GTK_MENUBAR", "GTK_MENUBAR() AS GTKWIDGET", menubar),
         befehl!("GTK_MENU", "GTK_MENU(parent: GTKWIDGET, label: STRING) AS GTKWIDGET", menu),
-        befehl!("GTK_MENU_ITEM", "GTK_MENU_ITEM(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\") AS GTKWIDGET", menu_item),
+        befehl!("GTK_MENU_ITEM", "GTK_MENU_ITEM(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTKWIDGET", menu_item),
         befehl!("GTK_MENU_CHECK", "GTK_MENU_CHECK(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTKWIDGET", menu_check),
         befehl!("GTK_SET_TEXT", "GTK_SET_TEXT(widget: GTKWIDGET, text: STRING)", set_text),
         befehl!("GTK_GET_TEXT$", "GTK_GET_TEXT$(widget: GTKWIDGET) AS STRING", get_text),
@@ -2340,6 +2382,8 @@ doku!(
         ("GTK_TEXT_SELECT", "waehlt von start bis end aus, die Schreibmarke ans Ende", "selects from start to end, the cursor goes to the end"),
         ("GTK_TEXT_INSERT", "fuegt an der Schreibmarke ein (ersetzt die Auswahl), ein Schritt fuer Rueckgaengig", "inserts at the cursor (replacing the selection), one step for undo"),
         ("GTK_TEXT_REPLACE", "ersetzt start bis end durch den Text, ein Schritt fuer Rueckgaengig", "replaces start to end with the text, one step for undo"),
+        ("GTK_TEXT_POS_AT", "das Zeichen an einem Punkt des Textbereichs, ohne x, y unter dem Mausereignis, das gerade laeuft (\"button-press-event\"); -1 = dort steht keins", "the character at a point of the text area, without x, y under the mouse event being handled (\"button-press-event\"); -1 = none there"),
+        ("GTK_TEXT_GET_MENU", "das Rechtsklick-Menue, waehrend das Signal \"populate-popup\" laeuft -- fuer GTK_MENU_ITEM(menu, label, tag, \"\", 0)", "the right-click menu while the signal \"populate-popup\" runs -- for GTK_MENU_ITEM(menu, label, tag, \"\", 0)"),
         ("GTK_TEXT_SCROLL_TO", "rollt die Stelle in Sicht; align 0..1 legt sie an diese Hoehe (0 = oben)", "scrolls the position into view; align 0..1 puts it at that height (0 = top)"),
         ("GTK_TEXT_TAG_SET", "legt eine Auszeichnung an oder setzt ihre Eigenschaft (\"weight\", \"style\", \"scale\", \"foreground\" ...)", "creates a text tag or sets its property (\"weight\", \"style\", \"scale\", \"foreground\" ...)"),
         ("GTK_TEXT_TAG_APPLY", "zeichnet start bis end aus", "applies the tag from start to end"),
@@ -2357,7 +2401,7 @@ doku!(
         ("GTK_SEPARATOR", "eine Trennlinie", "a separator line"),
         ("GTK_MENUBAR", "eine Menueleiste", "a menu bar"),
         ("GTK_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
-        ("GTK_MENU_ITEM", "ein Menuepunkt mit Kennwort und Kuerzel (\"<Control>s\"); \"-\" = Trenner", "a menu item with tag and shortcut (\"<Control>s\"); \"-\" = separator"),
+        ("GTK_MENU_ITEM", "ein Menuepunkt mit Kennwort und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz ab 0, -1 = ans Ende", "a menu item with tag and shortcut (\"<Control>s\"); \"-\" = separator; position = its place from 0, -1 = at the end"),
         ("GTK_MENU_CHECK", "ein Menuepunkt mit Haekchen; jeder Wechsel meldet \"activate\", der Stand kommt aus GTK_GET_CHECKED", "a menu item with a check mark; every change raises \"activate\", read the state with GTK_GET_CHECKED"),
         ("GTK_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Textbereich ...)", "sets the text (entry, label, button, window title, text area ...)"),
         ("GTK_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Textbereich ...)", "the text (entry, label, button, drop-down, text area ...)"),
@@ -2410,6 +2454,8 @@ doku!(
         ("eine Auszeichnung braucht einen Namen", "a tag needs a name"),
         ("{} hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)", "{} has no check mark (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)"),
         ("ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, \"-\")", "a separator has no check mark -- GTK_MENU_ITEM(menu, \"-\")"),
+        ("das Rechtsklick-Menue gibt es nur, waehrend das Signal \"populate-popup\" dieses Textbereichs laeuft -- GTK_CONNECT(widget, \"populate-popup\", funktion)", "the right-click menu exists only while the signal \"populate-popup\" of this text area runs -- GTK_CONNECT(widget, \"populate-popup\", function)"),
+        ("position muss zwischen -1 (ans Ende) und 10000 liegen, nicht {}", "position must be between -1 (at the end) and 10000, not {}"),
         ("{} ist keine Liste (GTK_LISTBOX)", "{} is not a list (GTK_LISTBOX)"),
         ("{} ist keine Kopfleiste (GTK_HEADERBAR)", "{} is not a header bar (GTK_HEADERBAR)"),
         ("{} ist kein Fenster (GTK_WINDOW)", "{} is not a window (GTK_WINDOW)"),

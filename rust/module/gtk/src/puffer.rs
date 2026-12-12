@@ -262,6 +262,52 @@ pub(crate) fn select(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Das Zeichen unter einem Punkt, -1 wenn dort keins steht (hinter dem Ende
+/// einer Zeile, unter dem Text, am Rand).
+pub(crate) fn pos_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (ansicht, _) = textbereich(r, 0)?;
+    let x = if r.anzahl() > 1 { r.ganz(1)? } else { -1 };
+    let y = if r.anzahl() > 2 { r.ganz(2)? } else { -1 };
+    // (Art des Fensters im Textbereich, Punkt darin)
+    let punkt = if x == -1 && y == -1 {
+        unsafe {
+            let e = (g.gtk_get_current_event)();
+            if e.is_null() { None } else {
+                let (mut ex, mut ey) = (0.0f64, 0.0f64);
+                let hat = (g.gdk_event_get_coords)(e, &mut ex, &mut ey) != 0;
+                let f = (g.gdk_event_get_window)(e);
+                let art = if f.is_null() { 0 } else { (g.gtk_text_view_get_window_type)(ansicht, f) };
+                (g.gdk_event_free)(e);
+                (hat && art > 0).then_some((art, ex as c_int, ey as c_int))
+            }
+        }
+    } else {
+        Some((1 /* GTK_TEXT_WINDOW_WIDGET */, x.clamp(-1, 100_000) as c_int, y.clamp(-1, 100_000) as c_int))
+    };
+    let n = match punkt {
+        None => -1,
+        Some((art, x, y)) => unsafe {
+            let (mut bx, mut by) = (0, 0);
+            (g.gtk_text_view_window_to_buffer_coords)(ansicht, art, x, y, &mut bx, &mut by);
+            let mut it = neuer_iter();
+            if (g.gtk_text_view_get_iter_at_location)(ansicht, zeiger(&mut it), bx, by) != 0 { stelle_von(g, zeiger(&mut it)) } else { -1 }
+        },
+    };
+    r.gib_ganz(n);
+    Ok(())
+}
+
+pub(crate) fn get_menu(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (ansicht, _) = textbereich(r, 0)?;
+    let (von, menue) = RECHTSKLICK.with(|m| m.get());
+    if menue.is_null() || von != ansicht {
+        return Err(r.fehler("das Rechtsklick-Menue gibt es nur, waehrend das Signal \"populate-popup\" dieses Textbereichs laeuft -- GTK_CONNECT(widget, \"populate-popup\", funktion)"));
+    }
+    neues(r, g, menue)
+}
+
 pub(crate) fn insert(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let (ansicht, puffer) = textbereich(r, 0)?;
