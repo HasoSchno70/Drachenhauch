@@ -890,7 +890,8 @@ GUI_FORM_VERSION: '{}' ist an ein Widget gebunden -- die Versionsspalte fuehrt d
 {}: '{}' ist kein Stil -- moeglich sind "ok" (Vorgabe), "janein" oder eigene Knoepfe mit | getrennt ("Speichern|Verwerfen|Abbrechen")	{}: '{}' is not a style -- possible are "ok" (default), "janein" or your own buttons separated by | ("Save|Discard|Cancel")
 {}: '{}' ist kein Zeitpunkt -- erwartet 'JJJJ-MM-TT hh:mm:ss' (auch mit T, ohne Sekunden, nur Datum oder mit Zeitzone) oder 'Sat, 28 Aug 2026 20:30:00 +0200'	{}: '{}' is not a point in time -- expected 'YYYY-MM-DD hh:mm:ss' (also with T, without seconds, just the date or with a time zone) or 'Sat, 28 Aug 2026 20:30:00 +0200'
 {}: 2. Argument ist "hoch" oder "quer"	{}: the 2nd argument is "hoch" (portrait) or "quer" (landscape)
-{}: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal	{}: unknown page size '{}' -- a0 to a6, letter, legal
+{}: Seitengroesse '{}' geht nicht -- Breite und Hoehe duerfen 1 bis 5080 mm sein	{}: page size '{}' is not possible -- width and height may be 1 to 5080 mm
+{}: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal oder ein Mass in mm wie 125x190	{}: unknown page size '{}' -- a0 to a6, letter, legal or a size in mm such as 125x190
 {}: Seite {} gibt es nicht (1..{})	{}: page {} does not exist (1..{})
 {}: Betrag zu gross	{}: amount too large
 {} : GELD und eine gewoehnliche Zahl mischen sich nicht -- genau dafuer gibt es den Typ. Entweder MONEY_NEW(zahl) daraus machen oder mit MONEY_VALUE(betrag) bewusst herausgehen.	{} : GELD and an ordinary number do not mix -- that is exactly what the type is for. Either make one with MONEY_NEW(number) or deliberately leave with MONEY_VALUE(amount).

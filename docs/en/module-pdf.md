@@ -22,11 +22,26 @@ PDF_LINE(p, 20, 36, 190, 36)
 PDF_SAVE(p, "rechnung.pdf")
 ```
 
+**Other sizes** -- a paperback, a label, a poster -- are given as width and
+height in millimetres:
+
+```basic
+DIM buch AS PDF
+buch = PDF_NEW("125x190")            ' a paperback, 12.5 by 19 cm
+DIM etikett AS PDF
+etikett = PDF_NEW("62x29")
+PRINT PDF_PAGE_WIDTH(buch)           ' 125.0
+```
+
+Decimals take a point (`"152.4x228.6"`, which is 6 by 9 inches); each side may
+be 1 to 5080 mm. `quer` (landscape) swaps width and height, as it does for the
+named sizes.
+
 ## Overview
 
 | Function | Purpose |
 |---|---|
-| `PDF_NEW([size$[, orientation$]])` → PDF | `a0`…`a6`, `letter`, `legal`; `hoch`/`quer` (portrait/landscape) |
+| `PDF_NEW([size$[, orientation$]])` → PDF | `a0`…`a6`, `letter`, `legal` or any size in mm, width by height: `"125x190"`; `hoch`/`quer` (portrait/landscape) |
 | `PDF_PAGE(p)` | start a new page -- `PDF_NEW` already creates the first one; while it is empty, `PDF_PAGE` does not add a second |
 | `PDF_PAGE_COUNT(p)` → INTEGER | how many so far |
 | `PDF_PAGE_WIDTH(p)` / `PDF_PAGE_HEIGHT(p)` → FLOAT | page size in mm |

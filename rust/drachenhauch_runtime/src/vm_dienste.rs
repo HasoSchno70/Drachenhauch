@@ -599,7 +599,10 @@ impl<'p> Vm<'p> {
                 };
                 let art = art.trim().to_lowercase();
                 let (b, h) = pdf::seitenmass(&art, quer).ok_or_else(|| format!(
-                    "PDF_NEW: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal", art))?;
+                    "PDF_NEW: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal oder ein Mass in mm wie 125x190", art))?;
+                if !pdf::SEITE_MM.contains(&b) || !pdf::SEITE_MM.contains(&h) {
+                    return Err(format!("PDF_NEW: Seitengroesse '{}' geht nicht -- Breite und Hoehe duerfen 1 bis 5080 mm sein", art));
+                }
                 self.pdf_dok.push(Some(pdf::Dokument::neu(b, h)));
                 Value::Int((self.pdf_dok.len() - 1) as i64)
             }
