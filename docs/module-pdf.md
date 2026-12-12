@@ -21,11 +21,26 @@ PDF_LINE(p, 20, 36, 190, 36)
 PDF_SAVE(p, "rechnung.pdf")
 ```
 
+**Andere Formate** — ein Taschenbuch, ein Etikett, ein Plakat — nennt man mit
+Breite und Höhe in Millimetern:
+
+```basic
+DIM buch AS PDF
+buch = PDF_NEW("125x190")            ' ein Taschenbuch, 12,5 mal 19 cm
+DIM etikett AS PDF
+etikett = PDF_NEW("62x29")
+PRINT PDF_PAGE_WIDTH(buch)           ' 125.0
+```
+
+Kommazahlen schreibt man mit Punkt (`"152.4x228.6"`, das sind 6 mal 9 Zoll),
+erlaubt sind je Seite 1 bis 5080 mm. `quer` vertauscht Breite und Höhe wie bei
+den Formaten mit Namen.
+
 ## Übersicht
 
 | Funktion | Zweck |
 |---|---|
-| `PDF_NEW([size$[, orientation$]])` → PDF | `a0`…`a6`, `letter`, `legal`; `hoch`/`quer` |
+| `PDF_NEW([size$[, orientation$]])` → PDF | `a0`…`a6`, `letter`, `legal` oder ein freies Maß in mm, Breite mal Höhe: `"125x190"`; `hoch`/`quer` |
 | `PDF_PAGE(p)` | neue Seite beginnen -- die erste legt `PDF_NEW` schon an; solange sie leer ist, legt `PDF_PAGE` keine zweite an |
 | `PDF_PAGE_COUNT(p)` → INTEGER | wie viele bisher |
 | `PDF_PAGE_WIDTH(p)` / `PDF_PAGE_HEIGHT(p)` → FLOAT | Seitenmaß in mm |
