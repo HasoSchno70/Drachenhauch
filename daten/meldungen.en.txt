@@ -1548,6 +1548,7 @@ IMAGE_ENHANCE: der Faktor muss eine Zahl ab 0 sein	IMAGE_ENHANCE: the factor mus
 {} liefert nie "{}" -- der Vergleich trifft nie. Moeglich sind: {}.	{} never returns "{}" -- the comparison never matches. Possible are: {}.
 FILE_SAVE_DIALOG: das zweite Argument ist der vorgeschlagene Dateiname, nicht die Endung -- "{}" wird so zum Namen der Datei. Mit Filter: FILE_SAVE_DIALOG(titel, "name.{}", "{}") (anders als FILE_OPEN_DIALOG(titel, endungen)).	FILE_SAVE_DIALOG: the second argument is the suggested file name, not the extension -- "{}" becomes the name of the file. With a filter: FILE_SAVE_DIALOG(title, "name.{}", "{}") (unlike FILE_OPEN_DIALOG(title, extensions)).
 {}: '{}' ist kein Hunspell-Woerterbuch: {}	{}: '{}' is not a Hunspell dictionary: {}
+{}: den Zeichensatz '{}' des Woerterbuchs gibt es nicht	{}: the character set '{}' of the dictionary does not exist
 {}: kein Woerterbuch fuer '{}' -- {}	{}: no dictionary for '{}' -- {}
 {}: keine Rechtschreibung fuer '{}' -- {}	{}: no spell checking for '{}' -- {}
 verfuegbar sind: {}	available are: {}

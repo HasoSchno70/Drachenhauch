@@ -4567,7 +4567,9 @@ installierten Sprachen; unter Linux und macOS sind es Hunspell-Wörterbücher
 `/usr/share/myspell` (unter Linux etwa das Paket `hunspell-de-de`). Die
 Umgebungsvariable `DHRT_DICTIONARIES` nennt eigene Ordner und geht auf
 jedem System vor -- dann nimmt auch Windows die Dateien. `SPELL_LOAD` lädt
-ein Hunspell-Wörterbuch direkt, etwa eines, das ein Programm mitbringt.
+ein Hunspell-Wörterbuch direkt, etwa eines, das ein Programm mitbringt oder
+das von LibreOffice (`share/extensions/dict-de/de_DE_frami.dic`). Den
+Zeichensatz sagt die Zeile `SET` der `.aff` (UTF-8, ISO8859-1, KOI8-R …).
 
 Die Befehle ohne Fenster gehen auch in einem Konsolenprogramm:
 
@@ -4586,7 +4588,9 @@ Die Befehle ohne Fenster gehen auch in einem Konsolenprogramm:
 | `GUI_SPELL_COUNT(field)` | Wie viele Wörter gerade als falsch markiert sind |
 
 Ein Wort sind Buchstaben, dazu ein Apostroph zwischen zwei Buchstaben;
-einzelne Buchstaben und Zahlen prüft der Hunspell-Weg nicht. Die Prüfung von
+einzelne Buchstaben, Zahlen und Adressen (`https://…`, `www.…`, `name@ort`)
+prüft der Hunspell-Weg nicht, und „bzw.“ oder „Lese- und“ sucht er samt
+Punkt oder Strich. Die Prüfung von
 Windows zerlegt selbst und kennt dabei auch doppelte Wörter.
 
 ## Rechts nach links

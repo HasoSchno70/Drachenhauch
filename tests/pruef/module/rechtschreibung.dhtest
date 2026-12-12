@@ -87,6 +87,40 @@ SET UTF-8
 Äpfl's
 Grün
 
+=== der zeichensatz der aff, abkuerzungen, bindestriche und adressen
+' Die deutschen Woerterbuecher von LibreOffice und Debian sind ISO8859-1 --
+' bis 2026-12 war das "kein UTF-8". Ein Punkt oder Strich hinter dem Wort
+' gehoert dazu, wenn das Woerterbuch es so kennt ("bzw.", "Lese-").
+WRITEALL("alt.aff", "SET ISO8859-1" + CHR$(10), "latin1")
+WRITEALL("alt.dic", JOIN$(["7", "Tür", "grün", "bzw.", "Lese-", "und", "geht's", "auf"], CHR$(10)) + CHR$(10), "latin1")
+DIM h AS SPELL_DICT = SPELL_LOAD("alt.dic")
+SUB zeige(t AS STRING)
+    DIM e AS TUPLE = SPELL_ERRORS(h, t)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(e[0]) - 1
+        PRINT "["; MID$(t, e[0][i], e[1][i]); "]";
+    NEXT
+    PRINT " von "; t
+END SUB
+PRINT SPELL_CHECK(h, "Tür"); " "; SPELL_CHECK(h, "geht’s"); " "; SPELL_CHECK(h, "Tur")
+zeige("grün bzw. Tür und bzw Lese")
+zeige("Lese- und geht’s")
+zeige("auf https://haus.de/weg und www.haus.de, ich@haus.de auf")
+zeige("Haus @Haus Haus@")
+WRITEALL("alt.aff", "SET KLINGON" + CHR$(10))
+TRY
+    h = SPELL_LOAD("alt.dic")
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+TRUE TRUE FALSE
+[bzw][Lese] von grün bzw. Tür und bzw Lese
+ von Lese- und geht’s
+ von auf https://haus.de/weg und www.haus.de, ich@haus.de auf
+[Haus][Haus][Haus] von Haus @Haus Haus@
+SPELL_LOAD: den Zeichensatz 'KLINGON' des Woerterbuchs gibt es nicht
+
 === fehler beim laden sagen, was fehlt
 TRY
     PRINT SPELL_LOAD("gibtsnicht.dic")
