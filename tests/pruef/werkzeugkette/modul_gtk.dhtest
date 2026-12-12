@@ -103,9 +103,10 @@ PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + bibliothek$("gtk")); " "; FIL
 IMPORT "gtk"
 TRY
     DIM v AS BOOLEAN = GTK_INIT()
-    PRINT "oben TRUE"
+    PRINT "oben TRUE TRUE"
 CATCH e
-    PRINT "oben "; INSTR(REPLACE$(e, "\", "/"), "pakete/gtk/gtk3/bin,") >= 0
+    ' Der Ort steht ohne "\\?\" da: mit ihm faende GTK seine Sinnbilder nicht.
+    PRINT "oben "; INSTR(REPLACE$(e, "\", "/"), "pakete/gtk/gtk3/bin,") >= 0; " "; INSTR(e, "\\?\") < 0
 END TRY
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
@@ -113,7 +114,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
 CONST PAKET_JSON = "{sammlung}/../../../rust/module/gtk/paket.json"
 --- erwartet
-0 oben TRUE
+0 oben TRUE TRUE
 export 0 TRUE TRUE
 
 === fenster, widgets, eigenschaften, oberflaeche und beide schleifen

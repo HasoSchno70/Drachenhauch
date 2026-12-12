@@ -407,6 +407,20 @@ fn namen() -> [&'static str; 5] {
     }
 }
 
+/// Ein Pfad ohne das `\\?\` davor, mit dem die Laufzeit das Modul laedt.
+/// Dahinter nimmt Windows einen Pfad woertlich, auch den Schraegstrich -- und
+/// GTK 3 setzt seine Pfade gemischt zusammen (`Adwaita\symbolic/actions`):
+/// aus einem so geladenen GTK findet es kein einziges Sinnbild.
+#[cfg(windows)]
+fn ohne_langform(p: PathBuf) -> PathBuf {
+    let t = p.to_string_lossy();
+    if let Some(netz) = t.strip_prefix(r"\\?\UNC\") { return format!(r"\\{netz}").into(); }
+    match t.strip_prefix(r"\\?\") {
+        Some(kurz) => kurz.into(),
+        None => p,
+    }
+}
+
 /// Der Ordner, in dem diese Bibliothek (das Modul) liegt.
 #[cfg(windows)]
 fn eigener_ordner() -> Option<PathBuf> {
@@ -426,7 +440,7 @@ fn eigener_ordner() -> Option<PathBuf> {
         let mut puffer = vec![0u16; 32768];
         let n = GetModuleFileNameW(h, puffer.as_mut_ptr(), puffer.len() as u32) as usize;
         if n == 0 { return None; }
-        PathBuf::from(std::ffi::OsString::from_wide(&puffer[..n])).parent().map(Path::to_path_buf)
+        ohne_langform(PathBuf::from(std::ffi::OsString::from_wide(&puffer[..n]))).parent().map(Path::to_path_buf)
     }
 }
 
