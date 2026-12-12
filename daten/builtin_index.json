@@ -11722,6 +11722,26 @@
    "module": "serial"
   },
   {
+   "name": "SERIAL_SET_DTR",
+   "signature": "SERIAL_SET_DTR(handle: SERIAL_HANDLE, on: BOOLEAN)",
+   "module": "serial"
+  },
+  {
+   "name": "SERIAL_GET_DTR",
+   "signature": "SERIAL_GET_DTR(handle: SERIAL_HANDLE) AS BOOLEAN",
+   "module": "serial"
+  },
+  {
+   "name": "SERIAL_SET_RTS",
+   "signature": "SERIAL_SET_RTS(handle: SERIAL_HANDLE, on: BOOLEAN)",
+   "module": "serial"
+  },
+  {
+   "name": "SERIAL_GET_RTS",
+   "signature": "SERIAL_GET_RTS(handle: SERIAL_HANDLE) AS BOOLEAN",
+   "module": "serial"
+  },
+  {
    "name": "SERIAL_WRITE",
    "signature": "SERIAL_WRITE(handle: SERIAL_HANDLE, s: STRING) AS INTEGER",
    "module": "serial"

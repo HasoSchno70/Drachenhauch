@@ -43,6 +43,33 @@ Monitor** mit Kurve (Ansicht → Serieller Monitor, Alt+4, siehe
 | `SERIAL_FLUSH(handle)` | — (Eingangs- und Ausgangspuffer leeren) | Puffer verwerfen |
 | `SERIAL_TIMEOUT(handle, seconds)` | — (Read-Timeout setzen, Default 1.0 s) | wie lange ein Lesen hoechstens wartet |
 | `SERIAL_SET_TIMEOUT(handle, ms)` | — | dieselbe Lesefrist in Millisekunden — wie jede Frist; `SERIAL_TIMEOUT` zählt Sekunden |
+| `SERIAL_SET_DTR(handle, on)` | — | die Steuerleitung DTR an oder aus (`SERIAL_OPEN` schaltet sie an) |
+| `SERIAL_GET_DTR(handle)` | BOOLEAN | was `SERIAL_SET_DTR` zuletzt gesetzt hat |
+| `SERIAL_SET_RTS(handle, on)` | — | die Steuerleitung RTS an oder aus (`SERIAL_OPEN` schaltet sie an) |
+| `SERIAL_GET_RTS(handle)` | BOOLEAN | was `SERIAL_SET_RTS` zuletzt gesetzt hat |
+
+## Steuerleitungen DTR und RTS
+
+`SERIAL_OPEN` schaltet DTR und RTS an, auf jedem System, wie pyserial und
+der serielle Monitor der Arduino IDE. Boards mit eigenem USB-Anschluss
+(UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi Pico) schicken dem Rechner
+erst etwas, wenn DTR an ist. Bis 2026.60 blieb DTR unter Windows aus: Das
+Senden ging, Antworten kamen keine. Ein klassischer UNO (R3, Nano) startet
+beim Öffnen neu und braucht danach etwa zwei Sekunden, bevor sein Sketch
+zuhört.
+
+Von Hand lassen sich beide Leitungen mit `SERIAL_SET_DTR` und
+`SERIAL_SET_RTS` schalten, etwa um ein Board neu zu starten:
+
+```basic
+IMPORT "serial"
+DIM port AS SERIAL_HANDLE
+port = SERIAL_OPEN("COM3", 115200)
+SERIAL_SET_DTR(port, FALSE)
+SLEEP(100)
+SERIAL_SET_DTR(port, TRUE)
+PRINT SERIAL_GET_DTR(port)
+```
 
 ## Bytes ↔ STRING
 

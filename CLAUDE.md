@@ -419,6 +419,9 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   signiert mit Hardened Runtime und `installer/posix/dhrt.entitlements`
   (Maschinencode, Mikrofon, Kamera).
 - Pakete und Installer nehmen nur, was git kennt (`gitFremdSammeln`).
+- Ein serieller Port öffnet über `serial::oeffnen` (DTR und RTS an, wie
+  Linux/macOS von selbst). Die Crate schaltet DTR unter Windows sonst aus,
+  und ein UNO R4 oder Leonardo schickt dann keine Antwort.
 - Ein eigenes Modul, das eine Bibliothek samt ihren DLLs erst zur Laufzeit
   lädt (`rust/module/gtk`), setzt unter Windows deren Ordner mit
   `SetDllDirectoryW` -- was die Bibliothek selbst nachlädt (GTKs Bildlader),
