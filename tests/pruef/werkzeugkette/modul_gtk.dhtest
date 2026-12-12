@@ -754,6 +754,16 @@ GTK_TEXT_UNDO_CLEAR(t)
 PRINT "geleert "; GTK_TEXT_CAN_UNDO(t); " "; GTK_TEXT_UNDO(t)
 GTK_TEXT_TAG_SET(t, "fett", "weight", 700)
 GTK_TEXT_TAG_SET(t, "fett", "foreground", "#b3541e")
+' eine Eigenschaft, die eine Farbe ist (GdkRGBA), nimmt sie wie die CSS
+GTK_TEXT_TAG_SET(t, "fett", "underline-rgba", "#b3541e")
+DIM farbe AS GTKWIDGET = GTK_BUILDER_GET(GTK_BUILDER("<interface><object class='GtkColorButton' id='f'/></interface>"), "f")
+GTK_SET_PROPERTY(farbe, "rgba", "rgba(255,128,0,0.5)")
+PRINT "farbe "; GTK_GET_PROPERTY$(farbe, "rgba")
+TRY
+    GTK_SET_PROPERTY(farbe, "rgba", "rotgruen")
+CATCH e
+    PRINT e
+END TRY
 GTK_TEXT_TAG_SET(t, "klein", "scale", 0.8)
 GTK_TEXT_TAG_APPLY(t, "fett", 0, 5)
 GTK_TEXT_TAG_APPLY(t, "klein", 6, -1)
@@ -830,6 +840,8 @@ Grüße, die Welt FALSE
 Hallo, die Welt
 Grüße, die Welt
 geleert FALSE FALSE
+farbe rgba(255,128,0,0.5)
+GTK_SET_PROPERTY: 'rotgruen' ist kein Wert von GdkRGBA (Eigenschaft 'rgba')
 fett TRUE FALSE TRUE
 farbe FALSE
 teils FALSE TRUE
@@ -1080,6 +1092,125 @@ END FUNCTION
 leiste: gesendet esc
 knopf: gesendet esc
 voll: gesendet esc
+
+=== ein rechtsklick im textbereich: die stelle und das menue
+' GTK baut das Menue eines Rechtsklicks selbst und meldet es mit
+' "populate-popup"; GTK_TEXT_GET_MENU gibt es in der Funktion dazu her.
+' Gesendet wird ein echter Rechtsklick an (24, 12), danach Pos1 und Enter:
+' das waehlt den obersten Punkt -- den mit position 0 zuletzt angelegten.
+' Druecken und Loslassen gehen zusammen hinaus (nach einer halben Sekunde
+' schloesse das Loslassen das Menue wieder), ebenso Pos1 und Enter: GTK
+' oeffnet das Menue unter dem echten Zeiger, und der waehlt auch mit.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+DIM aus AS STRING
+DIM versuch AS INTEGER
+FOR versuch = 1 TO 3
+    ' "frist": der echte Zeiger hat das Menue gestoert -- noch einmal
+    aus = sende$(skript$(), "main.dh", "roh:0x200:0:0xC0018;roh:0x204:2:0xC0018+roh:0x205:0:0xC0018;roh:0x100:0x24:0x1470001+roh:0x101:0x24:0xC1470001+roh:0x100:0x0D:0x1C0001+roh:0x101:0x0D:0xC01C0001", "")
+    IF INSTR(aus, "frist") < 0 THEN EXIT FOR
+NEXT
+IF INSTR(aus, "KEIN GTK") >= 0 OR INSTR(aus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+    END
+END IF
+PRINT REPLACE$(aus, CHR$(13), "");
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW(ARG$(0), 300, 200)
+GTK_SET_PROPERTY(f, "border-width", 0)
+' wer am Rechner sitzt, tippt weiter in sein eigenes Fenster
+GTK_SET_PROPERTY(f, "accept-focus", FALSE)
+GTK_SET_PROPERTY(f, "focus-on-map", FALSE)
+DIM t AS GTKWIDGET = GTK_TEXTAREA()
+DIM t2 AS GTKWIDGET = GTK_TEXTAREA()
+GTK_SET_PROPERTY(t, "monospace", TRUE)
+GTK_SET_TEXT(t, "abcdefghijkl" + CHR$(10) + "zwei")
+GTK_ADD(f, t)
+FUNCTION satz$(tun AS FUNCREF) AS STRING
+    TRY
+        tun()
+    CATCH e
+        RETURN e
+    END TRY
+    RETURN "ging"
+END FUNCTION
+SUB menueFragen()
+    GTK_TEXT_GET_MENU(t)
+END SUB
+SUB fremdesFragen()
+    GTK_TEXT_GET_MENU(t2)
+END SUB
+DIM m AS GTKWIDGET
+SUB zuWeit()
+    GTK_MENU_ITEM(m, "x", "", "", -2)
+END SUB
+DIM stelle AS INTEGER = -9
+FUNCTION gedrueckt(w AS GTKWIDGET) AS BOOLEAN
+    ' (24, 12) des Fensters: derselbe Punkt, einmal aus dem Ereignis und
+    ' einmal genannt
+    stelle = GTK_TEXT_POS_AT(w)
+    PRINT "zeichen "; stelle > 0 AND stelle < 12; " "; stelle = GTK_TEXT_POS_AT(w, 24, 12)
+    PRINT "daneben "; GTK_TEXT_POS_AT(w, 290, 12); " "; GTK_TEXT_POS_AT(w, 24, 190)
+    RETURN FALSE
+END FUNCTION
+FUNCTION gebaut(w AS GTKWIDGET) AS BOOLEAN
+    m = GTK_TEXT_GET_MENU(w)
+    DIM p AS GTKWIDGET = GTK_MENU_ITEM(m, "Zweiter", "zwei", "", 0)
+    DIM q AS GTKWIDGET = GTK_MENU_ITEM(m, "Erster", "eins", "", 0)
+    PRINT GTK_GET_TYPE$(m); " "; GTK_GET_PROPERTY_BOOL(q, "visible")
+    PRINT "fremd "; satz$(fremdesFragen)
+    PRINT satz$(zuWeit)
+    GTK_TIMEOUT(100, offen)
+    RETURN FALSE
+END FUNCTION
+FUNCTION offen() AS BOOLEAN
+    PRINT "offen "; GTK_GET_PROPERTY_BOOL(m, "visible")
+    PRINT satz$(menueFragen)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(t, "button-press-event", gedrueckt)
+GTK_CONNECT(t, "populate-popup", gebaut)
+GTK_SHOW(f)
+PRINT "ohne ereignis "; GTK_TEXT_POS_AT(t)
+GTK_TIMEOUT(8000, "frist")
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag
+    GTK_QUIT()
+    RETURN FALSE
+END FUNCTION
+GTK_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+IMPORT "{sammlung}/../_hilfen/fenstersender.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+FUNCTION skript$() AS STRING
+    RETURN "{sammlung}/../_hilfen/fenstersender.ps1"
+END FUNCTION
+--- system windows
+--- erwartet
+gesendet
+ohne ereignis -1
+zeichen TRUE TRUE
+daneben -1 -1
+GtkMenu TRUE
+fremd GTK_TEXT_GET_MENU: das Rechtsklick-Menue gibt es nur, waehrend das Signal "populate-popup" dieses Textbereichs laeuft -- GTK_CONNECT(widget, "populate-popup", funktion)
+GTK_MENU_ITEM: position muss zwischen -1 (ans Ende) und 10000 liegen, nicht -2
+offen TRUE
+GTK_TEXT_GET_MENU: das Rechtsklick-Menue gibt es nur, waehrend das Signal "populate-popup" dieses Textbereichs laeuft -- GTK_CONNECT(widget, "populate-popup", funktion)
+eins
 
 === der wecker ist in gtk und gtk4 dieselbe datei
 ' rust/module/gtk/src/wecker.rs und rust/module/gtk4/src/wecker.rs sind eine

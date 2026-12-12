@@ -29,6 +29,8 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 regex = "1"
 # Rechtschreibung (SPELL_*): Hunspell-Woerterbuecher, reines Rust.
 spellbook = "0.4"
+# ... und deren Zeichensaetze (Zeile SET der .aff: ISO8859-1, KOI8-R ...).
+encoding_rs = "0.8"
 # Rechts-nach-links (schreibrichtung.rs): dieselbe Fassung, die schon im Baum liegt.
 unicode-bidi = "0.3"
 # Schneller Nicht-DoS-Hasher fuer interne Lookup-Maps (Funktionen/Klassen/

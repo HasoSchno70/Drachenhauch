@@ -122,6 +122,8 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_TEXT_INSERT(widget, text)` | at the cursor, replacing the selection; one undo step / an der Schreibmarke einfügen |
 | `GTK_TEXT_REPLACE(widget, start, end, text)` | one undo step / ersetzen |
 | `GTK_TEXT_SCROLL_TO(widget, pos, align = -1)` | into view; `align` 0..1 = at that height / in Sicht rollen |
+| `GTK_TEXT_POS_AT(widget, x = -1, y = -1)` | the character at a point, without `x`, `y` under the mouse event being handled (`button-press-event`); -1 = none there / das Zeichen an einem Punkt, sonst unter dem laufenden Mausereignis |
+| `GTK_TEXT_GET_MENU(widget)` | the right-click menu, only while a function connected to `populate-popup` runs / das Rechtsklick-Menü, nur in einer Funktion an `populate-popup` |
 | `GTK_TEXT_TAG_SET(widget, name, property, value)` | create a tag or set its property (`weight`, `style`, `scale`, `foreground`, `family` ...) / Auszeichnung anlegen |
 | `GTK_TEXT_TAG_APPLY(widget, name, start, end)`, `GTK_TEXT_TAG_REMOVE(widget, name = "", start = 0, end = -1)`, `GTK_TEXT_HAS_TAG(widget, name, pos)` | apply, remove (`""` = all), ask / auszeichnen, abnehmen, fragen |
 | `GTK_TEXT_UNDO`, `GTK_TEXT_REDO` `(widget) AS BOOLEAN` | undo and redo; FALSE when there is nothing / Rückgängig, Wiederholen |
@@ -133,13 +135,13 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK_MENUBAR()` | menu bar / Menüleiste |
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
-| `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "")` | item, `"<Control>s"`; label `"-"` = separator; the shortcut works while the item is sensitive, also behind a menu button and in full screen / Menüpunkt, das Kürzel gilt, solange er bedienbar ist |
+| `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item, `"<Control>s"`; label `"-"` = separator; `position` = its place from 0; the shortcut works while the item is sensitive, also behind a menu button and in full screen / Menüpunkt, das Kürzel gilt, solange er bedienbar ist |
 | `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
 | `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
 | `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |
 | `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, check menu item |
 | `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row (from 0, -1 = none) |
-| `GTK_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"image"`) / jede Eigenschaft |
+| `GTK_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"image"`), a colour as in CSS (`"#b3541e"`) / jede Eigenschaft |
 | `GTK_GET_PROPERTY$`, `GTK_GET_PROPERTY_INT`, `GTK_GET_PROPERTY_FLOAT`, `GTK_GET_PROPERTY_BOOL` `(widget, name)` | read a property / lesen |
 | `GTK_CSS(css, name = "")` | CSS for all windows; with a name it replaces the previous CSS of that name / für alle Fenster, mit Namen ersetzt sie die vorige |
 | `GTK_SET_SETTING(name, value)`, `GTK_GET_SETTING$(name)` | GTK settings (`gtk-application-prefer-dark-theme`, `gtk-theme-name` ...) / Einstellungen von GTK |
