@@ -930,7 +930,6 @@ impl<'p> Vm<'p> {
             }
             "notify_clicked" => { let _ = g!(); Value::Bool(crate::tray::bild().mitteilung) }
             "get_time" => Value::Float(g!().get_time()),
-            "openurl" => { let u = gs(a,0,"OPENURL")?.to_string(); g!().open_url(&u)?; Value::Nil }
             // Graceful ohne SCREEN (0 / 0) -- wie der Tree-Walker (_buf_size=(0,0),
             // pop_mouse_wheel ohne Fenster = 0).
             "mousewheel" => Value::Int(self.gfx.as_ref().map(|g| g.pop_mouse_wheel()).unwrap_or(0)),

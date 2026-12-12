@@ -1035,7 +1035,7 @@ SMTP_SEND: der Server bietet nur {} an; unterstuetzt werden PLAIN und LOGIN	SMTP
 OPENDOC: '{}' gibt es nicht	OPENDOC: '{}' does not exist
 OPENDOC: '{}' ist ein Programm. Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '{}' is a program. For programs there is SHELL, separate on purpose.
 OPENDOC: '.{}' wird nicht geoeffnet -- erlaubt sind Dokumente und Bilder ({}). Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '.{}' is not opened -- documents and images are allowed ({}). For programs there is SHELL, separate on purpose.
-OPENDOC: Windows konnte '{}' nicht oeffnen (Code {})	OPENDOC: Windows could not open '{}' (code {})
+{}: Windows konnte '{}' nicht oeffnen (Code {})	{}: Windows could not open '{}' (code {})
 PDF_PRINT: Kopien 1..99, nicht {}	PDF_PRINT: copies 1..99, not {}
 PDF_PRINT: kein Drucker -- es gibt keinen Standarddrucker, und keiner wurde genannt (PRINTERS() zeigt, was da ist)	PDF_PRINT: no printer -- there is no default printer, and none was named (PRINTERS() shows what is there)
 PRINTERS: Windows liefert die Druckerliste nicht	PRINTERS: Windows does not return the list of printers

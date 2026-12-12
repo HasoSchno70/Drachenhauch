@@ -47,7 +47,35 @@ pub fn oeffnen(pfad: &str) -> Result<(), String> {
     let voll = pruefen(pfad)?;
     // `dhrt test` soll dem, der daneben arbeitet, keine Fenster aufmachen.
     if crate::umgebung::schalter("DHRT_NO_INPUT") { return Ok(()); }
-    plattform::oeffnen(&voll)
+    plattform::oeffnen("OPENDOC", voll.as_os_str())
+}
+
+/// OPENURL: eine Adresse im Standardbrowser oeffnen (Anleitung, Seite des
+/// Spiels). EIN Weg fuer jeden Bau, mit und ohne Grafik: bis 2026.62 ging er
+/// im vollen Bau ueber raylib und oeffnete auch unter DHRT_NO_INPUT, ohne
+/// Grafik ueber `oeffnen` -- und scheiterte dort an jeder Adresse ("gibt es
+/// nicht"), weil `pruefen` eine Datei sucht.
+pub fn adresse_oeffnen(adresse: &str) -> Result<(), String> {
+    let ziel = adresse_pruefen(adresse)?;
+    if crate::umgebung::schalter("DHRT_NO_INPUT") { return Ok(()); }
+    // Im Browser gibt es kein Programm zu starten, dort macht raylib den Tab auf.
+    #[cfg(all(target_os = "emscripten", feature = "graphics"))]
+    { raylib::misc::open_url(ziel); Ok(()) }
+    #[cfg(not(all(target_os = "emscripten", feature = "graphics")))]
+    plattform::oeffnen("OPENURL", std::ffi::OsStr::new(ziel))
+}
+
+/// Darf OPENURL das oeffnen? Absichtlich nur http/https: das System startet
+/// zu jedem Schema, was dafuer angemeldet ist -- ein `file:`- oder gar
+/// Programm-Schema waere ein Weg, aus einem harmlos wirkenden DH-Programm
+/// heraus Beliebiges zu starten.
+fn adresse_pruefen(adresse: &str) -> Result<&str, String> {
+    let ziel = adresse.trim();
+    let low = ziel.to_ascii_lowercase();
+    if !(low.starts_with("http://") || low.starts_with("https://")) {
+        return Err(format!("OPENURL: nur http:// und https:// erlaubt (bekam '{}')", adresse));
+    }
+    Ok(ziel)
 }
 
 /// Darf OPENDOC das oeffnen? Der volle Pfad, wie ihn das System bekommt.
@@ -123,13 +151,14 @@ mod plattform {
 
     fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() }
 
-    pub fn oeffnen(pfad: &std::path::Path) -> Result<(), String> {
-        let p = wide(&pfad.to_string_lossy());
+    /// `ziel` ist ein Pfad oder eine Adresse, `befehl` steht in der Meldung.
+    pub fn oeffnen(befehl: &str, ziel: &std::ffi::OsStr) -> Result<(), String> {
+        let p = wide(&ziel.to_string_lossy());
         let verb = wide("open");
         let h = unsafe { ShellExecuteW(None, PCWSTR(verb.as_ptr()), PCWSTR(p.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
         // Rueckgaben <= 32 sind Fehlercodes -- so steht es in der Win32-Doku.
         if (h.0 as isize) <= 32 {
-            return Err(format!("OPENDOC: Windows konnte '{}' nicht oeffnen (Code {})", pfad.display(), h.0 as isize));
+            return Err(format!("{}: Windows konnte '{}' nicht oeffnen (Code {})", befehl, ziel.to_string_lossy(), h.0 as isize));
         }
         Ok(())
     }
@@ -344,11 +373,12 @@ mod plattform {
     #[cfg(feature = "pdf")]
     use super::Dokument;
 
-    pub fn oeffnen(pfad: &std::path::Path) -> Result<(), String> {
+    /// `ziel` ist ein Pfad oder eine Adresse, `befehl` steht in der Meldung.
+    pub fn oeffnen(befehl: &str, ziel: &std::ffi::OsStr) -> Result<(), String> {
         let prog = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(prog).arg(pfad).spawn()
+        std::process::Command::new(prog).arg(ziel).spawn()
             .map(|_| ())
-            .map_err(|e| format!("OPENDOC: '{}' laesst sich nicht starten: {}", prog, e))
+            .map_err(|e| format!("{}: '{}' laesst sich nicht starten: {}", befehl, prog, e))
     }
 
     fn lpstat(args: &[&str]) -> Option<String> {
