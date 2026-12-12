@@ -682,6 +682,405 @@ darf warten TRUE
 da TRUE schnell TRUE
 ruhig TRUE
 
+=== der textbereich als puffer: stellen, auszeichnungen, rueckgaengig
+' Stellen zaehlen Zeichen ab 0 wie MID$ (auch hinter einem Umlaut); der
+' Textbereich nimmt die Signale seines Puffers ("changed"). Rueckgaengig
+' zeichnet das Modul selbst auf (puffer.rs): einzeln getippte Buchstaben
+' verschmelzen bis zum Leerzeichen nach einem Wort, GTK_TEXT_REPLACE ist
+' ein Schritt, GTK_SET_TEXT ein neues Dokument ohne Verlauf.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("puffer", 300, 200)
+DIM t AS GTKWIDGET = GTK_TEXTAREA()
+GTK_ADD(f, t)
+GTK_CONNECT(t, "changed", "geaendert")
+GTK_CONNECT(t, "notify::cursor-position", "marke")
+DIM signale AS STRING = ""
+SUB abholen()
+    signale = ""
+    GTK_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk")
+        signale = signale + MODULE_EVENT_DATA$() + " "
+    WEND
+END SUB
+GTK_SET_TEXT(t, "Grüße an Welt")
+abholen()
+PRINT "neu "; GTK_TEXT_CAN_UNDO(t); " "; INSTR(signale, "geaendert") >= 0
+GTK_TEXT_SET_CURSOR(t, 5)
+abholen()
+PRINT "marke "; GTK_TEXT_GET_CURSOR(t); " "; signale
+GTK_TEXT_INSERT(t, ",")
+PRINT GTK_GET_TEXT$(t)
+GTK_TEXT_SET_CURSOR(t, -1)
+DIM s AS STRING = "! Wie geht"
+DIM i AS INTEGER
+FOR i = 0 TO LEN(s) - 1
+    GTK_TEXT_INSERT(t, MID$(s, i, 1))
+NEXT
+abholen()
+WHILE GTK_TEXT_UNDO(t)
+    PRINT "  <- ["; GTK_GET_TEXT$(t); "] "; GTK_TEXT_GET_CURSOR(t)
+WEND
+PRINT "redo "; GTK_TEXT_REDO(t); " "; GTK_TEXT_CAN_REDO(t); " "; GTK_GET_TEXT$(t)
+GTK_TEXT_SELECT(t, 7, 9)
+PRINT "auswahl "; GTK_TEXT_GET_SELECTION_START(t); "-"; GTK_TEXT_GET_SELECTION_END(t); " "; GTK_TEXT_GET_CURSOR(t)
+GTK_TEXT_INSERT(t, "die")
+PRINT GTK_GET_TEXT$(t); " "; GTK_TEXT_CAN_REDO(t)
+GTK_TEXT_REPLACE(t, 0, 5, "Hallo")
+PRINT GTK_GET_TEXT$(t)
+GTK_TEXT_UNDO(t)
+PRINT GTK_GET_TEXT$(t)
+GTK_TEXT_UNDO_CLEAR(t)
+PRINT "geleert "; GTK_TEXT_CAN_UNDO(t); " "; GTK_TEXT_UNDO(t)
+GTK_TEXT_TAG_SET(t, "fett", "weight", 700)
+GTK_TEXT_TAG_SET(t, "fett", "foreground", "#b3541e")
+GTK_TEXT_TAG_SET(t, "klein", "scale", 0.8)
+GTK_TEXT_TAG_APPLY(t, "fett", 0, 5)
+GTK_TEXT_TAG_APPLY(t, "klein", 6, -1)
+PRINT "fett "; GTK_TEXT_HAS_TAG(t, "fett", 4); " "; GTK_TEXT_HAS_TAG(t, "fett", 5); " "; GTK_TEXT_HAS_TAG(t, "klein", 8)
+PRINT "farbe "; GTK_TEXT_CAN_UNDO(t)
+GTK_TEXT_TAG_REMOVE(t, "fett", 0, 2)
+PRINT "teils "; GTK_TEXT_HAS_TAG(t, "fett", 1); " "; GTK_TEXT_HAS_TAG(t, "fett", 3)
+GTK_TEXT_TAG_REMOVE(t)
+PRINT "alle weg "; GTK_TEXT_HAS_TAG(t, "fett", 3); " "; GTK_TEXT_HAS_TAG(t, "klein", 8)
+GTK_TEXT_SCROLL_TO(t, 3, 0.5)
+GTK_TEXT_INSERT(t, "x")
+GTK_SET_TEXT(t, "frisch")
+PRINT "frisch "; GTK_TEXT_CAN_UNDO(t); " "; GTK_TEXT_UNDO(t); " "; GTK_GET_TEXT$(t)
+DIM fehler AS STRING
+FOR EACH fehler IN ["tag", "stelle", "rueckwaerts", "art", "eigenschaft"]
+    TRY
+        SELECT CASE fehler
+        CASE "tag": GTK_TEXT_TAG_APPLY(t, "gibts", 0, 1)
+        CASE "stelle": GTK_TEXT_SET_CURSOR(t, 999)
+        CASE "rueckwaerts": GTK_TEXT_REPLACE(t, 4, 2, "")
+        CASE "art": GTK_TEXT_UNDO(f)
+        CASE "eigenschaft": GTK_TEXT_TAG_SET(t, "fett", "dicke", 1)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+neu FALSE TRUE
+marke 5 marke 
+Grüße, an Welt
+  <- [Grüße, an Welt! Wie ] 20
+  <- [Grüße, an Welt! ] 16
+  <- [Grüße, an Welt] 14
+  <- [Grüße an Welt] 5
+redo TRUE TRUE Grüße, an Welt
+auswahl 7-9 9
+Grüße, die Welt FALSE
+Hallo, die Welt
+Grüße, die Welt
+geleert FALSE FALSE
+fett TRUE FALSE TRUE
+farbe FALSE
+teils FALSE TRUE
+alle weg FALSE FALSE
+frisch FALSE FALSE frisch
+GTK_TEXT_TAG_APPLY: keine Auszeichnung 'gibts' -- erst GTK_TEXT_TAG_SET
+GTK_TEXT_SET_CURSOR: Stelle 999 liegt nicht im Text (0 bis 6)
+GTK_TEXT_REPLACE: das Ende 2 liegt vor dem Anfang 4
+GTK_TEXT_UNDO: ein Fenster ist kein Textbereich (GTK_TEXTAREA)
+GTK_TEXT_TAG_SET: GtkTextTag hat keine Eigenschaft 'dicke'
+
+=== kopfleiste, liste, haekchen, umschalter, sinnbilder, css mit namen
+' Die Bausteine fuer ein Programm mit eigenem Gesicht: Kopfleiste statt
+' Titelleiste, Menueknopf mit Aufklapper, Menuepunkte mit Haekchen, eine
+' Liste, Umschaltknoepfe mit Sinnbild, Einstellungen von GTK und eine CSS
+' mit Namen, die ihre Vorgaengerin ersetzt, statt sich nur darueber zu
+' legen (gemessen an einer Regel, die die neue nicht mehr hat).
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("bausteine", 400, 300)
+DIM kopf AS GTKWIDGET = GTK_HEADERBAR(f, "Titel", "Unter")
+PRINT GTK_GET_TYPE$(kopf); " "; GTK_GET_TEXT$(kopf); " "; GTK_GET_PROPERTY$(kopf, "subtitle")
+GTK_SET_TEXT(kopf, "Neu")
+PRINT GTK_GET_TEXT$(kopf); " "; GTK_GET_PROPERTY_BOOL(kopf, "show-close-button")
+DIM mk AS GTKWIDGET = GTK_MENU_BUTTON()
+GTK_HEADERBAR_ADD(kopf, mk, TRUE)
+DIM auf AS GTKWIDGET = GTK_MENU(mk, "")
+DIM nacht AS GTKWIDGET = GTK_MENU_CHECK(auf, "_Nacht", "nacht", "<Control>n", TRUE)
+DIM fokus AS GTKWIDGET = GTK_MENU_CHECK(auf, "_Fokus", "fokus")
+PRINT GTK_GET_TYPE$(mk); " "; GTK_GET_TYPE$(auf); " "; GTK_GET_TYPE$(nacht); " "; GTK_GET_CHECKED(nacht); " "; GTK_GET_CHECKED(fokus)
+GTK_SET_CHECKED(fokus, TRUE)
+PRINT "fokus "; GTK_GET_CHECKED(fokus)
+DIM fett AS GTKWIDGET = GTK_TOGGLE_BUTTON("", "format-text-bold-symbolic", TRUE)
+DIM suche AS GTKWIDGET = GTK_BUTTON("_Suchen", "edit-find-symbolic")
+GTK_HEADERBAR_ADD(kopf, fett)
+GTK_HEADERBAR_ADD(kopf, suche)
+PRINT GTK_GET_TYPE$(fett); " "; GTK_GET_CHECKED(fett); " "; GTK_GET_PROPERTY_BOOL(suche, "always-show-image"); " "; GTK_GET_TEXT$(suche)
+GTK_SET_PROPERTY(fett, "image", GTK_ICON("format-text-italic-symbolic", 24))
+PRINT "sinnbild "; GTK_GET_PROPERTY$(GTK_ICON("edit-undo-symbolic", 32), "icon-name"); " "; GTK_GET_PROPERTY_INT(GTK_ICON("x", 32), "pixel-size")
+DIM teiler AS GTKWIDGET = GTK_PANED()
+GTK_ADD(f, teiler)
+DIM liste AS GTKWIDGET = GTK_LISTBOX()
+DIM namen AS STRING
+FOR EACH namen IN ["Anfang", "Mitte", "Ende"]
+    GTK_ADD(liste, GTK_LABEL(namen))
+NEXT
+GTK_ADD(teiler, liste)
+DIM knopf AS GTKWIDGET = GTK_BUTTON("gross")
+GTK_SET_PROPERTY(knopf, "name", "gross")
+DIM kiste AS GTKWIDGET = GTK_BOX(TRUE)
+GTK_ADD(kiste, knopf)
+GTK_ADD(kiste, GTK_REVEALER())
+GTK_ADD(teiler, kiste)
+PRINT "liste "; GTK_GET_TYPE$(liste); " "; GTK_GET_SELECTED(liste)
+GTK_SET_SELECTED(liste, 2)
+PRINT "gewaehlt "; GTK_GET_SELECTED(liste)
+GTK_SET_SELECTED(liste, -1)
+PRINT "keine "; GTK_GET_SELECTED(liste)
+GTK_SET_SELECTED(liste, 1)
+GTK_LISTBOX_CLEAR(liste)
+PRINT "geleert "; GTK_GET_SELECTED(liste)
+GTK_ADD(liste, GTK_LABEL("wieder"))
+GTK_SET_SELECTED(liste, 0)
+PRINT "wieder "; GTK_GET_SELECTED(liste)
+GTK_SET_SETTING("gtk-application-prefer-dark-theme", TRUE)
+PRINT "dunkel "; GTK_GET_SETTING$("gtk-application-prefer-dark-theme")
+GTK_SET_SETTING("gtk-application-prefer-dark-theme", FALSE)
+PRINT "hell "; GTK_GET_SETTING$("gtk-application-prefer-dark-theme")
+' Eine CSS mit Namen ersetzt die vorige dieses Namens.
+GTK_CSS("#gross { min-height: 120px; }", "groesse")
+GTK_SHOW(f)
+FUNCTION hoehe() AS INTEGER
+    DIM n AS INTEGER
+    FOR n = 1 TO 40
+        GTK_ITERATE()
+        SLEEP(10)
+    NEXT
+    RETURN GTK_GET_HEIGHT(knopf)
+END FUNCTION
+PRINT "gross "; hoehe() >= 120
+GTK_CSS("#klein { min-height: 120px; }", "groesse")
+PRINT "ersetzt "; hoehe() < 80
+GTK_WINDOW_SET_FULLSCREEN(f, FALSE)
+DIM fehler AS STRING
+FOR EACH fehler IN ["kopf", "liste", "haken", "trenner", "bild", "ordner", "groesse"]
+    TRY
+        SELECT CASE fehler
+        CASE "kopf": GTK_HEADERBAR_ADD(suche, fett)
+        CASE "liste": GTK_LISTBOX_CLEAR(kopf)
+        CASE "haken": GTK_GET_CHECKED(suche)
+        CASE "trenner": GTK_MENU_CHECK(auf, "-")
+        CASE "bild": GTK_SET_PROPERTY(mk, "popup", liste)
+        CASE "ordner": GTK_ICON_PATH_ADD("gibtsnicht")
+        CASE "groesse": GTK_ICON("x", 0)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+GtkHeaderBar Titel Unter
+Neu TRUE
+GtkMenuButton GtkMenu GtkCheckMenuItem TRUE FALSE
+fokus TRUE
+GtkToggleButton TRUE TRUE _Suchen
+sinnbild edit-undo-symbolic 32
+liste GtkListBox -1
+gewaehlt 2
+keine -1
+geleert -1
+wieder 0
+dunkel TRUE
+hell FALSE
+gross TRUE
+ersetzt TRUE
+GTK_HEADERBAR_ADD: ein Knopf ist keine Kopfleiste (GTK_HEADERBAR)
+GTK_LISTBOX_CLEAR: eine Kopfleiste ist keine Liste (GTK_LISTBOX)
+GTK_GET_CHECKED: ein Knopf hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)
+GTK_MENU_CHECK: ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, "-")
+GTK_SET_PROPERTY: die Eigenschaft 'popup' erwartet GtkMenu, nicht GtkListBox
+GTK_ICON_PATH_ADD: 'gibtsnicht' ist kein Ordner
+GTK_ICON: size muss zwischen 1 und 512 liegen, nicht 0
+
+=== ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
+' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
+' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste
+' weg) auch die Menueleiste nicht. Das Modul antwortet darum selbst auf
+' "can-activate-accel": das Kuerzel gilt, solange der Punkt bedienbar ist.
+' Gesendet wird eine echte Taste (ESC) an das Fenster; die Menueleiste ist
+' die Gegenprobe, dass die Nachricht ueberhaupt ankommt.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+DIM modus AS STRING
+FOR EACH modus IN ["leiste", "knopf", "voll"]
+    DIM aus AS STRING = sende$(skript$(), "main.dh", "esc", modus)
+    IF INSTR(aus, "KEIN GTK") >= 0 OR INSTR(aus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+        END
+    END IF
+    PRINT modus; ": "; TRIM$(REPLACE$(REPLACE$(aus, CHR$(13), ""), CHR$(10), " "))
+NEXT
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW(ARG$(0), 300, 200)
+DIM menue AS GTKWIDGET
+IF ARG$(1) = "leiste" THEN
+    DIM b AS GTKWIDGET = GTK_BOX()
+    GTK_ADD(f, b)
+    DIM leiste AS GTKWIDGET = GTK_MENUBAR()
+    menue = GTK_MENU(leiste, "_Datei")
+    GTK_ADD(b, leiste)
+ELSE
+    DIM kopf AS GTKWIDGET = GTK_HEADERBAR(f, ARG$(0))
+    DIM mk AS GTKWIDGET = GTK_MENU_BUTTON()
+    GTK_HEADERBAR_ADD(kopf, mk, TRUE)
+    ' im Untermenue: das fragt den Weg ueber zwei Menues hinauf
+    menue = GTK_MENU(GTK_MENU(mk, ""), "Unter")
+END IF
+DIM punkt AS GTKWIDGET = GTK_MENU_ITEM(menue, "Zurueck", "esc", "Escape")
+' ein abgeschalteter Punkt nimmt sein Kuerzel nicht
+DIM aus AS GTKWIDGET = GTK_MENU_ITEM(menue, "Aus", "aus", "Escape")
+GTK_SET_PROPERTY(aus, "sensitive", FALSE)
+GTK_SHOW(f)
+IF ARG$(1) = "voll" THEN GTK_WINDOW_SET_FULLSCREEN(f, TRUE)
+GTK_TIMEOUT(6000, "frist")
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag
+    GTK_FREE(f)
+    RETURN FALSE
+END FUNCTION
+GTK_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+IMPORT "{sammlung}/../_hilfen/fenstersender.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+FUNCTION skript$() AS STRING
+    RETURN "{sammlung}/../_hilfen/fenstersender.ps1"
+END FUNCTION
+--- system windows
+--- erwartet
+leiste: gesendet esc
+knopf: gesendet esc
+voll: gesendet esc
+
 === der wecker ist in gtk und gtk4 dieselbe datei
 ' rust/module/gtk/src/wecker.rs und rust/module/gtk4/src/wecker.rs sind eine
 ' Datei in zwei Modulen; gemessen wird der Wecker vor allem mit gtk4 (unter

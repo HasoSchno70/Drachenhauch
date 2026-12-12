@@ -426,7 +426,8 @@ PRINT QR_READ$("code.png")
 3: boxes, grids and tabs, the usual widgets, menus with shortcuts, a message
 dialog and the system file chooser, every GTK property
 (`GTK_SET_PROPERTY`), user interfaces from Glade or Cambalache
-(`GTK_BUILDER`) and CSS. Signals carry a tag: `GTK_MAIN` calls a function
+(`GTK_BUILDER`) and CSS, plus a header bar, lists, toggle buttons with
+icons and a text area with cursor, selection, tags and undo. Signals carry a tag: `GTK_MAIN` calls a function
 of the program for each one, `GTK_ITERATE` turns them into events for a
 loop of your own (also next to `SCREEN`). Instead of a tag, `GTK_CONNECT`
 also takes a function: the signal calls it with the widget, in both loops

@@ -53,6 +53,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 mod wecker;
+mod puffer;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -129,6 +130,10 @@ tafel! {
     gtk gtk_menu_item_get_type: FT;
     gtk gtk_image_get_type: FT;
     gtk gtk_separator_get_type: FT;
+    gtk gtk_check_menu_item_get_type: FT;
+    gtk gtk_list_box_get_type: FT;
+    gtk gtk_header_bar_get_type: FT;
+    gtk gtk_menu_button_get_type: FT;
     // Fenster und Behaelter
     gtk gtk_window_new: unsafe extern "C" fn(c_int) -> P;
     gtk gtk_window_set_title: FPs;
@@ -191,6 +196,60 @@ tafel! {
     gtk gtk_progress_bar_get_text: FPg;
     gtk gtk_progress_bar_set_show_text: FPsetb;
     gtk gtk_image_new_from_pixbuf: FPP;
+    gtk gtk_image_new_from_icon_name: unsafe extern "C" fn(*const c_char, c_int) -> P;
+    gtk gtk_button_set_image: unsafe extern "C" fn(P, P);
+    gtk gtk_button_set_always_show_image: FPsetb;
+    gtk gtk_toggle_button_new_with_mnemonic: unsafe extern "C" fn(*const c_char) -> P;
+    gtk gtk_icon_theme_get_default: F0;
+    gtk gtk_icon_theme_append_search_path: FPs;
+    // Textpuffer
+    gtk gtk_text_buffer_get_iter_at_offset: unsafe extern "C" fn(P, P, c_int);
+    gtk gtk_text_iter_get_offset: FPi;
+    gtk gtk_text_iter_has_tag: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_text_buffer_get_insert: FPP;
+    gtk gtk_text_buffer_get_iter_at_mark: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_buffer_place_cursor: unsafe extern "C" fn(P, P);
+    gtk gtk_text_buffer_select_range: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_buffer_get_selection_bounds: unsafe extern "C" fn(P, P, P) -> GBool;
+    gtk gtk_text_buffer_insert: unsafe extern "C" fn(P, P, *const c_char, c_int);
+    gtk gtk_text_buffer_delete: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_buffer_begin_user_action: FP;
+    gtk gtk_text_buffer_end_user_action: FP;
+    gtk gtk_text_buffer_get_char_count: FPi;
+    gtk gtk_text_buffer_get_tag_table: FPP;
+    gtk gtk_text_buffer_create_mark: unsafe extern "C" fn(P, *const c_char, P, GBool) -> P;
+    gtk gtk_text_buffer_delete_mark: unsafe extern "C" fn(P, P);
+    gtk gtk_text_tag_table_lookup: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_text_tag_table_add: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_text_tag_new: unsafe extern "C" fn(*const c_char) -> P;
+    gtk gtk_text_buffer_apply_tag: unsafe extern "C" fn(P, P, P, P);
+    gtk gtk_text_buffer_remove_tag: unsafe extern "C" fn(P, P, P, P);
+    gtk gtk_text_buffer_remove_all_tags: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_view_scroll_to_mark: unsafe extern "C" fn(P, P, f64, GBool, f64, f64);
+    gtk gtk_text_view_scroll_mark_onscreen: unsafe extern "C" fn(P, P);
+    // Liste, Kopfleiste, Menueknopf, Teiler, Aufklapper
+    gtk gtk_list_box_new: F0;
+    gtk gtk_list_box_get_selected_row: FPP;
+    gtk gtk_list_box_row_get_index: FPi;
+    gtk gtk_list_box_get_row_at_index: unsafe extern "C" fn(P, c_int) -> P;
+    gtk gtk_list_box_select_row: unsafe extern "C" fn(P, P);
+    gtk gtk_list_box_unselect_all: FP;
+    gtk gtk_container_get_children: FPP;
+    gtk gtk_header_bar_new: F0;
+    gtk gtk_header_bar_set_title: FPs;
+    gtk gtk_header_bar_get_title: FPg;
+    gtk gtk_header_bar_set_subtitle: FPs;
+    gtk gtk_header_bar_set_show_close_button: FPsetb;
+    gtk gtk_header_bar_pack_start: unsafe extern "C" fn(P, P);
+    gtk gtk_header_bar_pack_end: unsafe extern "C" fn(P, P);
+    gtk gtk_window_set_titlebar: unsafe extern "C" fn(P, P);
+    gtk gtk_window_fullscreen: FP;
+    gtk gtk_window_unfullscreen: FP;
+    gtk gtk_menu_button_new: F0;
+    gtk gtk_menu_button_set_popup: unsafe extern "C" fn(P, P);
+    gtk gtk_paned_new: unsafe extern "C" fn(c_int) -> P;
+    gtk gtk_revealer_new: F0;
+    gtk gtk_settings_get_default: F0;
     // Menues
     gtk gtk_menu_bar_new: F0;
     gtk gtk_menu_new: F0;
@@ -199,10 +258,14 @@ tafel! {
     gtk gtk_menu_item_set_label: FPs;
     gtk gtk_menu_item_get_label: FPg;
     gtk gtk_separator_menu_item_new: F0;
+    gtk gtk_check_menu_item_new_with_mnemonic: unsafe extern "C" fn(*const c_char) -> P;
+    gtk gtk_check_menu_item_get_active: FPb;
+    gtk gtk_check_menu_item_set_active: FPsetb;
     gtk gtk_menu_shell_append: unsafe extern "C" fn(P, P);
     gtk gtk_accel_group_new: F0;
     gtk gtk_accelerator_parse: unsafe extern "C" fn(*const c_char, *mut c_uint, *mut c_uint);
     gtk gtk_widget_add_accelerator: unsafe extern "C" fn(P, *const c_char, P, c_uint, c_uint, c_int);
+    gtk gtk_widget_is_sensitive: unsafe extern "C" fn(P) -> GBool;
     // allgemein
     gtk gtk_widget_show_all: FP;
     gtk gtk_widget_destroy: FP;
@@ -214,6 +277,7 @@ tafel! {
     gtk gtk_style_context_add_provider_for_screen: unsafe extern "C" fn(P, P, c_uint);
     gtk gtk_css_provider_new: F0;
     gtk gtk_css_provider_load_from_data: unsafe extern "C" fn(P, *const c_char, isize, *mut P) -> GBool;
+    gtk gtk_style_context_remove_provider_for_screen: unsafe extern "C" fn(P, P);
     // Schleife
     gtk gtk_main: unsafe extern "C" fn();
     gtk gtk_main_quit: unsafe extern "C" fn();
@@ -244,6 +308,7 @@ tafel! {
     gobject g_signal_connect_data: unsafe extern "C" fn(P, *const c_char, P, P, P, c_int) -> c_ulong;
     gobject g_signal_parse_name: unsafe extern "C" fn(*const c_char, GType, *mut c_uint, *mut u32, GBool) -> GBool;
     gobject g_object_ref_sink: FPP;
+    gobject g_value_set_object: unsafe extern "C" fn(P, P);
     gobject g_object_unref: FP;
     gobject g_object_get_data: unsafe extern "C" fn(P, *const c_char) -> P;
     gobject g_object_set_data: unsafe extern "C" fn(P, *const c_char, P);
@@ -296,6 +361,7 @@ tafel! {
     glib g_main_context_check: unsafe extern "C" fn(P, c_int, *mut wecker::GPollFD, c_int) -> GBool;
     glib g_main_context_dispatch: FP;
     glib g_free: FP;
+    glib g_list_free: FP;
     glib g_error_free: FP;
 }
 
@@ -306,6 +372,7 @@ struct Typen {
     button: GType, label: GType, range: GType, progress: GType, kiste: GType,
     grid: GType, notebook: GType, scrolled: GType, frame: GType, menubar: GType,
     menu: GType, menuitem: GType, image: GType, separator: GType,
+    checkmenuitem: GType, liste: GType, kopfleiste: GType, menueknopf: GType,
 }
 
 static GTK: OnceLock<Gtk> = OnceLock::new();
@@ -494,7 +561,7 @@ unsafe fn typname(g: &Gtk, t: GType) -> String { aus_c((g.g_type_name)(t)) }
 enum Art {
     Fenster, Drehfeld, Feld, Textbereich, Klappliste, Kaestchen, Knopf, Beschriftung,
     Regler, Fortschritt, Kiste, Raster, Reiter, Rollbar, Rahmen, Menueleiste, Menue,
-    Menuepunkt, Bild, Trenner, Behaelter, Widget,
+    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Behaelter, Widget,
 }
 
 impl Art {
@@ -508,6 +575,7 @@ impl Art {
             Art::Raster => "ein Raster", Art::Reiter => "ein Reiterwerk", Art::Rollbar => "ein Rollbereich",
             Art::Rahmen => "ein Rahmen", Art::Menueleiste => "eine Menueleiste", Art::Menue => "ein Menue",
             Art::Menuepunkt => "ein Menuepunkt", Art::Bild => "ein Bild", Art::Trenner => "ein Trenner",
+            Art::Liste => "eine Liste", Art::Kopfleiste => "eine Kopfleiste",
             Art::Behaelter => "ein Behaelter", Art::Widget => "ein Widget",
         }
     }
@@ -539,6 +607,8 @@ unsafe fn art_von(g: &Gtk, p: P) -> Art {
     else if a(t.menuitem) { Art::Menuepunkt }
     else if a(t.image) { Art::Bild }
     else if a(t.separator) { Art::Trenner }
+    else if a(t.liste) { Art::Liste }
+    else if a(t.kopfleiste) { Art::Kopfleiste }
     else if a(t.container) { Art::Behaelter }
     else { Art::Widget }
 }
@@ -590,6 +660,7 @@ fn widget_nummer(r: &Ruf, g: &Gtk, p: P) -> Result<i64, Fehler> {
         art_von(g, p)
     };
     if art == Art::Fenster { unsafe { fenster_zaehlen(g, p) } }
+    if art == Art::Textbereich { unsafe { puffer::verlauf_anbinden(g, (g.gtk_text_view_get_buffer)(p)) } }
     let w = Box::new(Widget { p, art, nr: Cell::new(-1) });
     let zeiger: *const Widget = &*w;
     let nr = r.handle_anlegen(WIDGET, w)?;
@@ -661,6 +732,8 @@ thread_local! {
     static TIEFE: Cell<u32> = const { Cell::new(0) };
     static MAIN_TIEFE: Cell<u32> = const { Cell::new(0) };
     static FEHLER_TIEFE: Cell<Option<u32>> = const { Cell::new(None) };
+    /// Die CSS mit Namen (GTK_CSS(css, name)), damit eine neue sie ersetzt.
+    static CSS_NAMEN: RefCell<HashMap<String, usize>> = RefCell::new(HashMap::new());
 }
 
 /// Ein Rueckruf auf Tiefe `tiefe` ist gescheitert (der Fehler steht schon im
@@ -809,9 +882,22 @@ unsafe fn verbinden_roh(g: &Gtk, p: P, signal: &str, ziel: Ziel) -> bool {
     // Erst fragen: ein unbekanntes Signal meldete g_signal_connect sonst
     // zusaetzlich als CRITICAL auf stderr.
     let (mut id, mut detail) = (0 as c_uint, 0u32);
-    if (g.g_signal_parse_name)(name.as_ptr(), typ_von(p), &mut id, &mut detail, 1) == 0 { return false; }
+    let mut traeger = p;
+    // "notify::cursor-position" versteht jedes GObject -- gemeint ist die
+    // Eigenschaft des Puffers, wenn der Textbereich selbst keine solche hat.
+    let fremde_eigenschaft = signal.strip_prefix("notify::").is_some_and(|e| {
+        CString::new(e).is_ok_and(|c| (g.g_object_class_find_property)(*(p as *const P), c.as_ptr()).is_null())
+    });
+    if fremde_eigenschaft || (g.g_signal_parse_name)(name.as_ptr(), typ_von(p), &mut id, &mut detail, 1) == 0 {
+        // Ein Textbereich nimmt auch die Signale seines Puffers ("changed",
+        // "notify::cursor-position", "modified-changed" ...); der Rueckruf
+        // bekommt trotzdem den Textbereich.
+        if !ist(g, p, typen().textview) { return false; }
+        traeger = (g.gtk_text_view_get_buffer)(p);
+        if (g.g_signal_parse_name)(name.as_ptr(), typ_von(traeger), &mut id, &mut detail, 1) == 0 { return false; }
+    }
     let v = Box::into_raw(Box::new(Verbindung { signal: signal.to_string(), ziel, objekt: p }));
-    let id = (g.g_signal_connect_data)(p, name.as_ptr(), signal_kam as *const () as P, v as P,
+    let id = (g.g_signal_connect_data)(traeger, name.as_ptr(), signal_kam as *const () as P, v as P,
                                        verbindung_frei as *const () as P, 2 /* G_CONNECT_SWAPPED */);
     if id == 0 { drop(Box::from_raw(v)); }
     id != 0
@@ -863,6 +949,8 @@ fn init(r: &mut Ruf) -> Result<(), Fehler> {
             frame: (g.gtk_frame_get_type)(), menubar: (g.gtk_menu_bar_get_type)(), menu: (g.gtk_menu_get_type)(),
             menuitem: (g.gtk_menu_item_get_type)(), image: (g.gtk_image_get_type)(),
             separator: (g.gtk_separator_get_type)(),
+            checkmenuitem: (g.gtk_check_menu_item_get_type)(), liste: (g.gtk_list_box_get_type)(),
+            kopfleiste: (g.gtk_header_bar_get_type)(), menueknopf: (g.gtk_menu_button_get_type)(),
         }
     };
     let kuerzel = unsafe { (g.gtk_accel_group_new)() };
@@ -1114,8 +1202,176 @@ fn attach(r: &mut Ruf) -> Result<(), Fehler> {
 fn knopf(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let t = c_text(r, r.text(0)?)?;
+    let sinnbild = if r.anzahl() > 1 { r.text(1)? } else { "" };
     let p = unsafe { (g.gtk_button_new_with_mnemonic)(t.as_ptr()) };
+    if !p.is_null() { sinnbild_dran(r, g, p, sinnbild, t.as_bytes().is_empty())?; }
     neues(r, g, p)
+}
+
+/// Ein Sinnbild aus dem Thema (oder GTK_ICON_PATH_ADD) an einen Knopf; ohne
+/// Beschriftung ist der Knopf nur das Sinnbild.
+fn sinnbild_dran(r: &Ruf, g: &Gtk, knopf: P, name: &str, ohne_text: bool) -> Result<(), Fehler> {
+    if name.is_empty() { return Ok(()); }
+    let c = c_text(r, name)?;
+    unsafe {
+        let bild = (g.gtk_image_new_from_icon_name)(c.as_ptr(), 2 /* GTK_ICON_SIZE_SMALL_TOOLBAR */);
+        (g.gtk_button_set_image)(knopf, bild);
+        (g.gtk_button_set_always_show_image)(knopf, 1);
+        if ohne_text { (g.gtk_button_set_label)(knopf, std::ptr::null()) }
+    }
+    Ok(())
+}
+
+fn toggle_button(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let t = c_text(r, r.text(0)?)?;
+    let sinnbild = if r.anzahl() > 1 { r.text(1)? } else { "" };
+    let an = if r.anzahl() > 2 { r.schalter(2)? } else { false };
+    let p = unsafe { (g.gtk_toggle_button_new_with_mnemonic)(t.as_ptr()) };
+    if !p.is_null() {
+        sinnbild_dran(r, g, p, sinnbild, t.as_bytes().is_empty())?;
+        unsafe { (g.gtk_toggle_button_set_active)(p, an as GBool) }
+    }
+    neues(r, g, p)
+}
+
+fn icon(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let c = c_text(r, r.text(0)?)?;
+    let groesse = r.ganz_oder(1, 16)?;
+    if !(1..=512).contains(&groesse) { return Err(r.fehler(&format!("size muss zwischen 1 und 512 liegen, nicht {}", groesse))); }
+    let p = unsafe { (g.gtk_image_new_from_icon_name)(c.as_ptr(), 2) };
+    if !p.is_null() {
+        let n = c"pixel-size";
+        unsafe {
+            let mut v = GValue { typ: 0, daten: [0; 2] };
+            let pv = &mut v as *mut GValue as P;
+            (g.g_value_init)(pv, T_INT);
+            (g.g_value_set_int)(pv, groesse as c_int);
+            (g.g_object_set_property)(p, n.as_ptr(), pv);
+            (g.g_value_unset)(pv);
+        }
+    }
+    neues(r, g, p)
+}
+
+fn icon_path_add(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let pfad = r.text(0)?;
+    if !Path::new(pfad).is_dir() { return Err(r.fehler(&format!("'{}' ist kein Ordner", pfad))); }
+    let c = c_text(r, pfad)?;
+    unsafe { (g.gtk_icon_theme_append_search_path)((g.gtk_icon_theme_get_default)(), c.as_ptr()) };
+    Ok(())
+}
+
+fn listbox(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let p = unsafe { (g.gtk_list_box_new)() };
+    neues(r, g, p)
+}
+
+fn listbox_clear(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (p, art) = widget(r, 0)?;
+    if art != Art::Liste { return Err(falsche_art(r, art, "ist keine Liste (GTK_LISTBOX)")); }
+    unsafe {
+        // GList { data, next, prev }
+        let liste = (g.gtk_container_get_children)(p);
+        let mut l = liste;
+        while !l.is_null() {
+            let zeile = *(l as *const P);
+            NUMMERN.with(|n| n.borrow_mut().remove(&(zeile as usize)));
+            (g.gtk_widget_destroy)(zeile);
+            l = *((l as *const P).add(1));
+        }
+        if !liste.is_null() { (g.g_list_free)(liste) }
+    }
+    Ok(())
+}
+
+fn headerbar(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let titel = c_text(r, if r.anzahl() > 1 { r.text(1)? } else { "" })?;
+    let unter = if r.anzahl() > 2 { r.text(2)? } else { "" };
+    let unter = c_text(r, unter)?;
+    let (fenster, art) = widget(r, 0)?;
+    if art != Art::Fenster { return Err(falsche_art(r, art, "ist kein Fenster (GTK_WINDOW)")); }
+    let p = unsafe {
+        let p = (g.gtk_header_bar_new)();
+        if !p.is_null() {
+            (g.gtk_header_bar_set_title)(p, titel.as_ptr());
+            if !unter.as_bytes().is_empty() { (g.gtk_header_bar_set_subtitle)(p, unter.as_ptr()) }
+            (g.gtk_header_bar_set_show_close_button)(p, 1);
+            (g.gtk_window_set_titlebar)(fenster, p);
+        }
+        p
+    };
+    neues(r, g, p)
+}
+
+fn headerbar_add(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let ende = if r.anzahl() > 2 { r.schalter(2)? } else { false };
+    let (bar, art) = widget(r, 0)?;
+    if art != Art::Kopfleiste { return Err(falsche_art(r, art, "ist keine Kopfleiste (GTK_HEADERBAR)")); }
+    let (kind, _) = widget(r, 1)?;
+    unsafe { if ende { (g.gtk_header_bar_pack_end)(bar, kind) } else { (g.gtk_header_bar_pack_start)(bar, kind) } }
+    Ok(())
+}
+
+fn menu_button(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let sinnbild = if r.anzahl() > 0 { r.text(0)? } else { "open-menu-symbolic" };
+    let p = unsafe { (g.gtk_menu_button_new)() };
+    if !p.is_null() && !sinnbild.is_empty() {
+        let c = c_text(r, sinnbild)?;
+        unsafe { (g.gtk_button_set_image)(p, (g.gtk_image_new_from_icon_name)(c.as_ptr(), 2)) }
+    }
+    neues(r, g, p)
+}
+
+fn paned(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let senkrecht = if r.anzahl() > 0 { r.schalter(0)? } else { false };
+    let p = unsafe { (g.gtk_paned_new)(senkrecht as c_int) };
+    neues(r, g, p)
+}
+
+fn revealer(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let p = unsafe { (g.gtk_revealer_new)() };
+    neues(r, g, p)
+}
+
+fn window_set_fullscreen(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let an = r.schalter(1)?;
+    let (p, art) = widget(r, 0)?;
+    if art != Art::Fenster { return Err(falsche_art(r, art, "ist kein Fenster (GTK_WINDOW)")); }
+    unsafe { if an { (g.gtk_window_fullscreen)(p) } else { (g.gtk_window_unfullscreen)(p) } }
+    Ok(())
+}
+
+fn einstellungen(r: &Ruf, g: &Gtk) -> Result<P, Fehler> {
+    let p = unsafe { (g.gtk_settings_get_default)() };
+    if p.is_null() { return Err(r.fehler("GTK hat keine Einstellungen (kein Bildschirm)")); }
+    Ok(p)
+}
+
+fn set_setting(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let name = r.text(0)?;
+    let p = einstellungen(r, g)?;
+    objekt_setzen(r, g, p, name, 1)
+}
+
+fn get_setting(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let name = r.text(0)?;
+    let p = einstellungen(r, g)?;
+    let t = objekt_lesen(r, g, p, name)?.als_text();
+    r.gib_text(&t);
+    Ok(())
 }
 
 fn button_click(r: &mut Ruf) -> Result<(), Fehler> {
@@ -1249,7 +1505,7 @@ fn menubar(r: &mut Ruf) -> Result<(), Fehler> {
 fn menue_eltern(r: &Ruf) -> Result<P, Fehler> {
     let (p, art) = widget(r, 0)?;
     if !matches!(art, Art::Menue | Art::Menueleiste) {
-        return Err(falsche_art(r, art, "ist kein Menue (GTK_MENUBAR oder GTK_MENU)"));
+        return Err(falsche_art(r, art, "ist kein Menue (GTK_MENUBAR, GTK_MENU_BUTTON oder GTK_MENU)"));
     }
     Ok(p)
 }
@@ -1257,6 +1513,17 @@ fn menue_eltern(r: &Ruf) -> Result<P, Fehler> {
 fn menu(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let t = c_text(r, r.text(1)?)?;
+    // Ein Menueknopf bekommt das Menue als Aufklapper; die Beschriftung
+    // braucht er nicht.
+    let (ep, _) = widget(r, 0)?;
+    if unsafe { ist(g, ep, typen().menueknopf) } {
+        let p = unsafe {
+            let unter = (g.gtk_menu_new)();
+            (g.gtk_menu_button_set_popup)(ep, unter);
+            unter
+        };
+        return neues(r, g, p);
+    }
     let eltern = menue_eltern(r)?;
     let p = unsafe {
         let punkt = (g.gtk_menu_item_new_with_mnemonic)(t.as_ptr());
@@ -1268,14 +1535,36 @@ fn menu(r: &mut Ruf) -> Result<(), Fehler> {
     neues(r, g, p)
 }
 
-fn menu_item(r: &mut Ruf) -> Result<(), Fehler> {
+fn menu_item(r: &mut Ruf) -> Result<(), Fehler> { menue_punkt(r, false) }
+
+unsafe extern "C" fn kuerzel_erlaubt(punkt: P, _signal: c_uint, _d: P) -> GBool {
+    match GTK.get() {
+        Some(g) => (g.gtk_widget_is_sensitive)(punkt),
+        None => 0,
+    }
+}
+
+/// Ein Menuepunkt mit Haekchen: "toggled" und "activate" kommen bei jedem
+/// Wechsel, auch wenn das Programm ihn setzt -- der Rueckruf liest den Stand
+/// mit GTK_GET_CHECKED, statt umzuschalten.
+fn menu_check(r: &mut Ruf) -> Result<(), Fehler> { menue_punkt(r, true) }
+
+fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let text = r.text(1)?;
     let tag = if r.anzahl() > 2 { r.text(2)? } else { "" };
     let kuerzel = if r.anzahl() > 3 { r.text(3)? } else { "" };
+    let an = if haken && r.anzahl() > 4 { r.schalter(4)? } else { false };
+    if haken && text == "-" { return Err(r.fehler("ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, \"-\")")); }
     let eltern = menue_eltern(r)?;
     let punkt = unsafe {
-        if text == "-" { (g.gtk_separator_menu_item_new)() } else {
+        if text == "-" { (g.gtk_separator_menu_item_new)() } else if haken {
+            let t = c_text(r, text)?;
+            let p = (g.gtk_check_menu_item_new_with_mnemonic)(t.as_ptr());
+            // vor dem Verbinden: der Anfangsstand ist keine Bedienung
+            if !p.is_null() { (g.gtk_check_menu_item_set_active)(p, an as GBool) }
+            p
+        } else {
             let t = c_text(r, text)?;
             (g.gtk_menu_item_new_with_mnemonic)(t.as_ptr())
         }
@@ -1292,7 +1581,15 @@ fn menu_item(r: &mut Ruf) -> Result<(), Fehler> {
                 return Err(r.fehler(&format!("das Kuerzel '{}' versteht GTK nicht (etwa \"<Control>s\" oder \"F5\")", kuerzel)));
             }
             if let Some(gruppe) = KUERZEL.get() {
-                unsafe { (g.gtk_widget_add_accelerator)(punkt, c"activate".as_ptr(), *gruppe as P, taste, mods, 1 /* VISIBLE */) };
+                unsafe {
+                    (g.gtk_widget_add_accelerator)(punkt, c"activate".as_ptr(), *gruppe as P, taste, mods, 1 /* VISIBLE */);
+                    // GTK laesst ein Kuerzel nur gelten, wenn das Menue bis
+                    // hinauf zu seinem Knopf gezeichnet ist: in einem Menue
+                    // hinter GTK_MENU_BUTTON nie, in der Menueleiste nicht im
+                    // Vollbild ohne Kopfleiste. Hier gilt es, solange der
+                    // Punkt selbst bedienbar ist.
+                    (g.g_signal_connect_data)(punkt, c"can-activate-accel".as_ptr(), kuerzel_erlaubt as *const () as P, std::ptr::null_mut(), std::ptr::null_mut(), 0);
+                }
             }
         }
     }
@@ -1319,7 +1616,9 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Fenster => (g.gtk_window_set_title)(p, t.as_ptr()),
             Art::Rahmen => (g.gtk_frame_set_label)(p, t.as_ptr()),
             Art::Menuepunkt => (g.gtk_menu_item_set_label)(p, t.as_ptr()),
-            Art::Textbereich => (g.gtk_text_buffer_set_text)((g.gtk_text_view_get_buffer)(p), t.as_ptr(), -1),
+            // Ein neuer Text ist ein neues Dokument: kein Rueckgaengig dorthin.
+            Art::Textbereich => puffer::text_setzen(g, (g.gtk_text_view_get_buffer)(p), &t),
+            Art::Kopfleiste => (g.gtk_header_bar_set_title)(p, t.as_ptr()),
             Art::Fortschritt => {
                 (g.gtk_progress_bar_set_text)(p, t.as_ptr());
                 (g.gtk_progress_bar_set_show_text)(p, 1);
@@ -1343,6 +1642,7 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Rahmen => aus_c((g.gtk_frame_get_label)(p)),
             Art::Menuepunkt => aus_c((g.gtk_menu_item_get_label)(p)),
             Art::Fortschritt => aus_c((g.gtk_progress_bar_get_text)(p)),
+            Art::Kopfleiste => aus_c((g.gtk_header_bar_get_title)(p)),
             Art::Klappliste => aus_c_frei(g, (g.gtk_combo_box_text_get_active_text)(p)),
             Art::Textbereich => {
                 let puffer = (g.gtk_text_view_get_buffer)(p);
@@ -1388,20 +1688,31 @@ fn get_value(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Kaestchen und Umschaltknoepfe sind GtkToggleButton, ein Menuepunkt mit
+/// Haekchen ein GtkCheckMenuItem.
+fn ist_haken_punkt(g: &Gtk, p: P) -> bool { unsafe { ist(g, p, typen().checkmenuitem) } }
+
 fn set_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let an = r.schalter(1)?;
     let (p, art) = widget(r, 0)?;
-    if art != Art::Kaestchen { return Err(falsche_art(r, art, "ist kein Kaestchen (GTK_CHECKBOX)")); }
-    unsafe { (g.gtk_toggle_button_set_active)(p, an as GBool) };
+    match art {
+        Art::Kaestchen => unsafe { (g.gtk_toggle_button_set_active)(p, an as GBool) },
+        Art::Menuepunkt if ist_haken_punkt(g, p) => unsafe { (g.gtk_check_menu_item_set_active)(p, an as GBool) },
+        _ => return Err(falsche_art(r, art, "hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)")),
+    }
     Ok(())
 }
 
 fn get_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let (p, art) = widget(r, 0)?;
-    if art != Art::Kaestchen { return Err(falsche_art(r, art, "ist kein Kaestchen (GTK_CHECKBOX)")); }
-    r.gib_bool(unsafe { (g.gtk_toggle_button_get_active)(p) } != 0);
+    let an = match art {
+        Art::Kaestchen => unsafe { (g.gtk_toggle_button_get_active)(p) },
+        Art::Menuepunkt if ist_haken_punkt(g, p) => unsafe { (g.gtk_check_menu_item_get_active)(p) },
+        _ => return Err(falsche_art(r, art, "hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)")),
+    };
+    r.gib_bool(an != 0);
     Ok(())
 }
 
@@ -1414,7 +1725,11 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Klappliste => (g.gtk_combo_box_set_active)(p, i),
             Art::Reiter => (g.gtk_notebook_set_current_page)(p, i),
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk)")),
+            Art::Liste => {
+                let zeile = if i < 0 { std::ptr::null_mut() } else { (g.gtk_list_box_get_row_at_index)(p, i) };
+                if zeile.is_null() { (g.gtk_list_box_unselect_all)(p) } else { (g.gtk_list_box_select_row)(p, zeile) }
+            }
+            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste)")),
         }
     }
     Ok(())
@@ -1427,7 +1742,11 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Klappliste => (g.gtk_combo_box_get_active)(p),
             Art::Reiter => (g.gtk_notebook_get_current_page)(p),
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk)")),
+            Art::Liste => {
+                let zeile = (g.gtk_list_box_get_selected_row)(p);
+                if zeile.is_null() { -1 } else { (g.gtk_list_box_row_get_index)(zeile) }
+            }
+            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste)")),
         }
     };
     r.gib_ganz(i as i64);
@@ -1452,6 +1771,7 @@ const T_FLAGS: GType = 13 << 2;
 const T_FLOAT: GType = 14 << 2;
 const T_DOUBLE: GType = 15 << 2;
 const T_STRING: GType = 16 << 2;
+const T_OBJECT: GType = 20 << 2;
 
 /// Die Eigenschaft `name` des Objekts: ihr GType und ob sie sich lesen und
 /// schreiben laesst.
@@ -1473,7 +1793,14 @@ fn set_property(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let name = r.text(1)?;
     let (p, _) = widget(r, 0)?;
-    let wert = *r.arg(2).ok_or_else(|| r.fehler("value fehlt"))?;
+    objekt_setzen(r, g, p, name, 2)
+}
+
+/// Die Eigenschaft `name` des Objekts `p` auf das Argument `i` setzen --
+/// fuer Widgets, Auszeichnungen (GTK_TEXT_TAG_SET) und die Einstellungen von
+/// GTK (GTK_SET_SETTING).
+pub(crate) fn objekt_setzen(r: &Ruf, g: &Gtk, p: P, name: &str, i: usize) -> Result<(), Fehler> {
+    let wert = *r.arg(i).ok_or_else(|| r.fehler("value fehlt"))?;
     unsafe {
         let (typ, _, schreibbar) = eigenschaft(r, g, p, name)?;
         if !schreibbar { return Err(r.fehler(&format!("die Eigenschaft '{}' laesst sich nur lesen", name))); }
@@ -1481,7 +1808,17 @@ fn set_property(r: &mut Ruf) -> Result<(), Fehler> {
         let mut v = GValue { typ: 0, daten: [0; 2] };
         let pv = &mut v as *mut GValue as P;
         (g.g_value_init)(pv, typ);
-        let ergebnis = wert_setzen(r, g, pv, typ, grund, name, &wert);
+        // Ein Widget als Wert (die Eigenschaft "image" eines Knopfs ...); ein
+        // Handle kommt beim Modul als INTEGER an.
+        let ergebnis = if grund == T_OBJECT && matches!(wert.typ, typ::INTEGER | typ::HANDLE) {
+            match r.handle::<Widget>(i, WIDGET) {
+                Ok(w) if (g.g_type_is_a)(typ_von(w.p), typ) != 0 => { (g.g_value_set_object)(pv, w.p); Ok(()) }
+                Ok(w) => Err(r.fehler(&format!("die Eigenschaft '{}' erwartet {}, nicht {}", name, typname(g, typ), typname(g, typ_von(w.p))))),
+                Err(e) => Err(e),
+            }
+        } else {
+            wert_setzen(r, g, pv, typ, grund, name, &wert)
+        };
         if ergebnis.is_ok() {
             let c = c_text(r, name)?;
             (g.g_object_set_property)(p, c.as_ptr(), pv);
@@ -1570,12 +1907,27 @@ unsafe fn wert_setzen(r: &Ruf, g: &Gtk, pv: P, typ: GType, grund: GType, name: &
 }
 
 /// Was eine gelesene Eigenschaft ist.
-enum Gelesen { Bool(bool), Ganz(i64), Zahl(f64), Text(String) }
+pub(crate) enum Gelesen { Bool(bool), Ganz(i64), Zahl(f64), Text(String) }
+
+impl Gelesen {
+    fn als_text(self) -> String {
+        match self {
+            Gelesen::Bool(b) => if b { "TRUE".into() } else { "FALSE".into() },
+            Gelesen::Ganz(n) => n.to_string(),
+            Gelesen::Zahl(x) => x.to_string(),
+            Gelesen::Text(t) => t,
+        }
+    }
+}
 
 fn eigenschaft_lesen(r: &Ruf) -> Result<Gelesen, Fehler> {
     let g = gtk(r)?;
     let name = r.text(1)?;
     let (p, _) = widget(r, 0)?;
+    objekt_lesen(r, g, p, name)
+}
+
+pub(crate) fn objekt_lesen(r: &Ruf, g: &Gtk, p: P, name: &str) -> Result<Gelesen, Fehler> {
     unsafe {
         let (typ, lesbar, _) = eigenschaft(r, g, p, name)?;
         if !lesbar { return Err(r.fehler(&format!("die Eigenschaft '{}' laesst sich nicht lesen", name))); }
@@ -1614,12 +1966,7 @@ fn eigenschaft_lesen(r: &Ruf) -> Result<Gelesen, Fehler> {
 }
 
 fn get_property_text(r: &mut Ruf) -> Result<(), Fehler> {
-    let t = match eigenschaft_lesen(r)? {
-        Gelesen::Bool(b) => if b { "TRUE".into() } else { "FALSE".into() },
-        Gelesen::Ganz(n) => n.to_string(),
-        Gelesen::Zahl(x) => x.to_string(),
-        Gelesen::Text(t) => t,
-    };
+    let t = eigenschaft_lesen(r)?.als_text();
     r.gib_text(&t);
     Ok(())
 }
@@ -1657,6 +2004,7 @@ fn get_property_bool(r: &mut Ruf) -> Result<(), Fehler> {
 fn css(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let text = r.text(0)?;
+    let name = if r.anzahl() > 1 { r.text(1)? } else { "" };
     unsafe {
         let anbieter = (g.gtk_css_provider_new)();
         let mut fehler: P = std::ptr::null_mut();
@@ -1670,9 +2018,21 @@ fn css(r: &mut Ruf) -> Result<(), Fehler> {
             (g.g_object_unref)(anbieter);
             return Err(r.fehler("kein Bildschirm fuer CSS"));
         }
+        // Mit Namen ersetzt die CSS die vorige dieses Namens (sie haengt dann
+        // hinten an und gewinnt bei gleichem Vorrang wie jede neue).
+        if !name.is_empty() {
+            if let Some(alt) = CSS_NAMEN.with(|c| c.borrow_mut().remove(name)) {
+                (g.gtk_style_context_remove_provider_for_screen)(schirm, alt as P);
+                (g.g_object_unref)(alt as P);
+            }
+        }
         // 800 = GTK_STYLE_PROVIDER_PRIORITY_USER: vor dem Thema
         (g.gtk_style_context_add_provider_for_screen)(schirm, anbieter, 800);
-        (g.g_object_unref)(anbieter);
+        if name.is_empty() {
+            (g.g_object_unref)(anbieter);
+        } else {
+            CSS_NAMEN.with(|c| c.borrow_mut().insert(name.to_string(), anbieter as usize));
+        }
     }
     Ok(())
 }
@@ -1839,7 +2199,20 @@ modul!("gtk",
         befehl!("GTK_FRAME", "GTK_FRAME(label: STRING = \"\") AS GTKWIDGET", frame),
         befehl!("GTK_ADD", "GTK_ADD(parent: GTKWIDGET, child: GTKWIDGET, expand: BOOLEAN = FALSE)", add),
         befehl!("GTK_ATTACH", "GTK_ATTACH(grid: GTKWIDGET, child: GTKWIDGET, column: INTEGER, row: INTEGER, width: INTEGER = 1, height: INTEGER = 1)", attach),
-        befehl!("GTK_BUTTON", "GTK_BUTTON(label: STRING) AS GTKWIDGET", knopf),
+        befehl!("GTK_BUTTON", "GTK_BUTTON(label: STRING, icon: STRING = \"\") AS GTKWIDGET", knopf),
+        befehl!("GTK_TOGGLE_BUTTON", "GTK_TOGGLE_BUTTON(label: STRING, icon: STRING = \"\", checked: BOOLEAN = FALSE) AS GTKWIDGET", toggle_button),
+        befehl!("GTK_ICON", "GTK_ICON(name: STRING, size: INTEGER = 16) AS GTKWIDGET", icon),
+        befehl!("GTK_ICON_PATH_ADD", "GTK_ICON_PATH_ADD(path: STRING)", icon_path_add),
+        befehl!("GTK_LISTBOX", "GTK_LISTBOX() AS GTKWIDGET", listbox),
+        befehl!("GTK_LISTBOX_CLEAR", "GTK_LISTBOX_CLEAR(listbox: GTKWIDGET)", listbox_clear),
+        befehl!("GTK_HEADERBAR", "GTK_HEADERBAR(window: GTKWIDGET, title: STRING = \"\", subtitle: STRING = \"\") AS GTKWIDGET", headerbar),
+        befehl!("GTK_HEADERBAR_ADD", "GTK_HEADERBAR_ADD(headerbar: GTKWIDGET, child: GTKWIDGET, end: BOOLEAN = FALSE)", headerbar_add),
+        befehl!("GTK_MENU_BUTTON", "GTK_MENU_BUTTON(icon: STRING = \"open-menu-symbolic\") AS GTKWIDGET", menu_button),
+        befehl!("GTK_PANED", "GTK_PANED(vertical: BOOLEAN = FALSE) AS GTKWIDGET", paned),
+        befehl!("GTK_REVEALER", "GTK_REVEALER() AS GTKWIDGET", revealer),
+        befehl!("GTK_WINDOW_SET_FULLSCREEN", "GTK_WINDOW_SET_FULLSCREEN(window: GTKWIDGET, on: BOOLEAN)", window_set_fullscreen),
+        befehl!("GTK_SET_SETTING", "GTK_SET_SETTING(name: STRING, value)", set_setting),
+        befehl!("GTK_GET_SETTING$", "GTK_GET_SETTING$(name: STRING) AS STRING", get_setting),
         befehl!("GTK_BUTTON_CLICK", "GTK_BUTTON_CLICK(button: GTKWIDGET)", button_click),
         befehl!("GTK_LABEL", "GTK_LABEL(text: STRING) AS GTKWIDGET", beschriftung),
         befehl!("GTK_ENTRY", "GTK_ENTRY(text: STRING = \"\") AS GTKWIDGET", feld),
@@ -1848,6 +2221,23 @@ modul!("gtk",
         befehl!("GTK_DROPDOWN_ADD", "GTK_DROPDOWN_ADD(dropdown: GTKWIDGET, text: STRING)", dropdown_add),
         befehl!("GTK_DROPDOWN_CLEAR", "GTK_DROPDOWN_CLEAR(dropdown: GTKWIDGET)", dropdown_clear),
         befehl!("GTK_TEXTAREA", "GTK_TEXTAREA() AS GTKWIDGET", textarea),
+        befehl!("GTK_TEXT_GET_CURSOR", "GTK_TEXT_GET_CURSOR(widget: GTKWIDGET) AS INTEGER", puffer::get_cursor),
+        befehl!("GTK_TEXT_SET_CURSOR", "GTK_TEXT_SET_CURSOR(widget: GTKWIDGET, pos: INTEGER)", puffer::set_cursor),
+        befehl!("GTK_TEXT_GET_SELECTION_START", "GTK_TEXT_GET_SELECTION_START(widget: GTKWIDGET) AS INTEGER", puffer::selection_start),
+        befehl!("GTK_TEXT_GET_SELECTION_END", "GTK_TEXT_GET_SELECTION_END(widget: GTKWIDGET) AS INTEGER", puffer::selection_end),
+        befehl!("GTK_TEXT_SELECT", "GTK_TEXT_SELECT(widget: GTKWIDGET, start: INTEGER, end: INTEGER)", puffer::select),
+        befehl!("GTK_TEXT_INSERT", "GTK_TEXT_INSERT(widget: GTKWIDGET, text: STRING)", puffer::insert),
+        befehl!("GTK_TEXT_REPLACE", "GTK_TEXT_REPLACE(widget: GTKWIDGET, start: INTEGER, end: INTEGER, text: STRING)", puffer::replace),
+        befehl!("GTK_TEXT_SCROLL_TO", "GTK_TEXT_SCROLL_TO(widget: GTKWIDGET, pos: INTEGER, align: FLOAT = -1)", puffer::scroll_to),
+        befehl!("GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_SET(widget: GTKWIDGET, name: STRING, property: STRING, value)", puffer::tag_set),
+        befehl!("GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_APPLY(widget: GTKWIDGET, name: STRING, start: INTEGER, end: INTEGER)", puffer::tag_apply),
+        befehl!("GTK_TEXT_TAG_REMOVE", "GTK_TEXT_TAG_REMOVE(widget: GTKWIDGET, name: STRING = \"\", start: INTEGER = 0, end: INTEGER = -1)", puffer::tag_remove),
+        befehl!("GTK_TEXT_HAS_TAG", "GTK_TEXT_HAS_TAG(widget: GTKWIDGET, name: STRING, pos: INTEGER) AS BOOLEAN", puffer::has_tag),
+        befehl!("GTK_TEXT_UNDO", "GTK_TEXT_UNDO(widget: GTKWIDGET) AS BOOLEAN", puffer::undo),
+        befehl!("GTK_TEXT_REDO", "GTK_TEXT_REDO(widget: GTKWIDGET) AS BOOLEAN", puffer::redo),
+        befehl!("GTK_TEXT_CAN_UNDO", "GTK_TEXT_CAN_UNDO(widget: GTKWIDGET) AS BOOLEAN", puffer::can_undo),
+        befehl!("GTK_TEXT_CAN_REDO", "GTK_TEXT_CAN_REDO(widget: GTKWIDGET) AS BOOLEAN", puffer::can_redo),
+        befehl!("GTK_TEXT_UNDO_CLEAR", "GTK_TEXT_UNDO_CLEAR(widget: GTKWIDGET)", puffer::undo_clear),
         befehl!("GTK_SLIDER", "GTK_SLIDER(min: FLOAT, max: FLOAT, step: FLOAT = 1, vertical: BOOLEAN = FALSE) AS GTKWIDGET", slider),
         befehl!("GTK_SPINBUTTON", "GTK_SPINBUTTON(min: FLOAT, max: FLOAT, step: FLOAT = 1) AS GTKWIDGET", spinbutton),
         befehl!("GTK_PROGRESS", "GTK_PROGRESS() AS GTKWIDGET", progress),
@@ -1856,6 +2246,7 @@ modul!("gtk",
         befehl!("GTK_MENUBAR", "GTK_MENUBAR() AS GTKWIDGET", menubar),
         befehl!("GTK_MENU", "GTK_MENU(parent: GTKWIDGET, label: STRING) AS GTKWIDGET", menu),
         befehl!("GTK_MENU_ITEM", "GTK_MENU_ITEM(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\") AS GTKWIDGET", menu_item),
+        befehl!("GTK_MENU_CHECK", "GTK_MENU_CHECK(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTKWIDGET", menu_check),
         befehl!("GTK_SET_TEXT", "GTK_SET_TEXT(widget: GTKWIDGET, text: STRING)", set_text),
         befehl!("GTK_GET_TEXT$", "GTK_GET_TEXT$(widget: GTKWIDGET) AS STRING", get_text),
         befehl!("GTK_SET_VALUE", "GTK_SET_VALUE(widget: GTKWIDGET, value: FLOAT)", set_value),
@@ -1869,7 +2260,7 @@ modul!("gtk",
         befehl!("GTK_GET_PROPERTY_INT", "GTK_GET_PROPERTY_INT(widget: GTKWIDGET, name: STRING) AS INTEGER", get_property_int),
         befehl!("GTK_GET_PROPERTY_FLOAT", "GTK_GET_PROPERTY_FLOAT(widget: GTKWIDGET, name: STRING) AS FLOAT", get_property_float),
         befehl!("GTK_GET_PROPERTY_BOOL", "GTK_GET_PROPERTY_BOOL(widget: GTKWIDGET, name: STRING) AS BOOLEAN", get_property_bool),
-        befehl!("GTK_CSS", "GTK_CSS(css: STRING)", css),
+        befehl!("GTK_CSS", "GTK_CSS(css: STRING, name: STRING = \"\")", css),
         befehl!("GTK_ADD_CLASS", "GTK_ADD_CLASS(widget: GTKWIDGET, class: STRING)", add_class),
         befehl!("GTK_REMOVE_CLASS", "GTK_REMOVE_CLASS(widget: GTKWIDGET, class: STRING)", remove_class),
         befehl!("GTK_BUILDER", "GTK_BUILDER(source: STRING) AS GTKBUILDER", builder),
@@ -1890,6 +2281,10 @@ ruft_code![
     "GTK_BUTTON_CLICK", "GTK_DROPDOWN_ADD", "GTK_DROPDOWN_CLEAR", "GTK_MENU", "GTK_MENU_ITEM", "GTK_SET_TEXT",
     "GTK_SET_VALUE", "GTK_SET_CHECKED", "GTK_SET_SELECTED", "GTK_SET_PROPERTY", "GTK_CSS", "GTK_ADD_CLASS",
     "GTK_REMOVE_CLASS", "GTK_BUILDER_FREE", "GTK_MESSAGE$", "GTK_FILE_OPEN$", "GTK_FILE_SAVE$",
+    "GTK_MENU_CHECK", "GTK_LISTBOX_CLEAR", "GTK_HEADERBAR", "GTK_HEADERBAR_ADD", "GTK_WINDOW_SET_FULLSCREEN",
+    "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
+    "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
+    "GTK_TEXT_REDO",
 ];
 
 doku!(
@@ -1916,7 +2311,20 @@ doku!(
         ("GTK_FRAME", "ein Rahmen mit Beschriftung", "a frame with a label"),
         ("GTK_ADD", "ein Kind in eine Kiste oder einen Behaelter; expand: es waechst mit", "adds a child to a box or container; expand: it grows"),
         ("GTK_ATTACH", "ein Kind ins Raster an Spalte, Zeile", "attaches a child to the grid at column, row"),
-        ("GTK_BUTTON", "ein Knopf (\"_Speichern\": Alt+S)", "a button (\"_Save\": Alt+S)"),
+        ("GTK_BUTTON", "ein Knopf (\"_Speichern\": Alt+S), wahlweise mit Sinnbild (\"document-save-symbolic\"); ohne Beschriftung nur das Sinnbild", "a button (\"_Save\": Alt+S), optionally with an icon (\"document-save-symbolic\"); without a label just the icon"),
+        ("GTK_TOGGLE_BUTTON", "ein Umschaltknopf (\"toggled\"), mit Sinnbild wie GTK_BUTTON; GTK_GET_CHECKED/GTK_SET_CHECKED", "a toggle button (\"toggled\"), with an icon like GTK_BUTTON; GTK_GET_CHECKED/GTK_SET_CHECKED"),
+        ("GTK_ICON", "ein Sinnbild aus dem Thema in size Punkten", "an icon from the theme, size pixels"),
+        ("GTK_ICON_PATH_ADD", "ein Ordner mit eigenen Sinnbildern (Aufbau wie hicolor/scalable/actions)", "a folder with icons of your own (laid out like hicolor/scalable/actions)"),
+        ("GTK_LISTBOX", "eine Liste: Kinder mit GTK_ADD, Auswahl mit GTK_GET_SELECTED (\"row-selected\", \"row-activated\")", "a list: children with GTK_ADD, selection with GTK_GET_SELECTED (\"row-selected\", \"row-activated\")"),
+        ("GTK_LISTBOX_CLEAR", "leert die Liste", "removes all rows"),
+        ("GTK_HEADERBAR", "eine Kopfleiste statt der Titelleiste des Fensters, mit Titel und Untertitel (GTK_SET_PROPERTY \"subtitle\")", "a header bar in place of the window's title bar, with title and subtitle (GTK_SET_PROPERTY \"subtitle\")"),
+        ("GTK_HEADERBAR_ADD", "ein Kind in die Kopfleiste, links oder mit end rechts", "adds a child to the header bar, on the left or with end on the right"),
+        ("GTK_MENU_BUTTON", "ein Knopf mit Sinnbild, der ein Menue aufklappt (GTK_MENU(knopf, \"\"))", "a button with an icon that pops up a menu (GTK_MENU(button, \"\"))"),
+        ("GTK_PANED", "zwei Flaechen mit verschiebbarem Teiler (zwei GTK_ADD, Eigenschaft \"position\")", "two panes with a movable divider (two GTK_ADD, property \"position\")"),
+        ("GTK_REVEALER", "blendet sein Kind ein und aus (Eigenschaft \"reveal-child\", \"transition-type\")", "shows and hides its child with a transition (property \"reveal-child\", \"transition-type\")"),
+        ("GTK_WINDOW_SET_FULLSCREEN", "Vollbild an oder aus", "turns full screen on or off"),
+        ("GTK_SET_SETTING", "setzt eine Einstellung von GTK (\"gtk-application-prefer-dark-theme\", \"gtk-theme-name\" ...)", "sets a GTK setting (\"gtk-application-prefer-dark-theme\", \"gtk-theme-name\" ...)"),
+        ("GTK_GET_SETTING$", "eine Einstellung von GTK als Text", "a GTK setting as text"),
         ("GTK_BUTTON_CLICK", "drueckt den Knopf (Signal \"clicked\")", "clicks the button (signal \"clicked\")"),
         ("GTK_LABEL", "eine Beschriftung", "a label"),
         ("GTK_ENTRY", "ein Eingabefeld (\"changed\", \"activate\")", "a text entry (\"changed\", \"activate\")"),
@@ -1924,7 +2332,24 @@ doku!(
         ("GTK_DROPDOWN", "eine Klappliste mit den Eintraegen (\"changed\")", "a drop-down with the items (\"changed\")"),
         ("GTK_DROPDOWN_ADD", "haengt einen Eintrag an", "appends an item"),
         ("GTK_DROPDOWN_CLEAR", "leert die Klappliste", "removes all items"),
-        ("GTK_TEXTAREA", "ein Textbereich mit mehreren Zeilen", "a multi-line text area"),
+        ("GTK_TEXTAREA", "ein Textbereich mit mehreren Zeilen; nimmt auch die Signale seines Puffers (\"changed\", \"notify::cursor-position\")", "a multi-line text area; also takes the signals of its buffer (\"changed\", \"notify::cursor-position\")"),
+        ("GTK_TEXT_GET_CURSOR", "wo die Schreibmarke steht (Zeichen ab 0, wie MID$)", "where the cursor is (characters from 0, like MID$)"),
+        ("GTK_TEXT_SET_CURSOR", "setzt die Schreibmarke und rollt sie in Sicht; -1 = ans Ende", "places the cursor and scrolls it into view; -1 = at the end"),
+        ("GTK_TEXT_GET_SELECTION_START", "Anfang der Auswahl (ohne Auswahl die Schreibmarke)", "start of the selection (the cursor if nothing is selected)"),
+        ("GTK_TEXT_GET_SELECTION_END", "Ende der Auswahl (ohne Auswahl die Schreibmarke)", "end of the selection (the cursor if nothing is selected)"),
+        ("GTK_TEXT_SELECT", "waehlt von start bis end aus, die Schreibmarke ans Ende", "selects from start to end, the cursor goes to the end"),
+        ("GTK_TEXT_INSERT", "fuegt an der Schreibmarke ein (ersetzt die Auswahl), ein Schritt fuer Rueckgaengig", "inserts at the cursor (replacing the selection), one step for undo"),
+        ("GTK_TEXT_REPLACE", "ersetzt start bis end durch den Text, ein Schritt fuer Rueckgaengig", "replaces start to end with the text, one step for undo"),
+        ("GTK_TEXT_SCROLL_TO", "rollt die Stelle in Sicht; align 0..1 legt sie an diese Hoehe (0 = oben)", "scrolls the position into view; align 0..1 puts it at that height (0 = top)"),
+        ("GTK_TEXT_TAG_SET", "legt eine Auszeichnung an oder setzt ihre Eigenschaft (\"weight\", \"style\", \"scale\", \"foreground\" ...)", "creates a text tag or sets its property (\"weight\", \"style\", \"scale\", \"foreground\" ...)"),
+        ("GTK_TEXT_TAG_APPLY", "zeichnet start bis end aus", "applies the tag from start to end"),
+        ("GTK_TEXT_TAG_REMOVE", "nimmt die Auszeichnung ab (name \"\" = alle), vorgegeben im ganzen Text", "removes the tag (name \"\" = all), by default from the whole text"),
+        ("GTK_TEXT_HAS_TAG", "traegt das Zeichen an pos die Auszeichnung?", "does the character at pos carry the tag?"),
+        ("GTK_TEXT_UNDO", "nimmt den letzten Schritt zurueck; FALSE, wenn es keinen gibt", "undoes the last step; FALSE if there is none"),
+        ("GTK_TEXT_REDO", "wiederholt den zurueckgenommenen Schritt; FALSE, wenn es keinen gibt", "redoes the undone step; FALSE if there is none"),
+        ("GTK_TEXT_CAN_UNDO", "gibt es etwas zurueckzunehmen?", "is there anything to undo?"),
+        ("GTK_TEXT_CAN_REDO", "gibt es etwas zu wiederholen?", "is there anything to redo?"),
+        ("GTK_TEXT_UNDO_CLEAR", "vergisst den Verlauf fuer Rueckgaengig", "forgets the undo history"),
         ("GTK_SLIDER", "ein Regler (\"value-changed\")", "a slider (\"value-changed\")"),
         ("GTK_SPINBUTTON", "ein Drehfeld fuer Zahlen (\"value-changed\")", "a spin button for numbers (\"value-changed\")"),
         ("GTK_PROGRESS", "ein Fortschrittsbalken (GTK_SET_VALUE 0..1)", "a progress bar (GTK_SET_VALUE 0..1)"),
@@ -1933,6 +2358,7 @@ doku!(
         ("GTK_MENUBAR", "eine Menueleiste", "a menu bar"),
         ("GTK_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK_MENU_ITEM", "ein Menuepunkt mit Kennwort und Kuerzel (\"<Control>s\"); \"-\" = Trenner", "a menu item with tag and shortcut (\"<Control>s\"); \"-\" = separator"),
+        ("GTK_MENU_CHECK", "ein Menuepunkt mit Haekchen; jeder Wechsel meldet \"activate\", der Stand kommt aus GTK_GET_CHECKED", "a menu item with a check mark; every change raises \"activate\", read the state with GTK_GET_CHECKED"),
         ("GTK_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Textbereich ...)", "sets the text (entry, label, button, window title, text area ...)"),
         ("GTK_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Textbereich ...)", "the text (entry, label, button, drop-down, text area ...)"),
         ("GTK_SET_VALUE", "setzt die Zahl (Regler, Drehfeld, Fortschritt)", "sets the number (slider, spin button, progress)"),
@@ -1946,7 +2372,7 @@ doku!(
         ("GTK_GET_PROPERTY_INT", "eine Eigenschaft als ganze Zahl", "a property as an integer"),
         ("GTK_GET_PROPERTY_FLOAT", "eine Eigenschaft als Zahl", "a property as a number"),
         ("GTK_GET_PROPERTY_BOOL", "eine Eigenschaft als Schalter", "a property as a boolean"),
-        ("GTK_CSS", "Aussehen ueber CSS fuer alle Fenster", "styling through CSS for all windows"),
+        ("GTK_CSS", "Aussehen ueber CSS fuer alle Fenster; mit name ersetzt sie die vorige dieses Namens", "styling through CSS for all windows; with a name it replaces the previous one of that name"),
         ("GTK_ADD_CLASS", "haengt eine CSS-Klasse an", "adds a CSS class"),
         ("GTK_REMOVE_CLASS", "nimmt eine CSS-Klasse ab", "removes a CSS class"),
         ("GTK_BUILDER", "laedt eine Oberflaeche (Glade/Cambalache) aus Datei oder Text; ihre Signale tragen den Namen des Handlers als Kennwort", "loads a UI (Glade/Cambalache) from a file or text; its signals carry the handler name as tag"),
@@ -1977,4 +2403,20 @@ doku!(
         ("das Kuerzel '{}' versteht GTK nicht (etwa \"<Control>s\" oder \"F5\")", "GTK does not understand the shortcut '{}' (such as \"<Control>s\" or \"F5\")"),
         ("kind '{}' -- erwartet info, warning, question oder error", "kind '{}' -- expected info, warning, question or error"),
         ("CSS: {}", "CSS: {}"),
+        ("{} ist kein Textbereich (GTK_TEXTAREA)", "{} is not a text area (GTK_TEXTAREA)"),
+        ("Stelle {} liegt nicht im Text (0 bis {})", "position {} is not in the text (0 to {})"),
+        ("das Ende {} liegt vor dem Anfang {}", "the end {} is before the start {}"),
+        ("keine Auszeichnung '{}' -- erst GTK_TEXT_TAG_SET", "no tag '{}' -- use GTK_TEXT_TAG_SET first"),
+        ("eine Auszeichnung braucht einen Namen", "a tag needs a name"),
+        ("{} hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)", "{} has no check mark (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)"),
+        ("ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, \"-\")", "a separator has no check mark -- GTK_MENU_ITEM(menu, \"-\")"),
+        ("{} ist keine Liste (GTK_LISTBOX)", "{} is not a list (GTK_LISTBOX)"),
+        ("{} ist keine Kopfleiste (GTK_HEADERBAR)", "{} is not a header bar (GTK_HEADERBAR)"),
+        ("{} ist kein Fenster (GTK_WINDOW)", "{} is not a window (GTK_WINDOW)"),
+        ("'{}' ist kein Ordner", "'{}' is not a folder"),
+        ("size muss zwischen 1 und 512 liegen, nicht {}", "size must be between 1 and 512, not {}"),
+        ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
+        ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
+        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste)", "{} has no selection (drop-down, notebook, list)"),
+        ("{} ist kein Menue (GTK_MENUBAR, GTK_MENU_BUTTON oder GTK_MENU)", "{} is not a menu (GTK_MENUBAR, GTK_MENU_BUTTON or GTK_MENU)"),
     ]);
