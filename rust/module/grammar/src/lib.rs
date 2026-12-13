@@ -84,7 +84,17 @@ impl Pruefer {
                 if regel_nr(f.regel).is_some_and(|n| self.aus[n]) {
                     continue;
                 }
-                let (ab, bis) = (nr[f.von] as usize, nr[f.bis - 1] as usize + 1);
+                let (mut ab, mut bis) = (nr[f.von] as usize, nr[f.bis - 1] as usize + 1);
+                // "ging *lief* nach", ein Wort faellt weg: der Stern dahinter
+                // gehoert dann zur Stelle, sonst bliebe er allein stehen
+                if !ganz.is_empty() && f.neu.iter().any(|n| n.split(' ').count() != text[ganz[ab]..ganz[bis]].split(' ').count()) {
+                    let (zu, auf) = self.offen(&text[ganz[ab]..ganz[bis]]);
+                    if let Some(z) = auf.last().filter(|z| text[ganz[bis]..].starts_with(z.as_str())) {
+                        bis += z.chars().count();
+                    } else if let Some(z) = zu.first().filter(|z| text[..ganz[ab]].ends_with(z.as_str())) {
+                        ab -= z.chars().count();
+                    }
+                }
                 let neu = if bis - ab == rein[f.von..f.bis].chars().count() { f.neu } else { f.neu.iter().map(|n| self.mit_zeichen(&text[ganz[ab]..ganz[bis]], n)).collect() };
                 self.stellen.push(Stelle { ab: ab as i64, laenge: (bis - ab) as i64, regel: f.regel, grund: f.grund, neu });
             }
@@ -94,12 +104,16 @@ impl Pruefer {
 
     /// Die uebergangenen Zeichen der Stelle in den Vorschlag setzen:
     /// "den *alte* Mann", "den alten Mann" -> "den *alten* Mann".
-    /// Passt die Zahl der Woerter nicht, bleibt der Vorschlag ohne sie.
+    /// Passt die Zahl der Woerter nicht, behaelt jedes Wort, das bleibt, seine
+    /// Zeichen; was dann offen bliebe, steht um den Vorschlag herum.
     fn mit_zeichen(&self, alt: &str, neu: &str) -> String {
         let a: Vec<&str> = alt.split(' ').collect();
         let n: Vec<&str> = neu.split(' ').collect();
         if a.len() != n.len() {
-            return neu.to_string();
+            let kern = |x: &str| x.trim_matches(|c| self.ohne.contains(c)).to_string();
+            let mit = n.iter().map(|n| a.iter().find(|a| kern(a) == *n).unwrap_or(n).to_string()).collect::<Vec<_>>().join(" ");
+            let (zu, auf) = self.offen(alt);
+            return if self.offen(&mit) == (zu.clone(), auf.clone()) { mit } else { format!("{}{neu}{}", auf.concat(), zu.concat()) };
         }
         let eins = |(a, n): (&&str, &&str)| {
             let vorn = a.len() - a.trim_start_matches(|c| self.ohne.contains(c)).len();
@@ -107,6 +121,26 @@ impl Pruefer {
             format!("{}{n}{}", &a[..vorn], &a[vorn + kern..])
         };
         a.iter().zip(&n).map(eins).collect::<Vec<_>>().join(" ")
+    }
+
+    /// Welche Zeichen hier nur enden und welche nur beginnen: "ging *lief"
+    /// laesst einen Stern offen, "ging *lief*" keinen
+    fn offen(&self, s: &str) -> (Vec<String>, Vec<String>) {
+        let (mut zu, mut auf): (Vec<String>, Vec<String>) = (vec![], vec![]);
+        for w in s.split(' ') {
+            let ohne_vorn = w.trim_start_matches(|c| self.ohne.contains(c));
+            let vorn = &w[..w.len() - ohne_vorn.len()];
+            let hinten = &ohne_vorn[ohne_vorn.trim_end_matches(|c| self.ohne.contains(c)).len()..];
+            if !vorn.is_empty() {
+                auf.push(vorn.to_string());
+            }
+            if !hinten.is_empty() && auf.last().is_some_and(|a| a == hinten) {
+                auf.pop();
+            } else if !hinten.is_empty() {
+                zu.push(hinten.to_string());
+            }
+        }
+        (zu, auf)
     }
 }
 
@@ -306,6 +340,28 @@ mod tests {
         // die Sterne am Rand gehoeren nicht zur Stelle
         p.pruefen("Er kam *ohne ihrem Mantel*.");
         assert_eq!((p.stellen[0].ab, p.stellen[0].laenge, p.stellen[0].neu[0].as_str()), (8, 17, "ohne ihren Mantel"));
+    }
+
+    /// Faellt ein Wort weg, darf kein Stern allein stehen bleiben
+    #[test]
+    fn uebergangene_zeichen_fallen_mit() {
+        let mut p = Pruefer::neu();
+        p.ohne = "*_".into();
+        let mut setzen = |t: &str| {
+            p.pruefen(t);
+            assert_eq!(p.stellen.len(), 1, "{t}");
+            let s = &p.stellen[0];
+            let z: Vec<char> = t.chars().collect();
+            let teil = |a: usize, b: usize| z[a..b].iter().collect::<String>();
+            let (ab, bis) = (s.ab as usize, (s.ab + s.laenge) as usize);
+            s.neu.iter().map(|n| format!("{}{n}{}", teil(0, ab), teil(bis, z.len()))).collect::<Vec<_>>()
+        };
+        assert_eq!(setzen("Er ging *lief* nach Hause."), ["Er *lief* nach Hause.", "Er ging nach Hause."]);
+        assert_eq!(setzen("Er **ging** lief nach Hause."), ["Er lief nach Hause.", "Er **ging** nach Hause."]);
+        assert_eq!(setzen("*Er ging* lief nach Hause."), ["*Er lief* nach Hause.", "*Er ging* nach Hause."]);
+        assert_eq!(setzen("Er ging *lief nach Hause*."), ["Er *lief nach Hause*.", "Er *ging nach Hause*."]);
+        assert_eq!(setzen("Er *ging lief* nach Hause."), ["Er *lief* nach Hause.", "Er *ging* nach Hause."]);
+        assert_eq!(setzen("Er ging lief nach Hause."), ["Er lief nach Hause.", "Er ging nach Hause."]);
     }
 
     #[test]
