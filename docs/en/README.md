@@ -118,6 +118,7 @@ designed, recommended; none of it is decided.
 - **[Light and shadow in 2D: the glow module](modul-glow.md)** — lamps, flashlights and walls that cast soft shadows, a light map for the scene, the brightness at any point for stealth games (a module of its own)
 - **[Items: the items module](modul-items.md)** — inventory with slots and weight, equipment, loot tables and recipes from a text file, the state as text (a module of its own)
 - **[Platform games: the hop module](modul-hop.md)** — slopes, one-way floors, moving platforms, ladders, water, enemies, doors and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own)
+- **[Checking grammar: the grammar module](modul-grammar.md)** — check German texts for agreement, cases, verbs, word order and common mix-ups, with suggestions, offline (a module of its own)
 - **[Game boards: the grid module](modul-grid.md)** — hex cells, squares and triangles: coordinates, pixels, line, ring, path finding with costs, movement range, field of view (a module of its own)
 - **[The tools around the language](werkzeuge.md)** — `dhrt --version`, `dhrt test` (run test programs), `dhrt fmt` (uniform formatting), `dhrt --check`, `dhrt doku referenz` (reference generated from the source)
 - **[IDE](ide.md)** — the development environment, written in Drachenhauch: tabs, project tree, debugger, profiler, project-wide search, refactorings
@@ -165,6 +166,7 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: the glow module](../intern/entwurf-modul-glow.md)** (German) — light and shadow in 2D: a shadow table per point of a lamp, soft shadows, walls that are lit a little way in, one formula for image and question; built as `rust/module/glow`
 - **[Design: the items module](../intern/entwurf-modul-items.md)** (German) — items from a text file: bags are names, commands say how many pieces it became, weight and loot in whole numbers; built as `rust/module/items`
 - **[Design: the hop module](../intern/entwurf-modul-hop.md)** (German) — platform games: movement in whole pixels (slopes, one-way floors, moving platforms), fixed steps, hero and levels from a text file; built as `rust/module/hop`
+- **[Design: the grammar module](../intern/entwurf-modul-grammar.md)** (German) — German grammar from word forms: intersect all readings, silent when in doubt, suggestions by trying, measured on independent sentences; built as `rust/module/grammar`
 - **[Design: the grid module](../intern/entwurf-modul-spielfeld.md)** (German) — game boards as a module of its own: one handle for every kind of grid, axial coordinates, lists of cells as pairs, rules for paths and sight; built as `rust/module/spielfeld`
 - **[Design: modules of your own](../intern/entwurf-module.md)** (German) — modules in Rust without a build of your own: C interface, handles in the runtime, loading at IMPORT; built as `drachenhauch_modul`
 - **[Design: packages](../intern/entwurf-pakete.md)** (German) — fetch and share libraries without a server of our own: sources, storage in the project, lock file with checksum; built as `dhrt paket`

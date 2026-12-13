@@ -641,6 +641,16 @@ Handbuch dazu ist [Jump-and-Run-Spiele: das Modul hop](modul-hop.md), das
 Beispiel [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md);
 das Release `modul-hop` trägt es als `drachenhauch-modul-hop.zip`.
 
+## Das Modul grammar
+
+Eine Grammatikprüfung für deutsche Texte liegt in
+[`rust/module/grammar`](../rust/module/grammar/README.md): Artikel, Fälle,
+Verben, Satzstellung und leicht Verwechseltes, mit Vorschlägen
+(`GRAMMAR_CHECK`, `GRAMMAR_SUGGESTIONS`) -- ein Beispiel für ein Modul, das
+seine Daten mitbringt, hier ein Wörterbuch von 0,9 MB in der Bibliothek. Das
+Handbuch dazu ist [Grammatik prüfen: das Modul grammar](modul-grammar.md);
+das Release `modul-grammar` trägt es als `drachenhauch-modul-grammar.zip`.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem

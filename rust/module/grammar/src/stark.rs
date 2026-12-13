@@ -1,0 +1,163 @@
+//! Verbformen, die es nicht gibt: "schreibte", "geschreibt", "aufgemachen",
+//! "Nehm bitte", "zu abschliessen". Eine Rechtschreibpruefung kennt sie auch
+//! nicht, weiss aber nicht, was gemeint ist.
+use crate::formen::*;
+use crate::regeln::*;
+
+/// Was sich nicht durch einen Selbstlautwechsel finden laesst
+const EIGEN: &[(&str, &str, &str)] = &[
+    ("bringen", "brachte", "gebracht"),
+    ("denken", "dachte", "gedacht"),
+    ("gehen", "ging", "gegangen"),
+    ("stehen", "stand", "gestanden"),
+    ("ziehen", "zog", "gezogen"),
+    ("sitzen", "saß", "gesessen"),
+    ("kommen", "kam", "gekommen"),
+    ("essen", "aß", "gegessen"),
+    ("wissen", "wusste", "gewusst"),
+    ("kennen", "kannte", "gekannt"),
+    ("nennen", "nannte", "genannt"),
+    ("rennen", "rannte", "gerannt"),
+    ("brennen", "brannte", "gebrannt"),
+    ("nehmen", "nahm", "genommen"),
+    ("treffen", "traf", "getroffen"),
+    ("fallen", "fiel", "gefallen"),
+    ("lassen", "ließ", "gelassen"),
+    ("schaffen", "schuf", "geschaffen"),
+    ("treten", "trat", "getreten"),
+    ("bitten", "bat", "gebeten"),
+    ("tun", "tat", "getan"),
+    ("haben", "hatte", "gehabt"),
+    ("sein", "war", "gewesen"),
+    ("werden", "wurde", "geworden"),
+    ("können", "konnte", "gekonnt"),
+    ("müssen", "musste", "gemusst"),
+    ("dürfen", "durfte", "gedurft"),
+    ("mögen", "mochte", "gemocht"),
+    ("schließen", "schloss", "geschlossen"),
+    ("beißen", "biss", "gebissen"),
+    ("reißen", "riss", "gerissen"),
+    ("gießen", "goss", "gegossen"),
+    ("lügen", "log", "gelogen"),
+    ("schwimmen", "schwamm", "geschwommen"),
+];
+/// Trennbare Vorsilben; "ueber", "unter", "durch", "um" koennen beides sein
+const VORSILBEN: &[&str] = &["zurück", "zusammen", "hinaus", "hinein", "heraus", "herein", "weiter", "nach", "fest", "los", "weg", "vor", "her", "hin", "mit", "auf", "aus", "ein", "bei", "ab", "an", "zu"];
+/// "Nehm" - "Nimm"
+const BEFEHL: &[(&str, &str)] = &[("nehm", "nimm"), ("nehme", "nimm"), ("les", "lies"), ("lese", "lies"), ("geb", "gib"), ("gebe", "gib"), ("helf", "hilf"), ("helfe", "hilf"), ("ess", "iss"), ("esse", "iss"), ("sprech", "sprich"), ("spreche", "sprich"), ("werf", "wirf"), ("werfe", "wirf"), ("seh", "sieh"), ("vergess", "vergiss"), ("vergesse", "vergiss"), ("tret", "tritt"), ("trete", "tritt"), ("treff", "triff"), ("treffe", "triff"), ("brech", "brich"), ("versprech", "versprich"), ("verspreche", "versprich")];
+
+impl Satz<'_> {
+    pub fn verbformen(&mut self) {
+        for i in 0..self.s.len() {
+            if !self.s[i].wort || self.s[i].gross() && !self.s[i].anfang {
+                continue;
+            }
+            let k = self.k(i);
+            if !self.s[i].bekannt {
+                if let Some((inf, n)) = self.gemeint(k) {
+                    let n = if self.s[i].gross() { oben(&n) } else { n };
+                    self.fund(i, i, "verb_form", format!("Diese Form von „{inf}“ gibt es nicht"), vec![n]);
+                    continue;
+                }
+            }
+            // "Nehm bitte den Schirm": ohne "ich" davor oder danach
+            if self.s[i].anfang && matches!(self.k(i + 1), "bitte" | "doch" | "mal" | "mir" | "ihm" | "ihr" | "uns") {
+                if let Some(b) = BEFEHL.iter().find(|b| b.0 == k) {
+                    let n = if self.s[i].gross() { oben(b.1) } else { b.1.into() };
+                    self.fund(i, i, "verb_form", format!("Die Aufforderung heißt „{}“", b.1), vec![n]);
+                    continue;
+                }
+            }
+            // "die Tür zu abschließen"
+            if k == "zu" && i > 0 && self.grenze(i + 2) {
+                let verbunden = format!("{}zu{}", self.k(i - 1), self.k(i + 1));
+                let mut ab = i;
+                while ab > 0 && !self.grenze(ab - 1) {
+                    ab -= 1;
+                }
+                // "ihn jeden Tag an zu rufen", aber "Es fing an zu regnen"
+                if VORSILBEN.contains(&self.k(i - 1)) && self.lex.genau(&verbunden).is_some_and(|w| w.ist(art::EIZ)) && !(ab..i).any(|j| self.verb(j)) && ab + 1 < i {
+                    self.fund(i - 1, i + 1, "verb_form", "Das wird zusammengeschrieben".into(), vec![verbunden]);
+                } else if let Some(n) = self.mit_zu(self.k(i + 1)) {
+                    self.fund(i, i + 1, "verb_form", "Das „zu“ steht mitten im Wort".into(), vec![n]);
+                }
+            }
+        }
+    }
+
+    /// "abschließen" -> "abzuschließen"
+    pub fn mit_zu(&self, k: &str) -> Option<String> {
+        if !self.lex.genau(k)?.ist(art::INF) {
+            return None;
+        }
+        VORSILBEN.iter().find_map(|v| {
+            let n = format!("{v}zu{}", k.strip_prefix(v)?);
+            self.lex.genau(&n).filter(|w| w.ist(art::EIZ)).map(|_| n)
+        })
+    }
+
+    /// Zu einer Form, die es nicht gibt: das Verb und die richtige Form
+    fn gemeint(&self, k: &str) -> Option<(String, String)> {
+        let nennform = |st: &str| {
+            let mut l = vec![format!("{st}en"), format!("{st}n")];
+            // "hilfte": helfen
+            if let Some(p) = st.rfind('i') {
+                l.push(format!("{}e{}en", &st[..p], &st[p + 1..]));
+            }
+            l.into_iter().find(|n| n.len() > 3 && self.lex.genau(n).is_some_and(|w| w.ist(art::INF)))
+        };
+        for (e, person) in [("ete", ""), ("eten", "en"), ("te", ""), ("ten", "en"), ("test", "st"), ("tet", "t")] {
+            let Some(inf) = k.strip_suffix(e).filter(|s| s.len() > 2).and_then(nennform).filter(|n| !matches!(n.as_str(), "sein" | "tun" | "haben" | "werden")) else { continue };
+            let Some(n) = self.stark(&inf) else { continue };
+            let n = if person == "en" && n.ends_with('e') { format!("{n}n") } else { format!("{n}{person}") };
+            if self.lex.genau(&n).is_some() {
+                return Some((inf, n));
+            }
+        }
+        // das Mittelwort, auch "aufgemachen"
+        let v = VORSILBEN.iter().copied().filter(|v| k.starts_with(v) && k[v.len()..].starts_with("ge")).max_by_key(|v| v.len()).unwrap_or("");
+        let st = k[v.len()..].strip_prefix("ge")?;
+        let gut = |n: String| self.lex.genau(&n).filter(|w| w.ist(art::PA2)).map(|_| n);
+        if let Some(st) = st.strip_suffix("en") {
+            let inf = nennform(st)?;
+            return gut(format!("{v}ge{st}t")).or_else(|| gut(format!("{v}ge{st}et"))).map(|n| (format!("{v}{inf}"), n));
+        }
+        let st = st.strip_suffix("et").or_else(|| st.strip_suffix('t'))?;
+        // "mitgeführt", "gebleicht": fehlt nur im Woerterbuch
+        if gut(format!("ge{st}t")).is_some() || self.lex.genau(&format!("{st}te")).is_some() || st == "bleich" {
+            return None;
+        }
+        // "gegangt"
+        if let Some(n) = gut(format!("{v}ge{st}en")) {
+            return Some((nennform(st).map_or(n.clone(), |i| format!("{v}{i}")), n));
+        }
+        let inf = nennform(st)?;
+        if let Some(e) = EIGEN.iter().find(|e| e.0 == inf) {
+            return gut(format!("{v}{}", e.2)).map(|n| (format!("{v}{inf}"), n));
+        }
+        let (vorn, hinten) = selbstlaut(st)?;
+        ["ie", "i", "o", "u", "a"].iter().find_map(|s| gut(format!("{v}ge{vorn}{s}{hinten}en")).or_else(|| gut(format!("{v}ge{vorn}{s}{hinten}{}en", hinten.chars().last()?)))).map(|n| (format!("{v}{inf}"), n))
+    }
+
+    /// Die Vergangenheit eines starken Verbs (ich, er)
+    pub fn stark(&self, inf: &str) -> Option<String> {
+        for (i, v, _) in EIGEN {
+            if let Some(vor) = inf.strip_suffix(i).filter(|x| matches!(*x, "" | "be" | "ver" | "ge" | "er" | "ent" | "zer")) {
+                return Some(format!("{vor}{v}"));
+            }
+        }
+        let st = inf.strip_suffix("en")?;
+        let (vorn, hinten) = selbstlaut(st)?;
+        let gut = |n: &String| self.lex.genau(n).is_some_and(|w| w.ist(art::PRT) && w.pers & 4 != 0);
+        let mut l: Vec<String> = ["a", "ie", "i", "o", "u"].iter().map(|s| format!("{vorn}{s}{hinten}")).collect();
+        l.push(format!("{vorn}i{hinten}{}", hinten.chars().last()?));
+        l.into_iter().find(gut)
+    }
+}
+
+/// Was vor und nach dem letzten Selbstlaut steht: "schreib" -> "schr", "b"
+fn selbstlaut(st: &str) -> Option<(&str, &str)> {
+    let p = st.rfind(['a', 'e', 'i', 'o', 'u', 'ü', 'ä', 'ö'])?;
+    let c = st[p..].chars().next()?;
+    Some((st[..p].trim_end_matches(['e', 'a', 'i']), &st[p + c.len_utf8()..]))
+}

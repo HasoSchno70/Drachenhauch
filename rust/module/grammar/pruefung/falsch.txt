@@ -1,0 +1,185 @@
+// Satz | gemeldete Stelle | Regel | erster Vorschlag
+Der Hund bellen laut. | Der Hund bellen | person | Der Hund bellt
+Die Kinder spielt im Garten. | Die Kinder spielt | person | Die Kinder spielen
+Ich gehe in das Schule. | das Schule | agreement | die Schule
+Wegen dem schlechtes Wetter blieb er zu Hause. | dem schlechtes Wetter | agreement | dem schlechten Wetter
+Sie gab den Mann das Brot. | den Mann | object | dem Mann
+Das kleinen Mädchen weinte. | Das kleinen Mädchen | agreement | Das kleine Mädchen
+Ein alter Mann saß auf der Bank und lesen. | lesen | person | las
+Mit seinen Hund ging er in den Wald. | Mit seinen Hund | case | Mit seinem Hund
+Sie wartete auf ihrem Bruder. | auf ihrem Bruder | object | auf ihren Bruder
+Er stellte die Lampe auf dem Tisch und ging. | auf dem Tisch | object | auf den Tisch
+Ich habe gestern ins Kino gegangen. | habe | verb_form | bin
+Die Frau, der gestern kam, war nett. | der | relative | die
+Er dachte an seiner Mutter. | an seiner Mutter | object | an seine Mutter
+Das Auto von meine Schwester ist rot. | von meine Schwester | case | von meiner Schwester
+Wir hat keine Zeit mehr. | Wir hat | person | Wir haben
+Du bist der schnellster Läufer. | der schnellster Läufer | agreement | der schnellste Läufer
+Eines Morgen kam der Nebel. | Eines Morgen | agreement | Eines Morgens
+Er sah ein großer Vogel. | ein großer Vogel | subject | einen großen Vogel
+Die Drachen flog über das Tal. | Die Drachen flog | person | Die Drachen flogen
+Sie hatte kein Angst. | kein Angst | agreement | keine Angst
+Das Dorf liegt am Fuß den Berges. | den Berges | agreement | des Berges
+Sie hat es ihn gesagt. | ihn | object | ihm
+Sie nahm den Kind an der Hand. | den Kind | agreement | das Kind
+Die Glocke läutete, und und alle kamen. | und und | repeat | und
+Sie hat mehr Mut wie ihr Bruder. | wie | mixup | als
+Er rannte so schnell er kann nach das Dorf. | nach das Dorf | case | nach dem Dorf
+Sie trug ein rotes Kleider. | ein rotes Kleider | agreement | ein rotes Kleid
+Der alte Turm stand neben den Kirche. | den Kirche | agreement | die Kirche
+Sie legte das Brief auf den Tisch. | das Brief | agreement | den Brief
+Er nahm seinen alte Mantel und ging. | seinen alte Mantel | agreement | seinen alten Mantel
+Die große Baum warf einen langen Schatten. | Die große Baum | agreement | Der große Baum
+In der Küche stand ein runde Tisch. | ein runde Tisch | agreement | ein runder Tisch
+Meine Bruder wohnt in der Stadt. | Meine Bruder | agreement | Mein Bruder
+Er öffnete das schweren Tor. | das schweren Tor | agreement | das schwere Tor
+Sie sah die kleine Vögel am Himmel. | die kleine Vögel | agreement | die kleinen Vögel
+Dieser Haus ist hundert Jahre alt. | Dieser Haus | agreement | Dieses Haus
+Das Licht des Mond fiel auf den See. | des Mond | agreement | den Mond
+Jeder Kinder bekam einen Apfel. | Jeder Kinder | agreement | Jedes Kind
+Er trank das kalte Wassers. | das kalte Wassers | agreement | das kalte Wasser
+Keine Mensch war auf der Straße. | Keine Mensch | agreement | Kein Mensch
+Ihre Mantel hing am Haken. | Ihre Mantel | agreement | Ihr Mantel
+Er kam aus dem Stadt zurück. | dem Stadt | agreement | der Stadt
+Sie ging mit ihr Freundin ins Dorf. | mit ihr Freundin | case | mit ihrer Freundin
+Nach der Regens roch es nach Erde. | der Regens | agreement | dem Regen
+Er sprach von seine Reise. | von seine Reise | case | von seiner Reise
+Sie kam ohne ihrem Mantel. | ohne ihrem Mantel | case | ohne ihren Mantel
+Er lief durch dem Wald. | durch dem Wald | case | durch den Wald
+Bei das Haus stand ein Brunnen. | Bei das Haus | case | Bei dem Haus
+Sie kämpften gegen dem Wind. | gegen dem Wind | case | gegen den Wind
+Er tat es für seinem Vater. | für seinem Vater | case | für seinen Vater
+Zu die Burg führte nur ein Weg. | Zu die Burg | case | Zu der Burg
+Mit großen Mut trat er vor. | Mit großen Mut | case | Mit großem Mut
+Seit einen Jahr wartet sie. | einen Jahr | agreement | einem Jahr
+Aus den Nebel kam ein Ruf. | Aus den Nebel | case | Aus dem Nebel
+Wegen des Sturm blieben sie im Haus. | des Sturm | agreement | dem Sturm
+Er stieg auf der hohe Berg. | auf der hohe Berg | case | auf den hohen Berg
+Die Männer geht zum Hafen. | Die Männer geht | person | Die Männer gehen
+Der Wolf heulen in der Nacht. | Der Wolf heulen | person | Der Wolf heult
+Ich weißt es nicht. | Ich weißt | person | Ich weiß
+Du kommt immer zu spät. | Du kommt | person | Du kommst
+Die alte Frau öffneten die Tür. | Die alte Frau öffneten | person | Die alte Frau öffnete
+Wir war am Meer. | Wir war | person | Wir waren
+Das Kind lachten über den Hund. | Das Kind lachten | person | Das Kind lachte
+Er gehen jeden Tag zum Fluss. | Er gehen | person | Er geht
+Die Glocken schlug zwölf. | Die Glocken schlug | person | Die Glocken schlugen
+Am Abend kam die Männer nach Hause. | kam die Männer | person | kamen die Männer
+Gestern habe wir den Fuchs gesehen. | habe wir | person | haben wir
+Plötzlich standen ein Mann vor ihr. | standen ein Mann | person | stand ein Mann
+Die Blätter der Bäume fällt im Herbst. | fällt | person | fallen
+Er fand ein silberner Ring. | ein silberner Ring | subject | einen silbernen Ring
+Sie kaufte ein neuer Hut. | ein neuer Hut | subject | einen neuen Hut
+Der Junge sah der Vogel. | der Vogel | subject | den Vogel
+Ich habe der Schlüssel verloren. | der Schlüssel | subject | den Schlüssel
+Sie half den alten Mann. | den alten Mann | object | dem alten Mann
+Er folgte das Mädchen. | das Mädchen | object | dem Mädchen
+Das Dach von das Haus war undicht. | von das Haus | case | von dem Haus
+Es war eine kalter Morgen. | eine kalter Morgen | agreement | ein kalter Morgen
+Sie hörte ein leise Geräusch. | ein leise Geräusch | agreement | ein leises Geräusch
+Er hatte ein gute Idee. | ein gute Idee | agreement | eine gute Idee
+Die Kinder des Dorf spielten. | des Dorf | agreement | das Dorf
+Auf dem Wiese lag Tau. | dem Wiese | agreement | die Wiese
+Unter die alten Eiche saß er gern. | die alten Eiche | agreement | die alte Eiche
+Sie trug einen rote Mütze. | einen rote Mütze | agreement | eine rote Mütze
+Er wohnt in einem kleine Haus. | einem kleine Haus | agreement | einem kleinen Haus
+Die Schatten wurde länger. | Die Schatten wurde | person | Die Schatten wurden
+Sie wartete seit einer Stunde auf dem Bus, der einfach nicht kommen wollte. | auf dem Bus | object | auf den Bus
+Der Mann, den ich gestern geholfen habe, bedankte sich mit einer Flasche Wein. | den | object | dem
+Die Kinder spielten fröhlich im Hof, während die Eltern am Tisch saßen und lachte. | lachte | person | lachten
+Sie hat mir gestern ein Brief geschrieben, den ich bis heute nicht beantwortet habe. | ein Brief | subject | einen Brief
+Wenn ich das früher gewusst habe, wäre ich nie in dieses Dorf gezogen. | habe | tense | hätte
+Hinter der Tür, die er mit zitternder Hand öffnete, stand ein fremde Frau mit einem Koffer. | ein fremde Frau | agreement | eine fremde Frau
+Am Samstag sind wir spontan in den Kino gegangen und haben den ganzen Film verschlafen. | den Kino | agreement | das Kino
+Ich helfe dich morgen beim Umzug, wenn du mir vorher die Kartons bringst. | dich | object | dir
+Das Buch hat den ganzen Winter auf dem Regal gelegt, ohne dass jemand es anrührte. | auf dem Regal | object | auf das Regal
+Die Katze saß lange unter den Tisch und beobachtete jede Bewegung der Gäste. | unter den Tisch | object | unter dem Tisch
+Dort hinten steht die Frau, dessen Mann ich seit Jahren aus dem Chor kenne. | dessen | relative | deren
+Nachdem er gegessen hatte, geht er noch eine Runde durch den Park. | geht | tense | ging
+Mit seinem alten, klapprigem Fahrrad fuhr er jeden Morgen durch den Nebel zur Arbeit. | seinem alten, klapprigem Fahrrad | agreement | seinem alten, klapprigen Fahrrad
+Der Hund des Nachbar bellte die ganze Nacht, bis es dem Wirt reichte. | des Nachbar | agreement | den Nachbar
+Das Päckchen ist von meinen Vater, aber es trägt keinen Absender. | von meinen Vater | case | von meinem Vater
+Er bestand hartnäckig auf sein Recht, obwohl alle ihm davon abrieten. | auf sein Recht | object | auf seinem Recht
+Er nahm den den Schlüssel vom Haken und verließ leise das Haus. | den den | repeat | den
+Ich bleibe heute zu Hause, weil ich habe eine schlimme Erkältung. | habe eine schlimme Erkältung | word_order | eine schlimme Erkältung habe
+Gestern ich habe meine Tante im Krankenhaus besucht, und es ging ihr schon besser. | ich habe | word_order | habe ich
+Er dankte seinen Vater mit einer knappen Umarmung für die jahrelange Unterstützung. | seinen Vater | object | seinem Vater
+Meine Schwester ist mittlerweile größer wie ich, obwohl sie fünf Jahre jünger ist. | wie | mixup | als
+Dein Garten ist fast genauso groß als unserer, nur viel gepflegter. | als | mixup | wie
+Ich muss mich noch die Haare waschen, bevor wir losfahren können. | mich | object | mir
+Das Gebäude wurde im Jahr 1912 von einem Hamburger Architekten entworfen worden. | entworfen worden | verb_form | entworfen
+Er hat den Brief schon vor Wochen geschreibt und doch nie abgeschickt. | geschreibt | verb_form | geschrieben
+Der Junge gewinnte das Rennen mit knappem Vorsprung und riss die Arme hoch. | gewinnte | verb_form | gewann
+Sie bringte ihm einen heißen Tee und setzte sich schweigend neben das Bett. | bringte | verb_form | brachte
+Lese bitte den Brief noch einmal laut vor, damit alle ihn verstehen. | Lese | verb_form | Lies
+Das Auto von meine Schwester steht seit Wochen vor unserer Einfahrt. | von meine Schwester | case | von meiner Schwester
+Kannst du mich mal eben die Tasche halten, während ich den Schlüssel suche? | mich | object | mir
+Er hat bestimmt nicht gewusst, das du schon hier bist, und wollte dich nicht stören. | das | mixup | dass
+Alles, das er sagte, klang plötzlich wie eine Drohung. | das | mixup | was
+Ihr seit gestern Abend viel zu spät nach Hause gekommen, und das nicht zum ersten Mal. | seit | mixup | seid
+Wen du Hilfe brauchst, ruf einfach an, ich bin den ganzen Abend zu Hause. | Wen | mixup | Wenn
+Er fragte, ob sie ihn noch liebte, aber sie antwortete nicht und starrten aus dem Fenster. | starrten | person | starrte
+Sie hat versprochen, ihn jeden Tag an zu rufen, solange er im Ausland ist. | an zu rufen | verb_form | anzurufen
+Er hat zum Bahnhof gerannt und den letzten Zug gerade noch erreicht. | hat | verb_form | ist
+Wenn ich du wäre, ich würde sofort bei der Polizei anrufen. | ich würde | word_order | würde ich
+Meine Eltern und ich war gestern im Zoo und haben die Elefanten gefüttert. | Meine Eltern und ich war | person | Meine Eltern und ich waren
+Der Hund und die Katze liegt friedlich nebeneinander im Korb, als wäre nie etwas gewesen. | Der Hund und die Katze liegt | person | Der Hund und die Katze liegen
+Jeder von uns haben schon einmal Angst gehabt, und keiner spricht gern darüber. | haben | person | hat
+Der Bürgermeister, der trotz aller Proteste der Anwohner und der Presse an seinem Plan festhielt, wurden schließlich abgewählt. | wurden | person | wurde
+Mit großen Interesse las er die alten Briefe, die er auf dem Dachboden gefunden hatte. | Mit großen Interesse | case | Mit großem Interesse
+Das Essen war ausgezeichnet, und die Gäste waren sehr zufriedene. | zufriedene | agreement | zufrieden
+Der alte Mann trug einen schwerer Mantel und stützte sich auf einen knorrigen Stock. | einen schwerer Mantel | agreement | einen schweren Mantel
+Ich denke oft an dir, besonders abends, wenn es still im Haus wird. | dir | object | dich
+Sie träumte schon als Kind von ein Haus am Meer, in dem sie Hunde halten könnte. | von ein Haus | case | von einem Haus
+Das Haus liegt direkt gegenüber den Bahnhof, sodass man nachts jeden Zug hört. | gegenüber den Bahnhof | case | gegenüber dem Bahnhof
+Er kam mit seinen Freundin zur Feier und stellte sie niemandem vor. | seinen Freundin | agreement | seiner Freundin
+Seit einen Jahr wohnt sie wieder in der Stadt, in der sie geboren wurde. | einen Jahr | agreement | einem Jahr
+Er radelte mit gesenktem Kopf gegen dem Wind und fluchte leise vor sich hin. | gegen dem Wind | case | gegen den Wind
+Durch dem schmalen Fenster fiel nur wenig Licht in den feuchten Keller. | Durch dem schmalen Fenster | case | Durch die schmalen Fenster
+Für dem Kind kaufte sie einen roten Ball, der im Laden am hellsten leuchtete. | Für dem Kind | case | Für das Kind
+Ohne dem Schlüssel kamen wir nicht ins Haus und mussten bei den Nachbarn klingeln. | Ohne dem Schlüssel | case | Ohne den Schlüssel
+Der Rauch stieg aus das Fenster im ersten Stock, und alle liefen zusammen. | aus das Fenster | case | aus dem Fenster
+Ich lege das Buch auf dem Tisch, damit du es nicht vergisst. | auf dem Tisch | object | auf den Tisch
+Die Tür des Haus stand offen, und im Flur brannte noch Licht. | des Haus | agreement | das Haus
+Wegen des Lärm konnte ich die ganze Nacht nicht schlafen. | des Lärm | agreement | dem Lärm
+Wem gehört dieser Schirm? Er gehört ich, sagte die alte Dame. | ich | object | mir
+Ich habe dich sehr lieb, deshalb ich sage dir jetzt die Wahrheit. | ich sage | word_order | sage ich
+Niemand hat ihr gesehen, als sie gestern Nacht das Haus verließ. | ihr | object | sie
+Weil sie sehr müde war, sie ging früh ins Bett und las nicht mehr. | sie ging | word_order | ging sie
+Obwohl es in Strömen regnete, wir gingen trotzdem spazieren. | wir gingen | word_order | gingen wir
+Dann sie öffnete langsam die knarrende Tür und trat in den dunklen Flur. | sie öffnete | word_order | öffnete sie
+Ich habe gestern gekauft ein neues Fahrrad, weil mein altes gestohlen wurde. | gekauft ein neues Fahrrad | word_order | ein neues Fahrrad gekauft
+Nur wenn du willst, du kannst gern bei uns übernachten. | du kannst | word_order | kannst du
+Das Wasser ist hier am tiefstem, direkt vor dem alten Anleger. | am tiefstem | agreement | am tiefsten
+Er hilfte ihr beim Tragen der Koffer, ohne ein einziges Wort zu sagen. | hilfte | verb_form | half
+Sie hat den ganzen Abend ruhig geschlaft, obwohl draußen ein Gewitter tobte. | geschlaft | verb_form | geschlafen
+Er rufte laut nach dem Hund, doch der kam nicht aus dem Gebüsch zurück. | rufte | verb_form | rief
+Er schlaft noch immer tief und fest, obwohl die Sonne längst über den Dächern steht. | Er schlaft | person | Er schläft
+Mein Bruder fahrt jeden Morgen mit dem Rad zur Arbeit, auch im tiefsten Winter. | Mein Bruder fahrt | person | Mein Bruder fährt
+Er hat die Tür aufgemachen und ist leise in den Garten geschlichen. | aufgemachen | verb_form | aufgemacht
+Wir haben gestern den ganzen Nachmittag Fußball gespielen, bis es dunkel wurde. | gespielen | verb_form | gespielt
+Der Junge ist ohne ein Wort nach Hause gegangt und hat sich in seinem Zimmer eingeschlossen. | gegangt | verb_form | gegangen
+Er schreibte ihr jede Woche einen langen Brief, aber sie antwortete nie. | schreibte | verb_form | schrieb
+Der Zug fahrte langsam aus dem Bahnhof, und sie winkte, bis er verschwunden war. | fahrte | verb_form | fuhr
+Nehm bitte den Schirm mit, es soll heute Nachmittag noch regnen. | Nehm | verb_form | Nimm
+Er hatte keine Lust, mit uns gehen, und blieb lieber allein im Hotel. | gehen | verb_form | zu gehen
+Er hat vergessen, die Tür zu abschließen, und nun steht das ganze Haus offen. | zu abschließen | verb_form | abzuschließen
+Er scheint müde sein, denn er gähnt seit dem Mittagessen ununterbrochen. | sein | verb_form | zu sein
+Er wird bestimmt bald ankommt, denn der Schnee auf der Straße ist schon geräumt. | ankommt | verb_form | ankommen
+Das Lampe über dem Tisch flackerte, dann erlosch sie ganz. | Das Lampe | agreement | Die Lampe
+Der Mädchen lächelte schüchtern und versteckte sich hinter ihrer Mutter. | Der Mädchen | agreement | Das Mädchen
+Das Mond stand hell über dem See und tauchte alles in kaltes Licht. | Das Mond | agreement | Der Mond
+Er trank zum Frühstück ein Tasse starken Kaffee und las dabei die Zeitung. | ein Tasse | agreement | eine Tasse
+Die Leute sagt, er sei vor Jahren spurlos aus dem Dorf verschwunden. | Die Leute sagt | person | Die Leute sagen
+Sie wohnt jetzt schon seit drei Jahre in München und fühlt sich dort wohl. | seit drei Jahre | case | seit drei Jahren
+Er ist der erste Mann, der den Berg ohne Sauerstoff bestiegt hat. | bestiegt | verb_form | bestiegen
+Wir treffen uns am zwanzigste Mai vor dem Rathaus. | am zwanzigste Mai | agreement | am zwanzigsten Mai
+Ich habe kein Zeit für lange Gespräche, weil gleich der Bus fährt. | kein Zeit | agreement | keine Zeit
+Er ist keine Lehrer, sondern arbeitet als Hausmeister an der Schule. | keine Lehrer | agreement | kein Lehrer
+Er mag weder Fisch und Fleisch, deshalb gibt es bei uns oft Gemüse. | und | mixup | noch
+Wir hatten viel Spaß auf der Reise, und keine von die Tage war langweilig. | von die Tage | case | von dem Tage
+Nachdem sie den Brief gelesen hat, weinte sie lange und schwieg den ganzen Abend. | hat | tense | hatte
+Ich wusste nicht, dass du Geburtstag haben, sonst hätte ich ein Geschenk besorgt. | haben | person | hast
+Wo bist du gestern gewesen?, fragte er. Ich war bei meine Tante, sagte sie. | bei meine Tante | case | bei meiner Tante
+Wen hast du das Geld gegeben?, fragte der Wirt und hob die Augenbrauen. | Wen | object | Wem
+Mich ist kalt, sagte sie und zog die Decke bis zum Kinn. | Mich | object | Mir

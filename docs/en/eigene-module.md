@@ -637,6 +637,16 @@ Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Its manual is
 [Platform games: the hop module](modul-hop.md), the example
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md); the release `modul-hop` carries it as `drachenhauch-modul-hop.zip`.
 
+## The module grammar
+
+A grammar checker for German texts is in
+[`rust/module/grammar`](../../rust/module/grammar/README.md): agreement,
+cases, verbs, word order and common mix-ups, with suggestions
+(`GRAMMAR_CHECK`, `GRAMMAR_SUGGESTIONS`) -- an example of a module that brings
+its data along, here a dictionary of 0.9 MB inside the library. Its manual is
+[Checking grammar: the grammar module](modul-grammar.md); the release
+`modul-grammar` carries it as `drachenhauch-modul-grammar.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the
