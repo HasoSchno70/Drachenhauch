@@ -804,7 +804,12 @@ impl<'p> Vm<'p> {
                 };
                 #[cfg(feature = "graphics")]
                 {
-                    let g = self.gfx.as_mut().ok_or("PDF_PREVIEW: braucht ein Fenster (SCREEN) -- die Vorschau ist ein IMAGE")?;
+                    // Ohne SCREEN ein verstecktes Fenster, wie bei LOADIMAGE:
+                    // ein Programm mit einer anderen Oberflaeche (gtk) hat keins.
+                    if self.gfx.is_none() {
+                        self.gfx = Some(crate::graphics::Graphics::new_headless().map_err(|e| format!("PDF_PREVIEW: {}", e))?);
+                    }
+                    let g = self.gfx.as_mut().unwrap();
                     Value::Int(g.pdf_vorschau(&ops, b_mm, h_mm, breite, &schriften)?)
                 }
                 #[cfg(not(feature = "graphics"))]

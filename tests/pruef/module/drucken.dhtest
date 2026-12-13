@@ -185,7 +185,7 @@ OPENDOC: 'Boese.app' ist ein Programm. Fuer Programme gibt es SHELL, mit Absicht
 ' wirklich an einen Druckertreiber. "Microsoft Print to PDF" nimmt in DOCINFO
 ' einen Ausgabepfad und fragt dann nicht nach -- was dabei herauskommt, ist
 ' also das, was der Treiber aus unserem GDI-Weg gemacht hat: mm in
-' Geraeteeinheiten, PHYSICALOFFSET abgezogen, TA_TOP, Schriften abgebildet.
+' Geraeteeinheiten, PHYSICALOFFSET abgezogen, Grundlinie, Vorschuebe.
 '
 ' Gelesen wird die Datei mit demselben Leser wie unsere eigenen PDFs
 ' (_hilfen/pdftext.dh); bis 2026-09-20 ging das nicht und der Fall stand
@@ -209,9 +209,13 @@ END IF
 DIM vorher AS STRING : vorher = PRINTER_DEFAULT$()
 DIM p AS PDF : p = PDF_NEW()
 PDF_TITLE(p, "Drucktest")
-PDF_FONT(p, "helvetica-fett", 18)
+' Arial aus Windows: was installiert ist, geht als Text zum Treiber und laesst
+' sich zuruecklesen; alles andere wird gezeichnet (siehe die Faelle darunter).
+PDF_FONT_LOAD(p, ENV_GET$("WINDIR", "") + "/Fonts/arialbd.ttf", "haus-fett")
+PDF_FONT_LOAD(p, ENV_GET$("WINDIR", "") + "/Fonts/arial.ttf", "haus")
+PDF_FONT(p, "haus-fett", 18)
 PDF_TEXT(p, 20, 25, "Rechnung 2026-0002")
-PDF_FONT(p, "helvetica", 11)
+PDF_FONT(p, "haus", 11)
 PDF_TEXT(p, 20, 40, "Anna Berger")
 PDF_LINE(p, 20, 50, 190, 50)
 PDF_RECT_FILL(p, 20, 60, 40, 10)
@@ -244,6 +248,232 @@ zweite seite TRUE
 name steht links TRUE
 betrag steht rechts TRUE
 standard unveraendert TRUE
+
+=== gedruckt wird in der schrift des pdfs
+' Bis 2026.62 druckte GDI eine mit PDF_FONT_LOAD geladene Schrift als Arial.
+' Der Treiber bettet ein, was er benutzt hat: ihr `head` ist der der Datei.
+IMPORT "pdf"
+IMPORT "leser.dh"
+IF NOT kannDrucken() THEN EXIT(0)
+DIM p AS PDF : p = PDF_NEW()
+DIM n AS STRING
+DIM soll AS ARRAY OF STRING
+FOR EACH n IN ["timesbi", "arial", "cour"]
+    DIM datei AS STRING : datei = ENV_GET$("WINDIR", "") + "/Fonts/" + n + ".ttf"
+    PDF_FONT_LOAD(p, datei, "meine " + n)
+    PDF_FONT(p, "meine " + n, 12)
+    PDF_TEXT(p, 20, 20 + 10 * LEN(soll), "Zeile in " + n)
+    ARRAY_PUSH(soll, ausweis$(READALL_BYTES(datei)))
+NEXT
+PDF_PRINT(p, "Microsoft Print to PDF", 1, "druck.pdf")
+DIM s AS ARRAY OF STRING : s = pdfSeiten("druck.pdf")
+DIM k AS STRING
+DIM da AS ARRAY OF STRING
+FOR EACH k IN MAPKEYS(pdfObjAb)
+    DIM r AS INTEGER : r = pdfRef(pdfKopf$(VAL(k)), "/FontFile2")
+    IF r >= 0 THEN ARRAY_PUSH(da, ausweis$(pdfStrom(r)))
+NEXT
+PRINT LEN(da); " schriften"
+FOR EACH k IN soll
+    PRINT ARRAY_INDEXOF(da, k) >= 0
+NEXT
+PRINT pdfStelleXmm("Zeile in timesbi") > 0
+' Auch die Vorschuebe sind die des PDFs: was A und V zusammenruecken, steht als
+' Zahl (Tausendstel Geviert) zwischen den Zeichen. GDI selbst ruckte nicht.
+PDF_CLOSE(p)
+p = PDF_NEW()
+PDF_FONT_LOAD(p, ENV_GET$("WINDIR", "") + "/Fonts/times.ttf", "haus")
+PDF_FONT(p, "haus", 36)
+PDF_TEXT(p, 20, 100, "AVAVAVAVAV")
+DIM enger AS FLOAT : enger = 5 * (PDF_TEXT_WIDTH(p, "A") + PDF_TEXT_WIDTH(p, "V")) - PDF_TEXT_WIDTH(p, "AVAVAVAVAV")
+PDF_PRINT(p, "Microsoft Print to PDF", 1, "eng.pdf")
+s = pdfSeiten("eng.pdf")
+DIM summe AS FLOAT
+FOR EACH k IN pdfWoerter()
+    IF LEFT$(k, 1) = ">" AND LEN(k) > 1 THEN summe = summe + VAL(MID$(k, 1))
+NEXT
+PRINT enger > 10
+nahe("vorschuebe", summe / 1000 * 36 * 25.4 / 72, enger)
+--- datei leser.dh
+IMPORT "{sammlung}/../_hilfen/pdftext.dh"
+' Wo die Tabelle `head` in einer Schriftdatei beginnt
+FUNCTION kopfAb(b AS BUFFER) AS INTEGER
+    DIM i AS INTEGER, j AS INTEGER
+    FOR i = 0 TO BUFFER_GET(b, 5) - 1
+        DIM a AS INTEGER : a = 12 + 16 * i
+        DIM t AS STRING : t = ""
+        FOR j = 0 TO 3 : t = t + CHR$(BUFFER_GET(b, a + j)) : NEXT
+        IF t = "head" THEN
+            DIM ab AS INTEGER : ab = 0
+            FOR j = 8 TO 11 : ab = ab * 256 + BUFFER_GET(b, a + j) : NEXT
+            RETURN ab
+        END IF
+    NEXT
+    RETURN -1
+END FUNCTION
+' Was eine Schrift von jeder anderen unterscheidet: Geviert, Daten und Umriss
+FUNCTION ausweis$(b AS BUFFER) AS STRING
+    DIM ab AS INTEGER : ab = kopfAb(b)
+    RETURN JOIN$([HEX$(BUFFER_GET(b, i)) FOR i IN RANGE(ab + 18, ab + 46)], " ")
+END FUNCTION
+FUNCTION kannDrucken() AS BOOLEAN
+    IF ARRAY_INDEXOF(PRINTERS(), "Microsoft Print to PDF") >= 0 THEN RETURN TRUE
+    PRINT "UEBERSPRINGEN: kein 'Microsoft Print to PDF' auf dieser Maschine"
+    RETURN FALSE
+END FUNCTION
+' Der Kasten um alles Gezeichnete der Datei, in mm von links oben auf A4
+DIM kasten AS ARRAY OF FLOAT
+SUB umriss()
+    DIM w AS ARRAY OF STRING : w = pdfWoerter()
+    DIM i AS INTEGER, k AS INTEGER
+    DIM m AS ARRAY OF FLOAT : m = [1.0, 1.0, 0.0, 0.0]
+    DIM stapel AS ARRAY OF ARRAY OF FLOAT
+    kasten = [9999.0, 9999.0, -9999.0, -9999.0]
+    FOR i = 6 TO LEN(w) - 1
+        IF w[i] = "q" THEN ARRAY_PUSH(stapel, ARRAY_COPY(m))
+        IF w[i] = "Q" THEN m = ARRAY_POP(stapel)
+        ' verschieben und strecken genuegt: gedreht hat schon der Druckweg
+        IF w[i] = "cm" THEN m = [VAL(w[i - 6]) * m[0], VAL(w[i - 3]) * m[1], VAL(w[i - 2]) * m[0] + m[2], VAL(w[i - 1]) * m[1] + m[3]]
+        DIM n AS INTEGER : n = 0
+        IF w[i] = "m" OR w[i] = "l" THEN n = 1
+        IF w[i] = "c" THEN n = 3
+        FOR k = 1 TO n
+            DIM x AS FLOAT : x = (VAL(w[i - 2 * k]) * m[0] + m[2]) * 25.4 / 72
+            DIM y AS FLOAT : y = 297 - (VAL(w[i - 2 * k + 1]) * m[1] + m[3]) * 25.4 / 72
+            kasten = [MIN(kasten[0], x), MIN(kasten[1], y), MAX(kasten[2], x), MAX(kasten[3], y)]
+        NEXT
+    NEXT
+END SUB
+SUB nahe(was AS STRING, ist AS FLOAT, soll AS FLOAT)
+    IF ABS(ist - soll) < 0.15 THEN PRINT was; " passt" ELSE PRINT was; " "; ist; " statt "; soll
+END SUB
+--- system windows
+--- erwartet
+3 schriften
+TRUE
+TRUE
+TRUE
+TRUE
+TRUE
+vorschuebe passt
+
+=== eine schrift die windows nicht kennt wird gezeichnet
+' Arial mit einer anderen Pruefsumme ist fuer Windows nicht mehr seine Arial,
+' sieht aber genauso aus. "HEH" steht auf der Grundlinie und ist so hoch wie
+' ein Grossbuchstabe (0,716 Geviert), das H laesst je Seite 0,08 Geviert Luft.
+IMPORT "pdf"
+IMPORT "leser.dh"
+IF NOT kannDrucken() THEN EXIT(0)
+DIM b AS BUFFER : b = READALL_BYTES(ENV_GET$("WINDIR", "") + "/Fonts/arial.ttf")
+BUFFER_SET(b, kopfAb(b) + 8, (BUFFER_GET(b, kopfAb(b) + 8) + 1) MOD 256)
+WRITEALL_BYTES("fremd.ttf", b)
+DIM g AS FLOAT : g = 36 * 25.4 / 72      ' ein Geviert in mm
+DIM breit AS FLOAT
+SUB drucke(text AS STRING, x AS FLOAT, winkel AS FLOAT, opt AS BOOLEAN)
+    DIM p AS PDF : p = PDF_NEW()
+    PDF_FONT_LOAD(p, "fremd.ttf", "fremd")
+    PDF_FONT(p, "fremd", 36)
+    breit = PDF_TEXT_WIDTH(p, text)
+    PDF_TEXT(p, IIF(opt, x - breit, x), 100, text, winkel)
+    PDF_PRINT(p, "Microsoft Print to PDF", 1, "druck.pdf")
+    DIM s AS ARRAY OF STRING : s = pdfSeiten("druck.pdf")
+    PRINT "als text: "; LEN(pdfStellen)
+    umriss()
+END SUB
+drucke("HEH", 190, 0, TRUE)
+nahe("links", kasten[0], 190 - breit + 0.08 * g)
+nahe("rechts", kasten[2], 190 - 0.08 * g)
+nahe("oben", kasten[1], 100 + g - 0.716 * g)
+nahe("grundlinie", kasten[3], 100 + g)
+' lang: gerundete Vorschuebe liefen davon
+drucke("HiliiiiiiiiliilililiiliH", 190, 0, TRUE)
+nahe("rechts lang", kasten[2], 190 - 0.08 * g)
+' ein Viertel gegen den Uhrzeigersinn: nach oben, die Grundlinie rechts
+drucke("HEH", 50, 90, FALSE)
+nahe("unten", kasten[3], 100 - 0.08 * g)
+nahe("ende", kasten[1], 100 - breit + 0.08 * g)
+nahe("grundlinie", kasten[2], 50 + g)
+' nur Leerzeichen: nichts zu zeichnen, kein Fehler
+drucke("   ", 50, 0, FALSE)
+PRINT kasten[2] < 0
+--- datei leser.dh
+IMPORT "{sammlung}/../_hilfen/pdftext.dh"
+' Wo die Tabelle `head` in einer Schriftdatei beginnt
+FUNCTION kopfAb(b AS BUFFER) AS INTEGER
+    DIM i AS INTEGER, j AS INTEGER
+    FOR i = 0 TO BUFFER_GET(b, 5) - 1
+        DIM a AS INTEGER : a = 12 + 16 * i
+        DIM t AS STRING : t = ""
+        FOR j = 0 TO 3 : t = t + CHR$(BUFFER_GET(b, a + j)) : NEXT
+        IF t = "head" THEN
+            DIM ab AS INTEGER : ab = 0
+            FOR j = 8 TO 11 : ab = ab * 256 + BUFFER_GET(b, a + j) : NEXT
+            RETURN ab
+        END IF
+    NEXT
+    RETURN -1
+END FUNCTION
+' Was eine Schrift von jeder anderen unterscheidet: Geviert, Daten und Umriss
+FUNCTION ausweis$(b AS BUFFER) AS STRING
+    DIM ab AS INTEGER : ab = kopfAb(b)
+    RETURN JOIN$([HEX$(BUFFER_GET(b, i)) FOR i IN RANGE(ab + 18, ab + 46)], " ")
+END FUNCTION
+FUNCTION kannDrucken() AS BOOLEAN
+    IF ARRAY_INDEXOF(PRINTERS(), "Microsoft Print to PDF") >= 0 THEN RETURN TRUE
+    PRINT "UEBERSPRINGEN: kein 'Microsoft Print to PDF' auf dieser Maschine"
+    RETURN FALSE
+END FUNCTION
+' Der Kasten um alles Gezeichnete der Datei, in mm von links oben auf A4
+DIM kasten AS ARRAY OF FLOAT
+SUB umriss()
+    DIM w AS ARRAY OF STRING : w = pdfWoerter()
+    DIM i AS INTEGER, k AS INTEGER
+    DIM m AS ARRAY OF FLOAT : m = [1.0, 1.0, 0.0, 0.0]
+    DIM stapel AS ARRAY OF ARRAY OF FLOAT
+    kasten = [9999.0, 9999.0, -9999.0, -9999.0]
+    FOR i = 6 TO LEN(w) - 1
+        IF w[i] = "q" THEN ARRAY_PUSH(stapel, ARRAY_COPY(m))
+        IF w[i] = "Q" THEN m = ARRAY_POP(stapel)
+        ' verschieben und strecken genuegt: gedreht hat schon der Druckweg
+        IF w[i] = "cm" THEN m = [VAL(w[i - 6]) * m[0], VAL(w[i - 3]) * m[1], VAL(w[i - 2]) * m[0] + m[2], VAL(w[i - 1]) * m[1] + m[3]]
+        DIM n AS INTEGER : n = 0
+        IF w[i] = "m" OR w[i] = "l" THEN n = 1
+        IF w[i] = "c" THEN n = 3
+        FOR k = 1 TO n
+            DIM x AS FLOAT : x = (VAL(w[i - 2 * k]) * m[0] + m[2]) * 25.4 / 72
+            DIM y AS FLOAT : y = 297 - (VAL(w[i - 2 * k + 1]) * m[1] + m[3]) * 25.4 / 72
+            kasten = [MIN(kasten[0], x), MIN(kasten[1], y), MAX(kasten[2], x), MAX(kasten[3], y)]
+        NEXT
+    NEXT
+END SUB
+SUB nahe(was AS STRING, ist AS FLOAT, soll AS FLOAT)
+    IF ABS(ist - soll) < 0.15 THEN PRINT was; " passt" ELSE PRINT was; " "; ist; " statt "; soll
+END SUB
+--- system windows
+--- erwartet
+als text: 0
+links passt
+rechts passt
+oben passt
+grundlinie passt
+als text: 0
+rechts lang passt
+als text: 0
+unten passt
+ende passt
+grundlinie passt
+als text: 0
+TRUE
+
+=== die vorschau braucht kein fenster
+' Ein Programm mit einer anderen Oberflaeche (gtk) ruft nie SCREEN.
+IMPORT "pdf"
+DIM p AS PDF : p = PDF_NEW()
+PDF_RECT_FILL(p, 20, 60, 40, 10)
+DIM b AS IMAGE : b = PDF_PREVIEW(p, 1, 420)
+PRINT IMAGE_WIDTH(b); " "; GETPIXEL(b, 80, 130) BAND 255; " "; GETPIXEL(b, 5, 5) BAND 255
+--- erwartet
+420 0 255
 
 === die vorschau zeigt kreise vielecke gedrehten text und deckkraft
 ' A4 bei 420 Punkten: 2 Punkte je mm. Gefuellter Kreis um (50, 50) mm, Ring um

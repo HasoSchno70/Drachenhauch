@@ -223,8 +223,8 @@ impl Dokument {
                      meinen sans, serif und mono); eine eigene laedt PDF_FONT_LOAD", name, self.schriftliste()))
     }
 
-    /// Die Datei hinter einer Schrift-Nummer, fuer PDF_PREVIEW -- damit die
-    /// Vorschau mit derselben Schrift setzt wie das PDF. Der Name dient als
+    /// Die Datei hinter einer Schrift-Nummer, fuer PDF_PREVIEW und den Druck --
+    /// damit beide mit derselben Schrift setzen wie das PDF. Der Name dient als
     /// Schluessel fuer den Zwischenspeicher der Vorschau.
     pub fn schrift_quelle(&self, i: usize) -> Option<(String, SchriftDaten)> {
         if i < EINGEBAUT.len() {
@@ -249,8 +249,7 @@ impl Dokument {
         Ok(())
     }
 
-    /// Der Name einer Schrift, wie das Programm sie nennt -- fuer die
-    /// Abbildung auf GDI-Schriften beim Drucken.
+    /// Der Name einer Schrift, wie das Programm sie nennt -- fuer Meldungen.
     pub fn schrift_name(&self, index: usize) -> String {
         match EINGEBAUT.get(index) {
             Some((s, _)) => s.to_string(),

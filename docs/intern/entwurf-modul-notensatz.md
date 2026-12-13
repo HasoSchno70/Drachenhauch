@@ -506,7 +506,8 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    - Die Partitur steht klingend, weil eine Tonart für alle gilt; wer nur um
      Oktaven versetzt ist (Gitarre, Kontrabass), steht auch dort wie gelesen.
    - Ein PDF nimmt die Zeichen als Umrisse (`SCORE_GLYPH_OUTLINE`): beim
-     Drucken unter Windows ersetzt GDI eine geladene Schrift durch Arial.
+     Drucken unter Windows ersetzte GDI eine geladene Schrift durch Arial
+     (bis 2026.62).
 7. **gebaut**: Tremolo zwischen zwei Noten, Tabulatur, Generalbass und eine
    eigene Tonart je Instrument in einer geschriebenen Partitur
    (`SCORE_SET_WRITTEN`). Funde:
