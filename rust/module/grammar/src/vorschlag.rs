@@ -23,6 +23,16 @@ const EIGENSINNIG: &[[&str; 6]] = &[
     ["nehme", "nimmst", "nimmt", "nehmen", "nehmt", "nehmen"],
     ["trete", "trittst", "tritt", "treten", "tretet", "treten"],
     ["halte", "hältst", "hält", "halten", "haltet", "halten"],
+    ["sei", "seist", "sei", "seien", "seiet", "seien"],
+    ["könnte", "könntest", "könnte", "könnten", "könntet", "könnten"],
+    ["müsste", "müsstest", "müsste", "müssten", "müsstet", "müssten"],
+    ["dürfte", "dürftest", "dürfte", "dürften", "dürftet", "dürften"],
+    ["möchte", "möchtest", "möchte", "möchten", "möchtet", "möchten"],
+    ["wäre", "wärst", "wäre", "wären", "wärt", "wären"],
+    ["hätte", "hättest", "hätte", "hätten", "hättet", "hätten"],
+    ["würde", "würdest", "würde", "würden", "würdet", "würden"],
+    ["war", "warst", "war", "waren", "wart", "waren"],
+    ["hatte", "hattest", "hatte", "hatten", "hattet", "hatten"],
     ["tue", "tust", "tut", "tun", "tut", "tun"],
 ];
 
@@ -65,6 +75,11 @@ impl Satz<'_> {
                 l.retain(|n| self.lex.genau(n).is_some_and(|w| w.haupt != 0));
             } else if j == g_ab {
                 l = artikel(k);
+            }
+            if j == g_ab && l.is_empty() {
+                if let Some(st) = ["mehrer", "viel", "einig", "all", "manch", "wenig"].iter().find(|s| k.strip_prefix(**s).is_some_and(|r| matches!(r, "e" | "en" | "er" | "em" | "es"))) {
+                    l = ["e", "en", "er"].iter().map(|e| format!("{st}{e}")).collect();
+                }
             }
             if j < bis && l.is_empty() && self.w(j).eigenschaft() {
                 let stamm = ["en", "em", "er", "es", "e"].iter().find_map(|e| k.strip_suffix(e)).unwrap_or(k);
@@ -165,7 +180,8 @@ impl Satz<'_> {
         let fall = folge.iter().position(|f| l & f != 0).unwrap() as u32;
         // "dem Mädchen" liegt naeher als "den Mädchen"
         let viele = if l & !PLU == 0 && self.s[bis].w.haupt & !PLU != 0 { if self.s[g_ab].anfang && l & NOM != 0 { 1 } else { 5 } } else { 0 };
-        if eindeutig && faelle & !NOM & ALLES == !NOM & ALLES {
+        // "wegen des schlechten Wetter": "des" sagt es
+        if eindeutig && (faelle & !NOM & ALLES == !NOM & ALLES || sagt & !GEN == 0 && faelle & GEN != 0) {
             return Some(viele);
         }
         // "ein neuer Hut": der Hut, nicht die Hut
@@ -228,7 +244,7 @@ impl Satz<'_> {
         let k = unten(t);
         if was == art::INF {
             if let Some(z) = EIGENSINNIG.iter().find(|z| z.contains(&k.as_str())) {
-                return vec![if z[0] == "bin" { "sein".into() } else { z[3].into() }];
+                return vec![match z[0] { "bin" | "war" | "wäre" => "sein".into(), "hatte" | "hätte" => "haben".into(), "würde" => "werden".into(), _ => z[3].into() }];
             }
         }
         let mut aus = vec![];

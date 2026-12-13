@@ -16,12 +16,20 @@ mod satz;
 mod satzbau;
 #[path = "../src/stark.rs"]
 mod stark;
+#[path = "../src/teilsatz.rs"]
+mod teilsatz;
+#[path = "../src/umbau.rs"]
+mod umbau;
+#[path = "../src/valenz.rs"]
+mod valenz;
 #[path = "../src/verb.rs"]
 mod verb;
 #[path = "../src/vorschlag.rs"]
 mod vorschlag;
 #[path = "../src/wechsel.rs"]
 mod wechsel;
+#[path = "../src/wendung.rs"]
+mod wendung;
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();

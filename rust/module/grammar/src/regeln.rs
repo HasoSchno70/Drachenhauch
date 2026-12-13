@@ -5,7 +5,10 @@
 //! Hier steht, was alle brauchen, dazu Artikel/Eigenschaftswort/Hauptwort und
 //! der Fall nach einem Verhaeltniswort. `verb.rs`: Person, Zahl und Form des
 //! Verbs, der Fall, den es verlangt. `satzbau.rs`: wo das Verb steht, die
-//! Zeiten, "zu", der Fall der Fuerwoerter. `wechsel.rs`: leicht Verwechseltes.
+//! Zeiten, "zu", der Fall der Fuerwoerter. `teilsatz.rs`: was in jedem
+//! Teilsatz stehen muss. `valenz.rs`: was ein Verb bei sich verlangt.
+//! `umbau.rs`: halb umgeschriebene Saetze. `wendung.rs`: feste Wendungen.
+//! `wechsel.rs`: leicht Verwechseltes.
 //! `stark.rs`: Verbformen, die es nicht gibt. `vorschlag.rs`: wie es heissen
 //! koennte.
 use crate::formen::*;
@@ -57,7 +60,7 @@ pub const GLEICHSETZT: &[&str] = &["sein", "werden", "wird", "wurde", "wurden", 
 pub const MENGEN: &[&str] = &["reihe", "menge", "anzahl", "hälfte", "dutzend", "drittel", "viertel", "teil", "mehrheit", "minderheit", "paar", "schar", "gruppe", "masse", "vielzahl", "handvoll", "haufen", "prozent", "rest", "großteil", "mehrzahl", "unzahl", "fülle", "art", "sorte", "million", "milliarde", "hundert", "tausend", "unmenge", "heer", "herde"];
 
 /// Nach einer Zahl Teil einer Massangabe: "das neun Meter hohe Tor"
-const MASSE: &[&str] = &["meter", "kilometer", "zentimeter", "millimeter", "jahr", "jahre", "jahren", "monat", "monate", "monaten", "woche", "wochen", "tag", "tage", "tagen", "stunde", "stunden", "minute", "minuten", "sekunden", "prozent", "grad", "euro", "cent", "mark", "gramm", "kilo", "kilogramm", "tonnen", "liter", "fuß", "schritt", "schritte", "mann", "mal", "uhr", "pfund", "zoll", "meilen", "stockwerke", "etagen", "stufen", "seiten", "zeilen"];
+pub const MASSE: &[&str] = &["meter", "kilometer", "zentimeter", "millimeter", "jahr", "jahre", "jahren", "monat", "monate", "monaten", "woche", "wochen", "tag", "tage", "tagen", "stunde", "stunden", "minute", "minuten", "sekunden", "prozent", "grad", "euro", "cent", "mark", "gramm", "kilo", "kilogramm", "tonnen", "liter", "fuß", "schritt", "schritte", "mann", "mal", "uhr", "pfund", "zoll", "meilen", "stockwerke", "etagen", "stufen", "seiten", "zeilen"];
 
 /// Damit faengt ein Nebensatz an, auch wenn das Komma fehlt
 pub const NEBENSATZ: &[&str] = &["dass", "weil", "wenn", "ob", "nachdem", "bevor", "obwohl", "während", "damit", "sobald", "falls", "ehe", "bis", "da", "denn", "aber", "wo", "warum", "was", "wer", "indem", "sodass", "solange"];
@@ -112,6 +115,9 @@ pub fn pruefen(text: &str, s: &[Stueck], lex: &Lexikon) -> Vec<Fund> {
     x.satzbau();
     x.verbformen();
     x.verwechselt();
+    x.teilsaetze();
+    x.valenz();
+    x.wendungen();
     // an derselben Stelle gilt der genauere Fund
     x.funde.sort_by_key(|f| (f.von, f.bis - f.von));
     let mut aus: Vec<Fund> = vec![];
@@ -161,7 +167,13 @@ impl<'a> Satz<'a> {
             return 0;
         }
         if x.w.haupt == 0 {
-            return 0;
+            // "das leise Klicken"
+            let nennform = !x.anfang && x.w.name == 0 && x.klein.len() > 5 && x.klein.ends_with('n') && !x.bekannt && self.lex.genau(&x.klein).is_some_and(|w| w.ist(art::INF));
+            return if nennform { 0x0444 } else { 0 };
+        }
+        // "mit dem Dings"
+        if x.klein == "dings" {
+            return 0x5777;
         }
         // "das Meter" gibt es auch
         let dazu = if x.klein.ends_with("meter") || x.klein.ends_with("liter") { 0x0444 } else { 0 };
@@ -212,6 +224,12 @@ impl<'a> Satz<'a> {
             if x.wort && NICHT_DAZWISCHEN.contains(&x.klein.as_str()) {
                 return None;
             }
+            // "die beiden Schwestern"
+            if x.klein == "beiden" && j > i && x.wort {
+                lage &= PLU;
+                j += 1;
+                continue;
+            }
             if x.wort && x.w.eigenschaft() && x.w.pers & !0b101101 == 0 {
                 // "der frueher verbreiteten": gebeugt oder Umstandswort
                 if x.w.ist(art::ADV | art::PRD) && self.w(j + 1).eigenschaft() && !self.s[j + 1].gross() {
@@ -234,6 +252,9 @@ impl<'a> Satz<'a> {
             } else if x.klein == "zu" && self.k(j + 1).contains("end") && self.w(j + 1).eigenschaft() {
                 // "die zu erkennenden Felder"
             } else if gebeugt && mit_eig && (x.t == "," || x.klein == "und") && self.w(j + 1).eigenschaft() && !self.s[j + 1].gross() {
+            } else if gebeugt && mit_eig && x.t == "," && matches!(self.k(j + 1), "aber" | "doch") && self.w(j + 2).eigenschaft() && !self.s[j + 2].gross() {
+                // "einem kleinen, aber gemuetlichen Haus"
+                j += 1;
             } else if x.wort && x.w.ist(art::ADV | art::PRD) && x.w.begl == 0 && !x.w.ist(art::PRP | art::KON | art::PER | art::STV) && x.w.pers == 0 && lose < 2 {
                 lose += 1;
                 gebeugt = false;
@@ -249,6 +270,10 @@ impl<'a> Satz<'a> {
         let n = self.hauptwort(j);
         if n == 0 {
             return None;
+        }
+        // "allen Aerger", aber "allen Helfern": wovon es mehrere gibt
+        if artikel.is_none() && !blank && self.k(i) == "allen" && n & 0x0008 != 0 && n & 0x0001 != 0 {
+            lage &= !0x0510;
         }
         let mut zusammen = 0;
         for b in 0..3 {
@@ -318,12 +343,25 @@ impl<'a> Satz<'a> {
     }
 
     /// Hier hoert ein Teilsatz auf
+    /// "meiner Ansicht nach", "des Geldes wegen"
+    fn nachgestellt(&self, p: &str, i: usize) -> bool {
+        match p {
+            "nach" => i > 0 && self.hauptwort(i - 1) != 0,
+            "wegen" => i > 0 && self.hauptwort(i - 1) != 0 && (self.gruppe(i + 1, None, false).is_none() || self.glieder(i.saturating_sub(5), i).last().is_none_or(|g| g.lage & GEN != 0)),
+            _ => false,
+        }
+    }
+
     pub fn grenze(&self, i: usize) -> bool {
         let Some(x) = self.s.get(i) else { return true };
         (!x.wort && !x.t.starts_with(|c: char| c.is_ascii_digit())) || matches!(x.klein.as_str(), "und" | "oder" | "sowie")
     }
 
     fn passt_nicht(&mut self, g: &Gruppe) {
+        // "gibt den beiden Halt", "vor allem Daten"
+        if self.w(g.bis).haupt & !0x8888 != 0 && (g.ab..g.bis).any(|j| self.k(j) == "beiden") || self.k(g.ab) == "allem" && self.vor(g.ab) == "vor" {
+            return;
+        }
         let grund = format!("„{}“ passt nicht zusammen", self.wortlaut(g.ab, g.bis));
         let neu = self.gruppe_richtig(g.ab, g.ab, g.bis, ALLES);
         self.fund(g.ab, g.bis, "agreement", grund, neu);
@@ -336,7 +374,7 @@ impl<'a> Satz<'a> {
             return true;
         }
         // "ein sieben Jahre alter Junge", "der zwei Kilometer lange Weg"
-        if MASSE.iter().any(|m| self.k(g.bis) == *m || m.len() > 4 && self.k(g.bis).ends_with(m)) && (g.ab..g.bis).any(|j| self.w(j).ist(art::ZAL) || self.z(j).starts_with(|c: char| c.is_ascii_digit()) || matches!(self.k(j), "wenige" | "viele" | "einige" | "mehrere" | "halbe" | "ganze")) {
+        if MASSE.iter().any(|m| self.k(g.bis) == *m || m.len() > 4 && self.k(g.bis).ends_with(m)) && (g.ab..g.bis).any(|j| self.w(j).ist(art::ZAL) || self.z(j).starts_with(|c: char| c.is_ascii_digit()) || matches!(self.k(j), "wenige" | "viele" | "einige" | "mehrere" | "halbe" | "ganze") || self.w(g.bis).haupt & 0x8888 == 0 && matches!(self.k(j), "wenigen" | "vielen" | "einigen" | "mehreren")) {
             return true;
         }
         // "fuenf Benzin- und Dieselmotoren" ohne Strich
@@ -369,8 +407,12 @@ impl<'a> Satz<'a> {
         if self.k(g.bis) == "uhr" {
             return true;
         }
+        // "die Frau, die bestellte zwei Broetchen"
+        if VIELLEICHT_ALLEIN.contains(&a) && self.w(i + 1).pers != 0 && self.w(i + 2).ist(art::ZAL) {
+            return true;
+        }
         // "das eine bedeutet Gefahr und das andere Gelegenheit"
-        if rest != 0 && g.bis == g.ab + 2 && (self.k(g.bis - 1).starts_with("ander") || self.k(g.bis - 1).starts_with("ein")) {
+        if rest != 0 && VIELLEICHT_ALLEIN.contains(&a) && g.bis == g.ab + 2 && (self.k(g.bis - 1).starts_with("ander") || self.k(g.bis - 1).starts_with("ein")) {
             return true;
         }
         // "einige Zeit"
@@ -401,11 +443,15 @@ impl<'a> Satz<'a> {
             return true;
         }
         // "von vielen sprachliche Hoheit zugesprochen"
-        if g.mit_eig && rest != 0 && ["viel", "all", "beid", "einig", "manch", "jed"].iter().any(|x| a.starts_with(x)) && !(a == "alle" && self.hauptwort(g.bis) & NOM & PLU != 0) {
+        let gehoert = self.w(g.ab).begl & self.w(g.bis - 1).eig.iter().fold(0, |a, b| a | b) != 0;
+        let nach = verhaelt(davor);
+        let allein = nach == 0 || self.w(g.ab).begl & nach != 0;
+        if g.mit_eig && rest != 0 && allein && !(a == "allen" && gehoert) && ["viel", "all", "beid", "einig", "manch", "jed"].iter().any(|x| a.starts_with(x)) && !(a == "alle" && self.hauptwort(g.bis) & NOM & PLU != 0) {
             return true;
         }
         // noch ein Artikel oder Eigenschaftswort davor: "der eine Mann"
-        if i > 0 && (self.w(i - 1).begl != 0 || self.w(i - 1).eigenschaft()) && self.s[i - 1].wort {
+        let einer = matches!(davor, "einer" | "eines" | "einem" | "einen" | "eine" | "eins" | "keiner" | "keines" | "keinem" | "keinen") && ["meiner", "deiner", "seiner", "ihrer", "unserer", "eurer", "dieser"].contains(&a);
+        if i > 0 && !einer && (self.w(i - 1).begl != 0 || self.w(i - 1).eigenschaft()) && self.s[i - 1].wort {
             return true;
         }
         false
@@ -431,6 +477,20 @@ impl<'a> Satz<'a> {
             return Some(g.bis);
         }
         // "seit drei Jahre", "vor zwei Tage", aber "mit zwei Meter Abstand"
+        // "nach den langen Regen": die Mehrzahl gibt es, gemeint ist sie nicht
+        if self.k(i + 1) == "den" && faelle == DAT && matches!(self.k(g.bis), "regen" | "essen" | "abendessen" | "mittagessen" | "frühstück" | "schnee" | "hunger") && g.lage != 0 {
+            let n = format!("{} dem{}", self.z(i), &self.text[self.s[i + 1].bis..self.s[g.bis].bis]);
+            self.fund(i, g.bis, "case", nach_steht(&p, DAT), vec![n]);
+            return Some(g.bis);
+        }
+        // "kurz nach neun sieben Reisende": eine Uhrzeit
+        if matches!(p.as_str(), "nach" | "vor" | "um" | "gegen" | "bis" | "ab" | "seit") && self.w(i + 1).ist(art::ZAL) && self.w(i + 2).ist(art::ZAL) && self.w(i + 1).begl == 0 && self.w(i + 2).begl == 0 {
+            return Some(i + 1);
+        }
+        // "ihrer nach links geneigten Schrift", "einer seit langem verstummten Hand"
+        if g.blank && g.mit_eig && matches!(self.k(i + 1), "langem" | "kurzem" | "links" | "rechts" | "oben" | "unten" | "hinten" | "vorn" | "innen" | "außen") {
+            return Some(g.bis);
+        }
         if g.blank && !g.mit_eig {
             let zeit = matches!(self.z(g.bis), "Jahre" | "Tage" | "Monate");
             let falsch = if zeit { matches!(p.as_str(), "seit" | "vor" | "nach" | "mit" | "von" | "bei") } else { faelle == DAT && g.lage & DAT == 0 && !MASSE.contains(&self.k(g.bis)) && !self.s.get(g.bis + 1).is_some_and(|x| x.gross()) };
@@ -450,7 +510,7 @@ impl<'a> Satz<'a> {
             return Some(g.bis);
         }
         // "nach und nach", "ab und zu", "seiner Ansicht nach zwingende Gruende"
-        if matches!(self.vor(i), "und" | "ab") || matches!(p.as_str(), "nach" | "wegen") && i > 0 && self.hauptwort(i - 1) != 0 {
+        if matches!(self.vor(i), "und" | "ab") || self.nachgestellt(&p, i) {
             return Some(g.bis);
         }
         // "bei ihr Rat suchen", aber nicht "mit ihr Freundin"
@@ -463,6 +523,9 @@ impl<'a> Satz<'a> {
             return Some(g.bis);
         }
         if g.lage == 0 {
+            if p == "vor" && self.k(i + 1) == "allem" {
+                return Some(g.bis);
+            }
             if g.blank {
                 let neu = self.gruppe_richtig(i, i + 1, g.bis, faelle);
                 self.fund(i, g.bis, "case", nach_steht(&p, faelle), neu);
@@ -499,7 +562,7 @@ impl<'a> Satz<'a> {
             return Some(g.bis);
         }
         // "meiner Ansicht nach", "von Rechts wegen", "von hier aus"
-        if matches!(p.as_str(), "nach" | "wegen") && i > 0 && self.hauptwort(i - 1) != 0 || p == "aus" && (i.saturating_sub(4)..i).any(|j| matches!(self.k(j), "von" | "vom")) || matches!(davor, "von" | "vom") {
+        if self.nachgestellt(&p, i) || p == "aus" && (i.saturating_sub(4)..i).any(|j| matches!(self.k(j), "von" | "vom")) || matches!(davor, "von" | "vom") {
             return Some(g.bis);
         }
         // "ohne der Chefin etwas zu sagen", "durch der Natur innewohnende Kraefte"

@@ -2,8 +2,9 @@
 //! (docs/eigene-module.md): Artikel, Faelle, Verben, leicht Verwechseltes,
 //! mit Vorschlaegen. Alles laeuft im Programm, das Woerterbuch steckt in der
 //! Bibliothek. `satz.rs` zerlegt den Text, `formen.rs` ist das Woerterbuch,
-//! die Regeln stehen in `regeln.rs`, `verb.rs`, `satzbau.rs`, `stark.rs` und
-//! `wechsel.rs`, die Vorschlaege macht `vorschlag.rs`; hier nur die Anbindung.
+//! die Regeln stehen in `regeln.rs`, `verb.rs`, `valenz.rs`, `teilsatz.rs`,
+//! `satzbau.rs`, `umbau.rs`, `wendung.rs`, `stark.rs` und `wechsel.rs`, die
+//! Vorschlaege macht `vorschlag.rs`; hier nur die Anbindung.
 //!
 //! ```basic
 //! IMPORT "grammar"
@@ -24,9 +25,13 @@ mod regeln;
 mod satz;
 mod satzbau;
 mod stark;
+mod teilsatz;
+mod umbau;
+mod valenz;
 mod verb;
 mod vorschlag;
 mod wechsel;
+mod wendung;
 
 use regeln::REGELN;
 

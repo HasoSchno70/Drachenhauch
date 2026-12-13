@@ -39,11 +39,12 @@ Manual / Handbuch: [docs/modul-grammar.md](../../../docs/modul-grammar.md),
 Built by `.github/workflows/modul-release.yml` (tag `modul-grammar-<n>`) for
 Windows, Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/satz.rs` (words and sentences), `src/formen.rs` (the dictionary),
-`src/regeln.rs`, `verb.rs`, `satzbau.rs`, `stark.rs`, `wechsel.rs` (the
-rules), `src/vorschlag.rs` (suggestions) -- `cargo test` checks the sentences
+`src/regeln.rs`, `verb.rs`, `valenz.rs`, `teilsatz.rs`, `satzbau.rs`,
+`umbau.rs`, `wendung.rs`, `stark.rs`, `wechsel.rs` (the rules), `src/vorschlag.rs` (suggestions) -- `cargo test` checks the sentences
 in `pruefung/`. One crate besides the module interface: `fst`.
 `cargo run --release --example pruefen -- nur text.txt` checks a file without
-a program, `--example woerterbuch` rebuilds the dictionary.
+a program, `--example zeig -- Wort` prints a dictionary entry, `--example
+woerterbuch` rebuilds the dictionary.
 
 License: MIT OR Apache-2.0, the dictionary in `daten/` CC BY-SA 4.0 (see
 [LICENSE](LICENSE)). / Lizenz: MIT oder Apache-2.0, das Wörterbuch in `daten/`

@@ -48,6 +48,41 @@ CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
 0 0
 TRUE FALSE TRUE FALSE FALSE
 
+=== teilsaetze verben und wendungen
+' je Quelldatei der Regeln ein Satz (valenz, teilsatz, umbau, wendung) und
+' sein richtiges Gegenstueck, das still bleiben muss
+IMPORT "helfer.dh"
+cargoBauen(GRAMMAR_QUELLE, "grammar", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "grammar"
+DIM g AS GRAMMAR = GRAMMAR_NEW()
+DIM s AS STRING
+FOR EACH s IN ["Sie ist stolz über ihren Sohn.", "Sie ist stolz auf ihren Sohn.", "Da der Bus an diesem Morgen fiel aus, kam er zu spät.", "Da der Bus an diesem Morgen ausfiel, kam er zu spät.", "Gestern erreichten wir kamen wir endlich an den Fluss.", "Gestern kamen wir endlich an den Fluss.", "Nach dem wir gegessen hatten, gingen wir.", "Nach dem Essen gingen wir."]
+    IF GRAMMAR_CHECK(g, s) = 0 THEN
+        PRINT "-"
+    ELSE
+        PRINT GRAMMAR_COUNT(g); " "; GRAMMAR_RULE$(g, 0); " ["; MID$(s, GRAMMAR_START(g, 0), GRAMMAR_LENGTH(g, 0)); "] "; GRAMMAR_SUGGESTIONS(g, 0)[0]
+    END IF
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
+--- erwartet
+0
+1 object [über ihren Sohn] auf ihren Sohn
+-
+1 word_order [fiel aus] ausfiel
+-
+1 repeat [erreichten wir kamen wir] kamen wir
+-
+1 mixup [Nach dem] Nachdem
+-
+
 === regeln schalten und zeichen uebergehen
 IMPORT "helfer.dh"
 cargoBauen(GRAMMAR_QUELLE, "grammar", CWD$())
