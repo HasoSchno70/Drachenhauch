@@ -165,12 +165,15 @@ DIM bild AS IMAGE : bild = PDF_PREVIEW(p, 1, 600)          ' page 1, 600 px wide
 PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' for a dialog of your own
 ```
 
-- **Windows:** GDI on the printer — the driver rasterises. The built-in
-  fonts become their Windows siblings (`sans` → Arial, `serif` →
-  Times New Roman, `mono` → Courier New), one loaded with `PDF_FONT_LOAD`
-  becomes Arial; the position of every text stays, because the program sets
-  positions. Millimetres count from the paper edge; the module subtracts the
-  unprintable margin.
+- **Windows:** GDI on the printer — the driver rasterises. Printing uses the
+  same fonts as the PDF, character by character with the same spacing. If
+  exactly this font is installed in Windows (Georgia, Arial … from
+  `C:/Windows/Fonts`), the driver gets text; every other one, the built-in
+  ones included, is drawn by the module as outlines. On paper that is the
+  same, but such text cannot be searched or copied in a file from "Microsoft
+  Print to PDF" — that is what `PDF_SAVE` is for. Up to 2026.62 Windows
+  printed with Arial, Times New Roman and Courier New instead. Millimetres
+  count from the paper edge; the module subtracts the unprintable margin.
 - **macOS/Linux:** the PDF goes to CUPS (`lp -d drucker -n kopien`), which
   understands PDF — there with the embedded fonts. A `zieldatei` there is
   the PDF itself.
@@ -193,7 +196,8 @@ PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' for a dialog of you
   where `PDF_TEXT_WIDTH` measures it -- a right-aligned amount ends in the
   preview at the same place as on paper (up to 2026.41 it used raylib's pixel
   font). Rotated text stays in the pixel font. The height follows the aspect
-  ratio; it needs a window, because it is an `IMAGE`.
+  ratio. A program without `SCREEN` (with the module `gtk`, for example) gets
+  the preview too.
 
 Deliberately not included: printing foreign PDFs (the module prints what it has set)
 and a recreated print dialog — `PRINTERS()` plus a dropdown in your

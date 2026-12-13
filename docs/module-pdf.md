@@ -165,12 +165,15 @@ DIM bild AS IMAGE : bild = PDF_PREVIEW(p, 1, 600)          ' Seite 1, 600 px bre
 PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' für einen eigenen Dialog
 ```
 
-- **Windows:** GDI auf den Drucker — der Treiber rastert. Die eingebauten
-  Schriften werden zu ihren Windows-Geschwistern (`sans` → Arial, `serif` →
-  Times New Roman, `mono` → Courier New), eine mit `PDF_FONT_LOAD` geladene
-  wird Arial; die Lage jedes Textes bleibt, weil das Programm Positionen
-  setzt. Millimeter gelten ab Papierkante; den nicht druckbaren Rand rechnet
-  das Modul heraus.
+- **Windows:** GDI auf den Drucker — der Treiber rastert. Gedruckt wird in
+  denselben Schriften wie im PDF, Zeichen für Zeichen mit denselben
+  Abständen. Ist genau diese Schrift in Windows installiert (Georgia, Arial …
+  aus `C:/Windows/Fonts`), bekommt der Treiber Text; jede andere, auch die
+  eingebauten, zeichnet das Modul als Umriss. Auf dem Papier ist das dasselbe,
+  nur lässt sich solcher Text in einer Datei aus „Microsoft Print to PDF“
+  nicht suchen oder kopieren — dafür ist `PDF_SAVE` da. Bis 2026.62 druckte
+  Windows stattdessen mit Arial, Times New Roman und Courier New. Millimeter
+  gelten ab Papierkante; den nicht druckbaren Rand rechnet das Modul heraus.
 - **macOS/Linux:** die PDF geht an CUPS (`lp -d drucker -n kopien`), das
   PDF versteht — dort mit den eingebetteten Schriften. Eine `zieldatei` ist
   dort die PDF selbst.
@@ -193,8 +196,8 @@ PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' für einen eigenen 
   Zeichen so gesetzt, wie `PDF_TEXT_WIDTH` misst -- ein rechtsbündiger Betrag
   endet in der Vorschau an derselben Stelle wie auf dem Papier (bis 2026.41
   stand dort raylibs Pixelschrift). Gedrehter Text bleibt in der
-  Pixelschrift. Höhe nach Seitenverhältnis; braucht ein Fenster, weil es ein
-  `IMAGE` ist.
+  Pixelschrift. Höhe nach Seitenverhältnis. Ein Programm ohne `SCREEN` (mit
+  dem Modul `gtk` zum Beispiel) bekommt die Vorschau auch.
 
 Bewusst nicht: fremde PDFs drucken (das Modul druckt, was es gesetzt hat)
 und ein nachgebauter Druckdialog — `PRINTERS()` plus eine Klappliste im

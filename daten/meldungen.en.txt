@@ -870,7 +870,6 @@ Action '{}' nicht gebunden	action '{}' is not bound
 {}: die Standardeingabe wurde in diesem Programm schon mit einer anderen Kodierung geoeffnet -- es gibt nur EIN Handle dafuer (sonst laesen zwei Puffer an derselben Leitung)	{}: standard input was already opened with a different encoding in this program -- there is only ONE handle for it (otherwise two buffers would read the same pipe)
 {}: Text konnte nicht in die Zwischenablage gelegt werden -- ein anderes Programm haelt sie offen, oder der Text enthaelt ein Nullbyte	{}: the text could not be put into the clipboard -- another program holds it open, or the text contains a null byte
 {} muss die ERSTE Grafik-Anweisung sein (vor LOADIMAGE/SCREEN/... -- Transparenz kann nicht nachtraeglich gesetzt werden)	{} must be the FIRST graphics statement (before LOADIMAGE/SCREEN/... -- transparency cannot be set afterwards)
-{}: braucht ein Fenster (SCREEN) -- die Vorschau ist ein IMAGE	{}: needs a window (SCREEN) -- the preview is an IMAGE
 {}: CLOUD_CONFIGURE(base_url, api_key) muss zuerst aufgerufen werden	{}: CLOUD_CONFIGURE(base_url, api_key) must be called first
 {}: es liegt keine Anfrage an -- erst HTTPD_ACCEPT abfragen	{}: there is no pending request -- ask HTTPD_ACCEPT first
 {}: Kopfzeilen erwarten MAP OF STRING, erhalten {}	{}: headers expect a MAP OF STRING, got {}
@@ -1040,6 +1039,7 @@ PDF_PRINT: Kopien 1..99, nicht {}	PDF_PRINT: copies 1..99, not {}
 PDF_PRINT: kein Drucker -- es gibt keinen Standarddrucker, und keiner wurde genannt (PRINTERS() zeigt, was da ist)	PDF_PRINT: no printer -- there is no default printer, and none was named (PRINTERS() shows what is there)
 PRINTERS: Windows liefert die Druckerliste nicht	PRINTERS: Windows does not return the list of printers
 PDF_PRINT: Drucker '{}' laesst sich nicht oeffnen (PRINTERS() zeigt die Namen)	PDF_PRINT: printer '{}' cannot be opened (PRINTERS() shows the names)
+PDF_PRINT: der Text '{}' liess sich nicht drucken	PDF_PRINT: the text '{}' could not be printed
 PDF_PRINT: der Drucker nimmt den Auftrag nicht an (StartDoc) -- ist er eingeschaltet, und wenn er in eine Datei schreibt: ist der Pfad beschreibbar?	PDF_PRINT: the printer does not accept the job (StartDoc) -- is it switched on, and if it writes to a file: is the path writable?
 PDF_PRINT: 'lp' (CUPS) laesst sich nicht starten: {} -- ohne CUPS gibt es hier keinen Drucker	PDF_PRINT: 'lp' (CUPS) cannot be started: {} -- without CUPS there is no printer here
 die Schrift laesst sich nicht lesen	the font cannot be read
