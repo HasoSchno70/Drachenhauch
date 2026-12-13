@@ -660,6 +660,10 @@ json, xml, html, xlsx, docx, …): `.exe` und Co. sind ein Fehler, kein Start.
 Ein **Ordner** geht in der Dateiverwaltung auf (Explorer, Finder).
 Für Programme gibt es `SHELL`, mit Absicht getrennt.
 
+Beide Befehle brauchen kein Fenster und gehen auch in einer Laufzeit ohne
+Grafik. Ist `DHRT_NO_INPUT` gesetzt (das tut `dhrt test` für jedes Programm),
+prüfen sie Datei oder Adresse wie sonst, öffnen aber nichts.
+
 ## Ein zweites Fenster: `WINDOW_OPEN`
 
 Drachenhauch kennt **ein OS-Fenster je Prozess** (raylib hält seinen Zustand

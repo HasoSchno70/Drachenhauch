@@ -8659,23 +8659,6 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.uhr_jetzt()
     }
 
-    /// OPENURL(adresse$): Adresse im Standardbrowser oeffnen (Itch-Seite,
-    /// Anleitung, Mitmach-Link aus dem Spiel heraus).
-    ///
-    /// Absichtlich auf http/https begrenzt: raylibs OpenURL reicht die
-    /// Zeichenkette an die Shell weiter, und ein `file:`- oder gar
-    /// Programm-Schema waere damit ein Weg, aus einem harmlos wirkenden
-    /// DH-Programm heraus Beliebiges zu starten.
-    pub fn open_url(&self, url: &str) -> Result<(), String> {
-        let low = url.trim().to_ascii_lowercase();
-        if !(low.starts_with("http://") || low.starts_with("https://")) {
-            return Err(format!(
-                "OPENURL: nur http:// und https:// erlaubt (bekam '{}')", url));
-        }
-        raylib::misc::open_url(url.trim());
-        Ok(())
-    }
-
     // --- Monitore / Display-Infos (raylib GetMonitor*) ---
     // Alle Monitor-Masse sind ECHTE OS-Pixel (kein Screen-Scale), denn sie
     // beschreiben die Hardware, nicht das logische SCREEN-Raster. Monitor-Index

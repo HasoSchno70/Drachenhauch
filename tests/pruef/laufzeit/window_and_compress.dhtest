@@ -115,3 +115,46 @@ DHRT_FRAMES=1
 --- fehler
 OPENURL: nur http:// und https:// erlaubt (bekam 'ftp://x/y')
 
+=== openurl ohne fenster und ohne grafik
+' Bis 2026.62 ging OPENURL ohne Grafik (dhrt-mini, dhrt-konsole, die
+' posix-CI) durch den Weg von OPENDOC: jede Adresse scheiterte mit
+' "OPENDOC: ... gibt es nicht", eine Datei dagegen ging auf. Geoeffnet wird
+' hier nichts (DHRT_NO_INPUT); faellt der Schutz, geht ein Tab mit einer
+' Adresse auf, die es nie gibt (.invalid).
+WRITEALL("notiz.txt", "x")
+URL_OPEN("https://drachenhauch.invalid/")
+URL_OPEN("  HTTP://drachenhauch.invalid/  ")
+PRINT "geprueft"
+TRY : URL_OPEN("notiz.txt") : CATCH e : PRINT e : END TRY
+TRY : URL_OPEN("") : CATCH e : PRINT e : END TRY
+--- erwartet
+geprueft
+URL_OPEN: nur http:// und https:// erlaubt (bekam 'notiz.txt')
+URL_OPEN: nur http:// und https:// erlaubt (bekam '')
+
+=== openurl oeffnet unter DHRT_NO_INPUT nichts
+' Ein eigenes xdg-open/open vorn im PATH schreibt mit, statt einen Browser zu
+' starten. Die zweite Adresse (Schutz abgeschaltet) zeigt, dass es gerufen
+' wird und die Adresse heil ankommt; die erste darf nicht im Protokoll stehen.
+DIM q AS STRING : q = CHR$(34)
+DIM skript AS STRING
+skript = "#!/bin/sh" + CHR$(10) + "printf '%s\n' " + q + "$1" + q + " >> " + q + CWD$() + "/geoeffnet.txt" + q + CHR$(10)
+MKDIR("bin")
+WRITEALL("bin/xdg-open", skript)
+WRITEALL("bin/open", skript)
+SHELL("chmod", "+x", "bin/xdg-open", "bin/open")
+SETENV("PATH", CWD$() + "/bin:" + GETENV$("PATH"))
+URL_OPEN("https://eins.invalid/")
+SLEEP(500)
+SETENV("DHRT_NO_INPUT", "0")
+URL_OPEN("  https://zwei.invalid/?a=1&b='x y'  ")
+DIM bis AS FLOAT : bis = TIMER() + 20
+WHILE NOT FILEEXISTS("geoeffnet.txt") AND TIMER() < bis
+    SLEEP(20)
+WEND
+SLEEP(200)
+PRINT READALL$("geoeffnet.txt");
+--- system posix
+--- erwartet
+https://zwei.invalid/?a=1&b='x y'
+

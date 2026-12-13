@@ -26,7 +26,6 @@ impl<'p> Vm<'p> {
             "inkey$" | "inkey" => Value::str_rc(""),
             "joystick_count" => Value::Int(0),
             "mousewheel" => Value::Int(0),
-            "openurl" => { crate::drucken::oeffnen(crate::argument::a_text(a, 0, "OPENURL")?)?; Value::Nil }
             "clipboard_get" if crate::ablage::private_text().is_some() =>
                 Value::str_rc(&crate::ablage::private_text().unwrap().lock().map(|t| t.clone()).unwrap_or_default()),
             "clipboard_set" if crate::ablage::private_text().is_some() => {
