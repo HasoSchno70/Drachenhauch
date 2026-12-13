@@ -480,6 +480,10 @@ impl<'a> Satz<'a> {
             self.fund(i, g.bis, "case", nach_steht(&p, DAT), vec![n]);
             return Some(g.bis);
         }
+        // "kurz nach neun sieben Reisende": eine Uhrzeit
+        if matches!(p.as_str(), "nach" | "vor" | "um" | "gegen" | "bis" | "ab" | "seit") && self.w(i + 1).ist(art::ZAL) && self.w(i + 2).ist(art::ZAL) && self.w(i + 1).begl == 0 && self.w(i + 2).begl == 0 {
+            return Some(i + 1);
+        }
         // "ihrer nach links geneigten Schrift", "einer seit langem verstummten Hand"
         if g.blank && g.mit_eig && matches!(self.k(i + 1), "langem" | "kurzem" | "links" | "rechts" | "oben" | "unten" | "hinten" | "vorn" | "innen" | "außen") {
             return Some(g.bis);

@@ -393,6 +393,10 @@ impl Satz<'_> {
         if !w.ist(art::INF) || w.ist(art::PA2) || w.eigenschaft() || self.s[ab].anfang && h == ab {
             return;
         }
+        // "Ich haette anrufen, schreiben, durchfahren muessen"
+        if haben && self.z(bis) == "," && (bis..self.s.len()).any(|j| matches!(self.k(j), "müssen" | "können" | "sollen" | "dürfen" | "wollen" | "lassen")) {
+            return;
+        }
         let neu = self.mittelwort(k);
         let wer = self.gruppe(ab, None, false).is_some_and(|g| g.bis + 1 == h && g.lage & NOM != 0 && self.s[ab].anfang);
         if sein {

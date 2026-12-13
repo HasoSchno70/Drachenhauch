@@ -11,7 +11,7 @@ const BEFINDEN: &[&str] = &["kalt", "warm", "heiß", "schlecht", "übel", "langw
 /// Wen? -- mit "wem" gibt es diese Mittelwoerter nicht
 const WEN_PA2: &[&str] = &["gefragt", "gesehen", "getroffen", "besucht", "geliebt", "gekannt", "erkannt", "verlassen", "angerufen", "umarmt", "geküsst", "vermisst", "gehasst", "gesucht", "eingeladen", "geweckt", "beobachtet", "begrüßt"];
 /// Wen was? -- hier sind zwei vierte Faelle richtig, oder eine Nennform haengt daran
-const WEN_WAS: &[&str] = &["lehr", "gelehr", "kost", "gekost", "frag", "gefrag", "nenn", "nannt", "genannt", "heiß", "hieß", "schimpf", "ließ", "lass", "läss", "hör", "gehör", "sah", "seh", "sieh", "gesehen", "spür", "fühl", "führ", "geführ", "trag", "trug", "träg", "getragen", "begleit", "bring", "brach", "zwing", "zwang", "geht", "ging", "jag", "gejag", "schick", "zerr", "zieh", "zog", "gezogen", "schieb", "schob", "stieß", "stoß"];
+const WEN_WAS: &[&str] = &["schelt", "schilt", "schalt", "gescholten", "tauf", "getauft", "titulier", "lehr", "gelehr", "kost", "gekost", "frag", "gefrag", "nenn", "nannt", "genannt", "heiß", "hieß", "schimpf", "ließ", "lass", "läss", "hör", "gehör", "sah", "seh", "sieh", "gesehen", "spür", "fühl", "führ", "geführ", "trag", "trug", "träg", "getragen", "begleit", "bring", "brach", "zwing", "zwang", "geht", "ging", "jag", "gejag", "schick", "zerr", "zieh", "zog", "gezogen", "schieb", "schob", "stieß", "stoß"];
 
 /// Wem - wen
 fn wem(k: &str) -> Option<&'static str> {
