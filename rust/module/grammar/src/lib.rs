@@ -20,6 +20,7 @@
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 use std::sync::OnceLock;
 
+mod beugen;
 mod formen;
 mod regeln;
 mod satz;
@@ -42,6 +43,12 @@ const GRAMMAR: u32 = 0;
 fn lexikon() -> &'static formen::Lexikon {
     static LEX: OnceLock<formen::Lexikon> = OnceLock::new();
     LEX.get_or_init(formen::Lexikon::neu)
+}
+
+/// Grundformen und Beugungsmuster; gelesen erst, wenn jemand danach fragt
+fn beugung() -> &'static beugen::Beugung {
+    static BEUGUNG: OnceLock<beugen::Beugung> = OnceLock::new();
+    BEUGUNG.get_or_init(beugen::Beugung::neu)
 }
 
 /// Ein Fund, gezaehlt in Zeichen des Textes, den das Programm gab
@@ -221,6 +228,52 @@ fn knows(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn base_forms(r: &mut Ruf) -> Result<(), Fehler> {
+    let w: Vec<Wert> = beugung().grundformen(r.text(0)?, lexikon()).into_iter().map(Wert::Text).collect();
+    r.gib_feld(typ::STRING, &w)
+}
+fn inflect(r: &mut Ruf) -> Result<(), Fehler> {
+    let w: Vec<Wert> = in_der_form(r.text(0)?, r.text(1)?).into_iter().map(Wert::Text).collect();
+    r.gib_feld(typ::STRING, &w)
+}
+
+/// `grund` wie das letzte Wort von `wie`; was davor steht, sagt, welcher Fall
+/// gemeint ist: "Sie sah die Maedchen", "mit dem alten Haus"
+fn in_der_form(grund: &str, wie: &str) -> Vec<String> {
+    let w: Vec<&str> = wie.split_whitespace().collect();
+    let Some((wort, davor)) = w.split_last() else { return vec![] };
+    beugung().beugen(grund, wort, umgebung(davor), lexikon())
+}
+
+/// Faelle, die Verhaeltniswort, Artikel und Eigenschaftswoerter vor einem
+/// Hauptwort zulassen
+fn umgebung(davor: &[&str]) -> formen::Lage {
+    let lex = lexikon();
+    let mut lage = formen::ALLES;
+    let mut dazu = |l: formen::Lage| {
+        if l != 0 && lage & l != 0 {
+            lage &= l;
+        }
+    };
+    let mut artikel = false;
+    for (n, wort) in davor.iter().rev().enumerate() {
+        let k = formen::unten(wort.trim_end_matches(','));
+        let eins = regeln::verschmolzen(&k) | regeln::verhaelt(&k);
+        if eins != 0 {
+            dazu(eins);
+            break;
+        }
+        let Some(w) = lex.genau(&k) else { break };
+        // "dem Mann, der Frauen": hinter dem Komma beginnt etwas Neues
+        if artikel || w.begl == 0 && !w.eigenschaft() || wort.ends_with(',') && (n == 0 || w.begl != 0) {
+            break;
+        }
+        artikel = w.begl != 0;
+        dazu(if artikel { w.begl } else { w.eig[0] | w.eig[1] | w.eig[2] });
+    }
+    lage
+}
+
 modul!("grammar",
     befehle: [
         befehl!("GRAMMAR_NEW", "GRAMMAR_NEW(language: STRING = \"de\") AS GRAMMAR", new),
@@ -239,6 +292,8 @@ modul!("grammar",
         befehl!("GRAMMAR_SET_IGNORE", "GRAMMAR_SET_IGNORE(grammar: GRAMMAR, chars: STRING)", set_ignore),
         befehl!("GRAMMAR_GET_IGNORE$", "GRAMMAR_GET_IGNORE$(grammar: GRAMMAR) AS STRING", get_ignore),
         befehl!("GRAMMAR_KNOWS", "GRAMMAR_KNOWS(word: STRING) AS BOOLEAN", knows),
+        befehl!("GRAMMAR_BASE_FORMS", "GRAMMAR_BASE_FORMS(word: STRING) AS ARRAY OF STRING", base_forms),
+        befehl!("GRAMMAR_INFLECT", "GRAMMAR_INFLECT(base: STRING, like: STRING) AS ARRAY OF STRING", inflect),
     ],
     arten: [art!("GRAMMAR", "GRAMMAR_FREE", Pruefer)],
     abi: 2);
@@ -261,6 +316,8 @@ doku!(
         ("GRAMMAR_SET_IGNORE", "Zeichen, die es übergeht, etwa * und _ in Markdown", "characters it passes over, such as * and _ in Markdown"),
         ("GRAMMAR_GET_IGNORE$", "die Zeichen, die es übergeht", "the characters it passes over"),
         ("GRAMMAR_KNOWS", "kennt das Wörterbuch dieses Wort?", "does the dictionary know this word?"),
+        ("GRAMMAR_BASE_FORMS", "die Grundformen eines Worts: zu ging gehen, zu Häuser Haus", "the base forms of a word: gehen for ging, Haus for Häuser"),
+        ("GRAMMAR_INFLECT", "die Grundform base in der Form, die like hat: laufen wie ging ist lief; like darf mit den Wörtern davor beginnen", "the base form base in the form that like has: laufen like ging is lief; like may start with the words before it"),
     ],
     meldungen: [
         ("die Sprache '{}' gibt es nicht, nur de", "there is no language '{}', only de"),
@@ -303,6 +360,89 @@ mod tests {
     #[test]
     fn richtige_saetze() {
         let nicht: Vec<String> = RICHTIG.lines().filter(|z| !z.starts_with("//")).filter(|z| !funde(z).is_empty()).map(|z| format!("{} {:?}", z, funde(z))).collect();
+        assert!(nicht.is_empty(), "\n{}", nicht.join("\n"));
+    }
+
+    fn grund(w: &str) -> String { beugung().grundformen(w, lexikon()).join(" ") }
+    fn wie(g: &str, w: &str) -> String { in_der_form(g, w).join("|") }
+
+    #[test]
+    fn grundformen() {
+        let nicht: Vec<String> = [
+            ("ging", "gehen"),
+            ("Ging", "gehen"),
+            ("gegangen", "gehen gegangen"),
+            ("aufzubrechen", "aufbrechen"),
+            ("war", "sein"),
+            ("isst", "essen"),
+            ("aufgebrochen", "aufbrechen aufgebrochen"),
+            ("Häusern", "Haus"),
+            ("Glockentürme", "Glockenturm"),
+            ("schönsten", "schön"),
+            ("größer", "groß"),
+            ("dunklen", "dunkel"),
+            ("hohes", "hoch"),
+            ("verlorene", "verloren"),
+            ("lächelnder", "lächelnd"),
+            ("Beamten", "Beamte beamen"),
+            ("Alter", "Alter Alte alt altern"),
+            ("Drachenhauch", "Drachenhauch"),
+            ("xyzzy", ""),
+            ("", ""),
+        ]
+        .iter()
+        .filter(|(w, soll)| grund(w) != *soll)
+        .map(|(w, _)| format!("{w}: {}", grund(w)))
+        .collect();
+        assert!(nicht.is_empty(), "\n{}", nicht.join("\n"));
+    }
+
+    #[test]
+    fn beugen() {
+        let nicht: Vec<String> = [
+            ("laufen", "ging", "lief"),
+            ("laufen", "Ging", "Lief"),
+            ("laufen", "geht", "läuft|lauft"),
+            ("laufen", "gegangen", "gelaufen"),
+            ("aufbrechen", "ging", "aufbrach|brach auf"),
+            ("aufbrechen", "gehen", "aufbrechen|brechen auf"),
+            ("zugreifen", "ging", "zugriff|griff zu"),
+            ("eilen", "gingst", "eiltest"),
+            ("sein", "ging", "war"),
+            ("bleiben", "war", "blieb"),
+            ("Gebäude", "Häusern", "Gebäuden"),
+            ("Hütte", "Hauses", "Hütte"),
+            ("Bau", "Hauses", "Baues"),
+            ("Göre", "Mädchen", "Göre|Gören"),
+            ("Göre", "Sie sah die Mädchen", "Gören"),
+            ("Göre", "das kleine, müde Mädchen", "Göre"),
+            ("Mensch", "Der Mann", "Mensch"),
+            ("Mensch", "Sie ging mit dem alten Mann", "Menschen"),
+            ("Mensch", "im Mann", "Menschen"),
+            ("Mensch", "Als er kam, Mann", "Mensch|Menschen"),
+            ("laufen", "Sie ging", "lief"),
+            ("Kirchturm", "Häusern", "Kirchtürmen"),
+            ("Mensch", "Mann", "Mensch|Menschen"),
+            ("hübsch", "schönsten", "hübschsten"),
+            ("gut", "schöner", "guter|besser"),
+            ("dunkel", "schönen", "dunklen"),
+            ("hoch", "großes", "hohes"),
+            ("lila", "rotes", "lila"),
+            ("verloren", "schöne", "verlorene"),
+            ("schön", "verlorene", "schöne"),
+            ("flugs", "schnell", "flugs"),
+            ("flugs", "schnelle", ""),
+            ("detektieren", "gesehen", ""),
+            ("äußerst", "sehr", "äußerst"),
+            ("Haus", "ging", ""),
+            ("gehen", "Haus", ""),
+            ("Fremde", "Alter", "Fremder|Fremde|Fremden"),
+            ("Greis", "Alten", "Greis|Greises|Greise|Greisen"),
+        ]
+        .iter()
+        .filter(|(g, w, soll)| wie(g, w) != *soll)
+        .map(|(g, w, _)| format!("{g} wie {w}: {}", wie(g, w)))
+        .collect();
         assert!(nicht.is_empty(), "\n{}", nicht.join("\n"));
     }
 

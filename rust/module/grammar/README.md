@@ -32,6 +32,7 @@ NEXT
 | `GRAMMAR_RULES`, `GRAMMAR_RULE_TITLE$`, `GRAMMAR_SET_RULE`, `GRAMMAR_GET_RULE` | switch rules / Regeln schalten |
 | `GRAMMAR_SET_IGNORE`, `GRAMMAR_GET_IGNORE$` | characters to pass over / Zeichen übergehen (Markdown) |
 | `GRAMMAR_KNOWS(word)` | is it in the dictionary? / steht es im Wörterbuch? |
+| `GRAMMAR_BASE_FORMS(word)`, `GRAMMAR_INFLECT(base, like)` | "ging" -> "gehen", "laufen" like "ging" -> "lief" / Grundform und Beugung |
 
 Manual / Handbuch: [docs/modul-grammar.md](../../../docs/modul-grammar.md),
 [docs/en/modul-grammar.md](../../../docs/en/modul-grammar.md).
@@ -40,11 +41,12 @@ Built by `.github/workflows/modul-release.yml` (tag `modul-grammar-<n>`) for
 Windows, Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/satz.rs` (words and sentences), `src/formen.rs` (the dictionary),
 `src/regeln.rs`, `verb.rs`, `valenz.rs`, `teilsatz.rs`, `satzbau.rs`,
-`umbau.rs`, `wendung.rs`, `stark.rs`, `wechsel.rs` (the rules), `src/vorschlag.rs` (suggestions) -- `cargo test` checks the sentences
+`umbau.rs`, `wendung.rs`, `stark.rs`, `wechsel.rs` (the rules), `src/vorschlag.rs` (suggestions), `src/beugen.rs` (base forms and inflection) -- `cargo test` checks the sentences
 in `pruefung/`. One crate besides the module interface: `fst`.
 `cargo run --release --example pruefen -- nur text.txt` checks a file without
 a program, `--example zeig -- Wort` prints a dictionary entry, `--example
-woerterbuch` rebuilds the dictionary.
+woerterbuch` and `--example beugung` rebuild the dictionary, `--example
+beugen -- ging laufen eilen` inflects words.
 
 License: MIT OR Apache-2.0, the dictionary in `daten/` CC BY-SA 4.0 (see
 [LICENSE](LICENSE)). / Lizenz: MIT oder Apache-2.0, das Wörterbuch in `daten/`

@@ -65,6 +65,20 @@ sonst müsste jedes Programm Stellen umrechnen.
 `language` gibt es schon, obwohl nur `"de"` geht: eine zweite Sprache soll
 den Aufruf nicht ändern.
 
+## Grundform und Beugung
+
+Für Synonyme im Schreibprogramm: das Synonymwörterbuch kennt nur Grundformen.
+`beugung.fst` hält zu jeder Grundform (76 600) die Nummer ihres Musters,
+`muster.txt` die Muster (3 100): je Platz, was hinten wegfällt und
+dazukommt, samt Umlaut und eingefügtem ge und zu. Die Grundform einer
+Wortform wird nicht gespeichert, sondern gesucht: jede Endung, die ein
+Muster kennt, wird zurückgedreht, und was dann beim Beugen wieder die Form
+ergibt, ist eine. Die Bibliothek wuchs dadurch um ein Megabyte.
+
+`GRAMMAR_INFLECT` nimmt ein Muster statt einer Angabe wie „3. Person
+Präteritum“: das Programm hat ein Wort im Satz und will ein anderes an
+seine Stelle, die Lesarten sind Sache des Moduls.
+
 ## Messen
 
 Regeln, die man an Sätzen baut, sind an diesen Sätzen immer gut. Deshalb
