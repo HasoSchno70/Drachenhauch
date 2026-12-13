@@ -183,3 +183,6 @@ Ich wusste nicht, dass du Geburtstag haben, sonst hätte ich ein Geschenk besorg
 Wo bist du gestern gewesen?, fragte er. Ich war bei meine Tante, sagte sie. | bei meine Tante | case | bei meiner Tante
 Wen hast du das Geld gegeben?, fragte der Wirt und hob die Augenbrauen. | Wen | object | Wem
 Mich ist kalt, sagte sie und zog die Decke bis zum Kinn. | Mich | object | Mir
+Ich glaube, das er kommt. | das | mixup | dass
+Da steht ein alter Haus. | ein alter Haus | agreement | ein altes Haus
+Er ging und und kam. | und und | repeat | und

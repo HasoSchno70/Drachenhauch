@@ -87,7 +87,7 @@ impl Satz<'_> {
         }
         let davor = &self.s[ab..i - 1];
         // "das Haus, das er ...", "alles, das", "etwas, das"
-        let gemeint = |x: &crate::satz::Stueck| x.wort && x.gross() && (x.w.haupt & 0x0444 != 0 || x.w.haupt == 0 && !x.anfang) || matches!(x.klein.as_str(), "alles" | "etwas" | "nichts" | "das" | "eines" | "eins" | "keines" | "jenes" | "dieses" | "es" | "was");
+        let gemeint = |x: &crate::satz::Stueck| x.wort && x.gross() && !(x.anfang && x.w.ist(art::PER)) && (x.w.haupt & 0x0444 != 0 || x.w.haupt == 0 && !x.anfang) || matches!(x.klein.as_str(), "alles" | "etwas" | "nichts" | "das" | "eines" | "eins" | "keines" | "jenes" | "dieses" | "es" | "was");
         let sagt = |x: &crate::satz::Stueck| (x.w.pers != 0 || x.w.ist(art::PA2)) && SAGEN.iter().any(|s| x.klein.starts_with(s));
         if davor.iter().any(gemeint) || !davor.iter().any(sagt) {
             return;
