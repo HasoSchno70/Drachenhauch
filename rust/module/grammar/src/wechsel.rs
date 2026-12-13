@@ -58,6 +58,12 @@ impl Satz<'_> {
 
     /// "Ihr seit müde", nicht "mit ihr seit Jahren"
     fn seit(&mut self, i: usize) {
+        // "Bitte seit doch endlich still!"
+        if self.s.iter().any(|x| x.t == "!") && matches!(self.k(i + 1), "doch" | "bitte" | "nicht" | "mal" | "still" | "ruhig" | "leise" | "vorsichtig" | "brav" | "nett" | "lieb" | "so") && !(0..self.s.len()).any(|j| self.verb(j) && self.k(j) != "bitte") {
+            let n = if self.s[i].gross() { "Seid" } else { "seid" };
+            self.fund(i, i, "mixup", "Als Aufforderung steht „seid“, „seit“ meint die Zeit".into(), vec![n.into()]);
+            return;
+        }
         if i == 0 || self.k(i - 1) != "ihr" || !self.s[i - 1].anfang && !(i > 1 && (self.z(i - 2) == "," || matches!(self.k(i - 2), "dass" | "weil" | "wenn"))) {
             return;
         }
@@ -81,7 +87,7 @@ impl Satz<'_> {
         let wer = matches!(self.k(i + 1), "er" | "ich" | "wir" | "du" | "man" | "sie" | "es" | "ihr");
         // "versicherte, das die Operation gut verlaufen sei"
         let ende = (i + 1..self.s.len()).find(|&j| self.grenze(j)).unwrap_or(self.s.len());
-        if !wer && !self.gruppe(i + 1, None, false).is_some_and(|g| g.lage & NOM != 0 && g.bis + 1 < ende && !self.verb(g.bis + 1) && self.verb(ende - 1)) {
+        if !wer && !self.gruppe(i + 1, None, false).is_some_and(|g| g.lage & NOM != 0 && g.bis + 1 < ende && !self.verb(g.bis + 1) && (self.verb(ende - 1) || self.w(ende - 1).ist(art::PA2))) {
             return;
         }
         let mut ab = i - 1;
@@ -92,7 +98,15 @@ impl Satz<'_> {
         // "das Haus, das er ...", "alles, das", "etwas, das"
         let gemeint = |x: &crate::satz::Stueck| x.wort && x.gross() && !(x.anfang && x.w.ist(art::PER)) && (x.w.haupt & 0x0444 != 0 || x.w.haupt == 0 && !x.anfang) || matches!(x.klein.as_str(), "alles" | "etwas" | "nichts" | "das" | "eines" | "eins" | "keines" | "jenes" | "dieses" | "es" | "was");
         let sagt = |x: &crate::satz::Stueck| (x.w.pers != 0 || x.w.ist(art::PA2)) && SAGEN.iter().any(|s| x.klein.starts_with(s));
-        if davor.iter().any(gemeint) || !davor.iter().any(sagt) {
+        // "Er war so muede, das er einschlief", "Schade, das ihr geht": nichts
+        // davor, worauf sich "das" beziehen kann
+        let ihr = self.k(i + 1) == "ihr";
+        let klar = if ihr { self.w(ende - 1).pers & 16 != 0 && self.hauptwort(i + 2) == 0 } else { matches!(self.k(i + 1), "er" | "ich" | "wir" | "du" | "man") };
+        let folgt = self.w(i - 2).ist(art::PRD) || matches!(self.k(i - 2), "schade" | "heraus" | "klar" | "gut" | "schön" | "fest" | "so" | "sicher");
+        // "Es stellte sich heraus, das der Gaertner ..."
+        let heraus = self.k(i - 2) == "heraus" && self.verb(ende - 1) && self.s[..i - 1].iter().any(|x| x.klein == "sich") && !self.s[..i - 1].iter().any(|x| x.gross() && !x.anfang);
+        let allein = klar && folgt && !self.verb(i + 2) && self.verb(ende - 1) && !self.s[..i - 1].iter().any(gemeint);
+        if !heraus && (davor.iter().any(gemeint) || !allein && !davor.iter().any(sagt)) {
             return;
         }
         self.fund(i, i, "mixup", "Hier beginnt ein Nebensatz mit „dass“".into(), vec!["dass".into()]);

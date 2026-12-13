@@ -25,6 +25,7 @@ mod satz;
 mod satzbau;
 mod stark;
 mod teilsatz;
+mod umbau;
 mod valenz;
 mod verb;
 mod vorschlag;

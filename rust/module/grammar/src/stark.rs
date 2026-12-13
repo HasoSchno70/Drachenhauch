@@ -139,8 +139,36 @@ impl Satz<'_> {
         ["ie", "i", "o", "u", "a"].iter().find_map(|s| gut(format!("{v}ge{vorn}{s}{hinten}en")).or_else(|| gut(format!("{v}ge{vorn}{s}{hinten}{}en", hinten.chars().last()?)))).map(|n| (format!("{v}{inf}"), n))
     }
 
+    /// "gesungen" - "singen", "mitgekommen" - "mitkommen"
+    pub fn nennform_zu(&self, k: &str) -> Vec<String> {
+        let mut l: Vec<String> = vec![];
+        for (i, _, p) in EIGEN {
+            if let Some(vor) = k.strip_suffix(p) {
+                l.push(format!("{vor}{i}"));
+            }
+        }
+        let (vor, rest) = k.split_once("ge").unwrap_or(("", k));
+        let st = rest.strip_suffix("en").or_else(|| rest.strip_suffix("et")).or_else(|| rest.strip_suffix('t')).unwrap_or(rest);
+        l.extend([format!("{vor}{st}en"), format!("{vor}{st}n")]);
+        if let Some((vorn, hinten)) = selbstlaut(st) {
+            for s in ["i", "e", "ei", "ie", "a", "ü", "ö", "o"] {
+                l.push(format!("{vor}{vorn}{s}{hinten}en"));
+            }
+        }
+        // "mitkommen" steht nicht im Woerterbuch
+        if !vor.is_empty() && VORSILBEN.contains(&vor) {
+            if let Some(i) = self.nennform_zu(&k[vor.len()..]).into_iter().next() {
+                return vec![format!("{vor}{i}")];
+            }
+        }
+        l.into_iter().filter(|i| self.lex.genau(i).is_some_and(|w| w.ist(art::INF)) && self.mittelwort(i).first().is_some_and(|m| m == k)).take(1).collect()
+    }
+
     /// "zerbrach" - "zerbrochen"
     pub fn aus_vergangenheit(&self, k: &str) -> Vec<String> {
+        if let Some(e) = EIGEN.iter().find(|e| e.1 == k) {
+            return vec![e.2.to_string()];
+        }
         let Some((vorn, hinten)) = selbstlaut(k) else { return vec![] };
         ["e", "i", "ie", "a", "ei"].iter().map(|s| format!("{vorn}{s}{hinten}en")).filter(|i| self.lex.genau(i).is_some_and(|w| w.ist(art::INF)) && self.stark(i).as_deref() == Some(k)).flat_map(|i| self.mittelwort(&i)).take(1).collect()
     }

@@ -29,7 +29,7 @@ const WENDUNGEN: &[(&str, &str, &str)] = &[
 ];
 const TUN: &[&str] = &["du", "ich", "er", "wir", "man", "es", "sie", "ihr"];
 /// Orte, die man nicht ohne Artikel nennt
-const ORTE: &[&str] = &["Tisch", "Küche", "Schule", "Stadt", "Garten", "Haus", "Zimmer", "Kino", "Wald", "Stuhl", "Keller", "Auto", "Dach", "Park", "Schrank", "Wohnzimmer", "Schlafzimmer", "Büro", "Krankenhaus", "Theater", "Restaurant", "Baum", "Brücke", "Kirche", "Straßenbahn", "Bus", "Zug", "Badezimmer", "Koffer", "Tasche", "Bahnhof", "Flur", "Turm", "Dorf", "Bank", "Bett", "Zoo", "Supermarkt", "Hotel", "Museum", "Stall", "Hof", "Saal", "Laden", "Fluss", "Teich", "Hafen", "Gasthaus", "Schwimmbad", "Klassenzimmer", "Wohnung", "Höhle", "Hütte", "Scheune"];
+const ORTE: &[&str] = &["Tisch", "Küche", "Schule", "Stadt", "Garten", "Haus", "Zimmer", "Kino", "Wald", "Stuhl", "Keller", "Auto", "Dach", "Park", "Schrank", "Wohnzimmer", "Schlafzimmer", "Büro", "Krankenhaus", "Theater", "Restaurant", "Baum", "Brücke", "Kirche", "Straßenbahn", "Bus", "Zug", "Badezimmer", "Koffer", "Tasche", "Bahnhof", "Flur", "Turm", "Dorf", "Bank", "Bett", "Zoo", "Supermarkt", "Hotel", "Museum", "Stall", "Hof", "Saal", "Laden", "Fluss", "Teich", "Hafen", "Gasthaus", "Schwimmbad", "Klassenzimmer", "Wohnung", "Höhle", "Hütte", "Scheune", "Wand", "Tür", "Fenster", "Boden", "Straße", "Decke", "Brücke", "Ufer", "Strand", "Bahnhof"];
 /// Dazu gibt es einen Satz mit "dass": "Das Gefuehl, dass ..."
 const DASS_DING: &[&str] = &["gefühl", "glück", "wissen", "argument", "problem", "versprechen", "zeichen", "ziel", "ergebnis", "urteil", "gerücht", "bewusstsein", "eingeständnis", "geständnis", "schlimme", "gute", "schöne", "verständnis", "risiko", "pech", "wunder", "indiz", "vertrauen", "verdienst", "missverständnis", "interesse", "verlangen", "bedürfnis", "märchen", "signal", "dogma", "axiom", "faktum", "vorurteil", "argument", "komische", "besondere", "erste", "einzige", "schlimmste", "beste", "schönste"];
 
@@ -101,6 +101,22 @@ impl Satz<'_> {
             // "Wem sein Schirm ist das?"
             "wem" if i == ab && matches!(self.k(i + 1), "sein" | "seine" | "ihr" | "ihre") && self.hauptwort(i + 2) != 0 && self.gebeugt_nah(i + 3) => {
                 self.fund(i, i + 1, "mixup", "Wem etwas gehört, fragt „wessen“".into(), vec![wie("wessen")]);
+            }
+            // "Ihm Keller stand das Wasser"
+            "ihm" if i == ab && self.s[i].anfang && ORTE.contains(&self.z(i + 1)) && self.hauptwort(i + 1) & 0x0500 != 0 && self.verb(i + 2) => {
+                self.fund(i, i, "mixup", "Gemeint ist „im“ (in dem)".into(), vec![wie("im")]);
+            }
+            // "trockener war wie unten"
+            "wie" if i > ab + 2 && SEIN.contains(&self.k(i - 1)) && self.w(i - 2).ist(art::KOM) && !self.s[i - 2].gross() && !matches!(self.k(i - 2), "früher" | "später" | "mehr" | "weiter" | "länger") && !(ab..i).any(|j| matches!(self.k(j), "so" | "je" | "immer" | "nicht")) && !self.verb(bis - 1) && i + 1 < bis => {
+                self.fund(i, i, "mixup", "Nach der Steigerung („größer“, „mehr“) steht „als“".into(), vec!["als".into()]);
+            }
+            // "Nach dem wir den ganzen Tag unterwegs waren"
+            "nach" if i == ab && self.s[i].anfang && self.k(i + 1) == "dem" && (self.taeter(i + 2) || matches!(self.k(i + 2), "es" | "sie")) && self.gebeugt(bis - 1) && self.z(bis) == "," => {
+                self.fund(i, i + 1, "mixup", "Als Bindewort schreibt man „nachdem“ zusammen".into(), vec![wie("nachdem")]);
+            }
+            // ", viel ihm erst zu Hause auf"
+            "viel" if i == ab && matches!(self.k(i + 1), "ihm" | "mir" | "uns" | "dir" | "ihnen" | "ihr") && matches!(self.k(bis - 1), "auf" | "ein" | "schwer" | "leicht" | "um" | "herunter" | "hin") => {
+                self.fund(i, i, "mixup", "Als Verb schreibt man „fiel“".into(), vec![wie("fiel")]);
             }
             // "wies daraufhin, dass"
             "daraufhin" if i + 1 == bis && i > ab && self.z(bis) == "," && self.k(bis + 1) == "dass" && (ab..i).any(|j| ["wies", "weis", "hinw", "gewies", "deut"].iter().any(|x| self.k(j).starts_with(x))) => {
@@ -191,8 +207,8 @@ impl Satz<'_> {
                 self.fund(i, i, "mixup", format!("Gemeint ist das Fürwort „{n}“"), vec![n.into()]);
             }
             // "Sie sitzt in Kueche"
-            "in" | "auf" | "unter" | "hinter" | "neben" if ORTE.contains(&self.z(i + 1)) && i + 1 < bis && i > ab && (self.grenze(i + 2) && !matches!(self.k(i + 2), "und" | "oder") || self.klein(i + 2) && self.w(i + 2).begl == 0 && verhaelt(self.k(i + 2)) == 0) && (ab..i).any(|j| self.verb(j)) && !self.s[i + 2..bis].iter().any(|x| x.klein == "von" || x.klein == "an") => {
-                let h = self.hauptwort(i + 1) & !PLU;
+            "in" | "auf" | "unter" | "hinter" | "neben" | "aus" | "an" if ORTE.contains(&self.z(i + 1)) && i + 1 < bis && (i > ab || self.s[i].anfang && self.verb(i + 2)) && !(matches!(k, "an" | "aus") && matches!(self.z(i + 1), "Haus" | "Schule" | "Tisch" | "Stadt")) && (self.grenze(i + 2) && !matches!(self.k(i + 2), "und" | "oder") || self.klein(i + 2) && self.w(i + 2).begl == 0 && verhaelt(self.k(i + 2)) == 0) && ((ab..i).any(|j| self.verb(j)) || i == ab) && !self.s[i + 2..bis].iter().any(|x| x.klein == "von" || x.klein == "an") => {
+                let h = self.hauptwort(i + 1) & !PLU & verhaelt(k);
                 let p = self.z(i);
                 let neu = [(0x0500, "dem"), (0x0200, "der"), (0x0010, "den"), (0x0020, "die"), (0x0040, "das")].iter().filter(|(b, _)| h & b != 0).map(|(_, a)| format!("{} {}", match (p, *a) { ("in", "dem") => "im".into(), ("in", "das") => "ins".into(), _ => format!("{p} {a}") }, self.z(i + 1))).collect();
                 self.fund(i, i + 1, "agreement", format!("Vor „{}“ fehlt der Artikel", self.z(i + 1)), neu);

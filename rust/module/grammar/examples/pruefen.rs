@@ -18,6 +18,8 @@ mod satzbau;
 mod stark;
 #[path = "../src/teilsatz.rs"]
 mod teilsatz;
+#[path = "../src/umbau.rs"]
+mod umbau;
 #[path = "../src/valenz.rs"]
 mod valenz;
 #[path = "../src/verb.rs"]

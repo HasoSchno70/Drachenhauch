@@ -22,7 +22,7 @@ struct Fest {
     /// danach kann auch ein Ort stehen: dann sagt nur ein Mensch den Fall
     ort: bool,
     /// "mit:p" = falsch, wenn ein Mensch folgt; ":a" = auch, wenn es nur der
-    /// vierte Fall sein kann; ":d" = wenn kein Mensch folgt; ":*" = immer
+    /// vierte Fall sein kann; ":b" = nur vor dem blossen Hauptwort; ":d" = wenn kein Mensch folgt; ":*" = immer
     falsch: &'static [&'static str],
 }
 
@@ -45,7 +45,7 @@ const FEST: &[Fest] = &[
     f(&["fürcht", "gefürcht"], "sich fürchten", true, &["vor"], DAT, false, &["von:*", "über:*", "an:a", "gegen:*"]),
     f(&["verlieb"], "sich verlieben", true, &["in"], AKK, false, &["mit:p", "an:a", "auf:a"]),
     f(&["beschwer"], "sich beschweren", true, &["über", "bei"], 0, false, &["auf:a", "von:*", "für:*", "an:a"]),
-    f(&["gewöhn"], "sich gewöhnen", true, &["an"], AKK, false, &["auf:a", "zu:*", "über:*"]),
+    f(&["gewöhn"], "sich gewöhnen", true, &["an"], AKK, false, &["auf:a", "in:a", "zu:*", "über:*"]),
     f(&["träum", "geträum"], "träumen", false, &["von"], DAT, false, &["über:*", "für:*"]),
     f(&["überzeug"], "überzeugt", false, &["von"], DAT, false, &["über:*", "auf:a", "an:a"]),
     f(&["verzicht"], "verzichten", false, &["auf"], AKK, false, &["von:*", "an:a", "über:*"]),
@@ -82,6 +82,8 @@ const FEST: &[Fest] = &[
     f(&["schuld"], "schuld", false, &["an"], DAT, false, &["für:*", "über:*"]),
     f(&["warn", "gewarnt"], "warnen", false, &["vor"], DAT, false, &["von:*", "gegen:p", "über:*"]),
     f(&["spezialisier"], "sich spezialisieren", true, &["auf"], AKK, false, &["über:*", "an:a"]),
+    f(&["riech", "roch", "gerochen", "duftet", "stinkt", "stank"], "riechen", false, &["nach"], DAT, false, &["auf:b"]),
+    f(&["beneid"], "beneiden", false, &["um"], AKK, false, &["auf:*", "für:*", "über:*"]),
     f(&["angewiesen"], "angewiesen", false, &["auf"], AKK, false, &["an:a", "von:*", "über:*"]),
 ];
 /// Ein Hauptwort und sein Verhaeltniswort: "Angst vor"
@@ -316,7 +318,7 @@ impl Satz<'_> {
         if verschmolzen(self.k(j)) != 0 || j + 1 >= bis {
             return None;
         }
-        if let Some(g) = self.gruppe(j + 1, None, false).filter(|g| g.bis < bis) {
+        if let Some(g) = self.gruppe(j + 1, None, false).or_else(|| self.gruppe(j + 1, None, true)).filter(|g| g.bis < bis) {
             let t = if fall == 0 || g.lage & fall != 0 { self.wortlaut(g.ab, g.bis).to_string() } else { self.gruppe_richtig(g.ab, g.ab, g.bis, fall).into_iter().next()? };
             return Some((g.bis, t));
         }
@@ -356,10 +358,11 @@ impl Satz<'_> {
                 if !self.klein(j) {
                     continue;
                 }
-                let g = self.gruppe(j + 1, None, false).filter(|g| g.bis < bis);
+                let g = self.gruppe(j + 1, None, false).or_else(|| self.gruppe(j + 1, None, true)).filter(|g| g.bis < bis);
                 let bloss = self.hauptwort(j + 1) != 0 && j + 1 < bis && !self.zeitwort(j + 1);
                 let passt = match wann {
                     "*" => g.is_some() || bloss || self.mensch(j + 1),
+                    "b" => bloss && self.grenze(j + 2),
                     "d" => (g.is_some() || bloss) && !self.mensch(j + 1),
                     "a" => self.mensch(j + 1) || g.as_ref().is_some_and(|g| g.lage & AKK != 0 && g.lage & DAT == 0),
                     _ => self.mensch(j + 1),
@@ -419,13 +422,13 @@ impl Satz<'_> {
         if (ab..bis).any(|j| REFLEXIV.contains(&self.k(j))) {
             return;
         }
-        let einer = (ab..bis).any(|j| matches!(self.k(j), "ich" | "du" | "er" | "wir" | "man") || j == ab && self.k(j) == "sie");
+        let einer = (ab..bis).any(|j| matches!(self.k(j), "ich" | "du" | "er" | "wir" | "man") || j == ab && self.k(j) == "sie") || self.s[ab].anfang && self.gruppe(ab, None, false).is_some_and(|g| g.lage & NOM != 0 && self.nur_verb(g.bis + 1) && MENSCHEN.contains(&self.k(g.bis)));
         if !einer {
             return;
         }
         // "Das kuemmert niemanden"
         let glieder = self.glieder(ab, bis);
-        let wen = (ab + 1..bis).any(|j| matches!(self.k(j), "ihn" | "es" | "sie" | "niemanden" | "jemanden" | "keinen" | "alle" | "was" | "wen" | "den" | "die" | "nichts" | "das")) || glieder.iter().any(|g| g.vor.is_none() && g.lage & AKK != 0 && g.lage & NOM == 0);
+        let wen = (ab + 1..bis).any(|j| matches!(self.k(j), "ihn" | "es" | "sie" | "niemanden" | "jemanden" | "keinen" | "alle" | "was" | "wen" | "den" | "die" | "nichts" | "das") && verhaelt(self.k(j - 1)) == 0) || glieder.iter().any(|g| g.vor.is_none() && g.lage & AKK != 0 && g.lage & NOM == 0);
         let finit = (ab..bis).find(|&j| self.verb(j) && !self.w(j).ist(art::PA2));
         let mut was = None;
         for (w, name) in SICH {
@@ -525,8 +528,8 @@ impl Satz<'_> {
         if self.schon(ab, bis) {
             return;
         }
-        if self.s[ab].anfang && matches!(self.k(ab), "in" | "an" | "auf") && !(ab..bis).any(|j| self.w(j).ist(art::PA2 | art::INF) && !self.s[j].gross() && self.w(j).begl == 0 || matches!(self.k(j), "hinein" | "hinaus")) {
-            if let Some(g) = self.gruppe(ab + 1, None, false).filter(|g| g.lage & AKK != 0 && g.lage & (DAT | GEN) == 0 && !self.zeitwort(g.bis) && (matches!(self.k(g.bis + 1), "gibt" | "gab") && self.k(g.bis + 2) == "es" || matches!(self.k(g.bis + 1), "ist" | "war" | "sind" | "waren" | "wohnt" | "wohnte" | "wohnen" | "lebt" | "lebte") && g.bis + 3 < bis)) {
+        if self.s[ab].anfang && matches!(self.k(ab), "in" | "an" | "auf" | "zwischen" | "unter" | "über" | "hinter" | "neben" | "vor") && !(ab..bis).any(|j| self.w(j).ist(art::PA2 | art::INF) && !self.s[j].gross() && self.w(j).begl == 0 || matches!(self.k(j), "hinein" | "hinaus")) {
+            if let Some(g) = self.gruppe(ab + 1, None, false).filter(|g| g.lage & AKK != 0 && g.lage & (DAT | GEN) == 0 && !self.zeitwort(g.bis) && (matches!(self.k(g.bis + 1), "gibt" | "gab") && self.k(g.bis + 2) == "es" || matches!(self.k(g.bis + 1), "ist" | "war" | "sind" | "waren" | "wohnt" | "wohnte" | "wohnen" | "lebt" | "lebte" | "herrscht" | "herrschte" | "liegt" | "lag" | "liegen" | "lagen" | "steht" | "stand" | "stehen" | "standen" | "hing" | "hingen" | "sitzt" | "saß" | "saßen" | "brannte" | "brannten") && self.k(g.bis + 2) != "es" && g.bis + 2 < bis)) {
                 let neu = self.gruppe_richtig(ab, g.ab, g.bis, DAT);
                 self.fund(ab, g.bis, "object", format!("Wo? Hier steht nach „{}“ der Dativ", self.z(ab)), neu);
                 return;
@@ -579,6 +582,15 @@ impl Satz<'_> {
     /// "Wir beduerfen einen Rat", "Sie gedachten den Opfern"
     fn wessen(&mut self, ab: usize, bis: usize) {
         if self.schon(ab, bis) || (ab..bis).any(|j| self.k(j) == "zu" || self.w(j).ist(art::EIZ)) {
+            return;
+        }
+        let v = bis - 1;
+        if matches!(self.k(v), "beschuldigt" | "angeklagt" | "bezichtigt" | "verdächtigt" | "beraubt" | "überführt") && (ab..v).any(|j| matches!(self.k(j), "wird" | "wurde" | "wurden" | "werden" | "worden")) {
+            let hit = self.glieder(ab, v).into_iter().last().filter(|g| g.vor.is_none() && g.bis + 1 == v && g.ab != g.bis && g.ab > ab && g.lage != 0 && g.lage & (GEN | NOM) == 0 && !self.zeitwort(g.bis));
+            if let Some(g) = hit {
+                let neu = self.gruppe_richtig(g.ab, g.ab, g.bis, GEN);
+                self.fund(g.ab, g.bis, "object", format!("„{}“ verlangt den Genitiv (wessen?)", self.z(v)), neu);
+            }
             return;
         }
         let (v, falsch, name) = if let Some(v) = self.mit_stamm(ab, bis, &["bedürf", "bedurf"]).filter(|&v| self.nur_verb(v)) {

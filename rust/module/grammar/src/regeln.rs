@@ -164,7 +164,9 @@ impl<'a> Satz<'a> {
             return 0;
         }
         if x.w.haupt == 0 {
-            return 0;
+            // "das leise Klicken"
+            let nennform = !x.anfang && x.w.name == 0 && x.klein.len() > 5 && x.klein.ends_with('n') && !x.bekannt && self.lex.genau(&x.klein).is_some_and(|w| w.ist(art::INF));
+            return if nennform { 0x0444 } else { 0 };
         }
         // "mit dem Dings"
         if x.klein == "dings" {
@@ -338,6 +340,15 @@ impl<'a> Satz<'a> {
     }
 
     /// Hier hoert ein Teilsatz auf
+    /// "meiner Ansicht nach", "des Geldes wegen"
+    fn nachgestellt(&self, p: &str, i: usize) -> bool {
+        match p {
+            "nach" => i > 0 && self.hauptwort(i - 1) != 0,
+            "wegen" => i > 0 && self.hauptwort(i - 1) != 0 && (self.gruppe(i + 1, None, false).is_none() || self.glieder(i.saturating_sub(5), i).last().is_none_or(|g| g.lage & GEN != 0)),
+            _ => false,
+        }
+    }
+
     pub fn grenze(&self, i: usize) -> bool {
         let Some(x) = self.s.get(i) else { return true };
         (!x.wort && !x.t.starts_with(|c: char| c.is_ascii_digit())) || matches!(x.klein.as_str(), "und" | "oder" | "sowie")
@@ -436,7 +447,8 @@ impl<'a> Satz<'a> {
             return true;
         }
         // noch ein Artikel oder Eigenschaftswort davor: "der eine Mann"
-        if i > 0 && (self.w(i - 1).begl != 0 || self.w(i - 1).eigenschaft()) && self.s[i - 1].wort {
+        let einer = matches!(davor, "einer" | "eines" | "einem" | "einen" | "eine" | "eins" | "keiner" | "keines" | "keinem" | "keinen") && ["meiner", "deiner", "seiner", "ihrer", "unserer", "eurer", "dieser"].contains(&a);
+        if i > 0 && !einer && (self.w(i - 1).begl != 0 || self.w(i - 1).eigenschaft()) && self.s[i - 1].wort {
             return true;
         }
         false
@@ -491,7 +503,7 @@ impl<'a> Satz<'a> {
             return Some(g.bis);
         }
         // "nach und nach", "ab und zu", "seiner Ansicht nach zwingende Gruende"
-        if matches!(self.vor(i), "und" | "ab") || matches!(p.as_str(), "nach" | "wegen") && i > 0 && self.hauptwort(i - 1) != 0 {
+        if matches!(self.vor(i), "und" | "ab") || self.nachgestellt(&p, i) {
             return Some(g.bis);
         }
         // "bei ihr Rat suchen", aber nicht "mit ihr Freundin"
@@ -543,7 +555,7 @@ impl<'a> Satz<'a> {
             return Some(g.bis);
         }
         // "meiner Ansicht nach", "von Rechts wegen", "von hier aus"
-        if matches!(p.as_str(), "nach" | "wegen") && i > 0 && self.hauptwort(i - 1) != 0 || p == "aus" && (i.saturating_sub(4)..i).any(|j| matches!(self.k(j), "von" | "vom")) || matches!(davor, "von" | "vom") {
+        if self.nachgestellt(&p, i) || p == "aus" && (i.saturating_sub(4)..i).any(|j| matches!(self.k(j), "von" | "vom")) || matches!(davor, "von" | "vom") {
             return Some(g.bis);
         }
         // "ohne der Chefin etwas zu sagen", "durch der Natur innewohnende Kraefte"

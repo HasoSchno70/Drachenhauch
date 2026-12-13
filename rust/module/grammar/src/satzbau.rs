@@ -80,7 +80,7 @@ impl Satz<'_> {
         if ab > 2 && self.z(ab - 1) == "," && (self.wer(ab) || sie(ab)) && self.verb(ab + 1) && ab + 1 < bis {
             let erst = if matches!(self.k(0), "nur" | "auch" | "erst" | "gerade") { 1 } else { 0 };
             let b = self.k(erst);
-            let passt = matches!(b, "obwohl" | "weil" | "nachdem" | "während" | "bevor" | "sobald" | "da" | "als") || b == "wenn" && (erst == 1 || matches!(self.k(ab + 1), "würde" | "würden" | "wäre" | "wären" | "hätte" | "hätten" | "könnte" | "könnten"));
+            let passt = matches!(b, "obwohl" | "weil" | "nachdem" | "während" | "bevor" | "sobald" | "da" | "als") || b == "wenn" && (erst == 1 || matches!(self.k(ab + 1), "kannst" | "kann" | "musst" | "muss" | "sollst" | "darfst" | "würde" | "würden" | "wäre" | "wären" | "hätte" | "hätten" | "könnte" | "könnten"));
             let eins = (erst..ab - 1).all(|j| self.s[j].wort);
             if passt && eins && self.s[0].anfang && (self.w(ab - 2).pers != 0 || !self.s[ab - 2].bekannt && self.k(ab - 2).ends_with("te") | self.k(ab - 2).ends_with("ten")) {
                 let neu = self.getauscht(ab, ab + 1);
@@ -89,7 +89,7 @@ impl Satz<'_> {
             }
         }
         // "weil ich habe eine Erkältung"
-        if matches!(self.k(ab), "weil" | "dass" | "obwohl" | "wenn" | "ob" | "nachdem") && self.wer(ab + 1) && v < bis && self.verb(v) && !matches!(self.k(v + 1), "wie" | "als") {
+        if (matches!(self.k(ab), "weil" | "dass" | "obwohl" | "wenn" | "ob" | "nachdem" | "bevor") || self.s[ab].anfang && self.z(bis) == "," && matches!(self.k(ab), "als" | "da" | "während")) && self.wer(ab + 1) && v < bis && self.verb(v) && !matches!(self.k(v + 1), "wie" | "als") {
             if let Some(g) = self.gruppe(v + 1, None, false).filter(|g| g.bis + 1 == bis && g.lage & (NOM | AKK) != 0) {
                 let neu = format!("{} {}", self.wortlaut(v + 1, g.bis), self.z(v));
                 self.fund(v, g.bis, "word_order", format!("Nach „{}“ steht das Verb am Ende", self.z(ab)), vec![neu]);
@@ -178,7 +178,7 @@ impl Satz<'_> {
                     while j < bis && self.gruppe(j, None, false).is_none() && self.verhaeltnis(j).is_none() {
                         j += 1;
                     }
-                    if let Some(g) = self.gruppe(j, None, false).filter(|g| g.bis < bis && g.lage & AKK != 0 && g.lage & (DAT | GEN) == 0 && !self.zeitwort(g.bis) && self.k(j) != "das" && !self.fremd(g)) {
+                    if let Some(g) = self.gruppe(j, None, false).filter(|g| g.bis < bis && g.lage & AKK != 0 && g.lage & (DAT | GEN) == 0 && !self.zeitwort(g.bis) && (self.k(j) != "das" || matches!(self.k(e), "reichen" | "geben" | "bringen" | "zeigen" | "leihen" | "schicken" | "erklären" | "holen" | "verraten" | "erzählen" | "kaufen" | "gegeben" | "gebracht" | "gezeigt" | "geliehen" | "geschickt" | "erklärt" | "erzählt")) && !self.fremd(g)) {
                         // ein Verb muss folgen oder davor stehen, sonst ist der Satz unvollstaendig
                         if g.bis + 1 == bis || self.w(e).ist(art::INF | art::PA2) || self.w(e).pers != 0 {
                             let neu = vec![schreib(n)];
