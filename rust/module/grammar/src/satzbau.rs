@@ -6,7 +6,7 @@ use crate::regeln::*;
 /// Steht eins davon vorn, folgt das Verb: "Gestern habe ich"
 const VORN: &[&str] = &["gestern", "heute", "morgen", "dann", "jetzt", "plötzlich", "dort", "hier", "danach", "später", "manchmal", "oft", "damals", "deshalb", "deswegen", "darum", "trotzdem", "endlich", "schließlich", "zuerst", "vorgestern", "inzwischen", "bald", "leider", "natürlich", "nun", "daher", "dennoch", "abends", "morgens", "nachts"];
 /// Danach folgt eine Nennform mit "zu"
-const MIT_ZU: &[&str] = &["lust", "zeit", "angst", "mut", "versuch", "wunsch", "absicht", "gelegenheit", "möglichkeit", "plan", "idee", "recht", "kraft", "versucht", "versuchte", "versuchten", "beschloss", "beschlossen", "begann", "begannen", "beginnt", "hoffte", "hofft", "bat", "vergaß", "vergessen", "wagte", "weigerte", "entschied", "entschieden", "vor", "anfing", "fing", "schaffte", "geschafft", "gelang", "gelungen"];
+const MIT_ZU: &[&str] = &["lust", "zeit", "angst", "mut", "versuch", "wunsch", "absicht", "gelegenheit", "möglichkeit", "plan", "idee", "recht", "kraft", "versucht", "versuchte", "versuchten", "versuche", "beschloss", "beschlossen", "begann", "begannen", "beginnt", "hoffte", "hofft", "bat", "vergaß", "vergessen", "wagte", "weigerte", "entschied", "entschieden", "vor", "anfing", "fing", "schaffte", "geschafft", "gelang", "gelungen"];
 const BEFINDEN: &[&str] = &["kalt", "warm", "heiß", "schlecht", "übel", "langweilig", "schwindlig", "schwindelig", "egal", "klar", "bang", "recht", "peinlich", "unheimlich", "unwohl", "wichtig"];
 /// Wen? -- mit "wem" gibt es diese Mittelwoerter nicht
 const WEN_PA2: &[&str] = &["gefragt", "gesehen", "getroffen", "besucht", "geliebt", "gekannt", "erkannt", "verlassen", "angerufen", "umarmt", "geküsst", "vermisst", "gehasst", "gesucht", "eingeladen", "geweckt", "beobachtet", "begrüßt"];
@@ -81,8 +81,8 @@ impl Satz<'_> {
             let erst = if matches!(self.k(0), "nur" | "auch" | "erst" | "gerade") { 1 } else { 0 };
             let b = self.k(erst);
             let passt = matches!(b, "obwohl" | "weil" | "nachdem" | "während" | "bevor" | "sobald" | "da" | "als") || b == "wenn" && (erst == 1 || matches!(self.k(ab + 1), "würde" | "würden" | "wäre" | "wären" | "hätte" | "hätten" | "könnte" | "könnten"));
-            let eins = (erst..ab - 1).all(|j| !self.grenze(j));
-            if passt && eins && self.s[0].anfang && self.w(ab - 2).pers != 0 {
+            let eins = (erst..ab - 1).all(|j| self.s[j].wort);
+            if passt && eins && self.s[0].anfang && (self.w(ab - 2).pers != 0 || !self.s[ab - 2].bekannt && self.k(ab - 2).ends_with("te") | self.k(ab - 2).ends_with("ten")) {
                 let neu = self.getauscht(ab, ab + 1);
                 self.fund(ab, ab + 1, "word_order", "Nach einem Nebensatz steht zuerst das Verb".into(), neu);
                 return;
@@ -130,13 +130,14 @@ impl Satz<'_> {
             x.fund(e, e, "verb_form", "Vor der Nennform fehlt „zu“".into(), neu);
         };
         // gibt es hier ein gebeugtes Verb oder jemanden, der es tut?
-        let jemand = (ab..e).any(|j| self.w(j).pers != 0 && !self.s[j].gross() && self.k(j) != "sein" || self.w(j).ist(art::PER) && !matches!(self.k(j), "uns" | "mir" | "dir" | "ihm" | "ihnen" | "mich" | "dich" | "ihn" | "euch") || self.w(j).ist(art::INF) && !self.s[j].gross());
-        if self.s[ab].anfang && self.k(ab) == "um" && self.z(bis) == "," && !jemand && self.nur_verb(bis + 1) {
+        let jemand = (ab..e).any(|j| self.w(j).pers != 0 && self.w(j).begl == 0 && !self.w(j).eigenschaft() && !self.s[j].gross() && self.k(j) != "sein" || self.w(j).ist(art::PER) && !matches!(self.k(j), "der" | "die" | "das" | "den" | "dem" | "des" | "denen" | "uns" | "mir" | "dir" | "ihm" | "ihnen" | "mich" | "dich" | "ihn" | "euch") || self.w(j).ist(art::INF) && !self.s[j].gross());
+        if self.s[ab].anfang && matches!(self.k(ab), "um" | "statt" | "anstatt" | "ohne") && self.z(bis) == "," && !jemand && self.nur_verb(bis + 1) {
             melden(self);
             return;
         }
         if ab > 1 && self.z(ab - 1) == "," && !jemand {
-            if matches!(self.k(ab), "um" | "ohne" | "anstatt") || MIT_ZU.contains(&self.k(ab - 2)) && !BINDET.contains(&self.k(ab)) && self.verhaeltnis(ab).is_some() {
+            let lose = self.w(ab).ist(art::ADV | art::PRD) && bis > ab + 1 && !NEBENSATZ.contains(&self.k(ab)) && !(ab..e).any(|j| matches!(self.k(j), "alle" | "jeder" | "niemand" | "jemand")) || self.gruppe(ab, None, false).is_some_and(|g| g.bis < e && g.lage & AKK != 0 && g.lage & !(AKK | NOM) == 0);
+            if matches!(self.k(ab), "um" | "ohne" | "anstatt" | "statt") || MIT_ZU.contains(&self.k(ab - 2)) && (self.verhaeltnis(ab).is_some() && !BINDET.contains(&self.k(ab)) || lose) {
                 melden(self);
                 return;
             }

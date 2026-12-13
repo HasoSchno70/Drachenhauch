@@ -3,8 +3,8 @@ use crate::formen::*;
 use crate::regeln::*;
 
 /// Danach folgt "dass", nicht "das"
-const SAGEN: &[&str] = &["glaub", "denk", "dacht", "weiß", "wusst", "sag", "mein", "hoff", "find", "fand", "merk", "spür", "ahn", "behaupt", "erklär", "versprach", "versprech", "versprich", "fürcht", "befürcht", "wünsch", "gewusst", "gesagt", "gedacht", "geglaubt", "gehofft", "vergaß", "vergiss", "bemerk", "schwor", "schwör", "gemerkt"];
-const DOPPELT: &[&str] = &["und", "oder", "in", "im", "an", "am", "auf", "mit", "von", "vom", "für", "ein", "eine", "einen", "einem", "einer", "ist", "war", "hat", "hatte", "ich", "er", "wir", "nicht", "dass", "wenn", "weil", "als", "wie", "es", "aus", "bei", "um", "zum", "zur", "des", "über", "unter", "sich", "noch", "auch", "ihm", "ihn", "mir", "mich"];
+const SAGEN: &[&str] = &["glaub", "denk", "dacht", "weiß", "wusst", "sag", "mein", "hoff", "find", "fand", "merk", "spür", "ahn", "behaupt", "erklär", "versprach", "versprech", "versprich", "fürcht", "befürcht", "wünsch", "gewusst", "gesagt", "gedacht", "geglaubt", "gehofft", "versicher", "bericht", "erzähl", "beweis", "bewies", "erfuhr", "erfahr", "beton", "gestand", "gesteh", "schrieb", "schreib", "träum", "bestätig", "zeig", "stellte", "vergaß", "vergiss", "bemerk", "schwor", "schwör", "gemerkt"];
+const DOPPELT: &[&str] = &["und", "oder", "in", "im", "an", "am", "auf", "mit", "von", "vom", "für", "ein", "eine", "einen", "einem", "einer", "ist", "war", "hat", "hatte", "ich", "er", "wir", "nicht", "dass", "wenn", "weil", "als", "wie", "es", "aus", "bei", "um", "zum", "zur", "des", "über", "unter", "sich", "noch", "auch", "ihm", "ihn", "mir", "mich", "habe", "haben", "hatten", "sind", "bin", "wird", "wurde", "wurden", "kann", "waren", "will", "dann", "doch", "nur"];
 const ZEITWORT: &[&str] = &["Tagen", "Jahren", "Wochen", "Monaten", "Stunden", "Minuten", "Jahrhunderten", "Generationen", "Kindertagen", "Anfang", "Beginn", "Ostern", "Weihnachten"];
 
 impl Satz<'_> {
@@ -78,7 +78,10 @@ impl Satz<'_> {
             self.fund(i, i, "mixup", format!("Nach „{}“ steht „was“", self.z(i - 2)), vec!["was".into()]);
             return;
         }
-        if !matches!(self.k(i + 1), "er" | "ich" | "wir" | "du" | "man" | "sie" | "es" | "ihr") {
+        let wer = matches!(self.k(i + 1), "er" | "ich" | "wir" | "du" | "man" | "sie" | "es" | "ihr");
+        // "versicherte, das die Operation gut verlaufen sei"
+        let ende = (i + 1..self.s.len()).find(|&j| self.grenze(j)).unwrap_or(self.s.len());
+        if !wer && !self.gruppe(i + 1, None, false).is_some_and(|g| g.lage & NOM != 0 && g.bis + 1 < ende && !self.verb(g.bis + 1) && self.verb(ende - 1)) {
             return;
         }
         let mut ab = i - 1;
@@ -155,7 +158,7 @@ impl Satz<'_> {
 
     /// "Er blieb, den er war müde"
     fn den(&mut self, i: usize) {
-        if !matches!(self.k(i + 1), "er" | "ich" | "wir" | "du" | "es") || !self.nur_verb(i + 2) && !SEIN.contains(&self.k(i + 2)) && !matches!(self.k(i + 2), "hat" | "hatte" | "wird" | "wurde") || self.grenze(i + 3) {
+        if !matches!(self.k(i + 1), "er" | "ich" | "wir" | "du" | "es") || !self.verb(i + 2) && !self.w(i + 2).ist(art::AUX | art::MOD) || self.grenze(i + 3) {
             return;
         }
         // "der Mann, den ich sah," endet am Verb
@@ -164,7 +167,7 @@ impl Satz<'_> {
             e += 1;
         }
         let h = self.hauptwort(i - 2);
-        if self.w(e - 1).pers != 0 || h & 0x1111 != 0 || h == 0 && self.s[i - 2].gross() {
+        if self.verb(e - 1) || h & 0x1111 != 0 || h == 0 && self.s[i - 2].gross() {
             return;
         }
         self.fund(i, i, "mixup", "Als Begründung steht hier „denn“".into(), vec!["denn".into()]);

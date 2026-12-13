@@ -61,7 +61,7 @@ impl Satz<'_> {
                 }
             }
             // "Nehm bitte den Schirm": ohne "ich" davor oder danach
-            if self.s[i].anfang && matches!(self.k(i + 1), "bitte" | "doch" | "mal" | "mir" | "ihm" | "ihr" | "uns") {
+            if self.s[i].anfang && matches!(self.k(i + 1), "bitte" | "doch" | "mal" | "mir" | "dir" | "ihm" | "ihr" | "uns" | "euch" | "ihn" | "das" | "die" | "den" | "nicht" | "ruhig" | "dich" | "deine" | "deinen" | "dein") {
                 if let Some(b) = BEFEHL.iter().find(|b| b.0 == k) {
                     let n = if self.s[i].gross() { oben(b.1) } else { b.1.into() };
                     self.fund(i, i, "verb_form", format!("Die Aufforderung heißt „{}“", b.1), vec![n]);
@@ -137,6 +137,49 @@ impl Satz<'_> {
         }
         let (vorn, hinten) = selbstlaut(st)?;
         ["ie", "i", "o", "u", "a"].iter().find_map(|s| gut(format!("{v}ge{vorn}{s}{hinten}en")).or_else(|| gut(format!("{v}ge{vorn}{s}{hinten}{}en", hinten.chars().last()?)))).map(|n| (format!("{v}{inf}"), n))
+    }
+
+    /// "zerbrach" - "zerbrochen"
+    pub fn aus_vergangenheit(&self, k: &str) -> Vec<String> {
+        let Some((vorn, hinten)) = selbstlaut(k) else { return vec![] };
+        ["e", "i", "ie", "a", "ei"].iter().map(|s| format!("{vorn}{s}{hinten}en")).filter(|i| self.lex.genau(i).is_some_and(|w| w.ist(art::INF)) && self.stark(i).as_deref() == Some(k)).flat_map(|i| self.mittelwort(&i)).take(1).collect()
+    }
+
+    /// Das Mittelwort zu einer Nennform: "schliessen" - "geschlossen",
+    /// "abholen" - "abgeholt", "verbinden" - "verbunden"
+    pub fn mittelwort(&self, inf: &str) -> Vec<String> {
+        let gut = |n: &String| self.lex.genau(n).is_some_and(|w| w.ist(art::PA2));
+        for v in VORSILBEN.iter().chain(&["um", "durch", "unter", "nieder", "teil", "statt", "kennen", "da"]) {
+            let Some(rest) = inf.strip_prefix(v).filter(|r| self.lex.genau(r).is_some_and(|w| w.ist(art::INF))) else { continue };
+            if let Some(n) = self.mittelwort(rest).into_iter().map(|n| format!("{v}{n}")).find(gut) {
+                return vec![n];
+            }
+        }
+        for (i, _, p) in EIGEN {
+            if let Some(vor) = inf.strip_suffix(i) {
+                let n = if vor.is_empty() { p.to_string() } else { format!("{vor}{}", p.strip_prefix("ge").unwrap_or(p)) };
+                if matches!(vor, "" | "be" | "ver" | "ge" | "er" | "ent" | "zer" | "miss") && gut(&n) {
+                    return vec![n];
+                }
+            }
+        }
+        let Some(st) = inf.strip_suffix("en").or_else(|| inf.strip_suffix('n')) else { return vec![] };
+        let mut l = vec![format!("ge{st}t"), format!("ge{st}et")];
+        if let Some((vorn, hinten)) = selbstlaut(st) {
+            let doppelt = hinten.chars().last().map_or(String::new(), |c| c.to_string());
+            for s in ["o", "u", "i", "ie", "a", "e"] {
+                for h in [hinten.to_string(), format!("{hinten}{doppelt}"), hinten.replace("ss", "ß"), hinten.replace('ß', "ss")] {
+                    l.push(format!("ge{vorn}{s}{h}en"));
+                    if ["be", "ver", "er", "ent", "zer", "ge", "miss", "über", "unter", "wider", "hinter"].iter().any(|p| vorn.starts_with(p)) {
+                        l.push(format!("{vorn}{s}{h}en"));
+                    }
+                }
+            }
+        }
+        l.push(format!("ge{st}en"));
+        l.push(format!("{st}t"));
+        l.push(format!("{st}et"));
+        l.into_iter().filter(|n| gut(n) && n != inf).take(1).collect()
     }
 
     /// Die Vergangenheit eines starken Verbs (ich, er)

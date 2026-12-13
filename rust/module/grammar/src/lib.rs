@@ -24,9 +24,12 @@ mod regeln;
 mod satz;
 mod satzbau;
 mod stark;
+mod teilsatz;
+mod valenz;
 mod verb;
 mod vorschlag;
 mod wechsel;
+mod wendung;
 
 use regeln::REGELN;
 
