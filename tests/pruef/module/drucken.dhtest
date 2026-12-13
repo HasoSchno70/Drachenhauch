@@ -293,7 +293,8 @@ FOR EACH k IN pdfWoerter()
     IF LEFT$(k, 1) = ">" AND LEN(k) > 1 THEN summe = summe + VAL(MID$(k, 1))
 NEXT
 PRINT enger > 10
-nahe("vorschuebe", summe / 1000 * 36 * 25.4 / 72, enger)
+' der Treiber rundet jede Zahl fuer sich, je nach Aufloesung verschieden
+PRINT "vorschuebe "; IIF(ABS(summe / 1000 * 36 * 25.4 / 72 - enger) < 0.5, "passt", STR$(summe / 1000 * 36 * 25.4 / 72) + " statt " + STR$(enger))
 --- datei leser.dh
 IMPORT "{sammlung}/../_hilfen/pdftext.dh"
 ' Wo die Tabelle `head` in einer Schriftdatei beginnt
@@ -321,9 +322,22 @@ FUNCTION kannDrucken() AS BOOLEAN
     PRINT "UEBERSPRINGEN: kein 'Microsoft Print to PDF' auf dieser Maschine"
     RETURN FALSE
 END FUNCTION
-' Der Kasten um alles Gezeichnete der Datei, in mm von links oben auf A4
+' Wie hoch das Blatt des Druckers ist, in mm: seine Vorgabe, also A4 oder Letter
+FUNCTION blattHoch() AS FLOAT
+    DIM k AS STRING
+    FOR EACH k IN MAPKEYS(pdfObjAb)
+        DIM kopf AS STRING : kopf = pdfKopf$(VAL(k))
+        DIM ab AS INTEGER : ab = pdfNach(kopf, "/MediaBox")
+        IF ab < 0 THEN CONTINUE
+        DIM z AS STRING : z = TRIM$(MID$(kopf, ab + 1, INSTR(MID$(kopf, ab), "]") - 1))
+        RETURN VAL(MID$(z, INSTRREV(z, " ") + 1)) * 25.4 / 72
+    NEXT
+    RETURN -1.0
+END FUNCTION
+' Der Kasten um alles Gezeichnete der Datei, in mm von links oben
 DIM kasten AS ARRAY OF FLOAT
 SUB umriss()
+    DIM hoch AS FLOAT : hoch = blattHoch()
     DIM w AS ARRAY OF STRING : w = pdfWoerter()
     DIM i AS INTEGER, k AS INTEGER
     DIM m AS ARRAY OF FLOAT : m = [1.0, 1.0, 0.0, 0.0]
@@ -339,7 +353,7 @@ SUB umriss()
         IF w[i] = "c" THEN n = 3
         FOR k = 1 TO n
             DIM x AS FLOAT : x = (VAL(w[i - 2 * k]) * m[0] + m[2]) * 25.4 / 72
-            DIM y AS FLOAT : y = 297 - (VAL(w[i - 2 * k + 1]) * m[1] + m[3]) * 25.4 / 72
+            DIM y AS FLOAT : y = hoch - (VAL(w[i - 2 * k + 1]) * m[1] + m[3]) * 25.4 / 72
             kasten = [MIN(kasten[0], x), MIN(kasten[1], y), MAX(kasten[2], x), MAX(kasten[3], y)]
         NEXT
     NEXT
@@ -423,9 +437,22 @@ FUNCTION kannDrucken() AS BOOLEAN
     PRINT "UEBERSPRINGEN: kein 'Microsoft Print to PDF' auf dieser Maschine"
     RETURN FALSE
 END FUNCTION
-' Der Kasten um alles Gezeichnete der Datei, in mm von links oben auf A4
+' Wie hoch das Blatt des Druckers ist, in mm: seine Vorgabe, also A4 oder Letter
+FUNCTION blattHoch() AS FLOAT
+    DIM k AS STRING
+    FOR EACH k IN MAPKEYS(pdfObjAb)
+        DIM kopf AS STRING : kopf = pdfKopf$(VAL(k))
+        DIM ab AS INTEGER : ab = pdfNach(kopf, "/MediaBox")
+        IF ab < 0 THEN CONTINUE
+        DIM z AS STRING : z = TRIM$(MID$(kopf, ab + 1, INSTR(MID$(kopf, ab), "]") - 1))
+        RETURN VAL(MID$(z, INSTRREV(z, " ") + 1)) * 25.4 / 72
+    NEXT
+    RETURN -1.0
+END FUNCTION
+' Der Kasten um alles Gezeichnete der Datei, in mm von links oben
 DIM kasten AS ARRAY OF FLOAT
 SUB umriss()
+    DIM hoch AS FLOAT : hoch = blattHoch()
     DIM w AS ARRAY OF STRING : w = pdfWoerter()
     DIM i AS INTEGER, k AS INTEGER
     DIM m AS ARRAY OF FLOAT : m = [1.0, 1.0, 0.0, 0.0]
@@ -441,7 +468,7 @@ SUB umriss()
         IF w[i] = "c" THEN n = 3
         FOR k = 1 TO n
             DIM x AS FLOAT : x = (VAL(w[i - 2 * k]) * m[0] + m[2]) * 25.4 / 72
-            DIM y AS FLOAT : y = 297 - (VAL(w[i - 2 * k + 1]) * m[1] + m[3]) * 25.4 / 72
+            DIM y AS FLOAT : y = hoch - (VAL(w[i - 2 * k + 1]) * m[1] + m[3]) * 25.4 / 72
             kasten = [MIN(kasten[0], x), MIN(kasten[1], y), MAX(kasten[2], x), MAX(kasten[3], y)]
         NEXT
     NEXT
@@ -541,7 +568,9 @@ PDF_COLOR(p, RGB(200, 0, 0))
 PDF_CIRCLE_FILL(p, 50, 50, 10)
 PDF_POLYGON_FILL(p, [20.0, 40, 30], [100.0, 100, 120])
 PDF_COLOR(p, RGB(0, 0, 0))
-PDF_FONT(p, "helvetica", 20)
+' Arial aus Windows: als Text geht nur, was dort installiert ist
+PDF_FONT_LOAD(p, ENV_GET$("WINDIR", "") + "/Fonts/arial.ttf", "haus")
+PDF_FONT(p, "haus", 20)
 PDF_TEXT(p, 100, 200, "Gedreht", 90)
 PDF_PRINT(p, "Microsoft Print to PDF", 1, "druck.pdf")
 DIM s AS ARRAY OF STRING : s = pdfSeiten("druck.pdf")
