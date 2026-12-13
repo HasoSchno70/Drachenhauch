@@ -149,6 +149,11 @@ impl Satz<'_> {
         if l == 0 || g.bis != s.len() - 1 {
             return None;
         }
+        // "das Schulen" statt "das Schule": ein Verb ist hier nicht gemeint
+        let (alt, neu) = (&self.s[bis], s.last().unwrap());
+        if l & !SAECHLICH == 0 && alt.w.haupt & SAECHLICH == 0 && alt.klein != neu.klein && self.lex.genau(&neu.klein).is_some_and(|w| w.ist(art::INF)) {
+            return None;
+        }
         // Gibt es einen Artikel, ist er selten das Falsche, wenn das
         // Eigenschaftswort auch passend wird; ein anderes Hauptwort zuletzt.
         let wo: u32 = wechsel.iter().map(|(j, _)| if *j == bis { 30 } else if *j == g_ab && g_ab + 1 < bis { 10 } else { 0 }).sum();
@@ -159,7 +164,7 @@ impl Satz<'_> {
         let folge = if self.s[g_ab].anfang { [NOM, AKK, DAT, GEN] } else { [AKK, DAT, NOM, GEN] };
         let fall = folge.iter().position(|f| l & f != 0).unwrap() as u32;
         // "dem Mädchen" liegt naeher als "den Mädchen"
-        let viele = if l & !PLU == 0 && self.s[bis].w.haupt & !PLU != 0 { 5 } else { 0 };
+        let viele = if l & !PLU == 0 && self.s[bis].w.haupt & !PLU != 0 { if self.s[g_ab].anfang && l & NOM != 0 { 1 } else { 5 } } else { 0 };
         if eindeutig && faelle & !NOM & ALLES == !NOM & ALLES {
             return Some(viele);
         }

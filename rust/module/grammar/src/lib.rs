@@ -275,6 +275,15 @@ mod tests {
     }
 
     #[test]
+    fn vorschlaege_der_reihe_nach() {
+        // am Satzanfang zuerst, wer es tut; "das Schulen" meint niemand
+        let mut p = Pruefer::neu();
+        p.pruefen("Das kleinen Mädchen weinte. Ich gehe in das Schule.");
+        let l: Vec<String> = p.stellen.iter().map(|x| x.neu.join(", ")).collect();
+        assert_eq!(l, ["Das kleine Mädchen, Die kleinen Mädchen, Dem kleinen Mädchen, Den kleinen Mädchen", "die Schule, der Schule"]);
+    }
+
+    #[test]
     fn stellen_in_zeichen() {
         // Umlaute und Emoji vor der Stelle: gezaehlt wird in Zeichen
         let mut p = Pruefer::neu();

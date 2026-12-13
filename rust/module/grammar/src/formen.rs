@@ -12,6 +12,7 @@ pub const AKK: Lage = 0x00f0;
 pub const DAT: Lage = 0x0f00;
 pub const GEN: Lage = 0xf000;
 pub const PLU: Lage = 0x8888;
+pub const SAECHLICH: Lage = 0x4444;
 pub const ALLES: Lage = 0xffff;
 
 pub mod art {

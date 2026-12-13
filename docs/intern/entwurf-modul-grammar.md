@@ -78,7 +78,7 @@ Als Gegenstück laufen bei jeder Änderung die Beispielsätze von LanguageTool
 (11 000 Zeilen richtiger Text, nicht im Repo) und das eigene Handbuch
 (370 000 Wörter) mit: dort zählt nur, was neu dazukommt.
 
-`pruefung/falsch.txt` hält 187 falsche Sätze mit Stelle, Regel und erstem
+`pruefung/falsch.txt` hält 189 falsche Sätze mit Stelle, Regel und erstem
 Vorschlag fest, `pruefung/richtig.txt` die richtigen. Ein dritter Test wirft
 20 000 zerschnittene Sätze hinein: es darf nie abstürzen.
 

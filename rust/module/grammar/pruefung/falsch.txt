@@ -186,3 +186,5 @@ Mich ist kalt, sagte sie und zog die Decke bis zum Kinn. | Mich | object | Mir
 Ich glaube, das er kommt. | das | mixup | dass
 Da steht ein alter Haus. | ein alter Haus | agreement | ein altes Haus
 Er ging und und kam. | und und | repeat | und
+Das kleinen Mädchen weinte. | Das kleinen Mädchen | agreement | Das kleine Mädchen
+Ich gehe in das Schule. | das Schule | agreement | die Schule
