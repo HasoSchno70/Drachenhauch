@@ -1,0 +1,22 @@
+[package]
+name = "grammar"
+version = "1.0.0"
+edition = "2021"
+license = "(MIT OR Apache-2.0) AND CC-BY-SA-4.0"
+description = "German grammar checking for Drachenhauch: agreement, cases after prepositions and verbs, person and verb, common mix-ups, with suggestions (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+fst = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

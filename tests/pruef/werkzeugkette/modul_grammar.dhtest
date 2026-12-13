@@ -1,0 +1,161 @@
+' Das Modul grammar (rust/module/grammar): deutsche Grammatik pruefen als
+' eigenes Modul, gebaut mit cargo und geladen per IMPORT "grammar". Stellen
+' in Zeichen (auch hinter Umlauten und Emoji), Meldung, Regel, Vorschlaege,
+' einsetzen, Regeln aus, Zeichen uebergehen, Fehler, Englisch. Die Regeln
+' selbst pruefen die Rust-Tests an pruefung/falsch.txt und richtig.txt. Das
+' Release baut das Modul fuer alle Systeme (modul-release.yml, Tag
+' modul-grammar-<n>).
+--- langsam
+
+=== finden vorschlagen einsetzen
+IMPORT "helfer.dh"
+cargoBauen(GRAMMAR_QUELLE, "grammar", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "grammar"
+DIM g AS GRAMMAR = GRAMMAR_NEW()
+DIM t AS STRING = "Über dem Tal 🐉 hing Nebel. Sie kam ohne ihrem Mantel. Die Kinder spielt im Garten. Alles war gut."
+DIM i AS INTEGER
+PRINT GRAMMAR_CHECK(g, t); " "; GRAMMAR_COUNT(g)
+FOR i = 0 TO GRAMMAR_COUNT(g) - 1
+    PRINT GRAMMAR_START(g, i); " ["; MID$(t, GRAMMAR_START(g, i), GRAMMAR_LENGTH(g, i)); "] "; GRAMMAR_RULE$(g, i); ": "; GRAMMAR_MESSAGE$(g, i)
+    PRINT "  "; JOIN$(GRAMMAR_SUGGESTIONS(g, i), " | ")
+NEXT
+' Von hinten einsetzen, dann ist nichts mehr zu finden
+FOR i = GRAMMAR_COUNT(g) - 1 TO 0 STEP -1
+    t = LEFT$(t, GRAMMAR_START(g, i)) + GRAMMAR_SUGGESTIONS(g, i)[0] + MID$(t, GRAMMAR_START(g, i) + GRAMMAR_LENGTH(g, i))
+NEXT
+PRINT t
+PRINT GRAMMAR_CHECK(g, t); " "; GRAMMAR_CHECK(g, "")
+PRINT GRAMMAR_KNOWS("Mantel"); " "; GRAMMAR_KNOWS("mantel"); " "; GRAMMAR_KNOWS("Drachenhöhle"); " "; GRAMMAR_KNOWS("Xyrlo"); " "; GRAMMAR_KNOWS("")
+GRAMMAR_FREE(g)
+GRAMMAR_FREE(g)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
+--- erwartet
+0
+2 2
+35 [ohne ihrem Mantel] case: Nach „ohne“ steht der Akkusativ (wen?)
+  ohne ihren Mantel
+54 [Die Kinder spielt] person: „Die Kinder“ und „spielt“ passen nicht zusammen
+  Die Kinder spielen
+Über dem Tal 🐉 hing Nebel. Sie kam ohne ihren Mantel. Die Kinder spielen im Garten. Alles war gut.
+0 0
+TRUE FALSE TRUE FALSE FALSE
+
+=== regeln schalten und zeichen uebergehen
+IMPORT "helfer.dh"
+cargoBauen(GRAMMAR_QUELLE, "grammar", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "grammar"
+DIM g AS GRAMMAR = GRAMMAR_NEW("DE")
+DIM zwei AS GRAMMAR = GRAMMAR_NEW(language: "de")
+CONST T = "Sie kam ohne ihrem Mantel. Er ging und und kam nicht."
+PRINT JOIN$(GRAMMAR_RULES(), ",")
+PRINT GRAMMAR_RULE_TITLE$("case")
+PRINT GRAMMAR_GET_RULE(g, "repeat"); " "; GRAMMAR_CHECK(g, T)
+GRAMMAR_SET_RULE(g, "REPEAT", FALSE)
+PRINT GRAMMAR_GET_RULE(g, "repeat"); " "; GRAMMAR_CHECK(g, T); " "; GRAMMAR_RULE$(g, 0)
+' Jeder Pruefer hat seine eigenen Regeln
+PRINT GRAMMAR_GET_RULE(zwei, "repeat"); " "; GRAMMAR_CHECK(zwei, T)
+GRAMMAR_SET_RULE(g, "repeat", TRUE)
+PRINT GRAMMAR_CHECK(g, T)
+' Markdown: ohne die Sterne gelesen, mit ihnen gezaehlt
+CONST M = "*Er* nahm seinen **alte** Mantel."
+PRINT GRAMMAR_CHECK(g, M)
+GRAMMAR_SET_IGNORE(g, "*_")
+PRINT GRAMMAR_GET_IGNORE$(g); " "; GRAMMAR_CHECK(g, M); " ["; MID$(M, GRAMMAR_START(g, 0), GRAMMAR_LENGTH(g, 0)); "] "; GRAMMAR_SUGGESTIONS(g, 0)[0]
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
+--- erwartet
+0
+agreement,case,object,person,subject,relative,verb_form,word_order,tense,mixup,repeat
+der Fall nach einem Verhältniswort
+TRUE 2
+FALSE 1 case
+TRUE 2
+2
+0
+*_ 1 [seinen **alte** Mantel] seinen **alten** Mantel
+
+=== fehler
+IMPORT "helfer.dh"
+cargoBauen(GRAMMAR_QUELLE, "grammar", CWD$())
+dlStarten(["main.dh"])
+PRINT dlAus;
+--- datei main.dh
+IMPORT "grammar"
+DIM g AS GRAMMAR = GRAMMAR_NEW()
+TRY
+    PRINT GRAMMAR_NEW("fr") = g
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT GRAMMAR_START(g, 0)
+CATCH e
+    PRINT e
+END TRY
+DIM n AS INTEGER = GRAMMAR_CHECK(g, "Sie kam ohne ihrem Mantel.")
+TRY
+    PRINT GRAMMAR_MESSAGE$(g, n)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    GRAMMAR_SET_RULE(g, "komma", FALSE)
+CATCH e
+    PRINT LEFT$(e, 70)
+END TRY
+TRY
+    GRAMMAR_SET_IGNORE(g, "*a")
+CATCH e
+    PRINT e
+END TRY
+GRAMMAR_FREE(g)
+TRY
+    PRINT GRAMMAR_COUNT(g)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
+--- erwartet
+GRAMMAR_NEW: die Sprache 'fr' gibt es nicht, nur de
+GRAMMAR_START: den Fund 0 gibt es nicht, es gibt keinen
+GRAMMAR_MESSAGE$: den Fund 1 gibt es nicht (0 bis 0)
+GRAMMAR_SET_RULE: die Regel 'komma' gibt es nicht -- es gibt agreement
+GRAMMAR_SET_IGNORE: chars nimmt nur Zeichen wie * und _, nicht 'a'
+GRAMMAR_COUNT: das GRAMMAR-Handle 0 wurde mit GRAMMAR_FREE freigegeben
+
+=== das modul meldet sich auf englisch
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben.
+IMPORT "helfer.dh"
+cargoBauen(GRAMMAR_QUELLE, "grammar", CWD$())
+dlStarten(["main.dh"])
+PRINT dlErr;
+--- datei main.dh
+IMPORT "grammar"
+DIM g AS GRAMMAR = GRAMMAR_NEW()
+GRAMMAR_SET_RULE(g, "komma", FALSE)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- enthaelt
+GRAMMAR_SET_RULE: there is no rule 'komma' -- there are agreement, case,

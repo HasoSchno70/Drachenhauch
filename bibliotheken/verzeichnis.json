@@ -125,6 +125,14 @@
       "description": "platform games: slopes, one-way floors, moving platforms, ladders, water, enemies, doors and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own in Rust)",
       "stichworte": ["hop", "jump", "jump and run", "jump'n'run", "platformer", "plattformer", "springen", "laufen", "run", "plattform", "platform", "schräge", "slope", "leiter", "ladder", "level", "tiled", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "grammar",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-grammar/drachenhauch-modul-grammar.zip",
+      "beschreibung": "Deutsche Grammatik prüfen: Artikel, Fälle, Verben, Satzstellung, leicht Verwechseltes, mit Vorschlägen, ohne Netz und ohne weitere Dateien (eigenes Modul in Rust, Wörterbuch CC BY-SA 4.0)",
+      "description": "checks German grammar: agreement, cases, verbs, word order, common mix-ups, with suggestions, offline and without further files (a module of its own in Rust, dictionary CC BY-SA 4.0)",
+      "stichworte": ["grammar", "grammatik", "deutsch", "german", "sprache", "language", "korrektur", "proofreading", "rechtschreibung", "prüfen", "check", "languagetool", "schreiben", "writing", "text", "artikel", "dativ", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }
