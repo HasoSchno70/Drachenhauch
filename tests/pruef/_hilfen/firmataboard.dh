@@ -23,13 +23,15 @@ SUB fbStart()
     WEND
 END SUB
 
-' Alles, was seit dem letzten Mal ankam, als "F0 70 09 ...". Gelesen wird,
-' bis 40 ms nichts mehr kommt (hoechstens zwei Sekunden).
-FUNCTION fbEmpfangen$() AS STRING
+' Alles, was seit dem letzten Mal ankam, als "F0 70 09 ...". Auf das erste
+' Byte wartet es bis zu `frist` ms (ein voller CI-Laeufer braucht auch fuer
+' den Weg durchs eigene Netz mehr als 40 ms), danach, bis 40 ms nichts mehr
+' kommt. Wer nichts erwartet, gibt eine kurze Frist mit.
+FUNCTION fbEmpfangen$(frist AS INTEGER = 5000) AS STRING
     DIM alles AS BUFFER : alles = BUFFER_NEW(0)
     DIM ruhe AS INTEGER : ruhe = MILLIS()
     DIM t0 AS INTEGER : t0 = MILLIS()
-    WHILE MILLIS() - ruhe < 40 AND MILLIS() - t0 < 2000
+    WHILE MILLIS() - t0 < frist AND (BUFFER_LEN(alles) = 0 OR MILLIS() - ruhe < 40)
         DIM b AS BUFFER : b = NET_RECV_BYTES(fbSock, 4096)
         IF BUFFER_LEN(b) > 0 THEN
             alles = BUFFER_CONCAT(alles, b)
