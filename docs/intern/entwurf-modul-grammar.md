@@ -78,9 +78,38 @@ Als Gegenstück laufen bei jeder Änderung die Beispielsätze von LanguageTool
 (11 000 Zeilen richtiger Text, nicht im Repo) und das eigene Handbuch
 (370 000 Wörter) mit: dort zählt nur, was neu dazukommt.
 
-`pruefung/falsch.txt` hält 189 falsche Sätze mit Stelle, Regel und erstem
+`pruefung/falsch.txt` hält 443 falsche Sätze mit Stelle, Regel und erstem
 Vorschlag fest, `pruefung/richtig.txt` die richtigen. Ein dritter Test wirft
 20 000 zerschnittene Sätze hinein: es darf nie abstürzen.
+
+## Der Ausbau: Teilsätze, Verben, Wendungen
+
+Die Frage war, wie es andere machen. Programme dieser Art arbeiten entweder
+mit Tausenden Mustern (LanguageTool), mit einer Satzanalyse oder mit einem
+großen gelernten Modell. Keines davon passt in ein Modul von ein paar
+Megabyte, das jeden Satz erklären soll. Drei Dinge daraus gingen trotzdem:
+
+- **Den Satz in Teilsätze zerlegen** (`teilsatz.rs`). Ein Teilsatz hat ein
+  Verb und einen, der es tut; nach „weil“ steht das Verb hinten. Was ein
+  Einschub ist, steht im selben Fall wie das Wort davor.
+- **Zu jedem Verb, was es verlangt** (`valenz.rs`): „warten auf“ mit dem
+  vierten Fall, „sich beeilen“ nie ohne „sich“. Die Tafel nennt auch die
+  falschen Verhältniswörter, die üblich sind, und wann eins davon nichts
+  anderes heißen kann -- „ärgerte sich auf dem Heimweg“ ist richtig.
+- **Feste Wendungen** (`wendung.rs`) und **halb umgeschriebene Sätze**
+  (`umbau.rs`): ein Verb zu viel, eine Wortfolge doppelt.
+
+Gemessen wurde an drei Sammlungen von je 150 falschen Sätzen, von anderer
+Hand geschrieben. Die erste war zum Bauen da: von 44 auf 144 gefundene. Die
+zweite, dabei nicht angesehen, ging von 41 nur auf 60 -- hundert Sätze
+Gewinn hier, neunzehn dort. Danach wurde auch an ihr gebaut. Die dritte ist
+bis heute nicht angesehen und sagt, was es wert ist: 68 statt 47 von 150, in
+9 300 Wörtern richtigem Text 3 statt 2 falsche Alarme. LanguageTool findet
+dort 34 und meldet 2.
+
+Ein kleines gelerntes Modell bleibt möglich, wenn die Regeln nichts mehr
+bringen. Es müsste dieselbe Messung bestehen und dürfte nur dort reden, wo
+die Regeln still sind.
 
 ## Bewusst nicht
 
@@ -88,14 +117,14 @@ Vorschlag fest, `pruefung/richtig.txt` die richtigen. Ein dritter Test wirft
   Kommafehler ist keine Frage der Formen.
 - **Rechtschreibung.** Nur Verbformen, die es nicht gibt („schreibte“),
   meldet es, weil nur es weiß, was gemeint ist.
-- **brauchen ohne zu, weil mit Hauptsatz im Dialog.** Das erste bleibt
-  still, das zweite meldet es: hier ist die Grenze ohnehin Geschmack.
+- **Mündliches durchlassen.** „Du brauchst nicht kommen“ und „weil ich bin
+  müde“ meldet es, auch im Dialog: wer das so will, übergeht den Fund oder
+  schaltet die Regel ab.
 - **Sinn.** „Sie fuhr mit dem Zug nach der Stadt“ ist grammatisch richtig.
 
 ## Später
 
-Ein zweiter Artikel im Einschub („mit seinem Chef, ein strenger Mann“),
-Einschübe zwischen Eigenschaftswörtern („in einem kleinen, aber gemütliches
-Haus“), Verben mit festem „sich“, die Zahl im Nebensatz nach dem Wort davor
-(„die Frau, die dort wohnten“). Andere Sprachen nur mit einem Wörterbuch der
+Fehlende Wörter („bekam bis heute keine Antwort“), das/dass nach einem
+Hauptwort („ein Pferd, dass sie reitet“), Verben der Bewegung mit dem Ort
+(„Sie gehen gern in der Schule“). Andere Sprachen nur mit einem Wörterbuch der
 Wortformen unter freier Lizenz.

@@ -62,19 +62,20 @@ The module knows about 550,000 word forms and every reading of each: "der
 Mann", "der Frau", "der Frauen". It reports a place only when **no** reading
 fits. A word it does not know, a name, or a pronoun that could also be an
 article is left alone. So it misses mistakes but rarely gets in the way.
-Measured on 150 wrong sentences and 8,800 words of correct text, both written
-for this purpose and not looked at before the first run, compared with
+Measured on 150 wrong sentences and 9,300 words of correct text, both written
+for this purpose and not looked at before the run, compared with
 LanguageTool 6.6:
 
 | | wrong sentences found | false alarms in the correct text |
 |---|---|---|
-| `grammar`, first run | 39 of 150 | 1 |
-| LanguageTool | 29 of 150 | 5 |
-| `grammar` today | 99 of 150 | 0 |
+| `grammar` | 68 of 150 | 3 |
+| LanguageTool | 34 of 150 | 2 |
 
-The last row is no longer an independent result: the module was improved on
-these sentences, and they are now among its tests. On a text it has never
-seen, expect something closer to the first row.
+In 60 of the 68 sentences a suggestion produced exactly the right sentence.
+The three false alarms have been fixed since. More than half of the mistakes
+still go unnoticed: the module helps with proofreading, it does not replace
+it. On the sentences its rules were built on it finds nearly everything --
+which says nothing about a text it has never seen.
 
 It does report a technical term whose gender differs in the dictionary ("das
 Uniform" of a shader). `GRAMMAR_KNOWS` asks the dictionary.
@@ -95,15 +96,15 @@ NEXT
 |---|---|---|
 | `agreement` | article, adjective, noun | "ein alter Haus" |
 | `case` | the case after a preposition | "ohne ihrem Mantel" |
-| `object` | the case a verb demands | "Sie half den alten Mann" |
+| `object` | the case and the preposition a verb demands | "Sie half den alten Mann", "Er wartet für mich" |
 | `person` | whether verb and subject fit | "Wir hat keine Zeit" |
-| `subject` | that there is only one subject | "Er sah ein großer Vogel" |
+| `subject` | that there is a subject, and only one | "Er sah ein großer Vogel" |
 | `relative` | the relative pronoun | "Die Frau, der gestern kam" |
 | `verb_form` | infinitive, participle, haben and sein | "Ich habe gegangen", "er schreibte" |
-| `word_order` | where the verb stands | "Gestern ich habe ihn gesehen" |
+| `word_order` | where the verb stands | "Gestern ich habe ihn gesehen", "weil er ist krank" |
 | `tense` | the tenses of main and subordinate clause | "Nachdem er gegessen hatte, geht er" |
 | `mixup` | das and dass, seid and seit, als and wie, den and denn | "Ich glaube, das er kommt" |
-| `repeat` | the same word twice | "und und" |
+| `repeat` | what was left standing twice | "und und", "Er ging lief nach Hause" |
 
 ## Markup in the text
 
@@ -126,7 +127,7 @@ text into one line first.
 ## In a writing program
 
 `GRAMMAR_CHECK` needs less than a millisecond for a page of a book (370,000
-words in 0.3 seconds). While typing it is enough to check the paragraph under
+words in one second). While typing it is enough to check the paragraph under
 the caret; no thread of its own is needed. It is best to leave out the
 sentence being written until it is finished: half a sentence is usually
 wrong.

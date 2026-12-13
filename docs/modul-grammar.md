@@ -63,19 +63,20 @@ Das Modul kennt rund 550 000 Wortformen und zu jeder alle Lesarten: „der
 Mann“, „der Frau“, „der Frauen“. Es meldet eine Stelle nur, wenn **keine**
 Lesart passt. Ein Wort, das es nicht kennt, einen Namen oder ein
 Fürwort, das auch Artikel sein könnte, lässt es in Ruhe. Darum übersieht es
-Fehler, stört aber selten. Gemessen an 150 falschen Sätzen und 8 800 Wörtern
-richtigem Text, beides eigens dafür geschrieben und vor dem ersten Lauf nicht
+Fehler, stört aber selten. Gemessen an 150 falschen Sätzen und 9 300 Wörtern
+richtigem Text, beides eigens dafür geschrieben und vor dem Lauf nicht
 angesehen, im Vergleich mit LanguageTool 6.6:
 
 | | falsche Sätze gefunden | falscher Alarm im richtigen Text |
 |---|---|---|
-| `grammar`, erster Lauf | 39 von 150 | 1 |
-| LanguageTool | 29 von 150 | 5 |
-| `grammar` heute | 99 von 150 | 0 |
+| `grammar` | 68 von 150 | 3 |
+| LanguageTool | 34 von 150 | 2 |
 
-Die letzte Zeile ist kein unabhängiges Ergebnis mehr: an diesen Sätzen wurde
-weitergebaut, und sie liegen jetzt unter den Prüfsätzen des Moduls. An einem
-fremden Text ist eher mit dem Verhältnis der ersten Zeile zu rechnen.
+In 60 der 68 Sätze machte ein Vorschlag genau den richtigen Satz daraus. Die
+drei falschen Alarme sind inzwischen behoben. Mehr als die Hälfte der Fehler
+bleibt also unentdeckt: Das Modul hilft beim Durchsehen, es nimmt es nicht
+ab. An Sätzen, an denen seine Regeln gebaut wurden, findet es fast alles --
+das sagt nichts über einen fremden Text.
 
 Ein Fachwort, das im Wörterbuch ein anderes Geschlecht hat („das Uniform“
 eines Shaders), meldet es. `GRAMMAR_KNOWS` fragt das Wörterbuch.
@@ -96,15 +97,15 @@ NEXT
 |---|---|---|
 | `agreement` | Artikel, Eigenschaftswort, Hauptwort | „ein alter Haus“ |
 | `case` | den Fall nach einem Verhältniswort | „ohne ihrem Mantel“ |
-| `object` | den Fall, den ein Verb verlangt | „Sie half den alten Mann“ |
+| `object` | den Fall und das Verhältniswort, die ein Verb verlangt | „Sie half den alten Mann“, „Er wartet für mich“ |
 | `person` | ob Verb und Täter zusammenpassen | „Wir hat keine Zeit“ |
-| `subject` | dass nur einer es tut | „Er sah ein großer Vogel“ |
+| `subject` | dass es einer tut, und nur einer | „Er sah ein großer Vogel“ |
 | `relative` | das Fürwort im Nebensatz | „Die Frau, der gestern kam“ |
 | `verb_form` | Nennform, Mittelwort, haben und sein | „Ich habe gegangen“, „er schreibte“ |
-| `word_order` | wo das Verb steht | „Gestern ich habe ihn gesehen“ |
+| `word_order` | wo das Verb steht | „Gestern ich habe ihn gesehen“, „weil er ist krank“ |
 | `tense` | die Zeiten von Haupt- und Nebensatz | „Nachdem er gegessen hatte, geht er“ |
 | `mixup` | das und dass, seid und seit, als und wie, den und denn | „Ich glaube, das er kommt“ |
-| `repeat` | dasselbe Wort zweimal | „und und“ |
+| `repeat` | doppelt Stehengebliebenes | „und und“, „Er ging lief nach Hause“ |
 
 ## Auszeichnungen im Text
 
@@ -127,7 +128,7 @@ ist, wird darum besser vorher zu einer Zeile.
 ## In einem Schreibprogramm
 
 `GRAMMAR_CHECK` braucht für eine Buchseite weniger als eine Millisekunde
-(370 000 Wörter in 0,3 Sekunden). Es genügt, beim Tippen den Absatz unter der
+(370 000 Wörter in einer Sekunde). Es genügt, beim Tippen den Absatz unter der
 Schreibmarke zu prüfen; ein eigener Faden ist nicht nötig. Den Satz, an dem
 gerade geschrieben wird, lässt man am besten aus, bis er zu Ende ist: ein
 halber Satz ist meistens falsch.

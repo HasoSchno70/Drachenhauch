@@ -5,7 +5,10 @@
 //! Hier steht, was alle brauchen, dazu Artikel/Eigenschaftswort/Hauptwort und
 //! der Fall nach einem Verhaeltniswort. `verb.rs`: Person, Zahl und Form des
 //! Verbs, der Fall, den es verlangt. `satzbau.rs`: wo das Verb steht, die
-//! Zeiten, "zu", der Fall der Fuerwoerter. `wechsel.rs`: leicht Verwechseltes.
+//! Zeiten, "zu", der Fall der Fuerwoerter. `teilsatz.rs`: was in jedem
+//! Teilsatz stehen muss. `valenz.rs`: was ein Verb bei sich verlangt.
+//! `umbau.rs`: halb umgeschriebene Saetze. `wendung.rs`: feste Wendungen.
+//! `wechsel.rs`: leicht Verwechseltes.
 //! `stark.rs`: Verbformen, die es nicht gibt. `vorschlag.rs`: wie es heissen
 //! koennte.
 use crate::formen::*;
