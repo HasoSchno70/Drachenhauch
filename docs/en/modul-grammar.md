@@ -132,6 +132,38 @@ the caret; no thread of its own is needed. It is best to leave out the
 sentence being written until it is finished: half a sentence is usually
 wrong.
 
+## Base form and inflection
+
+A thesaurus knows “gehen”, the text says “ging”. `GRAMMAR_BASE_FORMS` finds
+the base form, `GRAMMAR_INFLECT` inflects another word the way the old one
+stands there:
+
+```basic
+PRINT JOIN$(GRAMMAR_BASE_FORMS("ging"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("laufen", "ging"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("aufbrechen", "ging"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("Hütte", "vor dem Haus"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("gut", "ein schöner"), ", ")
+```
+
+```text
+gehen
+lief
+aufbrach, brach auf
+Hütte
+guter, besser
+```
+
+Both return a list, because some forms are ambiguous, and a separable verb
+stands in two parts in a main clause (“er brach auf”) and in one in a
+subordinate clause (“als er aufbrach”). The most likely one comes first. The
+list is empty when the word is unknown or cannot be inflected that way:
+nothing made from “gehen” could take the place of “Haus”. The pattern may
+begin with the words before it in the sentence (“vor dem Haus”); an article
+or a preposition settles the case. The command does not change the article
+itself: whether “das alte Hütte” is right is for `GRAMMAR_CHECK` to say, and
+its suggestion is “die alte Hütte”.
+
 ## Commands
 
 | Command | What it does |
@@ -152,6 +184,8 @@ wrong.
 | `GRAMMAR_SET_IGNORE(grammar, chars)` | characters it passes over; `""` for none |
 | `GRAMMAR_GET_IGNORE$(grammar)` | these characters |
 | `GRAMMAR_KNOWS(word)` | does the dictionary know the word? |
+| `GRAMMAR_BASE_FORMS(word)` | the base forms of a word (“ging”: “gehen”), empty if it is unknown |
+| `GRAMMAR_INFLECT(base, like)` | inflects the base form `base` the way `like` is inflected |
 
 ## Limits
 

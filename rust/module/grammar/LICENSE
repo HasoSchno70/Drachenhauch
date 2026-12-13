@@ -6,7 +6,8 @@ It contains a dictionary of German word forms, under the license below
 
 ------------------------------------------------------------------------
 
-Dictionary (daten/formen.fst, daten/tafel.bin, embedded in the library)
+Dictionary (daten/formen.fst, daten/tafel.bin, daten/beugung.fst,
+daten/muster.txt, embedded in the library)
 
 Source: german-pos-dict, https://github.com/languagetool-org/german-pos-dict
 Maintained by Daniel Naber (https://danielnaber.de) for LanguageTool.
@@ -18,9 +19,10 @@ License: Creative Commons Attribution-ShareAlike 4.0 International
 The full text follows below.
 
 Changes made: converted into a finite state transducer with a table of the
-readings of each form; base forms dropped; some misleading readings removed
-and a few forms added (examples/woerterbuch.rs, functions `falsch` and
-`EIGENE`).
+readings of each form; some misleading readings removed and a few forms
+added (examples/woerterbuch.rs, functions `falsch` and `EIGENE`); the base
+forms stored separately, with the patterns by which they are inflected
+(examples/beugung.rs).
 
 The converted dictionary in daten/ is available under the same license,
 CC BY-SA 4.0. If you pass on this module or a program that ships it, keep

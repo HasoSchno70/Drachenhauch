@@ -28,3 +28,4 @@ examples/assets/player_atlas.json text eol=lf
 # Das Woerterbuch des Moduls grammar
 *.fst binary
 rust/module/grammar/daten/*.bin binary
+rust/module/grammar/daten/*.txt text eol=lf

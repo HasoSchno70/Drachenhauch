@@ -194,3 +194,43 @@ CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
 DHRT_LANG=en
 --- enthaelt
 GRAMMAR_SET_RULE: there is no rule 'komma' -- there are agreement, case,
+
+=== grundform und beugung
+IMPORT "helfer.dh"
+cargoBauen(GRAMMAR_QUELLE, "grammar", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "grammar"
+DIM w AS STRING
+FOR EACH w IN ["ging", "Häusern", "gesehen", "verlorene", "Xyrlo", ""]
+    PRINT w; ": "; JOIN$(GRAMMAR_BASE_FORMS(w), ", ")
+NEXT
+FOR EACH w IN ["laufen/ging", "aufbrechen/ging", "zugreifen/ging", "gehen/aufzubrechen", "Hütte/vor den Häusern", "gut/ein schöner", "gehen/Haus", "Xyrlo/ging", "laufen/", "/ging"]
+    DIM z AS ARRAY OF STRING = SPLIT$(w, "/")
+    PRINT z[0]; " wie "; z[1]; ": "; JOIN$(GRAMMAR_INFLECT(z[0], z[1]), ", ")
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRAMMAR_QUELLE = "{sammlung}/../../../rust/module/grammar/Cargo.toml"
+--- erwartet
+0
+ging: gehen
+Häusern: Haus
+gesehen: sehen, gesehen
+verlorene: verloren
+Xyrlo: 
+: 
+laufen wie ging: lief
+aufbrechen wie ging: aufbrach, brach auf
+zugreifen wie ging: zugriff, griff zu
+gehen wie aufzubrechen: 
+Hütte wie vor den Häusern: Hütten
+gut wie ein schöner: guter, besser
+gehen wie Haus: 
+Xyrlo wie ging: 
+laufen wie : 
+ wie ging: 

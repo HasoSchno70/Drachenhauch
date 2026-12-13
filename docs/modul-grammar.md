@@ -133,6 +133,38 @@ Schreibmarke zu prüfen; ein eigener Faden ist nicht nötig. Den Satz, an dem
 gerade geschrieben wird, lässt man am besten aus, bis er zu Ende ist: ein
 halber Satz ist meistens falsch.
 
+## Grundform und Beugung
+
+Ein Synonymwörterbuch kennt „gehen“, im Text steht „ging“.
+`GRAMMAR_BASE_FORMS` findet die Grundform, `GRAMMAR_INFLECT` beugt ein
+anderes Wort so, wie das alte dasteht:
+
+```basic
+PRINT JOIN$(GRAMMAR_BASE_FORMS("ging"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("laufen", "ging"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("aufbrechen", "ging"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("Hütte", "vor dem Haus"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT("gut", "ein schöner"), ", ")
+```
+
+```text
+gehen
+lief
+aufbrach, brach auf
+Hütte
+guter, besser
+```
+
+Beides liefert eine Liste, denn manche Form ist mehrdeutig, und ein
+trennbares Verb steht im Hauptsatz in zwei Teilen („er brach auf“), im
+Nebensatz in einem („als er aufbrach“). Das Wahrscheinlichste steht vorn.
+Leer ist sie, wenn das Wort unbekannt ist oder sich nicht so beugen lässt:
+aus „gehen“ wird nichts, was an der Stelle von „Haus“ stehen könnte. Vor dem
+Muster darf stehen, was im Satz davorsteht („vor dem Haus“); ein Artikel oder
+Verhältniswort klärt den Fall. Den Artikel selbst ändert der Befehl nicht: ob
+„das alte Hütte“ stimmt, sagt `GRAMMAR_CHECK`, und der Vorschlag heißt „die
+alte Hütte“.
+
 ## Befehle
 
 | Befehl | Was er tut |
@@ -153,6 +185,8 @@ halber Satz ist meistens falsch.
 | `GRAMMAR_SET_IGNORE(grammar, chars)` | Zeichen, die es übergeht; `""` für keine |
 | `GRAMMAR_GET_IGNORE$(grammar)` | diese Zeichen |
 | `GRAMMAR_KNOWS(word)` | kennt das Wörterbuch das Wort? |
+| `GRAMMAR_BASE_FORMS(word)` | die Grundformen eines Worts („ging“: „gehen“), leer, wenn es unbekannt ist |
+| `GRAMMAR_INFLECT(base, like)` | beugt die Grundform `base` so, wie `like` gebeugt ist |
 
 ## Grenzen
 
