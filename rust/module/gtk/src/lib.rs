@@ -302,6 +302,7 @@ tafel! {
     gtk gtk_native_dialog_run: FPi;
     gtk gtk_file_chooser_get_filename: unsafe extern "C" fn(P) -> *mut c_char;
     gtk gtk_file_chooser_set_current_name: FPs;
+    gtk gtk_file_chooser_set_current_folder: unsafe extern "C" fn(P, *const c_char) -> GBool;
     gtk gtk_file_chooser_set_do_overwrite_confirmation: FPsetb;
     gtk gtk_file_chooser_add_filter: unsafe extern "C" fn(P, P);
     gtk gtk_file_filter_new: F0;
@@ -2225,15 +2226,25 @@ unsafe fn filter_dran(r: &Ruf, g: &Gtk, wahl: P, filter: &str) -> Result<(), Feh
     Ok(())
 }
 
+/// Wo die Dateiwahl aufgeht: GTK will einen vollen Pfad. Ein Ordner, den es
+/// nicht (mehr) gibt, ist nur ein Wunsch -- dann entscheidet das System.
+fn start_ordner(ordner: &str) -> Option<String> {
+    if ordner.is_empty() { return None; }
+    let voll = std::path::absolute(ordner).ok()?;
+    if !voll.is_dir() { return None; }
+    voll.to_str().map(str::to_string)
+}
+
 fn datei_waehlen(r: &mut Ruf, speichern: bool) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let titel = if r.anzahl() > 1 { r.text(1)? } else { "" };
     let titel = c_text(r, if titel.is_empty() { if speichern { "Speichern" } else { "Öffnen" } } else { titel })?;
-    let (name, filter) = if speichern {
-        (if r.anzahl() > 2 { r.text(2)? } else { "" }, if r.anzahl() > 3 { r.text(3)? } else { "" })
+    let (name, filter, ordner) = if speichern {
+        (if r.anzahl() > 2 { r.text(2)? } else { "" }, if r.anzahl() > 3 { r.text(3)? } else { "" }, if r.anzahl() > 4 { r.text(4)? } else { "" })
     } else {
-        ("", if r.anzahl() > 2 { r.text(2)? } else { "" })
+        ("", if r.anzahl() > 2 { r.text(2)? } else { "" }, if r.anzahl() > 3 { r.text(3)? } else { "" })
     };
+    let ordner = match start_ordner(ordner) { Some(o) => Some(c_text(r, &o)?), None => None };
     let (ep, _) = widget(r, 0)?;
     let pfad = unsafe {
         let wahl = (g.gtk_file_chooser_native_new)(titel.as_ptr(), ep, speichern as c_int, std::ptr::null(), std::ptr::null());
@@ -2245,6 +2256,7 @@ fn datei_waehlen(r: &mut Ruf, speichern: bool) -> Result<(), Fehler> {
                 (g.gtk_file_chooser_set_current_name)(wahl, c.as_ptr());
             }
         }
+        if let Some(o) = &ordner { (g.gtk_file_chooser_set_current_folder)(wahl, o.as_ptr()); }
         if let Err(e) = filter_dran(r, g, wahl, filter) { (g.g_object_unref)(wahl); return Err(e); }
         let antwort = (g.gtk_native_dialog_run)(wahl);
         let p = if antwort == -3 /* ACCEPT */ { aus_c_frei(g, (g.gtk_file_chooser_get_filename)(wahl)) } else { String::new() };
@@ -2359,8 +2371,8 @@ modul!("gtk",
         befehl!("GTK_BUILDER_GET", "GTK_BUILDER_GET(builder: GTKBUILDER, id: STRING) AS GTKWIDGET", builder_get),
         befehl!("GTK_BUILDER_FREE", "GTK_BUILDER_FREE(builder: GTKBUILDER)", builder_free),
         befehl!("GTK_MESSAGE$", "GTK_MESSAGE$(parent: GTKWIDGET, text: STRING, kind: STRING = \"info\") AS STRING", message),
-        befehl!("GTK_FILE_OPEN$", "GTK_FILE_OPEN$(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\") AS STRING", file_open),
-        befehl!("GTK_FILE_SAVE$", "GTK_FILE_SAVE$(parent: GTKWIDGET, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\") AS STRING", file_save),
+        befehl!("GTK_FILE_OPEN$", "GTK_FILE_OPEN$(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS STRING", file_open),
+        befehl!("GTK_FILE_SAVE$", "GTK_FILE_SAVE$(parent: GTKWIDGET, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS STRING", file_save),
     ],
     arten: [art!("GTKWIDGET", "GTK_FREE", Widget), art!("GTKBUILDER", "GTK_BUILDER_FREE", Builder)],
     abi: 3);
@@ -2480,8 +2492,8 @@ doku!(
         ("GTK_BUILDER_GET", "ein Widget der Oberflaeche nach seiner id", "a widget of the UI by its id"),
         ("GTK_BUILDER_FREE", "gibt die Oberflaeche frei (ihre Widgets bleiben)", "frees the UI (its widgets stay)"),
         ("GTK_MESSAGE$", "ein Meldungsdialog; liefert \"ok\", \"yes\", \"no\" oder \"\"", "a message dialog; returns \"ok\", \"yes\", \"no\" or \"\""),
-        ("GTK_FILE_OPEN$", "die Dateiwahl des Systems zum Oeffnen; \"\" = abgebrochen", "the system file chooser for opening; \"\" = cancelled"),
-        ("GTK_FILE_SAVE$", "die Dateiwahl des Systems zum Speichern; \"\" = abgebrochen", "the system file chooser for saving; \"\" = cancelled"),
+        ("GTK_FILE_OPEN$", "die Dateiwahl des Systems zum Oeffnen, auf Wunsch in einem Ordner; \"\" = abgebrochen", "the system file chooser for opening, starting in a folder if given; \"\" = cancelled"),
+        ("GTK_FILE_SAVE$", "die Dateiwahl des Systems zum Speichern, auf Wunsch in einem Ordner; \"\" = abgebrochen", "the system file chooser for saving, starting in a folder if given; \"\" = cancelled"),
     ],
     meldungen: [
         ("GTK ist nicht bereit -- erst GTK_INIT() rufen", "GTK is not ready -- call GTK_INIT() first"),
@@ -2524,3 +2536,17 @@ doku!(
         ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste)", "{} has no selection (drop-down, notebook, list)"),
         ("{} ist kein Menue (GTK_MENUBAR, GTK_MENU_BUTTON oder GTK_MENU)", "{} is not a menu (GTK_MENUBAR, GTK_MENU_BUTTON or GTK_MENU)"),
     ]);
+
+#[cfg(test)]
+mod tests {
+    use super::start_ordner;
+
+    #[test]
+    fn startordner() {
+        assert_eq!(start_ordner(""), None);
+        assert_eq!(start_ordner("gibt/es/nicht"), None);
+        assert_eq!(start_ordner("Cargo.toml"), None);      // eine Datei ist kein Ordner
+        let voll = std::env::current_dir().unwrap().join("src");
+        assert_eq!(start_ordner("src").as_deref(), voll.to_str());
+    }
+}

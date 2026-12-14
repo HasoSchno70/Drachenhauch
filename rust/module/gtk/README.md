@@ -156,8 +156,8 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_BUILDER_GET(builder, id) AS GTKWIDGET` | a widget by id |
 | `GTK_BUILDER_FREE(builder)` | free the UI (its widgets stay) / freigeben |
 | `GTK_MESSAGE$(parent, text, kind = "info")` | `info`, `warning`, `error`, `question`; returns `ok`, `yes`, `no` or "" |
-| `GTK_FILE_OPEN$(parent, title = "", filter = "")` | the system file chooser; filter `"Text\|*.txt;*.md"`; "" = cancelled |
-| `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "")` | the same for saving, asks before overwriting |
+| `GTK_FILE_OPEN$(parent, title = "", filter = "", folder = "")` | the system file chooser; filter `"Text\|*.txt;*.md"`; opens in `folder` if it exists, otherwise the system decides; "" = cancelled |
+| `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "", folder = "")` | the same for saving, asks before overwriting |
 
 Errors name the command (`GTK_SET_PROPERTY: GtkEntry hat keine
 Eigenschaft 'x'`); a freed handle says so like every built-in one. A widget
