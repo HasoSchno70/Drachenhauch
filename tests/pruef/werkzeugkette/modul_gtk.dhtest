@@ -217,6 +217,9 @@ TRY : GTK_ATTACH(spalte, feld, 0, 0) : CATCH m : PRINT m : END TRY
 TRY : GTK_MENU_ITEM(datei, "x", "x", "<Strg>?") : CATCH m : PRINT m : END TRY
 TRY : GTK_CONNECT(feld, "gibtsnicht", "x") : CATCH m : PRINT m : END TRY
 TRY : GTK_IMAGE("fehlt.png") : CATCH m : PRINT LEFT$(m, INSTR(m, " (")) : END TRY
+' Der Ordner, in dem die Dateiwahl aufgeht, ist das letzte Argument -- gemeldet, ehe sie aufgeht.
+TRY : PRINT GTK_FILE_OPEN$(f, "Auf", "Text|*.txt", 5) : CATCH m : PRINT m : END TRY
+TRY : PRINT GTK_FILE_SAVE$(f, "Zu", "a.txt", "Text|*.txt", 5) : CATCH m : PRINT m : END TRY
 TRY : GTK_CSS("button { color: ; ") : CATCH m : PRINT LEFT$(m, 13) : END TRY
 GTK_CSS("button.gross { font-size: 20px; }")
 GTK_ADD_CLASS(knopf, "gross")
@@ -343,6 +346,8 @@ GTK_ATTACH: eine Kiste ist kein Raster (GTK_GRID)
 GTK_MENU_ITEM: das Kuerzel '<Strg>?' versteht GTK nicht (etwa "<Control>s" oder "F5")
 GTK_CONNECT: GtkEntry hat kein Signal 'gibtsnicht'
 GTK_IMAGE: 'fehlt.png' laesst sich nicht als Bild laden
+GTK_FILE_OPEN$: erwartet STRING (Arg 4), erhalten INTEGER
+GTK_FILE_SAVE$: erwartet STRING (Arg 5), erhalten INTEGER
 GTK_CSS: CSS:
 Aus Glade GtkButton fenster 2
 GTK_BUILDER_GET: 'adj' ist kein Widget, sondern GtkAdjustment
