@@ -1243,8 +1243,9 @@ CATCH e
     PRINT "KEIN GTK"
     END
 END TRY
-DIM b AS IMAGE = IMAGE_NEW(40, 20, RGB(200, 40, 40))
-IMAGE_SAVE(b, "rot.png")
+' Das Bild und das Lesen der Aufnahme von Hand: so laeuft der Fall auch mit
+' einer Laufzeit ohne Grafik.
+FILE_WRITE_BYTES("rot.png", BUFFER_FROM_HEX("89504e470d0a1a0a0000000d4948445200000028000000140806000000ff467fbb0000003a49444154785e633ca1a1f19f6110032686410e461d4869048d86e068080e74261f4d83a36970340d120881d14c329a494633c96826a1711a00004d79023f0915e0cb0000000049454e44ae426082"))
 WRITEALL("kein_bild.png", "nur Text")
 DIM f AS GTKWIDGET = GTK_WINDOW("Bilder", 400, 300)
 GTK_SET_PROPERTY(f, "accept-focus", FALSE)
@@ -1264,19 +1265,53 @@ GTK_ADD(f, roll)
 DIM viele, oben, links, unten AS INTEGER
 SUB sehen()
     GTK_SNAPSHOT(t, "a.png")
-    DIM a AS IMAGE = LOADIMAGE("a.png")
+    DIM r AS BUFFER = FILE_READ_BYTES("a.png")
+    DIM w AS INTEGER = BUFFER_GET_U32(r, 16, "be")
+    DIM h AS INTEGER = BUFFER_GET_U32(r, 20, "be")
+    DIM je AS INTEGER = IIF(BUFFER_GET(r, 25) = 6, 4, 3)
+    ' alle IDAT hintereinander sind ein Strom
+    DIM gepackt AS BUFFER = BUFFER_NEW(0)
+    DIM p AS INTEGER = 8
+    WHILE p < BUFFER_LEN(r)
+        DIM n AS INTEGER = BUFFER_GET_U32(r, p, "be")
+        IF BUFFER_GET_U32(r, p + 4, "be") = 1229209940 THEN gepackt = BUFFER_CONCAT(gepackt, BUFFER_SLICE(r, p + 8, p + 8 + n))
+        p = p + n + 12
+    WEND
+    DIM z AS BUFFER = BUFFER_INFLATE(gepackt)
     viele = 0 : oben = -1 : links = -1
-    DIM x, y AS INTEGER
-    FOR y = 0 TO IMAGE_HEIGHT(a) - 1
-        FOR x = 0 TO IMAGE_WIDTH(a) - 1
-            IF (GETPIXEL(a, x, y) BAND 16777215) = (RGB(200, 40, 40) BAND 16777215) THEN
+    DIM x, y, k AS INTEGER
+    DIM breit AS INTEGER = w * je + 1
+    FOR y = 0 TO h - 1
+        DIM q AS INTEGER = y * breit
+        DIM art AS INTEGER = BUFFER_GET(z, q)
+        FOR x = 1 TO breit - 1
+            ' die Filter von PNG: links, oben, beides gemittelt, Paeth
+            DIM li, ob, lo AS INTEGER
+            li = 0 : ob = 0 : lo = 0
+            IF x > je THEN li = BUFFER_GET(z, q + x - je)
+            IF y > 0 THEN ob = BUFFER_GET(z, q - breit + x)
+            IF x > je AND y > 0 THEN lo = BUFFER_GET(z, q - breit + x - je)
+            DIM dazu AS INTEGER = 0
+            SELECT CASE art
+                CASE 1: dazu = li
+                CASE 2: dazu = ob
+                CASE 3: dazu = (li + ob) \ 2
+                CASE 4
+                    DIM da, db, dc AS INTEGER
+                    da = ABS(ob - lo) : db = ABS(li - lo) : dc = ABS(li + ob - 2 * lo)
+                    dazu = IIF(da <= db AND da <= dc, li, IIF(db <= dc, ob, lo))
+            END SELECT
+            BUFFER_SET(z, q + x, (BUFFER_GET(z, q + x) + dazu) BAND 255)
+        NEXT
+        FOR x = 0 TO w - 1
+            k = q + 1 + x * je
+            IF BUFFER_GET(z, k) = 200 AND BUFFER_GET(z, k + 1) = 40 AND BUFFER_GET(z, k + 2) = 40 THEN
                 viele = viele + 1
                 unten = y
                 IF oben < 0 THEN oben = y : links = x
             END IF
         NEXT
     NEXT
-    IMAGE_FREE(a)
 END SUB
 FUNCTION satz$(was AS FUNCREF) AS STRING
     TRY
@@ -1329,6 +1364,12 @@ FUNCTION schritt() AS BOOLEAN
         CASE 4
             sehen()
             PRINT "kleiner "; viele
+            ' gleich danach aufgenommen, ohne ein Bild dazwischen: GTK hat die
+            ' neue Groesse noch nicht verteilt und wollte so nicht zeichnen
+            GTK_TEXT_IMAGE_SET(t, 12, "rot.png", 80, 40)
+            GTK_SET_PROPERTY(t, "height-request", 90)
+            sehen()
+            PRINT "sofort "; viele
             ' eine spaeter angelegte Auszeichnung des Programms gewinnt sonst
             GTK_TEXT_TAG_SET(t, "spaeter", "pixels-above-lines", 1)
             GTK_TEXT_TAG_APPLY(t, "spaeter", 10, 20)
@@ -1417,6 +1458,7 @@ text gleich TRUE verlauf FALSE
 darunter 5 -1 -1 -1 -1
 davor 7200 tiefer TRUE zeile 10
 kleiner 1800
+sofort 3200
 untereinander 2600 TRUE
 zwei 3400
 abgenommen 0 -1

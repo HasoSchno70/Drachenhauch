@@ -252,6 +252,7 @@ tafel! {
     gtk gtk_widget_get_scale_factor: FPi;
     gtk gtk_widget_get_mapped: FPb;
     gtk gtk_widget_queue_draw: FP;
+    gtk gtk_container_check_resize: FP;
     gtk gtk_widget_draw: unsafe extern "C" fn(P, P);
     gdk gdk_cairo_set_source_pixbuf: unsafe extern "C" fn(P, P, f64, f64);
     gdk gdk_pixbuf_get_from_surface: unsafe extern "C" fn(P, c_int, c_int, c_int, c_int) -> P;

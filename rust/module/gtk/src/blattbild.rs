@@ -265,6 +265,10 @@ pub(crate) fn snapshot(r: &mut Ruf) -> Result<(), Fehler> {
     unsafe {
         let (b, h) = ((g.gtk_widget_get_allocated_width)(p), (g.gtk_widget_get_allocated_height)(p));
         if (g.gtk_widget_get_mapped)(p) == 0 || b < 1 || h < 1 { return Err(falsche_art(r, art, "ist nicht zu sehen")); }
+        // Was eben erst geaendert wurde, hat noch keine Lage (sonst kaeme das
+        // erst mit dem naechsten Bild), und so zeichnet GTK es nicht.
+        (g.gtk_container_check_resize)((g.gtk_widget_get_ancestor)(p, typen().window));
+        let (b, h) = ((g.gtk_widget_get_allocated_width)(p), (g.gtk_widget_get_allocated_height)(p));
         let flaeche = (g.cairo_image_surface_create)(0 /* ARGB32 */, b, h);
         let cr = (g.cairo_create)(flaeche);
         (g.gtk_widget_draw)(p, cr);
