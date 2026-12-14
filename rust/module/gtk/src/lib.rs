@@ -55,6 +55,7 @@ use std::sync::OnceLock;
 mod wecker;
 mod puffer;
 mod blattbild;
+mod zeichnen;
 mod ziehen;
 
 type P = *mut c_void;
@@ -72,6 +73,8 @@ struct Bibs {
     gobject: Library,
     glib: Library,
     cairo: Library,
+    pango: Library,
+    pangocairo: Library,
 }
 
 macro_rules! tafel {
@@ -268,6 +271,63 @@ tafel! {
     cairo cairo_create: FPP;
     cairo cairo_destroy: FP;
     cairo cairo_surface_destroy: FP;
+    // die Zeichenflaeche (zeichnen.rs)
+    gtk gtk_drawing_area_new: F0;
+    gtk gtk_drawing_area_get_type: FT;
+    gtk gtk_widget_add_events: FPseti;
+    gtk gtk_widget_set_can_focus: FPsetb;
+    gtk gtk_widget_grab_focus: FP;
+    gtk gtk_widget_get_has_window: FPb;
+    gtk gtk_widget_event: unsafe extern "C" fn(P, P) -> GBool;
+    gdk gdk_pango_context_get: F0;
+    gdk gdk_display_get_default: F0;
+    gdk gdk_display_get_default_seat: FPP;
+    gdk gdk_seat_get_pointer: FPP;
+    gdk gdk_seat_get_keyboard: FPP;
+    gdk gdk_cursor_new_from_name: unsafe extern "C" fn(P, *const c_char) -> P;
+    gdk gdk_window_set_cursor: unsafe extern "C" fn(P, P);
+    gdk gdk_window_get_position: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
+    gdk gdk_window_get_parent: FPP;
+    gdk gdk_event_new: unsafe extern "C" fn(c_int) -> P;
+    gdk gdk_event_set_device: unsafe extern "C" fn(P, P);
+    gdk gdk_event_get_button: unsafe extern "C" fn(P, *mut c_uint) -> GBool;
+    gdk gdk_event_get_click_count: unsafe extern "C" fn(P, *mut c_uint) -> GBool;
+    gdk gdk_event_get_state: unsafe extern "C" fn(P, *mut c_uint) -> GBool;
+    gdk gdk_event_get_keyval: unsafe extern "C" fn(P, *mut c_uint) -> GBool;
+    gdk gdk_event_get_scroll_direction: unsafe extern "C" fn(P, *mut c_int) -> GBool;
+    gdk gdk_event_get_scroll_deltas: unsafe extern "C" fn(P, *mut f64, *mut f64) -> GBool;
+    gdk gdk_keyval_name: unsafe extern "C" fn(c_uint) -> *const c_char;
+    gobject g_signal_emit_by_name: unsafe extern "C" fn(P, *const c_char, ...);
+    cairo cairo_new_path: FP;
+    cairo cairo_close_path: FP;
+    cairo cairo_move_to: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_line_to: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_curve_to: unsafe extern "C" fn(P, f64, f64, f64, f64, f64, f64);
+    cairo cairo_arc: unsafe extern "C" fn(P, f64, f64, f64, f64, f64);
+    cairo cairo_rectangle: unsafe extern "C" fn(P, f64, f64, f64, f64);
+    cairo cairo_stroke: FP;
+    cairo cairo_fill: FP;
+    cairo cairo_set_source_rgba: unsafe extern "C" fn(P, f64, f64, f64, f64);
+    cairo cairo_set_line_width: FPsetd;
+    cairo cairo_set_line_cap: FPseti;
+    cairo cairo_set_line_join: FPseti;
+    cairo cairo_set_dash: unsafe extern "C" fn(P, *const f64, c_int, f64);
+    cairo cairo_surface_finish: FP;
+    cairo cairo_pdf_surface_create_for_stream: unsafe extern "C" fn(P, P, f64, f64) -> P;
+    cairo cairo_svg_surface_create_for_stream: unsafe extern "C" fn(P, P, f64, f64) -> P;
+    pango pango_layout_new: FPP;
+    pango pango_layout_set_text: unsafe extern "C" fn(P, *const c_char, c_int);
+    pango pango_layout_set_font_description: unsafe extern "C" fn(P, P);
+    pango pango_layout_set_width: FPseti;
+    pango pango_layout_set_height: FPseti;
+    pango pango_layout_set_wrap: FPseti;
+    pango pango_layout_set_ellipsize: FPseti;
+    pango pango_layout_set_alignment: FPseti;
+    pango pango_layout_get_size: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
+    pango pango_font_description_from_string: unsafe extern "C" fn(*const c_char) -> P;
+    pango pango_font_description_free: FP;
+    pangocairo pango_cairo_update_layout: unsafe extern "C" fn(P, P);
+    pangocairo pango_cairo_show_layout: unsafe extern "C" fn(P, P);
     // Liste, Kopfleiste, Menueknopf, Teiler, Aufklapper
     gtk gtk_list_box_new: F0;
     gtk gtk_list_box_get_selected_row: FPP;
@@ -452,13 +512,16 @@ static KUERZEL: OnceLock<usize> = OnceLock::new();
 
 /// Die Namen der Bibliotheken auf diesem System, in der Reihenfolge von
 /// `Bibs`.
-fn namen() -> [&'static str; 6] {
+fn namen() -> [&'static str; 8] {
     if cfg!(windows) {
-        ["libgtk-3-0.dll", "libgdk-3-0.dll", "libgdk_pixbuf-2.0-0.dll", "libgobject-2.0-0.dll", "libglib-2.0-0.dll", "libcairo-2.dll"]
+        ["libgtk-3-0.dll", "libgdk-3-0.dll", "libgdk_pixbuf-2.0-0.dll", "libgobject-2.0-0.dll", "libglib-2.0-0.dll", "libcairo-2.dll",
+         "libpango-1.0-0.dll", "libpangocairo-1.0-0.dll"]
     } else if cfg!(target_os = "macos") {
-        ["libgtk-3.0.dylib", "libgdk-3.0.dylib", "libgdk_pixbuf-2.0.0.dylib", "libgobject-2.0.0.dylib", "libglib-2.0.0.dylib", "libcairo.2.dylib"]
+        ["libgtk-3.0.dylib", "libgdk-3.0.dylib", "libgdk_pixbuf-2.0.0.dylib", "libgobject-2.0.0.dylib", "libglib-2.0.0.dylib", "libcairo.2.dylib",
+         "libpango-1.0.0.dylib", "libpangocairo-1.0.0.dylib"]
     } else {
-        ["libgtk-3.so.0", "libgdk-3.so.0", "libgdk_pixbuf-2.0.so.0", "libgobject-2.0.so.0", "libglib-2.0.so.0", "libcairo.so.2"]
+        ["libgtk-3.so.0", "libgdk-3.so.0", "libgdk_pixbuf-2.0.so.0", "libgobject-2.0.so.0", "libglib-2.0.so.0", "libcairo.so.2",
+         "libpango-1.0.so.0", "libpangocairo-1.0.so.0"]
     }
 }
 
@@ -582,7 +645,7 @@ fn bibs_laden(pfad: &str) -> Result<Bibs, String> {
                     }
                     let mut r = rest.into_iter();
                     let mut n = || r.next().unwrap();
-                    return Ok(Bibs { gtk, gdk: n(), pixbuf: n(), gobject: n(), glib: n(), cairo: n() });
+                    return Ok(Bibs { gtk, gdk: n(), pixbuf: n(), gobject: n(), glib: n(), cairo: n(), pango: n(), pangocairo: n() });
                 }
                 Err(_) => versucht.push(match &ort { Some(d) => d.display().to_string(), None => "Suchweg des Systems".into() }),
             }
@@ -927,7 +990,9 @@ fn rufen_jetzt(r: &Ruf, tag: &str, signal: &str) -> GBool {
 unsafe extern "C" fn signal_kam(daten: P, a: P, _b: P) -> GBool {
     let v = &*(daten as *const Verbindung);
     let vorher = (v.signal == "populate-popup").then(|| RECHTSKLICK.with(|m| m.replace((v.objekt, a))));
+    let gezeichnet = zeichnen::betreten(&v.signal, v.objekt, a);
     let antwort = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ausliefern(v))).unwrap_or(0);
+    zeichnen::verlassen(gezeichnet);
     if let Some(m) = vorher { RECHTSKLICK.with(|r| r.set(m)) }
     antwort
 }
@@ -2374,6 +2439,26 @@ modul!("gtk",
         befehl!("GTK_TEXT_IMAGE_CLEAR", "GTK_TEXT_IMAGE_CLEAR(widget: GTKWIDGET)", blattbild::clear),
         befehl!("GTK_TEXT_IMAGE_AT", "GTK_TEXT_IMAGE_AT(widget: GTKWIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", blattbild::at),
         befehl!("GTK_SNAPSHOT", "GTK_SNAPSHOT(widget: GTKWIDGET, path: STRING)", blattbild::snapshot),
+        befehl!("GTK_CANVAS", "GTK_CANVAS() AS GTKWIDGET", zeichnen::canvas),
+        befehl!("GTK_CANVAS_SAVE", "GTK_CANVAS_SAVE(canvas: GTKWIDGET, path: STRING, width: FLOAT, height: FLOAT, scale: FLOAT = 1.0)", zeichnen::save),
+        befehl!("GTK_REDRAW", "GTK_REDRAW(widget: GTKWIDGET)", zeichnen::redraw),
+        befehl!("GTK_SET_CURSOR", "GTK_SET_CURSOR(widget: GTKWIDGET, name: STRING)", zeichnen::set_cursor),
+        befehl!("GTK_DRAW_SCALE", "GTK_DRAW_SCALE(scale: FLOAT, x: FLOAT = 0.0, y: FLOAT = 0.0)", zeichnen::scale),
+        befehl!("GTK_DRAW_LINE", "GTK_DRAW_LINE(x1: FLOAT, y1: FLOAT, x2: FLOAT, y2: FLOAT, color: STRING, width: FLOAT = 1.0, dash: FLOAT = 0.0)", zeichnen::line),
+        befehl!("GTK_DRAW_CURVE", "GTK_DRAW_CURVE(x1: FLOAT, y1: FLOAT, x2: FLOAT, y2: FLOAT, x3: FLOAT, y3: FLOAT, x4: FLOAT, y4: FLOAT, color: STRING, width: FLOAT = 1.0, dash: FLOAT = 0.0)", zeichnen::curve),
+        befehl!("GTK_DRAW_RECT", "GTK_DRAW_RECT(x: FLOAT, y: FLOAT, width: FLOAT, height: FLOAT, color: STRING, radius: FLOAT = 0.0, line: FLOAT = 0.0)", zeichnen::rect),
+        befehl!("GTK_DRAW_CIRCLE", "GTK_DRAW_CIRCLE(x: FLOAT, y: FLOAT, r: FLOAT, color: STRING, line: FLOAT = 0.0)", zeichnen::circle),
+        befehl!("GTK_DRAW_POLYGON", "GTK_DRAW_POLYGON(points: ARRAY OF FLOAT, color: STRING, line: FLOAT = 0.0)", zeichnen::polygon),
+        befehl!("GTK_DRAW_TEXT", "GTK_DRAW_TEXT(text: STRING, x: FLOAT, y: FLOAT, color: STRING, font: STRING = \"\", width: FLOAT = 0.0, align: STRING = \"left\", lines: INTEGER = 1)", zeichnen::text),
+        befehl!("GTK_DRAW_TEXT_WIDTH", "GTK_DRAW_TEXT_WIDTH(text: STRING, font: STRING = \"\") AS FLOAT", zeichnen::text_width),
+        befehl!("GTK_EVENT_GET_X", "GTK_EVENT_GET_X() AS FLOAT", zeichnen::event_x),
+        befehl!("GTK_EVENT_GET_Y", "GTK_EVENT_GET_Y() AS FLOAT", zeichnen::event_y),
+        befehl!("GTK_EVENT_GET_BUTTON", "GTK_EVENT_GET_BUTTON() AS INTEGER", zeichnen::event_button),
+        befehl!("GTK_EVENT_GET_CLICKS", "GTK_EVENT_GET_CLICKS() AS INTEGER", zeichnen::event_clicks),
+        befehl!("GTK_EVENT_GET_SCROLL", "GTK_EVENT_GET_SCROLL() AS FLOAT", zeichnen::event_scroll),
+        befehl!("GTK_EVENT_GET_KEY$", "GTK_EVENT_GET_KEY$() AS STRING", zeichnen::event_key),
+        befehl!("GTK_EVENT_HAS", "GTK_EVENT_HAS(key: STRING) AS BOOLEAN", zeichnen::event_has),
+        befehl!("GTK_EVENT_SEND", "GTK_EVENT_SEND(widget: GTKWIDGET, signal: STRING, x: FLOAT = 0.0, y: FLOAT = 0.0, button: INTEGER = 1, clicks: INTEGER = 1, keys: STRING = \"\") AS BOOLEAN", zeichnen::event_send),
         befehl!("GTK_TEXT_UNDO", "GTK_TEXT_UNDO(widget: GTKWIDGET) AS BOOLEAN", puffer::undo),
         befehl!("GTK_TEXT_REDO", "GTK_TEXT_REDO(widget: GTKWIDGET) AS BOOLEAN", puffer::redo),
         befehl!("GTK_TEXT_CAN_UNDO", "GTK_TEXT_CAN_UNDO(widget: GTKWIDGET) AS BOOLEAN", puffer::can_undo),
@@ -2425,7 +2510,7 @@ ruft_code![
     "GTK_MENU_CHECK", "GTK_LISTBOX_CLEAR", "GTK_HEADERBAR", "GTK_HEADERBAR_ADD", "GTK_WINDOW_SET_FULLSCREEN",
     "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
-    "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT",
+    "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT", "GTK_CANVAS_SAVE", "GTK_EVENT_SEND",
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET",
 ];
 
@@ -2494,6 +2579,26 @@ doku!(
         ("GTK_TEXT_IMAGE_CLEAR", "nimmt alle Bilder aus dem Textbereich", "removes all pictures from the text area"),
         ("GTK_TEXT_IMAGE_AT", "der Anfang der Zeile, zu der das Bild an einem Punkt gehoert, ohne x, y unter dem laufenden Mausereignis; -1 = dort ist keins", "the start of the line whose picture is at a point, without x, y under the mouse event being handled; -1 = none there"),
         ("GTK_SNAPSHOT", "speichert, was ein Widget gerade zeigt, als PNG", "saves what a widget currently shows as a PNG"),
+        ("GTK_CANVAS", "eine Flaeche, die das Programm selbst zeichnet: GTK_CONNECT(canvas, \"draw\", funktion), darin GTK_DRAW_...; sie meldet auch Maus, Rad und Tasten", "an area the program draws itself: GTK_CONNECT(canvas, \"draw\", function), in it GTK_DRAW_...; it also reports mouse, wheel and keys"),
+        ("GTK_CANVAS_SAVE", "laesst die Funktion an \"draw\" in eine Datei zeichnen (.png, .pdf, .svg), width x height gross und scale mal so fein", "lets the \"draw\" function draw into a file (.png, .pdf, .svg), width x height in size, scale times as fine"),
+        ("GTK_REDRAW", "laesst das Widget neu zeichnen, sobald GTK dazu kommt", "has the widget drawn again as soon as GTK gets to it"),
+        ("GTK_SET_CURSOR", "der Mauszeiger ueber dem Widget (\"pointer\", \"grab\", \"crosshair\" ...); \"\" = der uebliche", "the mouse pointer over the widget (\"pointer\", \"grab\", \"crosshair\" ...); \"\" = the usual one"),
+        ("GTK_DRAW_SCALE", "ab hier liegt der Nullpunkt bei x, y, und alles ist scale mal so gross, bis die Funktion fertig ist", "from here the origin is at x, y and everything is scale times as large, until the function is done"),
+        ("GTK_DRAW_LINE", "eine Linie; dash > 0 strichelt sie", "a line; dash > 0 dashes it"),
+        ("GTK_DRAW_CURVE", "eine Bezierkurve von x1, y1 nach x4, y4; die beiden Punkte dazwischen ziehen an ihr", "a Bezier curve from x1, y1 to x4, y4; the two points between pull at it"),
+        ("GTK_DRAW_RECT", "ein Rechteck, mit radius rund an den Ecken; line > 0 = nur der Rand, so breit", "a rectangle, rounded with radius; line > 0 = only the outline, that wide"),
+        ("GTK_DRAW_CIRCLE", "ein Kreis; line > 0 = nur der Rand", "a circle; line > 0 = only the outline"),
+        ("GTK_DRAW_POLYGON", "ein Vieleck aus points = x, y, x, y ...; line > 0 = nur der Rand", "a polygon from points = x, y, x, y ...; line > 0 = only the outline"),
+        ("GTK_DRAW_TEXT", "ein Text, x, y = oben links; font wie \"Sans Bold 12px\". Mit width steht er darin links, mittig oder rechts und endet nach lines Zeilen mit drei Punkten; ohne liegt x an seiner Kante oder Mitte", "a text, x, y = top left; font such as \"Sans Bold 12px\". With width it is placed in it left, center or right and ends in an ellipsis after lines lines; without, x is its edge or centre"),
+        ("GTK_DRAW_TEXT_WIDTH", "wie breit ein Text in dieser Schrift wird, auch ausserhalb von \"draw\"", "how wide a text gets in that font, also outside \"draw\""),
+        ("GTK_EVENT_GET_X", "wo im Widget das Ereignis geschah, von links; nur in einer Funktion an \"button-press-event\", \"motion-notify-event\" ...", "where in the widget the event happened, from the left; only in a function on \"button-press-event\", \"motion-notify-event\" ..."),
+        ("GTK_EVENT_GET_Y", "dasselbe von oben", "the same from the top"),
+        ("GTK_EVENT_GET_BUTTON", "der Mausknopf: 1 links, 2 Mitte, 3 rechts; beim Bewegen der gehaltene, 0 = keiner", "the mouse button: 1 left, 2 middle, 3 right; while moving the one held, 0 = none"),
+        ("GTK_EVENT_GET_CLICKS", "1 = ein Klick, 2 = der zweite eines Doppelklicks, 3 = der dritte", "1 = a click, 2 = the second of a double click, 3 = the third"),
+        ("GTK_EVENT_GET_SCROLL", "wie weit das Rad drehte: 1 = ein Schritt nach unten, -1 nach oben", "how far the wheel turned: 1 = one step down, -1 up"),
+        ("GTK_EVENT_GET_KEY$", "die Taste mit ihrem GDK-Namen (\"a\", \"Delete\", \"Left\", \"plus\" ...)", "the key by its GDK name (\"a\", \"Delete\", \"Left\", \"plus\" ...)"),
+        ("GTK_EVENT_HAS", "ob beim Ereignis \"ctrl\", \"shift\" oder \"alt\" gehalten war", "whether \"ctrl\", \"shift\" or \"alt\" was held during the event"),
+        ("GTK_EVENT_SEND", "schickt dem Widget ein Ereignis, als kaeme es von Maus oder Tastatur; TRUE, wenn es jemand nahm. keys wie \"<Control>z\"; beim Rad ist button 1 = nach unten, -1 = nach oben, beim Bewegen der gehaltene Knopf", "sends the widget an event as if it came from mouse or keyboard; TRUE if something took it. keys such as \"<Control>z\"; for the wheel button 1 = down, -1 = up, for moving it is the button held"),
         ("GTK_TEXT_GET_MENU", "das Rechtsklick-Menue, waehrend das Signal \"populate-popup\" laeuft -- fuer GTK_MENU_ITEM(menu, label, tag, \"\", 0)", "the right-click menu while the signal \"populate-popup\" runs -- for GTK_MENU_ITEM(menu, label, tag, \"\", 0)"),
         ("GTK_TEXT_SCROLL_TO", "rollt die Stelle in Sicht; align 0..1 legt sie an diese Hoehe (0 = oben)", "scrolls the position into view; align 0..1 puts it at that height (0 = top)"),
         ("GTK_TEXT_TAG_SET", "legt eine Auszeichnung an oder setzt ihre Eigenschaft (\"weight\", \"style\", \"scale\", \"foreground\" ...)", "creates a text tag or sets its property (\"weight\", \"style\", \"scale\", \"foreground\" ...)"),
@@ -2566,6 +2671,22 @@ doku!(
         ("eine Auszeichnung braucht einen Namen", "a tag needs a name"),
         ("{} muss zwischen 1 und 8192 liegen, nicht {}", "{} must be between 1 and 8192, not {}"),
         ("{} ist nicht zu sehen", "{} is not visible"),
+        ("{} ist keine Zeichenflaeche (GTK_CANVAS)", "{} is not a drawing area (GTK_CANVAS)"),
+        ("gezeichnet wird in der Funktion an \"draw\" -- GTK_CONNECT(canvas, \"draw\", funktion)", "drawing happens in the function on \"draw\" -- GTK_CONNECT(canvas, \"draw\", function)"),
+        ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"rgba(0,0,0,0.5)\")", "'{}' is not a colour (such as \"#b3541e\" or \"rgba(0,0,0,0.5)\")"),
+        ("einen Mauszeiger '{}' gibt es nicht (etwa \"pointer\", \"grab\", \"crosshair\")", "there is no mouse pointer '{}' (such as \"pointer\", \"grab\", \"crosshair\")"),
+        ("{} mal scale muss zwischen 1 und 16384 liegen, nicht {}", "{} times scale must be between 1 and 16384, not {}"),
+        ("'{}': erwartet eine Datei .png, .pdf oder .svg", "'{}': expected a .png, .pdf or .svg file"),
+        ("scale muss zwischen 0.001 und 1000 liegen, nicht {}", "scale must be between 0.001 and 1000, not {}"),
+        ("points erwartet Zahlen: x, y, x, y ...", "points expects numbers: x, y, x, y ..."),
+        ("points braucht mindestens drei Punkte, je x und y, nicht {} Zahlen", "points needs at least three points, x and y each, not {} numbers"),
+        ("align '{}' -- erwartet left, center oder right", "align '{}' -- expected left, center or right"),
+        ("lines muss zwischen 1 und 1000 liegen, nicht {}", "lines must be between 1 and 1000, not {}"),
+        ("kein Ereignis -- das gibt es nur in einer Funktion an \"button-press-event\", \"motion-notify-event\", \"scroll-event\", \"key-press-event\" ...", "no event -- it exists only in a function on \"button-press-event\", \"motion-notify-event\", \"scroll-event\", \"key-press-event\" ..."),
+        ("key '{}' -- erwartet ctrl, shift oder alt", "key '{}' -- expected ctrl, shift or alt"),
+        ("button oder clicks liegt zu weit weg", "button or clicks is out of range"),
+        ("'{}' laesst sich nicht senden (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)", "'{}' cannot be sent (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)"),
+        ("keys '{}' nennt keine Taste (etwa \"Delete\" oder \"<Control>z\")", "keys '{}' names no key (such as \"Delete\" or \"<Control>z\")"),
         ("'{}' laesst sich nicht schreiben ({})", "'{}' cannot be written ({})"),
         ("{} hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)", "{} has no check mark (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)"),
         ("ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, \"-\")", "a separator has no check mark -- GTK_MENU_ITEM(menu, \"-\")"),
