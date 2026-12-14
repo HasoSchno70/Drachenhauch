@@ -1218,6 +1218,217 @@ offen TRUE
 GTK_TEXT_GET_MENU: das Rechtsklick-Menue gibt es nur, waehrend das Signal "populate-popup" dieses Textbereichs laeuft -- GTK_CONNECT(widget, "populate-popup", funktion)
 eins
 
+=== bilder ueber einer zeile des textbereichs, der text bleibt, wie er ist
+' Das Bild ist 40 x 20 Punkte einer Farbe; gezeichnet wird es 120 x 60.
+' Was zu sehen ist, sagt die Aufnahme des Fensters (GTK_SNAPSHOT): wie viele
+' Punkte die Farbe haben und in welcher Reihe der erste steht.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 oder ein Bildschirm fehlt"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM b AS IMAGE = IMAGE_NEW(40, 20, RGB(200, 40, 40))
+IMAGE_SAVE(b, "rot.png")
+WRITEALL("kein_bild.png", "nur Text")
+DIM f AS GTKWIDGET = GTK_WINDOW("Bilder", 400, 300)
+GTK_SET_PROPERTY(f, "accept-focus", FALSE)
+GTK_SET_PROPERTY(f, "focus-on-map", FALSE)
+DIM roll AS GTKWIDGET = GTK_SCROLLED()
+DIM t AS GTKWIDGET = GTK_TEXTAREA()
+DIM zweiter AS GTKWIDGET = GTK_TEXTAREA()
+DIM knopf AS GTKWIDGET = GTK_BUTTON("x")
+CONST TEXT$ = !"eins\nzwei Bild\ndrei\n"
+GTK_SET_TEXT(t, TEXT$)
+GTK_TEXT_UNDO_CLEAR(t)
+' auch ein Abstand, den das Programm nennt, nimmt dem Bild nicht den Platz
+GTK_TEXT_TAG_SET(t, "bild", "pixels-above-lines", 3)
+GTK_ADD(roll, t)
+GTK_ADD(f, roll)
+
+DIM viele, oben, links, unten AS INTEGER
+SUB sehen()
+    GTK_SNAPSHOT(t, "a.png")
+    DIM a AS IMAGE = LOADIMAGE("a.png")
+    viele = 0 : oben = -1 : links = -1
+    DIM x, y AS INTEGER
+    FOR y = 0 TO IMAGE_HEIGHT(a) - 1
+        FOR x = 0 TO IMAGE_WIDTH(a) - 1
+            IF (GETPIXEL(a, x, y) BAND 16777215) = (RGB(200, 40, 40) BAND 16777215) THEN
+                viele = viele + 1
+                unten = y
+                IF oben < 0 THEN oben = y : links = x
+            END IF
+        NEXT
+    NEXT
+    IMAGE_FREE(a)
+END SUB
+FUNCTION satz$(was AS FUNCREF) AS STRING
+    TRY
+        was()
+    CATCH e
+        DIM k AS INTEGER = INSTR(e, " (")
+        IF INSTR(e, "kein_bild") >= 0 THEN e = LEFT$(e, k)
+        RETURN e
+    END TRY
+    RETURN "ging"
+END FUNCTION
+SUB keinText()
+    GTK_TEXT_IMAGE_SET(knopf, 0, "rot.png", 10, 10)
+END SUB
+SUB zuWeit()
+    GTK_TEXT_IMAGE_SET(t, 999, "rot.png", 10, 10)
+END SUB
+SUB zuSchmal()
+    GTK_TEXT_IMAGE_SET(t, 0, "rot.png", 0, 10)
+END SUB
+SUB keinBild()
+    GTK_TEXT_IMAGE_SET(t, 0, "kein_bild.png", 10, 10)
+END SUB
+SUB nichtZuSehen()
+    GTK_SNAPSHOT(zweiter, "b.png")
+END SUB
+
+DIM vorher, stand AS INTEGER
+FUNCTION schritt() AS BOOLEAN
+    stand = stand + 1
+    SELECT CASE stand
+        CASE 1
+            sehen()
+            PRINT "ohne "; viele
+            GTK_TEXT_TAG_APPLY(t, "bild", 5, 15)
+            GTK_TEXT_IMAGE_SET(t, 9, "rot.png", 120, 60)
+        CASE 2
+            sehen()
+            vorher = oben
+            PRINT "gesetzt "; viele; " "; oben > 12; " mitte "; links = (GTK_GET_WIDTH(t) - 120) \ 2
+            PRINT "text gleich "; GTK_GET_TEXT$(t) = TEXT$; " verlauf "; GTK_TEXT_CAN_UNDO(t)
+            PRINT "darunter "; GTK_TEXT_IMAGE_AT(t, links + 5, oben + 5); " "; GTK_TEXT_IMAGE_AT(t, links - 2, oben + 5); " "; GTK_TEXT_IMAGE_AT(t, links + 5, oben - 2); " "; GTK_TEXT_IMAGE_AT(t, links + 121, oben + 5); " "; GTK_TEXT_IMAGE_AT(t, links + 5, oben + 61)
+            ' genau davor geschrieben: es wandert mit seiner Zeile
+            GTK_TEXT_REPLACE(t, 5, 5, !"null\n")
+        CASE 3
+            sehen()
+            PRINT "davor "; viele; " tiefer "; oben > vorher; " zeile "; GTK_TEXT_IMAGE_AT(t, links + 5, oben + 5)
+            ' dieselbe Zeile noch einmal: das neue ersetzt das alte
+            GTK_TEXT_IMAGE_SET(t, 12, "rot.png", 60, 30)
+        CASE 4
+            sehen()
+            PRINT "kleiner "; viele
+            ' eine spaeter angelegte Auszeichnung des Programms gewinnt sonst
+            GTK_TEXT_TAG_SET(t, "spaeter", "pixels-above-lines", 1)
+            GTK_TEXT_TAG_APPLY(t, "spaeter", 10, 20)
+            GTK_TEXT_IMAGE_SET(t, 12, "rot.png", 60, 30)
+            GTK_TEXT_IMAGE_SET(t, 21, "rot.png", 40, 20)
+        CASE 5
+            sehen()
+            PRINT "untereinander "; viele; " "; unten - oben > 70
+            GTK_TEXT_IMAGE_SET(t, 0, "rot.png", 40, 20)
+        CASE 6
+            sehen()
+            PRINT "zwei "; viele
+            ' ohne Auszeichnung kein Bild
+            GTK_TEXT_TAG_REMOVE(t)
+        CASE 7
+            sehen()
+            PRINT "abgenommen "; viele; " "; GTK_TEXT_IMAGE_AT(t, 200, 20)
+            GTK_TEXT_IMAGE_SET(t, 0, "rot.png", 40, 20)
+            GTK_TEXT_IMAGE_SET(t, 12, "rot.png", 40, 20)
+            GTK_TEXT_IMAGE_CLEAR(t)
+        CASE 8
+            sehen()
+            PRINT "geleert "; viele
+            PRINT satz$(keinText)
+            PRINT satz$(zuWeit)
+            PRINT satz$(zuSchmal)
+            PRINT satz$(keinBild)
+            PRINT satz$(nichtZuSehen)
+            GTK_TEXT_IMAGE_SET(t, 0, "rot.png", 40, 20)
+            GTK_TEXT_IMAGE_SET(zweiter, 0, "rot.png", 40, 20)
+            GTK_FREE(t)
+            GTK_QUIT()
+            RETURN FALSE
+    END SELECT
+    GTK_TIMEOUT(150, schritt)
+    RETURN FALSE
+END FUNCTION
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag
+    GTK_QUIT()
+    RETURN FALSE
+END FUNCTION
+GTK_SHOW(f)
+GTK_TIMEOUT(150, schritt)
+GTK_TIMEOUT(15000, "frist")
+GTK_MAIN(h)
+PRINT "fertig"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+ohne 0
+gesetzt 7200 TRUE mitte TRUE
+text gleich TRUE verlauf FALSE
+darunter 5 -1 -1 -1 -1
+davor 7200 tiefer TRUE zeile 10
+kleiner 1800
+untereinander 2600 TRUE
+zwei 3400
+abgenommen 0 -1
+geleert 0
+GTK_TEXT_IMAGE_SET: ein Knopf ist kein Textbereich (GTK_TEXTAREA)
+GTK_TEXT_IMAGE_SET: Stelle 999 liegt nicht im Text (0 bis 25)
+GTK_TEXT_IMAGE_SET: width muss zwischen 1 und 8192 liegen, nicht 0
+GTK_TEXT_IMAGE_SET: 'kein_bild.png' laesst sich nicht als Bild laden
+GTK_SNAPSHOT: ein Textbereich ist nicht zu sehen
+fertig
+kritisch FALSE
+
 === ziehen und ablegen: was faellt, wohin, und das programm darf danach aufraeumen
 IMPORT "helfer.dh"
 cargoBauen(GTK_QUELLE, "gtk", CWD$())

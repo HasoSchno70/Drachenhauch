@@ -128,7 +128,7 @@ fn verschmelzen(vorher: &mut Schritt, s: &Schritt) -> bool {
     true
 }
 
-unsafe fn stelle_von(g: &Gtk, iter: P) -> i64 { (g.gtk_text_iter_get_offset)(iter) as i64 }
+pub(crate) unsafe fn stelle_von(g: &Gtk, iter: P) -> i64 { (g.gtk_text_iter_get_offset)(iter) as i64 }
 
 unsafe extern "C" fn eingefuegt(puffer: P, iter: P, text: *const c_char, laenge: c_int, _d: P) {
     let Some(g) = GTK.get() else { return };
@@ -162,19 +162,19 @@ unsafe extern "C" fn aktion_aus(puffer: P, _d: P) {
 // ------------------------------------------------------------ Hilfen
 
 /// Textbereich und Puffer am Argument `i`.
-fn textbereich(r: &Ruf, i: usize) -> Result<(P, P), Fehler> {
+pub(crate) fn textbereich(r: &Ruf, i: usize) -> Result<(P, P), Fehler> {
     let g = gtk(r)?;
     let (p, art) = widget(r, i)?;
     if art != Art::Textbereich { return Err(falsche_art(r, art, "ist kein Textbereich (GTK_TEXTAREA)")); }
     Ok((p, unsafe { (g.gtk_text_view_get_buffer)(p) }))
 }
 
-fn neuer_iter() -> TextIter { TextIter([0; 256]) }
-fn zeiger(i: &mut TextIter) -> P { i as *mut TextIter as P }
+pub(crate) fn neuer_iter() -> TextIter { TextIter([0; 256]) }
+pub(crate) fn zeiger(i: &mut TextIter) -> P { i as *mut TextIter as P }
 
 /// Eine Stelle des Programms in den Puffer: 0 .. Zeichenzahl; -1 heisst das
 /// Ende (nur wo `ende_erlaubt`).
-fn stelle(r: &Ruf, g: &Gtk, puffer: P, i: usize, ende_erlaubt: bool) -> Result<c_int, Fehler> {
+pub(crate) fn stelle(r: &Ruf, g: &Gtk, puffer: P, i: usize, ende_erlaubt: bool) -> Result<c_int, Fehler> {
     let n = unsafe { (g.gtk_text_buffer_get_char_count)(puffer) } as i64;
     let pos = r.ganz(i)?;
     if pos == -1 && ende_erlaubt { return Ok(n as c_int); }
@@ -184,7 +184,7 @@ fn stelle(r: &Ruf, g: &Gtk, puffer: P, i: usize, ende_erlaubt: bool) -> Result<c
     Ok(pos as c_int)
 }
 
-unsafe fn iter_bei(g: &Gtk, puffer: P, pos: c_int, it: &mut TextIter) {
+pub(crate) unsafe fn iter_bei(g: &Gtk, puffer: P, pos: c_int, it: &mut TextIter) {
     (g.gtk_text_buffer_get_iter_at_offset)(puffer, zeiger(it), pos);
 }
 
@@ -262,15 +262,12 @@ pub(crate) fn select(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
-/// Das Zeichen unter einem Punkt, -1 wenn dort keins steht (hinter dem Ende
-/// einer Zeile, unter dem Text, am Rand).
-pub(crate) fn pos_at(r: &mut Ruf) -> Result<(), Fehler> {
-    let g = gtk(r)?;
-    let (ansicht, _) = textbereich(r, 0)?;
+/// Der Punkt aus den Argumenten 1 und 2, ohne sie der des laufenden
+/// Mausereignisses: (Art des Fensters im Textbereich, Punkt darin).
+pub(crate) fn punkt(r: &Ruf, g: &Gtk, ansicht: P) -> Result<Option<(c_int, c_int, c_int)>, Fehler> {
     let x = if r.anzahl() > 1 { r.ganz(1)? } else { -1 };
     let y = if r.anzahl() > 2 { r.ganz(2)? } else { -1 };
-    // (Art des Fensters im Textbereich, Punkt darin)
-    let punkt = if x == -1 && y == -1 {
+    Ok(if x == -1 && y == -1 {
         unsafe {
             let e = (g.gtk_get_current_event)();
             if e.is_null() { None } else {
@@ -284,8 +281,15 @@ pub(crate) fn pos_at(r: &mut Ruf) -> Result<(), Fehler> {
         }
     } else {
         Some((1 /* GTK_TEXT_WINDOW_WIDGET */, x.clamp(-1, 100_000) as c_int, y.clamp(-1, 100_000) as c_int))
-    };
-    let n = match punkt {
+    })
+}
+
+/// Das Zeichen unter einem Punkt, -1 wenn dort keins steht (hinter dem Ende
+/// einer Zeile, unter dem Text, am Rand).
+pub(crate) fn pos_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (ansicht, _) = textbereich(r, 0)?;
+    let n = match punkt(r, g, ansicht)? {
         None => -1,
         Some((art, x, y)) => unsafe {
             let (mut bx, mut by) = (0, 0);

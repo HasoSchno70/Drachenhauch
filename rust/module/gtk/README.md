@@ -127,6 +127,9 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_TEXT_GET_MENU(widget)` | the right-click menu, only while a function connected to `populate-popup` runs / das Rechtsklick-Menü, nur in einer Funktion an `populate-popup` |
 | `GTK_TEXT_TAG_SET(widget, name, property, value)` | create a tag or set its property (`weight`, `style`, `scale`, `foreground`, `family` ...) / Auszeichnung anlegen |
 | `GTK_TEXT_TAG_APPLY(widget, name, start, end)`, `GTK_TEXT_TAG_REMOVE(widget, name = "", start = 0, end = -1)`, `GTK_TEXT_HAS_TAG(widget, name, pos)` | apply, remove (`""` = all), ask / auszeichnen, abnehmen, fragen |
+| `GTK_TEXT_IMAGE_SET(widget, pos, path, width, height)` | draws a picture, centred, above the line containing `pos`; the text, its positions and the undo history stay as they are. One per line, gone once its tags are removed (`GTK_TEXT_TAG_REMOVE`) / Bild über einer Zeile, der Text bleibt, wie er ist |
+| `GTK_TEXT_IMAGE_CLEAR(widget)`, `GTK_TEXT_IMAGE_AT(widget, x = -1, y = -1)` | remove all pictures; the start of the line whose picture is at a point (without `x`, `y` under the mouse event being handled), -1 = none there / alle wegnehmen, das Bild an einem Punkt |
+| `GTK_SNAPSHOT(widget, path)` | what a widget currently shows, as a PNG / was ein Widget gerade zeigt, als PNG |
 | `GTK_TEXT_UNDO`, `GTK_TEXT_REDO` `(widget) AS BOOLEAN` | undo and redo; FALSE when there is nothing / Rückgängig, Wiederholen |
 | `GTK_TEXT_CAN_UNDO`, `GTK_TEXT_CAN_REDO`, `GTK_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
