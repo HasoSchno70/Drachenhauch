@@ -130,6 +130,22 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_TEXT_IMAGE_SET(widget, pos, path, width, height)` | draws a picture, centred, above the line containing `pos`; the text, its positions and the undo history stay as they are. One per line, gone once its tags are removed (`GTK_TEXT_TAG_REMOVE`) / Bild über einer Zeile, der Text bleibt, wie er ist |
 | `GTK_TEXT_IMAGE_CLEAR(widget)`, `GTK_TEXT_IMAGE_AT(widget, x = -1, y = -1)` | remove all pictures; the start of the line whose picture is at a point (without `x`, `y` under the mouse event being handled), -1 = none there / alle wegnehmen, das Bild an einem Punkt |
 | `GTK_SNAPSHOT(widget, path)` | what a widget currently shows, as a PNG / was ein Widget gerade zeigt, als PNG |
+| `GTK_CANVAS() AS GTKWIDGET` | an area the program draws itself, in a function on `draw`; reports mouse, wheel and keys / eine Fläche, die das Programm selbst zeichnet; siehe [unten](#drawing--zeichnen) |
+| `GTK_REDRAW(widget)` | draw it again soon / bald neu zeichnen |
+| `GTK_CANVAS_SAVE(canvas, path, width, height, scale = 1)` | lets the `draw` function draw into a file: `.png`, `.pdf` or `.svg` / zeichnet in eine Datei |
+| `GTK_SET_CURSOR(widget, name)` | mouse pointer: `"pointer"`, `"grab"`, `"crosshair"` ..., `""` = the usual one / der Mauszeiger darüber |
+| `GTK_DRAW_SCALE(scale, x = 0, y = 0)` | only in `draw`, like all of these: from here the origin is at `x`, `y` and everything `scale` times as large / ab hier verschoben und vergrößert |
+| `GTK_DRAW_LINE(x1, y1, x2, y2, color, width = 1, dash = 0)` | line, dashed with `dash` / Linie, mit `dash` gestrichelt |
+| `GTK_DRAW_CURVE(x1, y1, x2, y2, x3, y3, x4, y4, color, width = 1, dash = 0)` | Bezier curve from 1 to 4 / Bezierkurve |
+| `GTK_DRAW_RECT(x, y, width, height, color, radius = 0, line = 0)` | filled; `line` > 0 = only the outline, that wide / gefüllt, mit `line` nur der Rand |
+| `GTK_DRAW_CIRCLE(x, y, r, color, line = 0)`, `GTK_DRAW_POLYGON(points, color, line = 0)` | circle, polygon from `[x, y, x, y ...]` / Kreis, Vieleck |
+| `GTK_DRAW_TEXT(text, x, y, color, font = "", width = 0, align = "left", lines = 1)` | `x`, `y` = top left, font such as `"Sans Bold 12px"`; with `width` aligned in it, ending in an ellipsis after `lines` lines; without, `x` is the edge or centre / Text |
+| `GTK_DRAW_TEXT_WIDTH(text, font = "") AS FLOAT` | also outside `draw` / wie breit er wird, auch außerhalb |
+| `GTK_EVENT_GET_X()`, `GTK_EVENT_GET_Y()` | where in the widget, in a function on `button-press-event`, `button-release-event`, `motion-notify-event`, `scroll-event`, `key-press-event` ... / wo im Widget, in einer Funktion an einem Ereignis |
+| `GTK_EVENT_GET_BUTTON()`, `GTK_EVENT_GET_CLICKS()` | 1 left, 2 middle, 3 right (moving: the one held); 2 = double click / Knopf und Klicks |
+| `GTK_EVENT_GET_SCROLL()` | wheel: 1 = one step down, -1 up, touchpads also fractions / Mausrad |
+| `GTK_EVENT_GET_KEY$()`, `GTK_EVENT_HAS(key)` | the key (`"Delete"`, `"Left"`, `"a"`); whether `"ctrl"`, `"shift"`, `"alt"` is held / die Taste; was gehalten wird |
+| `GTK_EVENT_SEND(widget, signal, x = 0, y = 0, button = 1, clicks = 1, keys = "") AS BOOLEAN` | the same event as if from mouse or keyboard, for tests; `scroll-event`: button 1 = down, -1 = up / dasselbe, als käme es von Maus oder Tastatur |
 | `GTK_TEXT_UNDO`, `GTK_TEXT_REDO` `(widget) AS BOOLEAN` | undo and redo; FALSE when there is nothing / Rückgängig, Wiederholen |
 | `GTK_TEXT_CAN_UNDO`, `GTK_TEXT_CAN_REDO`, `GTK_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
@@ -161,6 +177,32 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_MESSAGE$(parent, text, kind = "info")` | `info`, `warning`, `error`, `question`; returns `ok`, `yes`, `no` or "" |
 | `GTK_FILE_OPEN$(parent, title = "", filter = "", folder = "")` | the system file chooser; filter `"Text\|*.txt;*.md"`; opens in `folder` if it exists, otherwise the system decides; "" = cancelled |
 | `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "", folder = "")` | the same for saving, asks before overwriting |
+
+### Drawing / Zeichnen
+
+```basic
+DIM c AS GTKWIDGET = GTK_CANVAS()
+DIM x AS FLOAT = 60
+FUNCTION malen(w AS GTKWIDGET) AS BOOLEAN
+    GTK_DRAW_RECT(0, 0, GTK_GET_WIDTH(w), GTK_GET_HEIGHT(w), "#fffdf7")
+    GTK_DRAW_LINE(60, 60, x, 120, "#b3541e", 2)
+    GTK_DRAW_CIRCLE(x, 120, 14, "#b3541e")
+    RETURN FALSE
+END FUNCTION
+FUNCTION bewegt(w AS GTKWIDGET) AS BOOLEAN
+    x = GTK_EVENT_GET_X()
+    GTK_REDRAW(w)
+    RETURN TRUE
+END FUNCTION
+GTK_CONNECT(c, "draw", malen)
+GTK_CONNECT(c, "motion-notify-event", bewegt)
+```
+
+The function draws everything, each time: GTK calls it when the area is
+exposed, after `GTK_REDRAW`, for `GTK_SNAPSHOT` and for `GTK_CANVAS_SAVE`.
+Nothing is kept between two calls. A click gives the area the keyboard. /
+Die Funktion zeichnet jedes Mal alles; behalten wird nichts. Ein Klick
+gibt der Fläche die Tastatur.
 
 Errors name the command (`GTK_SET_PROPERTY: GtkEntry hat keine
 Eigenschaft 'x'`); a freed handle says so like every built-in one. A widget

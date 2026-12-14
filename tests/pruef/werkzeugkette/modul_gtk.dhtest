@@ -1568,6 +1568,269 @@ GTK_SNAPSHOT: ein Textbereich ist nicht zu sehen
 fertig
 kritisch FALSE
 
+=== die zeichenflaeche: formen, schrift, ausschnitt, dateien, maus, rad und tasten
+' Gezeichnet wird in eine Datei (GTK_CANVAS_SAVE) und auf den Schirm
+' (GTK_SNAPSHOT); die Ereignisse schickt GTK_EVENT_SEND durch GTK.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 oder ein Bildschirm fehlt"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk"
+IMPORT "{sammlung}/../_hilfen/punkte.dh"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("Zeichnen", 420, 320)
+GTK_SET_PROPERTY(f, "accept-focus", FALSE)
+GTK_SET_PROPERTY(f, "focus-on-map", FALSE)
+DIM c AS GTKWIDGET = GTK_CANVAS()
+DIM knopf AS GTKWIDGET = GTK_BUTTON("x")
+DIM kiste AS GTKWIDGET = GTK_BOX()
+GTK_ADD(kiste, knopf)
+GTK_ADD(kiste, c, expand: TRUE)
+GTK_ADD(f, kiste)
+
+' --- zeichnen
+DIM gross AS FLOAT = 1.0
+DIM rueckt AS FLOAT = 0.0
+DIM mal AS INTEGER
+FUNCTION malen(w AS GTKWIDGET) AS BOOLEAN
+    mal = mal + 1
+    GTK_DRAW_SCALE(gross, rueckt, rueckt)
+    GTK_DRAW_RECT(0, 0, 40, 40, "#ff0000")
+    GTK_DRAW_RECT(50, 0, 40, 40, "#00ff00", 20)
+    GTK_DRAW_RECT(102, 2, 36, 36, "#0000ff", line: 4)
+    GTK_DRAW_LINE(0, 50, 140, 50, "#102030", 4)
+    GTK_DRAW_LINE(0, 60, 140, 60, "#102030", 4, 20)
+    GTK_DRAW_CURVE(0, 70, 0, 110, 140, 110, 140, 70, "#405060", 4)
+    GTK_DRAW_CIRCLE(20, 130, 20, "#ff00ff")
+    GTK_DRAW_CIRCLE(70, 130, 18, "#ff00ff", 4)
+    GTK_DRAW_POLYGON([100.0, 150, 120, 110, 140, 150], "#00ffff")
+    GTK_DRAW_TEXT("Ein langer Name, der nicht passt", 0, 160, "#000000", "Sans 12px", 60)
+    GTK_DRAW_TEXT("MMM", 140, 180, "#000000", "Sans 12px", align: "right")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(c, "draw", malen)
+SUB zeigen(von AS STRING, g AS INTEGER, v AS INTEGER)
+    PRINT von; ": ";
+    DIM orte AS ARRAY OF INTEGER = [20, 20, 70, 20, 52, 2, 120, 20, 102, 20, 70, 50, 10, 60, 30, 60, 70, 100, 70, 75, 20, 130, 70, 130, 70, 112, 120, 140, 102, 112, 21, 60]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(orte) - 1 STEP 2
+        PRINT punkt$(orte[i] * g + v, orte[i + 1] * g + v); " ";
+    NEXT
+    PRINT ""
+END SUB
+GTK_SHOW(f)
+GTK_ITERATE()
+GTK_CANVAS_SAVE(c, "a ä.png", 160, 200)
+punkteLaden("a ä.png")
+PRINT pkBreit; " x "; pkHoch
+zeigen("datei", 1, 0)
+PRINT "schrift "; punkteVoll(0, 160, 60, 16) > 60; " dahinter "; punkteVoll(61, 160, 90, 16); " darunter "; punkteVoll(0, 178, 60, 20); " rechts "; punkteVoll(100, 180, 40, 16) > 40; " "; punkteVoll(141, 180, 19, 16)
+GTK_CANVAS_SAVE(c, "b.png", 160, 200, 2)
+punkteLaden("b.png")
+PRINT pkBreit; " x "; pkHoch
+zeigen("doppelt so fein", 2, 0)
+gross = 2.0
+rueckt = 10.0
+GTK_CANVAS_SAVE(c, "c.png", 320, 400)
+punkteLaden("c.png")
+zeigen("ausschnitt", 2, 10)
+gross = 1.0
+rueckt = 0.0
+GTK_SNAPSHOT(c, "d.png")
+punkteLaden("d.png")
+PRINT "schirm "; punkt$(20, 20); " "; punkt$(70, 130) = punkt$(150, 20); " "; pkBreit = GTK_GET_WIDTH(c)
+GTK_CANVAS_SAVE(c, "e.pdf", 160, 200)
+GTK_CANVAS_SAVE(c, "e.svg", 160, 200)
+PRINT LEFT$(BUFFER_TO_STRING(BUFFER_SLICE(FILE_READ_BYTES("e.pdf"), 0, 5)), 5); " "; INSTR(READALL$("e.svg"), "<svg") >= 0
+mal = 0
+GTK_REDRAW(c)
+DIM bis AS INTEGER = MILLIS() + 3000
+WHILE mal = 0 AND MILLIS() < bis
+    GTK_ITERATE()
+    SLEEP(5)
+WEND
+PRINT "neu gezeichnet "; mal > 0
+PRINT "breite "; GTK_DRAW_TEXT_WIDTH(""); " "; GTK_DRAW_TEXT_WIDTH("MMM", "Sans 24px") > GTK_DRAW_TEXT_WIDTH("MMM", "Sans 12px")
+
+' --- Maus, Rad, Tasten
+FUNCTION maus(w AS GTKWIDGET) AS BOOLEAN
+    PRINT "maus "; GTK_EVENT_GET_X(); " "; GTK_EVENT_GET_Y(); " knopf "; GTK_EVENT_GET_BUTTON(); " klicks "; GTK_EVENT_GET_CLICKS(); " strg "; GTK_EVENT_HAS("ctrl"); " fokus "; GTK_GET_PROPERTY_BOOL(c, "is-focus")
+    RETURN TRUE
+END FUNCTION
+FUNCTION rad(w AS GTKWIDGET) AS BOOLEAN
+    PRINT "rad "; GTK_EVENT_GET_SCROLL(); " strg "; GTK_EVENT_HAS("ctrl")
+    RETURN TRUE
+END FUNCTION
+FUNCTION taste(w AS GTKWIDGET) AS BOOLEAN
+    PRINT "taste "; GTK_EVENT_GET_KEY$(); " umschalt "; GTK_EVENT_HAS("shift"); " "; GTK_EVENT_GET_X()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(c, "button-press-event", maus)
+GTK_CONNECT(c, "button-release-event", maus)
+GTK_CONNECT(c, "motion-notify-event", maus)
+GTK_CONNECT(c, "scroll-event", rad)
+GTK_CONNECT(c, "key-press-event", taste)
+GTK_CONNECT(knopf, "button-press-event", maus)
+PRINT GTK_GET_PROPERTY_BOOL(c, "is-focus")
+PRINT GTK_EVENT_SEND(c, "button-press-event", 12, 34)
+GTK_EVENT_SEND(c, "button-press-event", 12, 34, 3, 2, "<Control>")
+GTK_EVENT_SEND(c, "motion-notify-event", 13, 35)
+GTK_EVENT_SEND(c, "motion-notify-event", 13, 35, 0)
+GTK_EVENT_SEND(c, "button-release-event", 13.5, 35)
+GTK_EVENT_SEND(c, "scroll-event", 5, 5, -1, keys: "<Control>")
+GTK_EVENT_SEND(c, "scroll-event", 5, 5)
+PRINT GTK_EVENT_SEND(c, "key-press-event", keys: "<Shift>Delete")
+' ein Knopf hat kein eigenes Fenster: gezaehlt wird trotzdem ab ihm
+GTK_EVENT_SEND(knopf, "button-press-event", 7, 8)
+GTK_SET_CURSOR(c, "grab")
+GTK_SET_CURSOR(c, "")
+
+' --- was nicht geht
+FUNCTION satz$(tun AS FUNCREF) AS STRING
+    TRY
+        tun()
+    CATCH e
+        RETURN e
+    END TRY
+    RETURN "ging"
+END FUNCTION
+SUB draussen()
+    GTK_DRAW_LINE(0, 0, 1, 1, "#000")
+END SUB
+SUB keinEreignis()
+    PRINT GTK_EVENT_GET_X()
+END SUB
+SUB endung()
+    GTK_CANVAS_SAVE(c, "x.bmp", 10, 10)
+END SUB
+SUB keineFlaeche()
+    GTK_CANVAS_SAVE(knopf, "x.png", 10, 10)
+END SUB
+SUB keinOrdner()
+    GTK_CANVAS_SAVE(c, "gibtesnicht/x.pdf", 10, 10)
+END SUB
+SUB zuGross()
+    GTK_CANVAS_SAVE(c, "x.png", 10, 9000, 2)
+END SUB
+SUB keineTaste()
+    GTK_EVENT_SEND(c, "key-press-event")
+END SUB
+SUB keinSignal()
+    GTK_EVENT_SEND(c, "clicked")
+END SUB
+DIM schlecht AS INTEGER
+FUNCTION schlechtMalen(w AS GTKWIDGET) AS BOOLEAN
+    TRY
+        SELECT CASE schlecht
+            CASE 0: GTK_DRAW_LINE(0, 0, 1, 1, "gibtesnicht")
+            CASE 1: GTK_DRAW_POLYGON([1.0, 2, 3, 4], "#000")
+            CASE 2: GTK_DRAW_TEXT("x", 0, 0, "#000", align: "mitte")
+            CASE 3: GTK_DRAW_SCALE(0)
+        END SELECT
+    CATCH e
+        PRINT e
+    END TRY
+    RETURN FALSE
+END FUNCTION
+DIM c2 AS GTKWIDGET = GTK_CANVAS()
+GTK_CONNECT(c2, "draw", schlechtMalen)
+FOR schlecht = 0 TO 3
+    GTK_CANVAS_SAVE(c2, "f.png", 10, 10)
+NEXT
+PRINT satz$(draussen)
+PRINT satz$(keinEreignis)
+PRINT satz$(endung)
+PRINT satz$(keineFlaeche)
+PRINT LEFT$(satz$(keinOrdner), 63)
+PRINT satz$(zuGross)
+PRINT satz$(keineTaste)
+PRINT satz$(keinSignal)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+160 x 200
+datei: ff0000 00ff00 - - 0000ff 102030 102030 - 405060 - ff00ff - ff00ff 00ffff - - 
+schrift TRUE dahinter 0 darunter 0 rechts TRUE 0
+320 x 400
+doppelt so fein: ff0000 00ff00 - - 0000ff 102030 102030 - 405060 - ff00ff - ff00ff 00ffff - - 
+ausschnitt: ff0000 00ff00 - - 0000ff 102030 102030 - 405060 - ff00ff - ff00ff 00ffff - - 
+schirm ff0000 TRUE TRUE
+%PDF- TRUE
+neu gezeichnet TRUE
+breite 0.0 TRUE
+FALSE
+maus 12.0 34.0 knopf 1 klicks 1 strg FALSE fokus TRUE
+TRUE
+maus 12.0 34.0 knopf 3 klicks 2 strg TRUE fokus TRUE
+maus 13.0 35.0 knopf 1 klicks 0 strg FALSE fokus TRUE
+maus 13.0 35.0 knopf 0 klicks 0 strg FALSE fokus TRUE
+maus 13.5 35.0 knopf 1 klicks 1 strg FALSE fokus TRUE
+rad -1.0 strg TRUE
+rad 1.0 strg FALSE
+taste Delete umschalt TRUE -1.0
+FALSE
+maus 7.0 8.0 knopf 1 klicks 1 strg FALSE fokus TRUE
+GTK_DRAW_LINE: 'gibtesnicht' ist keine Farbe (etwa "#b3541e" oder "rgba(0,0,0,0.5)")
+GTK_DRAW_POLYGON: points braucht mindestens drei Punkte, je x und y, nicht 4 Zahlen
+GTK_DRAW_TEXT: align 'mitte' -- erwartet left, center oder right
+GTK_DRAW_SCALE: scale muss zwischen 0.001 und 1000 liegen, nicht 0
+GTK_DRAW_LINE: gezeichnet wird in der Funktion an "draw" -- GTK_CONNECT(canvas, "draw", funktion)
+GTK_EVENT_GET_X: kein Ereignis -- das gibt es nur in einer Funktion an "button-press-event", "motion-notify-event", "scroll-event", "key-press-event" ...
+GTK_CANVAS_SAVE: 'x.bmp': erwartet eine Datei .png, .pdf oder .svg
+GTK_CANVAS_SAVE: ein Knopf ist keine Zeichenflaeche (GTK_CANVAS)
+GTK_CANVAS_SAVE: 'gibtesnicht/x.pdf' laesst sich nicht schreibe
+GTK_CANVAS_SAVE: height mal scale muss zwischen 1 und 16384 liegen, nicht 18000
+GTK_EVENT_SEND: keys '' nennt keine Taste (etwa "Delete" oder "<Control>z")
+GTK_EVENT_SEND: 'clicked' laesst sich nicht senden (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)
+kritisch FALSE
+
 === ziehen und ablegen: was faellt, wohin, und das programm darf danach aufraeumen
 IMPORT "helfer.dh"
 cargoBauen(GTK_QUELLE, "gtk", CWD$())
