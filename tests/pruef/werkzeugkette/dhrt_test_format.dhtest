@@ -145,3 +145,41 @@ ohne laeuft TRUE
 mit rueckgabe 0
 mit laeuft FALSE
 mit nennt TRUE
+
+=== gleichnamige sammlungen stoeren sich nicht
+' Zwei Sammlungen gleichen Namens in verschiedenen Ordnern laufen in einem
+' Lauf nebeneinander; bis 2026-12-14 teilten sie sich den Arbeitsordner (nur
+' Prozessnummer und Dateiname) und ueberschrieben sich Programm und Dateien.
+' Jeder innere Fall legt eine Datei gleichen Namens an, wartet und liest sie
+' zurueck. Ausserdem schreibt er neben seinen Arbeitsordner: bleibt danach
+' NUR das im Temp-Ordner stehen, sind beide Ordner aufgeraeumt.
+IMPORT "helfer.dh"
+DIM wer AS STRING
+FOR EACH wer IN ["eins", "zwei"]
+    DIM z AS ARRAY OF STRING : z = []
+    ARRAY_PUSH(z, "=== behaelt seine Datei")
+    ARRAY_PUSH(z, "WRITEALL(""wer.txt"", """ + wer + """)")
+    ARRAY_PUSH(z, "WRITEALL(""../../lief_" + wer + ".txt"", ""ja"")")
+    ARRAY_PUSH(z, "SLEEP(1500)")
+    ARRAY_PUSH(z, "PRINT READALL$(""wer.txt"")")
+    ARRAY_PUSH(z, "--- erwartet")
+    ARRAY_PUSH(z, wer)
+    DIR_CREATE(wer)
+    WRITEALL(wer + "/s.dhtest", JOIN$(z, CHR$(10)) + CHR$(10))
+NEXT
+DIR_CREATE("tmp")
+dlStarten(["test", "eins/s.dhtest", "zwei/s.dhtest"])
+PRINT "rueckgabe "; dlCode
+IF dlCode <> 0 THEN PRINT dlAus; dlErr
+DIM rest AS ARRAY OF STRING : rest = DIR_LIST("tmp")
+SORT(rest)
+PRINT "im temp-ordner "; JOIN$(rest, " ")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- umgebung
+TMP={fall}/tmp
+TEMP={fall}/tmp
+TMPDIR={fall}/tmp
+--- erwartet
+rueckgabe 0
+im temp-ordner lief_eins.txt lief_zwei.txt

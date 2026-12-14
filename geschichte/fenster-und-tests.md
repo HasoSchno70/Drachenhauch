@@ -128,3 +128,20 @@ Papierkorb des Rechners gibt es nur einmal. Die Papierkorb-Faelle stehen
 jetzt in `tests/pruef/module/papierkorb.dhtest` mit `--- seriell`.
 Gegenprobe mit erzwungener Ueberschneidung (Pausen im Zaehlfall): ohne
 `--- seriell` 4 von 4 gefallen, mit 0 von 4.
+
+## Eigener Ordner je Sammlung (2026-12-14)
+In Rauchzeichen fiel `dhrt test tests` dreimal hintereinander, jedes Mal
+anders ("Kann fall_0\fall.dh nicht lesen", ein Lexer-Fehler mitten in der
+Datei); einzeln war alles gruen. Ursache: der Arbeitsordner hiess
+`dhrt_test_<pid>_<stamm>`, und zwei Sammlungen namens `buchformate.dhtest` in
+verschiedenen Ordnern teilten ihn sich -- seit die Sammlungen nebeneinander
+laufen (2026.35), ueberschrieben sie sich die Dateien, und wer zuerst fertig
+war, raeumte der anderen den Ordner weg. Hier im Repo gibt es
+`handles.dhtest` zweimal. Jetzt steht eine laufende Nummer im Namen
+(`dhrt_test_<pid>_<nr>_<stamm>`, `main.rs::sammlung_laufen`) -- keine
+Pruefsumme des Pfads, denn dieselbe Datei darf auch zweimal genannt sein. Der
+Stamm ist nur noch fuers Auge und auf 24 Zeichen gekuerzt (MAX_PATH). Fall
+"gleichnamige sammlungen stoeren sich nicht" in
+`tests/pruef/werkzeugkette/dhrt_test_format.dhtest`, mit eigenem Temp-Ordner,
+der das Aufraeumen mitprueft. Gegenproben: Nummer immer 0 -> der Fall faellt
+(3 von 3); Wurzel nicht geloescht -> er faellt an der Zeile des Temp-Ordners.
