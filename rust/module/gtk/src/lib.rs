@@ -1623,6 +1623,7 @@ fn menu(r: &mut Ruf) -> Result<(), Fehler> {
         let unter = (g.gtk_menu_new)();
         (g.gtk_menu_item_set_submenu)(punkt, unter);
         (g.gtk_menu_shell_append)(eltern, punkt);
+        (g.gtk_widget_show_all)(punkt);
         unter
     };
     neues(r, g, p)
@@ -1690,9 +1691,10 @@ fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
     }
     unsafe {
         (g.gtk_menu_shell_insert)(eltern, punkt, platz as c_int);
-        // Das Rechtsklick-Menue zeigt GTK gleich nach dem Signal: was jetzt
-        // hineinkommt, muss schon sichtbar sein.
-        if RECHTSKLICK.with(|m| m.get().1) == eltern { (g.gtk_widget_show_all)(punkt) }
+        // Gleich sichtbar: GTK_SHOW(Fenster) kommt nur in eine Menueleiste.
+        // Das Menue hinter einem Menueknopf ist kein Kind des Fensters, und
+        // das der rechten Maustaste zeigt GTK gleich nach dem Signal.
+        (g.gtk_widget_show_all)(punkt);
     }
     neues(r, g, punkt)
 }

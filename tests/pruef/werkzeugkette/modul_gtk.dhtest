@@ -1099,6 +1099,103 @@ leiste: gesendet esc
 knopf: gesendet esc
 voll: gesendet esc
 
+=== das menue hinter einem menueknopf zeigt seine punkte
+' GTK_SHOW(Fenster) erreicht es nicht -- es ist kein Kind des Fensters. Die
+' Punkte blieben unsichtbar, das Menue klappte als leerer Streifen auf.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 oder ein Bildschirm fehlt"
+ELSE
+    ' GTK merkt an, dass kein Klick es oeffnet; xvfb-run mischt das in die Ausgabe
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(dlAus, CHR$(10))
+        IF TRIM$(z) <> "" AND INSTR(z, "no trigger event") < 0 THEN PRINT TRIM$(z)
+    NEXT
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlAus + dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("Menue", 300, 200)
+GTK_SET_PROPERTY(f, "accept-focus", FALSE)
+GTK_SET_PROPERTY(f, "focus-on-map", FALSE)
+DIM k AS GTKWIDGET = GTK_MENU_BUTTON()
+DIM m AS GTKWIDGET = GTK_MENU(k, "")
+DIM p AS ARRAY OF GTKWIDGET = [GTK_MENU_ITEM(m, "Eins", "a"), GTK_MENU_CHECK(m, "Zwei", "b"), GTK_MENU_ITEM(m, "-")]
+DIM unter AS GTKWIDGET = GTK_MENU(m, "Mehr")
+ARRAY_PUSH(p, GTK_MENU_ITEM(unter, "Drei", "c"))
+GTK_ADD(f, k)
+GTK_SHOW(f)
+SUB warten()
+    DIM i AS INTEGER
+    FOR i = 1 TO 25
+        GTK_ITERATE()
+        SLEEP(20)
+    NEXT
+END SUB
+warten()
+PRINT "sichtbar "; JOIN$([IIF(GTK_GET_PROPERTY_BOOL(x, "visible"), "ja", "nein") FOR x IN p], " ")
+GTK_SET_CHECKED(k, TRUE)
+warten()
+DIM hoch AS INTEGER = GTK_GET_HEIGHT(m)
+' vier Zeilen: zwei Punkte, der Strich und das Untermenue
+DIM je AS INTEGER = GTK_GET_HEIGHT(p[0])
+PRINT "offen "; GTK_GET_CHECKED(k); " platz "; je > 10 AND hoch > 3 * je
+' ein Punkt, der spaeter dazukommt, ist auch gleich da
+GTK_SET_CHECKED(k, FALSE)
+DIM spaet AS GTKWIDGET = GTK_MENU_ITEM(m, "Vier", "d")
+PRINT "spaeter "; GTK_GET_PROPERTY_BOOL(spaet, "visible")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+sichtbar ja ja ja ja
+offen TRUE platz TRUE
+spaeter TRUE
+kritisch FALSE
+
 === ein rechtsklick im textbereich: die stelle und das menue
 ' GTK baut das Menue eines Rechtsklicks selbst und meldet es mit
 ' "populate-popup"; GTK_TEXT_GET_MENU gibt es in der Funktion dazu her.
