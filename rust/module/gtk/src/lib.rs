@@ -54,6 +54,7 @@ use std::sync::OnceLock;
 
 mod wecker;
 mod puffer;
+mod blattbild;
 mod ziehen;
 
 type P = *mut c_void;
@@ -70,6 +71,7 @@ struct Bibs {
     pixbuf: Library,
     gobject: Library,
     glib: Library,
+    cairo: Library,
 }
 
 macro_rules! tafel {
@@ -237,6 +239,35 @@ tafel! {
     gtk gtk_text_buffer_remove_all_tags: unsafe extern "C" fn(P, P, P);
     gtk gtk_text_view_scroll_to_mark: unsafe extern "C" fn(P, P, f64, GBool, f64, f64);
     gtk gtk_text_view_scroll_mark_onscreen: unsafe extern "C" fn(P, P);
+    // Bilder im Text (blattbild.rs)
+    gtk gtk_text_view_get_line_yrange: unsafe extern "C" fn(P, P, *mut c_int, *mut c_int);
+    gtk gtk_text_view_buffer_to_window_coords: unsafe extern "C" fn(P, c_int, c_int, c_int, *mut c_int, *mut c_int);
+    gtk gtk_text_view_get_left_margin: FPi;
+    gtk gtk_text_view_get_right_margin: FPi;
+    gtk gtk_text_iter_set_line_offset: FPseti;
+    gtk gtk_text_iter_forward_line: FPb;
+    gtk gtk_text_tag_set_priority: FPseti;
+    gtk gtk_text_tag_table_get_size: FPi;
+    gtk gtk_text_tag_table_remove: unsafe extern "C" fn(P, P);
+    gtk gtk_widget_get_scale_factor: FPi;
+    gtk gtk_widget_get_mapped: FPb;
+    gtk gtk_widget_queue_draw: FP;
+    gtk gtk_container_check_resize: FP;
+    gtk gtk_widget_draw: unsafe extern "C" fn(P, P);
+    gdk gdk_cairo_set_source_pixbuf: unsafe extern "C" fn(P, P, f64, f64);
+    gdk gdk_pixbuf_get_from_surface: unsafe extern "C" fn(P, c_int, c_int, c_int, c_int) -> P;
+    pixbuf gdk_pixbuf_new_from_file_at_scale: unsafe extern "C" fn(*const c_char, c_int, c_int, GBool, *mut P) -> P;
+    pixbuf gdk_pixbuf_get_width: FPi;
+    pixbuf gdk_pixbuf_savev: unsafe extern "C" fn(P, *const c_char, *const c_char, P, P, *mut P) -> GBool;
+    cairo cairo_save: FP;
+    cairo cairo_restore: FP;
+    cairo cairo_translate: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_scale: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_paint: FP;
+    cairo cairo_image_surface_create: unsafe extern "C" fn(c_int, c_int, c_int) -> P;
+    cairo cairo_create: FPP;
+    cairo cairo_destroy: FP;
+    cairo cairo_surface_destroy: FP;
     // Liste, Kopfleiste, Menueknopf, Teiler, Aufklapper
     gtk gtk_list_box_new: F0;
     gtk gtk_list_box_get_selected_row: FPP;
@@ -421,13 +452,13 @@ static KUERZEL: OnceLock<usize> = OnceLock::new();
 
 /// Die Namen der Bibliotheken auf diesem System, in der Reihenfolge von
 /// `Bibs`.
-fn namen() -> [&'static str; 5] {
+fn namen() -> [&'static str; 6] {
     if cfg!(windows) {
-        ["libgtk-3-0.dll", "libgdk-3-0.dll", "libgdk_pixbuf-2.0-0.dll", "libgobject-2.0-0.dll", "libglib-2.0-0.dll"]
+        ["libgtk-3-0.dll", "libgdk-3-0.dll", "libgdk_pixbuf-2.0-0.dll", "libgobject-2.0-0.dll", "libglib-2.0-0.dll", "libcairo-2.dll"]
     } else if cfg!(target_os = "macos") {
-        ["libgtk-3.0.dylib", "libgdk-3.0.dylib", "libgdk_pixbuf-2.0.0.dylib", "libgobject-2.0.0.dylib", "libglib-2.0.0.dylib"]
+        ["libgtk-3.0.dylib", "libgdk-3.0.dylib", "libgdk_pixbuf-2.0.0.dylib", "libgobject-2.0.0.dylib", "libglib-2.0.0.dylib", "libcairo.2.dylib"]
     } else {
-        ["libgtk-3.so.0", "libgdk-3.so.0", "libgdk_pixbuf-2.0.so.0", "libgobject-2.0.so.0", "libglib-2.0.so.0"]
+        ["libgtk-3.so.0", "libgdk-3.so.0", "libgdk_pixbuf-2.0.so.0", "libgobject-2.0.so.0", "libglib-2.0.so.0", "libcairo.so.2"]
     }
 }
 
@@ -550,8 +581,8 @@ fn bibs_laden(pfad: &str) -> Result<Bibs, String> {
                         rest.push(eine_laden(&ort, name).map_err(|e| format!("{} ({})", name, e))?);
                     }
                     let mut r = rest.into_iter();
-                    let (gdk, pixbuf, gobject, glib) = (r.next().unwrap(), r.next().unwrap(), r.next().unwrap(), r.next().unwrap());
-                    return Ok(Bibs { gtk, gdk, pixbuf, gobject, glib });
+                    let mut n = || r.next().unwrap();
+                    return Ok(Bibs { gtk, gdk: n(), pixbuf: n(), gobject: n(), glib: n(), cairo: n() });
                 }
                 Err(_) => versucht.push(match &ort { Some(d) => d.display().to_string(), None => "Suchweg des Systems".into() }),
             }
@@ -1592,6 +1623,7 @@ fn menu(r: &mut Ruf) -> Result<(), Fehler> {
         let unter = (g.gtk_menu_new)();
         (g.gtk_menu_item_set_submenu)(punkt, unter);
         (g.gtk_menu_shell_append)(eltern, punkt);
+        (g.gtk_widget_show_all)(punkt);
         unter
     };
     neues(r, g, p)
@@ -1659,9 +1691,10 @@ fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
     }
     unsafe {
         (g.gtk_menu_shell_insert)(eltern, punkt, platz as c_int);
-        // Das Rechtsklick-Menue zeigt GTK gleich nach dem Signal: was jetzt
-        // hineinkommt, muss schon sichtbar sein.
-        if RECHTSKLICK.with(|m| m.get().1) == eltern { (g.gtk_widget_show_all)(punkt) }
+        // Gleich sichtbar: GTK_SHOW(Fenster) kommt nur in eine Menueleiste.
+        // Das Menue hinter einem Menueknopf ist kein Kind des Fensters, und
+        // das der rechten Maustaste zeigt GTK gleich nach dem Signal.
+        (g.gtk_widget_show_all)(punkt);
     }
     neues(r, g, punkt)
 }
@@ -2337,6 +2370,10 @@ modul!("gtk",
         befehl!("GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_APPLY(widget: GTKWIDGET, name: STRING, start: INTEGER, end: INTEGER)", puffer::tag_apply),
         befehl!("GTK_TEXT_TAG_REMOVE", "GTK_TEXT_TAG_REMOVE(widget: GTKWIDGET, name: STRING = \"\", start: INTEGER = 0, end: INTEGER = -1)", puffer::tag_remove),
         befehl!("GTK_TEXT_HAS_TAG", "GTK_TEXT_HAS_TAG(widget: GTKWIDGET, name: STRING, pos: INTEGER) AS BOOLEAN", puffer::has_tag),
+        befehl!("GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_SET(widget: GTKWIDGET, pos: INTEGER, path: STRING, width: INTEGER, height: INTEGER)", blattbild::set),
+        befehl!("GTK_TEXT_IMAGE_CLEAR", "GTK_TEXT_IMAGE_CLEAR(widget: GTKWIDGET)", blattbild::clear),
+        befehl!("GTK_TEXT_IMAGE_AT", "GTK_TEXT_IMAGE_AT(widget: GTKWIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", blattbild::at),
+        befehl!("GTK_SNAPSHOT", "GTK_SNAPSHOT(widget: GTKWIDGET, path: STRING)", blattbild::snapshot),
         befehl!("GTK_TEXT_UNDO", "GTK_TEXT_UNDO(widget: GTKWIDGET) AS BOOLEAN", puffer::undo),
         befehl!("GTK_TEXT_REDO", "GTK_TEXT_REDO(widget: GTKWIDGET) AS BOOLEAN", puffer::redo),
         befehl!("GTK_TEXT_CAN_UNDO", "GTK_TEXT_CAN_UNDO(widget: GTKWIDGET) AS BOOLEAN", puffer::can_undo),
@@ -2388,6 +2425,7 @@ ruft_code![
     "GTK_MENU_CHECK", "GTK_LISTBOX_CLEAR", "GTK_HEADERBAR", "GTK_HEADERBAR_ADD", "GTK_WINDOW_SET_FULLSCREEN",
     "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
+    "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT",
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET",
 ];
 
@@ -2452,6 +2490,10 @@ doku!(
         ("GTK_TEXT_INSERT", "fuegt an der Schreibmarke ein (ersetzt die Auswahl), ein Schritt fuer Rueckgaengig", "inserts at the cursor (replacing the selection), one step for undo"),
         ("GTK_TEXT_REPLACE", "ersetzt start bis end durch den Text, ein Schritt fuer Rueckgaengig", "replaces start to end with the text, one step for undo"),
         ("GTK_TEXT_POS_AT", "das Zeichen an einem Punkt des Textbereichs, ohne x, y unter dem Mausereignis, das gerade laeuft (\"button-press-event\"); -1 = dort steht keins", "the character at a point of the text area, without x, y under the mouse event being handled (\"button-press-event\"); -1 = none there"),
+        ("GTK_TEXT_IMAGE_SET", "zeichnet ein Bild ueber die Zeile mit der Stelle pos, der Text bleibt, wie er ist; je Zeile eines, bis ihre Auszeichnungen abgenommen werden", "draws a picture above the line containing pos, the text stays as it is; one per line, until its tags are removed"),
+        ("GTK_TEXT_IMAGE_CLEAR", "nimmt alle Bilder aus dem Textbereich", "removes all pictures from the text area"),
+        ("GTK_TEXT_IMAGE_AT", "der Anfang der Zeile, zu der das Bild an einem Punkt gehoert, ohne x, y unter dem laufenden Mausereignis; -1 = dort ist keins", "the start of the line whose picture is at a point, without x, y under the mouse event being handled; -1 = none there"),
+        ("GTK_SNAPSHOT", "speichert, was ein Widget gerade zeigt, als PNG", "saves what a widget currently shows as a PNG"),
         ("GTK_TEXT_GET_MENU", "das Rechtsklick-Menue, waehrend das Signal \"populate-popup\" laeuft -- fuer GTK_MENU_ITEM(menu, label, tag, \"\", 0)", "the right-click menu while the signal \"populate-popup\" runs -- for GTK_MENU_ITEM(menu, label, tag, \"\", 0)"),
         ("GTK_TEXT_SCROLL_TO", "rollt die Stelle in Sicht; align 0..1 legt sie an diese Hoehe (0 = oben)", "scrolls the position into view; align 0..1 puts it at that height (0 = top)"),
         ("GTK_TEXT_TAG_SET", "legt eine Auszeichnung an oder setzt ihre Eigenschaft (\"weight\", \"style\", \"scale\", \"foreground\" ...)", "creates a text tag or sets its property (\"weight\", \"style\", \"scale\", \"foreground\" ...)"),
@@ -2522,6 +2564,9 @@ doku!(
         ("das Ende {} liegt vor dem Anfang {}", "the end {} is before the start {}"),
         ("keine Auszeichnung '{}' -- erst GTK_TEXT_TAG_SET", "no tag '{}' -- use GTK_TEXT_TAG_SET first"),
         ("eine Auszeichnung braucht einen Namen", "a tag needs a name"),
+        ("{} muss zwischen 1 und 8192 liegen, nicht {}", "{} must be between 1 and 8192, not {}"),
+        ("{} ist nicht zu sehen", "{} is not visible"),
+        ("'{}' laesst sich nicht schreiben ({})", "'{}' cannot be written ({})"),
         ("{} hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)", "{} has no check mark (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)"),
         ("ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, \"-\")", "a separator has no check mark -- GTK_MENU_ITEM(menu, \"-\")"),
         ("das Rechtsklick-Menue gibt es nur, waehrend das Signal \"populate-popup\" dieses Textbereichs laeuft -- GTK_CONNECT(widget, \"populate-popup\", funktion)", "the right-click menu exists only while the signal \"populate-popup\" of this text area runs -- GTK_CONNECT(widget, \"populate-popup\", function)"),
