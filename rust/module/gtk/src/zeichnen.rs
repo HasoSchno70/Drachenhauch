@@ -12,6 +12,7 @@
 //! "key-press-event" ...).
 
 use super::*;
+use std::rc::Rc;
 
 /// `GdkRGBA`
 #[repr(C)]
@@ -43,7 +44,19 @@ thread_local! {
     /// Das laufende Ereignis und sein Widget.
     static EREIGNIS: Cell<(P, P)> = const { Cell::new((std::ptr::null_mut(), std::ptr::null_mut())) };
     static BEKANNT: RefCell<HashMap<String, Farbe>> = RefCell::new(HashMap::new());
+    static BILDER: RefCell<Vec<(Geladen, Rc<Pixel>)>> = const { RefCell::new(Vec::new()) };
 }
+
+/// Ein geladenes Bild; es haelt seine Referenz.
+struct Pixel(P);
+impl Drop for Pixel {
+    fn drop(&mut self) { if let Some(g) = GTK.get() { unsafe { (g.g_object_unref)(self.0) } } }
+}
+
+/// Datei samt Groesse und Alter, dazu die Stufe (`stufe`).
+type Geladen = (String, u64, u128, c_int);
+/// So viele Bilder bleiben geladen: ein Brett zeichnet dieselben in jedem Bild.
+const BILDER_DA: usize = 64;
 
 /// Was ein Signal waehrend seiner Funktion zugaenglich macht; zurueck kommt,
 /// was vorher galt (Signale verschachteln sich).
@@ -266,27 +279,33 @@ pub(crate) fn curve(r: &mut Ruf) -> Result<(), Fehler> {
 
 /// GTK_DRAW_RECT(x, y, width, height, color, radius = 0, line = 0)
 pub(crate) fn rect(r: &mut Ruf) -> Result<(), Fehler> {
-    use std::f64::consts::{FRAC_PI_2, PI};
     let g = gtk(r)?;
     let c = cr(r)?;
     let (x, y, b, h) = (r.zahl(0)?, r.zahl(1)?, r.zahl(2)?, r.zahl(3)?);
     let f = farbe(r, g, 4)?;
-    let rund = zahl_oder(r, 5, 0.0)?.min(b / 2.0).min(h / 2.0);
+    let rund = zahl_oder(r, 5, 0.0)?;
     let strich = zahl_oder(r, 6, 0.0)?;
     unsafe {
         stift(g, c, f, strich, 0.0);
-        if rund > 0.0 {
-            (g.cairo_arc)(c, x + b - rund, y + rund, rund, -FRAC_PI_2, 0.0);
-            (g.cairo_arc)(c, x + b - rund, y + h - rund, rund, 0.0, FRAC_PI_2);
-            (g.cairo_arc)(c, x + rund, y + h - rund, rund, FRAC_PI_2, PI);
-            (g.cairo_arc)(c, x + rund, y + rund, rund, PI, 3.0 * FRAC_PI_2);
-            (g.cairo_close_path)(c);
-        } else {
-            (g.cairo_rectangle)(c, x, y, b, h);
-        }
+        eckig(g, c, x, y, b, h, rund);
         fertig(g, c, strich);
     }
     Ok(())
+}
+
+/// Der Pfad eines Rechtecks, die Ecken um `rund` gerundet.
+unsafe fn eckig(g: &Gtk, c: P, x: f64, y: f64, b: f64, h: f64, rund: f64) {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    let rund = rund.min(b / 2.0).min(h / 2.0);
+    if rund > 0.0 {
+        (g.cairo_arc)(c, x + b - rund, y + rund, rund, -FRAC_PI_2, 0.0);
+        (g.cairo_arc)(c, x + b - rund, y + h - rund, rund, 0.0, FRAC_PI_2);
+        (g.cairo_arc)(c, x + rund, y + h - rund, rund, FRAC_PI_2, PI);
+        (g.cairo_arc)(c, x + rund, y + rund, rund, PI, 3.0 * FRAC_PI_2);
+        (g.cairo_close_path)(c);
+    } else {
+        (g.cairo_rectangle)(c, x, y, b, h);
+    }
 }
 
 /// GTK_DRAW_CIRCLE(x, y, r, color, line = 0)
@@ -321,6 +340,92 @@ pub(crate) fn polygon(r: &mut Ruf) -> Result<(), Fehler> {
         for i in (2..p.len()).step_by(2) { (g.cairo_line_to)(c, p[i], p[i + 1]); }
         (g.cairo_close_path)(c);
         fertig(g, c, strich);
+    }
+    Ok(())
+}
+
+/// So viele Punkte bekommt die kurze Seite eines Bildes: eine Zweierpotenz
+/// ab 64, damit nicht jede Stufe beim Zoomen neu laedt -- den Rest
+/// verkleinert cairo.
+fn stufe(n: f64) -> c_int {
+    let mut s: c_int = 64;
+    while (s as f64) < n && s < 4096 { s *= 2 }
+    s
+}
+
+/// Das Bild, die kurze Seite `kurz` Punkte (nie groesser als die Datei), so
+/// gedreht, wie die Kamera es vermerkt hat.
+fn bild_laden(r: &Ruf, g: &Gtk, pfad: &str, kurz: c_int) -> Result<Rc<Pixel>, Fehler> {
+    let m = std::fs::metadata(pfad).ok().filter(|m| m.is_file());
+    let Some(m) = m else { return Err(r.fehler(&format!("ein Bild '{}' gibt es nicht", pfad))) };
+    let alter = m.modified().ok().and_then(|z| z.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
+    let k: Geladen = (pfad.to_string(), m.len(), alter, kurz);
+    if let Some(p) = BILDER.with(|v| {
+        let mut v = v.borrow_mut();
+        let i = v.iter().position(|(x, _)| *x == k)?;
+        let e = v.remove(i);
+        let p = e.1.clone();
+        v.push(e);                      // das juengste steht hinten
+        Some(p)
+    }) { return Ok(p); }
+    let c = c_text(r, pfad)?;
+    let nicht = |e: String| r.fehler(&format!("'{}' laesst sich nicht als Bild laden ({})", pfad, e));
+    let p = unsafe {
+        let (mut w, mut h) = (0, 0);
+        let art = (g.gdk_pixbuf_get_file_info)(c.as_ptr(), &mut w, &mut h);
+        if art.is_null() || w <= 0 || h <= 0 { return Err(nicht("unbekanntes Format".into())); }
+        let s = (kurz as f64 / w.min(h) as f64).min(1.0);
+        let (bw, bh) = (((w as f64 * s).round() as c_int).max(1), ((h as f64 * s).round() as c_int).max(1));
+        let mut fehler: P = std::ptr::null_mut();
+        let p = (g.gdk_pixbuf_new_from_file_at_scale)(c.as_ptr(), bw, bh, 0, &mut fehler);
+        if p.is_null() { return Err(nicht(gerror(g, fehler))); }
+        let gedreht = (g.gdk_pixbuf_apply_embedded_orientation)(p);
+        if gedreht.is_null() { p } else { (g.g_object_unref)(p); gedreht }
+    };
+    let p = Rc::new(Pixel(p));
+    BILDER.with(|v| {
+        let mut v = v.borrow_mut();
+        v.push((k, p.clone()));
+        if v.len() > BILDER_DA { v.remove(0); }
+    });
+    Ok(p)
+}
+
+/// GTK_DRAW_IMAGE(path, x, y, width, height, radius = 0, opacity = 1): das
+/// Bild fuellt das Rechteck, die Mitte bleibt in der Mitte; was uebersteht,
+/// faellt weg.
+pub(crate) fn image(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let c = cr(r)?;
+    let pfad = r.text(0)?.to_string();
+    let (x, y, b, h) = (r.zahl(1)?, r.zahl(2)?, r.zahl(3)?, r.zahl(4)?);
+    let rund = zahl_oder(r, 5, 0.0)?;
+    let deck = zahl_oder(r, 6, 1.0)?;
+    if !(0.0..=1.0).contains(&deck) { return Err(r.fehler(&format!("opacity muss zwischen 0 und 1 liegen, nicht {}", deck))); }
+    unsafe {
+        // so viele Punkte hat das Rechteck dort, wo es ankommt
+        let (mut dx, mut dy) = (b, h);
+        (g.cairo_user_to_device_distance)(c, &mut dx, &mut dy);
+        let ziel = (g.cairo_get_target)(c);
+        let (mut fx, mut fy) = (1.0, 1.0);
+        (g.cairo_surface_get_device_scale)(ziel, &mut fx, &mut fy);
+        let mut noetig = (dx.abs() * fx).max(dy.abs() * fy);
+        // PDF und SVG zaehlen in Punkten: fein genug fuer den Druck
+        if matches!((g.cairo_surface_get_type)(ziel), 1 | 10) { noetig *= 3.0 }      // CAIRO_SURFACE_TYPE_PDF, _SVG
+        let bild = bild_laden(r, g, &pfad, stufe(noetig))?;
+        if b <= 0.0 || h <= 0.0 { return Ok(()); }
+        let (bw, bh) = ((g.gdk_pixbuf_get_width)(bild.0) as f64, (g.gdk_pixbuf_get_height)(bild.0) as f64);
+        let k = (b / bw).max(h / bh);
+        (g.cairo_save)(c);
+        (g.cairo_new_path)(c);
+        eckig(g, c, x, y, b, h, rund.max(0.0));
+        (g.cairo_clip)(c);
+        (g.cairo_translate)(c, x + (b - bw * k) / 2.0, y + (h - bh * k) / 2.0);
+        (g.cairo_scale)(c, k, k);
+        (g.gdk_cairo_set_source_pixbuf)(c, bild.0, 0.0, 0.0);
+        (g.cairo_pattern_set_filter)((g.cairo_get_source)(c), 1);     // CAIRO_FILTER_GOOD
+        if deck < 1.0 { (g.cairo_paint_with_alpha)(c, deck) } else { (g.cairo_paint)(c) }
+        (g.cairo_restore)(c);
     }
     Ok(())
 }

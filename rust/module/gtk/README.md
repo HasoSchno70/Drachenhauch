@@ -140,6 +140,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_DRAW_RECT(x, y, width, height, color, radius = 0, line = 0)` | filled; `line` > 0 = only the outline, that wide / gefüllt, mit `line` nur der Rand |
 | `GTK_DRAW_CIRCLE(x, y, r, color, line = 0)`, `GTK_DRAW_POLYGON(points, color, line = 0)` | circle, polygon from `[x, y, x, y ...]` / Kreis, Vieleck |
 | `GTK_DRAW_TEXT(text, x, y, color, font = "", width = 0, align = "left", lines = 1)` | `x`, `y` = top left, font such as `"Sans Bold 12px"`; with `width` aligned in it, ending in an ellipsis after `lines` lines; without, `x` is the edge or centre / Text |
+| `GTK_DRAW_IMAGE(path, x, y, width, height, radius = 0, opacity = 1)` | a picture file fills the rectangle, centred, what sticks out is cut off; `radius` = half the width makes a circle; loaded as fine as the zoom needs (three times that for PDF/SVG), turned as the camera noted / ein Bild füllt das Rechteck, rund mit `radius` |
 | `GTK_DRAW_TEXT_WIDTH(text, font = "") AS FLOAT` | also outside `draw` / wie breit er wird, auch außerhalb |
 | `GTK_EVENT_GET_X()`, `GTK_EVENT_GET_Y()` | where in the widget, in a function on `button-press-event`, `button-release-event`, `motion-notify-event`, `scroll-event`, `key-press-event` ... / wo im Widget, in einer Funktion an einem Ereignis |
 | `GTK_EVENT_GET_BUTTON()`, `GTK_EVENT_GET_CLICKS()` | 1 left, 2 middle, 3 right (moving: the one held); 2 = double click / Knopf und Klicks |
