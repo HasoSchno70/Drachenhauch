@@ -1313,3 +1313,7 @@ Man kann den Befehl aus einem Programm heraus aufrufen.
 Er wollte die Strecke hin und zurück messen.
 Der Weg zurück führte durch den Wald.
 Am Abend wollten sie zurück aufbrechen.
+Er zeigte auf das Haus, das Hanne gebaut hatte.
+Sie lachte und winkte mit der Hand, die Hanne gerade gewaschen hatte.
+Hanne lachte und zeigte auf das Bild, das Lene gemalt hatte.
+Sie winkte mit der Hand, dass Hanne schnell kommen sollte.

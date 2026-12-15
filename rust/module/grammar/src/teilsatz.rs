@@ -17,6 +17,9 @@ const MIT_HABEN: &[&str] = &["kennengelernt", "geschlafen", "gelacht", "geweint"
 const IST_GE: &[&str] = &["gefrieren", "gefroren", "gekommen", "geblieben", "gestorben", "gewachsen", "geworden", "verschwunden", "erschienen", "eingeschlafen", "angekommen", "zugefroren", "erfroren", "zerbrochen", "geschmolzen", "gesunken", "vergangen", "entstanden", "gestiegen", "gefallen", "verblüht", "ertrunken", "aufgewacht"];
 const VERSUCHT: &[&str] = &["versuchte", "versucht", "versuchten", "versuche", "begann", "begannen", "beginnt", "hoffte", "hofft", "hofften", "beschloss", "beschlossen", "vergaß", "vergaßen", "drohte", "drohten", "droht", "wagte", "wagten", "wagt", "weigerte", "weigerten", "weigert"];
 /// Wo? -- da bewegt sich nichts irgendwohin
+/// Verben, die kein Objekt nehmen: ein "das" davor ist kein Relativwort,
+/// sondern "dass" ("winkte mit der Hand, das Hanne kommen sollte")
+const OHNE_WEN: &[&str] = &["komm", "kam", "käm", "gekommen", "geh", "ging", "gegangen", "lauf", "lief", "gelaufen", "renn", "rannt", "gerannt", "fahr", "fuhr", "gefahren", "flieg", "flog", "geflogen", "schlaf", "schlief", "geschlafen", "bleib", "blieb", "geblieben", "sterb", "starb", "gestorben", "wart", "gewartet", "sei", "war", "wär", "gewesen", "ist", "sind", "werd", "wird", "wurd", "würd", "geworden", "verschwind", "verschwand", "verschwunden", "eil", "geeilt", "folg", "gefolgt", "aufsteh", "aufstand", "aufgestanden", "heimkomm", "heimkam", "zurückkomm", "zurückkam", "aufhör", "aufgehört", "einschlaf", "einschlief", "eingeschlafen"];
 const LAGE: &[&str] = &["stand", "standen", "steht", "stehen", "lag", "lagen", "liegt", "liegen", "saß", "saßen", "sitzt", "sitzen", "wohnte", "wohnten", "wohnt", "wohnen", "lebte", "lebten", "lebt", "leben", "spielte", "spielten", "spielt", "arbeitete", "arbeiteten", "arbeitet", "schlief", "schliefen", "gewohnt", "gelebt", "gespielt", "gearbeitet"];
 const ABGELEHNT: &[&str] = &["einzig", "gleich", "best", "erst", "letzt", "nächst", "eigen", "ander", "meist", "viel", "wenig", "beid", "all", "solch", "rosa"];
 
@@ -134,13 +137,15 @@ impl Satz<'_> {
         // "etwas auf dem Bildschirm, das man sieht", "HTML, CSS und Bewegtbild,
         // die ich kann": "die" und "das" gehen auch auf etwas weiter vorn
         if p == 0 && d == 0 && a != 1 && da & a == 0 {
-            let ander = |j: usize| arten(self.hauptwort(j)) & a != 0 || self.s[j].gross() && !self.s[j].anfang && self.hauptwort(j) == 0 || matches!(self.k(j), "etwas" | "nichts" | "alles" | "viel" | "eines" | "eins" | "keines" | "und" | "oder" | "sowie" | "alle" | "viele");
+            let ander = |j: usize| arten(self.hauptwort(j)) & a != 0 || self.s[j].gross() && !self.s[j].anfang && self.hauptwort(j) == 0 || matches!(self.k(j), "etwas" | "nichts" | "alles" | "viel" | "eines" | "eins" | "keines" | "alle" | "viele")
+                // "und" zwischen Dingen, nicht zwischen Verben: "lachte und winkte mit der Hand, das ..."
+                || matches!(self.k(j), "und" | "oder" | "sowie") && !self.verb(j + 1);
             if (0..ab - 1).any(ander) {
                 return;
             }
         }
         // "Sie ging, mit dem Wissen ...": es muss jemand da sein, der es tut
-        let wer = self.person_da(r + 1, bis) || self.glieder(r + 1, bis).iter().any(|g| g.vor.is_none() && g.lage & NOM != 0);
+        let wer = self.person_da(r + 1, bis) || self.name_da(r + 1, bis) || self.glieder(r + 1, bis).iter().any(|g| g.vor.is_none() && g.lage & NOM != 0);
         // "der Zettel, auf den die Nummer stand"
         if kann != 0 && da & kann != 0 {
             let v = if self.w(bis - 1).ist(art::AUX) && self.w(bis - 2).ist(art::PA2) { bis - 2 } else { bis - 1 };
@@ -166,9 +171,33 @@ impl Satz<'_> {
         let dritter = liegt || if faelle & (AKK | DAT) == AKK { false } else { faelle & (AKK | DAT) == DAT || d != 0 };
         let h = self.glieder(0, ab - 1).last().map_or(0, |g| if g.lage == 0 { arten(self.hauptwort(g.bis)) } else { arten(g.lage) });
         let neu: Vec<String> = [(1, "den", "dem"), (2, "die", "der"), (4, "das", "dem"), (8, "die", "denen")].iter().filter(|x| h & x.0 != 0).map(|x| if dritter { x.2 } else { x.1 }.to_string()).collect();
-        if !neu.is_empty() {
-            self.fund(r, r, "relative", format!("„{}“ passt nicht zu „{}“", self.z(r), self.z(ab - 2)), neu);
+        if neu.is_empty() {
+            return;
         }
+        // "mit der Hand, das Hanne kommen sollte": wer es tut, ist da, und das
+        // Verb nimmt kein Objekt -- gemeint ist "dass"
+        if p == 0 && self.k(r) == "das" {
+            let haupt = if bis > r + 2 && self.w(bis - 1).ist(art::AUX | art::MOD) && self.w(bis - 2).ist(art::INF | art::PA2) { bis - 2 } else { bis - 1 };
+            if OHNE_WEN.iter().any(|x| self.k(haupt).starts_with(x)) {
+                let mut alle = vec!["dass".to_string()];
+                alle.extend(neu);
+                self.fund(r, r, "mixup", "Hier beginnt ein Nebensatz mit „dass“".into(), alle);
+                return;
+            }
+            let mut alle = neu;
+            alle.push("dass".into());
+            self.fund(r, r, "relative", format!("„{}“ passt nicht zu „{}“", self.z(r), self.z(ab - 2)), alle);
+            return;
+        }
+        self.fund(r, r, "relative", format!("„{}“ passt nicht zu „{}“", self.z(r), self.z(ab - 2)), neu);
+    }
+
+    /// Ein Name, der im Teilsatz etwas tut: "das Hanne schnell kommen sollte"
+    fn name_da(&self, ab: usize, bis: usize) -> bool {
+        (ab..bis).any(|j| {
+            let x = &self.s[j];
+            x.wort && x.gross() && !x.anfang && (x.w.haupt == 0 || x.w.name != 0) && !(j > ab && self.s[j - 1].w.begl != 0)
+        })
     }
 
     /// "Elfriede Kranz": kein Kranz

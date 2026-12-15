@@ -450,3 +450,7 @@ Er blieb wegen dem schlechten Wetter zu Hause. | wegen dem schlechten Wetter | c
 Wegen den Kindern blieben sie im Dorf. | Wegen den Kindern | case | Wegen der Kinder
 Wegen einem Fehler brach alles zusammen. | Wegen einem Fehler | case | Wegen eines Fehlers
 Wegen dem Nebel sah man den Rauch über dem Dorf nicht. | Wegen dem Nebel | case | Wegen des Nebels
+Sie lachte und winkte mit der Hand, das Hanne schnell kommen sollte. | das | mixup | dass
+Er nickte mit dem Kopf, das sie gehen durfte. | das | mixup | dass
+Er hob die Hand, das alle still wurden. | das | mixup | dass
+Die Frau, das Peter kennt, wohnt nebenan. | das | relative | die
