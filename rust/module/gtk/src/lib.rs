@@ -272,6 +272,17 @@ tafel! {
     cairo cairo_destroy: FP;
     cairo cairo_surface_destroy: FP;
     // die Zeichenflaeche (zeichnen.rs)
+    cairo cairo_clip: FP;
+    cairo cairo_get_source: FPP;
+    cairo cairo_pattern_set_filter: FPseti;
+    cairo cairo_paint_with_alpha: FPsetd;
+    cairo cairo_get_target: FPP;
+    cairo cairo_surface_get_type: FPi;
+    cairo cairo_surface_get_device_scale: unsafe extern "C" fn(P, *mut f64, *mut f64);
+    cairo cairo_user_to_device_distance: unsafe extern "C" fn(P, *mut f64, *mut f64);
+    pixbuf gdk_pixbuf_get_height: FPi;
+    pixbuf gdk_pixbuf_get_file_info: unsafe extern "C" fn(*const c_char, *mut c_int, *mut c_int) -> P;
+    pixbuf gdk_pixbuf_apply_embedded_orientation: FPP;
     gtk gtk_drawing_area_new: F0;
     gtk gtk_drawing_area_get_type: FT;
     gtk gtk_widget_add_events: FPseti;
@@ -2450,6 +2461,7 @@ modul!("gtk",
         befehl!("GTK_DRAW_CIRCLE", "GTK_DRAW_CIRCLE(x: FLOAT, y: FLOAT, r: FLOAT, color: STRING, line: FLOAT = 0.0)", zeichnen::circle),
         befehl!("GTK_DRAW_POLYGON", "GTK_DRAW_POLYGON(points: ARRAY OF FLOAT, color: STRING, line: FLOAT = 0.0)", zeichnen::polygon),
         befehl!("GTK_DRAW_TEXT", "GTK_DRAW_TEXT(text: STRING, x: FLOAT, y: FLOAT, color: STRING, font: STRING = \"\", width: FLOAT = 0.0, align: STRING = \"left\", lines: INTEGER = 1)", zeichnen::text),
+        befehl!("GTK_DRAW_IMAGE", "GTK_DRAW_IMAGE(path: STRING, x: FLOAT, y: FLOAT, width: FLOAT, height: FLOAT, radius: FLOAT = 0.0, opacity: FLOAT = 1.0)", zeichnen::image),
         befehl!("GTK_DRAW_TEXT_WIDTH", "GTK_DRAW_TEXT_WIDTH(text: STRING, font: STRING = \"\") AS FLOAT", zeichnen::text_width),
         befehl!("GTK_EVENT_GET_X", "GTK_EVENT_GET_X() AS FLOAT", zeichnen::event_x),
         befehl!("GTK_EVENT_GET_Y", "GTK_EVENT_GET_Y() AS FLOAT", zeichnen::event_y),
@@ -2590,6 +2602,7 @@ doku!(
         ("GTK_DRAW_CIRCLE", "ein Kreis; line > 0 = nur der Rand", "a circle; line > 0 = only the outline"),
         ("GTK_DRAW_POLYGON", "ein Vieleck aus points = x, y, x, y ...; line > 0 = nur der Rand", "a polygon from points = x, y, x, y ...; line > 0 = only the outline"),
         ("GTK_DRAW_TEXT", "ein Text, x, y = oben links; font wie \"Sans Bold 12px\". Mit width steht er darin links, mittig oder rechts und endet nach lines Zeilen mit drei Punkten; ohne liegt x an seiner Kante oder Mitte", "a text, x, y = top left; font such as \"Sans Bold 12px\". With width it is placed in it left, center or right and ends in an ellipsis after lines lines; without, x is its edge or centre"),
+        ("GTK_DRAW_IMAGE", "ein Bild aus einer Datei, so vergroessert, dass es das Rechteck fuellt (was uebersteht, faellt weg); radius rundet die Ecken -- die halbe Breite macht einen Kreis --, opacity < 1 laesst den Grund durchscheinen", "a picture from a file, scaled to fill the rectangle (what sticks out is cut off); radius rounds the corners -- half the width makes a circle --, opacity < 1 lets the background show through"),
         ("GTK_DRAW_TEXT_WIDTH", "wie breit ein Text in dieser Schrift wird, auch ausserhalb von \"draw\"", "how wide a text gets in that font, also outside \"draw\""),
         ("GTK_EVENT_GET_X", "wo im Widget das Ereignis geschah, von links; nur in einer Funktion an \"button-press-event\", \"motion-notify-event\" ...", "where in the widget the event happened, from the left; only in a function on \"button-press-event\", \"motion-notify-event\" ..."),
         ("GTK_EVENT_GET_Y", "dasselbe von oben", "the same from the top"),

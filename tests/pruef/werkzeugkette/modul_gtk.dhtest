@@ -1831,6 +1831,213 @@ GTK_EVENT_SEND: keys '' nennt keine Taste (etwa "Delete" oder "<Control>z")
 GTK_EVENT_SEND: 'clicked' laesst sich nicht senden (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)
 kritisch FALSE
 
+=== die zeichenflaeche: bilder füllen, rund, durchscheinend, scharf beim zoomen, gedreht
+' GTK_DRAW_IMAGE: die Quellen malt das Modul selbst (GTK_CANVAS_SAVE), dazu
+' ein JPEG mit dem Vermerk, wie es gedreht gehoert (EXIF, wie vom Telefon).
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 oder ein Bildschirm fehlt"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk"
+IMPORT "{sammlung}/../_hilfen/punkte.dh"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+
+' --- die Quellen: 80 x 40, links ein gruener Streifen, dann rot, rechts blau;
+' 400 x 400 ein Schachbrett aus Feldern zu 8 Punkten; 64 x 64 Streifen, je
+' einen Punkt breit
+DIM welche AS INTEGER
+FUNCTION quelle(w AS GTKWIDGET) AS BOOLEAN
+    IF welche = 0 THEN
+        GTK_DRAW_RECT(0, 0, 40, 40, "#ff0000")
+        GTK_DRAW_RECT(40, 0, 40, 40, "#0000ff")
+        GTK_DRAW_RECT(0, 0, 10, 40, "#00ff00")
+    ELSEIF welche = 2 THEN
+        GTK_DRAW_RECT(0, 0, 64, 64, "#ffffff")
+        DIM s AS INTEGER
+        FOR s = 0 TO 62 STEP 2
+            GTK_DRAW_RECT(s, 0, 1, 64, "#000000")
+        NEXT
+    ELSE
+        GTK_DRAW_RECT(0, 0, 400, 400, "#ffffff")
+        DIM i, j AS INTEGER
+        FOR j = 0 TO 49
+            FOR i = 0 TO 49
+                IF (i + j) MOD 2 = 0 THEN GTK_DRAW_RECT(i * 8, j * 8, 8, 8, "#000000")
+            NEXT
+        NEXT
+    END IF
+    RETURN FALSE
+END FUNCTION
+DIM q AS GTKWIDGET = GTK_CANVAS()
+GTK_CONNECT(q, "draw", quelle)
+GTK_CANVAS_SAVE(q, "quelle.png", 80, 40)
+welche = 1
+GTK_CANVAS_SAVE(q, "schach.png", 400, 400)
+welche = 2
+GTK_CANVAS_SAVE(q, "streifen.png", 64, 64)
+' 32 x 16, links rot, rechts blau -- und der Vermerk: um 90 Grad rechtsherum
+DIM roh AS BUFFER = BUFFER_FROM_HEX("ffd8ffe000104a46494600010100000100010000ffdb0084000302020302020303030304030304050805050404050a070706080c0a0c0c0b0a0b0b0d0e12100d0e110e0b0b1016101113141515150c0f1718161418121415140103040405040509050509140d0b0d1414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414ffc00011080010002003012200021101031101ffc401a20000010501010101010100000000000000000102030405060708090a0b100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9fa0100030101010101010101010000000000000102030405060708090a0b1100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00f9d68a28afc30ff550f01a28a2bfdc73fc743fffd9")
+DIM exif AS BUFFER = BUFFER_FROM_HEX("ffe10022457869660000" + "4d4d002a00000008" + "0001" + "011200030000000100060000" + "00000000")
+FILE_WRITE_BYTES("dreh.jpg", BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_SLICE(roh, 0, 20), exif), BUFFER_SLICE(roh, 20, BUFFER_LEN(roh))))
+FILE_WRITE("kein.png", "nur Text")
+
+' --- zeichnen
+DIM was AS INTEGER
+DIM fehler AS STRING
+FUNCTION malen(w AS GTKWIDGET) AS BOOLEAN
+    TRY
+        SELECT CASE was
+            CASE 0: GTK_DRAW_IMAGE("quelle.png", 0, 0, 40, 40)
+            CASE 1: GTK_DRAW_IMAGE("quelle.png", 0, 0, 40, 40, 20)
+            CASE 2: GTK_DRAW_IMAGE("quelle.png", 0, 0, 40, 40, opacity: 0.5)
+            CASE 3: GTK_DRAW_IMAGE("quelle.png", 10, 0, 20, 40)
+            CASE 4: GTK_DRAW_IMAGE("quelle.png", 0, 10, 80, 20)
+            CASE 5
+                GTK_DRAW_SCALE(40)
+                GTK_DRAW_IMAGE("schach.png", 0, 0, 10, 10)
+            CASE 6: GTK_DRAW_IMAGE("dreh.jpg", 0, 0, 8, 16)
+            CASE 7: GTK_DRAW_IMAGE("gibtesnicht.png", 0, 0, 10, 10)
+            CASE 8: GTK_DRAW_IMAGE("kein.png", 0, 0, 10, 10)
+            CASE 9: GTK_DRAW_IMAGE("quelle.png", 0, 0, 10, 10, opacity: 2)
+            CASE 10: GTK_DRAW_IMAGE("schach.png", 0, 0, 50, 50)
+            CASE 11: GTK_DRAW_IMAGE("streifen.png", 0, 0, 40, 40)
+        END SELECT
+    CATCH e
+        fehler = e
+    END TRY
+    RETURN FALSE
+END FUNCTION
+DIM c AS GTKWIDGET = GTK_CANVAS()
+GTK_CONNECT(c, "draw", malen)
+SUB bild(n AS INTEGER, b AS INTEGER, h AS INTEGER)
+    was = n
+    fehler = ""
+    GTK_CANVAS_SAVE(c, "z.png", b, h)
+    punkteLaden("z.png")
+END SUB
+FUNCTION deck(x AS INTEGER, y AS INTEGER) AS INTEGER
+    RETURN BUFFER_GET(pkDaten, y * (pkBreit * pkJe + 1) + 1 + x * pkJe + 3)
+END FUNCTION
+' wie ein JPEG es ungefaehr zeigt
+FUNCTION ton$(x AS INTEGER, y AS INTEGER) AS STRING
+    DIM p AS STRING = punkt$(x, y)
+    IF p = "-" THEN RETURN p
+    DIM r AS INTEGER = VAL("&H" + LEFT$(p, 2))
+    DIM b AS INTEGER = VAL("&H" + RIGHT$(p, 2))
+    RETURN IIF(r > 200 AND b < 60, "rot", IIF(b > 200 AND r < 60, "blau", p))
+END FUNCTION
+
+bild(0, 50, 50)
+PRINT "gefuellt: "; punkt$(2, 20); " "; punkt$(18, 20); " "; punkt$(22, 20); " "; punkt$(38, 20); " "; punkt$(45, 20); " "; punkt$(20, 45)
+bild(1, 50, 50)
+PRINT "rund: "; punkt$(1, 1); " "; punkt$(38, 38); " "; punkt$(2, 20); " "; punkt$(38, 20)
+bild(2, 50, 50)
+PRINT "halb: "; punkt$(10, 20); " "; deck(10, 20)
+bild(3, 50, 50)
+PRINT "hoch: "; punkt$(9, 20); " "; punkt$(12, 20); " "; punkt$(27, 20); " "; punkt$(31, 20)
+bild(4, 90, 50)
+PRINT "breit: "; punkt$(4, 20); " "; punkt$(30, 20); " "; punkt$(60, 20); " "; punkt$(40, 9); " "; punkt$(40, 31)
+bild(5, 400, 400)
+DIM scharf AS INTEGER = 0
+DIM i AS INTEGER
+FOR i = 0 TO 48
+    IF punkt$(i * 8 + 4, 4) = IIF(i MOD 2 = 0, "000000", "ffffff") THEN scharf = scharf + 1
+NEXT
+PRINT "scharf: "; scharf; " von 49"
+' verkleinert werden die Streifen grau, nicht zu Luecken und Balken
+bild(11, 40, 40)
+DIM grau AS INTEGER = 0
+FOR i = 0 TO 39
+    IF punkt$(i, 20) <> "000000" AND punkt$(i, 20) <> "ffffff" THEN grau = grau + 1
+NEXT
+PRINT "weich: "; grau > 30
+bild(6, 20, 20)
+PRINT "gedreht: "; ton$(4, 3); " "; ton$(4, 12); " "; punkt$(12, 8)
+GTK_CANVAS_SAVE(c, "z.pdf", 20, 20)
+PRINT "pdf: "; LEFT$(BUFFER_TO_STRING(BUFFER_SLICE(FILE_READ_BYTES("z.pdf"), 0, 5)), 5); " "; fehler = ""
+' fuer den Druck feiner als fuer den Schirm
+was = 10
+GTK_CANVAS_SAVE(c, "s.pdf", 50, 50)
+DIM pdf AS STRING = BUFFER_TO_HEX$(FILE_READ_BYTES("s.pdf"))
+DIM w AS INTEGER = INSTR(pdf, BUFFER_TO_HEX$(BUFFER_FROM_STRING("/Width ")))
+DIM breite AS STRING = ""
+IF w >= 0 THEN breite = BUFFER_TO_STRING(BUFFER_FROM_HEX(MID$(pdf, w + 14, 8)))
+PRINT "pdf: Bild "; VAL(breite); " breit"
+FOR i = 7 TO 9
+    bild(i, 20, 20)
+    PRINT fehler
+NEXT
+TRY
+    GTK_DRAW_IMAGE("quelle.png", 0, 0, 10, 10)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+gefuellt: ff0000 ff0000 0000ff 0000ff - -
+rund: - - ff0000 0000ff
+halb: ff0000 128
+hoch: - ff0000 0000ff -
+breit: 00ff00 ff0000 0000ff - -
+scharf: 49 von 49
+weich: TRUE
+gedreht: rot blau -
+pdf: %PDF- TRUE
+pdf: Bild 256 breit
+GTK_DRAW_IMAGE: ein Bild 'gibtesnicht.png' gibt es nicht
+GTK_DRAW_IMAGE: 'kein.png' laesst sich nicht als Bild laden (unbekanntes Format)
+GTK_DRAW_IMAGE: opacity muss zwischen 0 und 1 liegen, nicht 2
+GTK_DRAW_IMAGE: gezeichnet wird in der Funktion an "draw" -- GTK_CONNECT(canvas, "draw", funktion)
+kritisch FALSE
+
 === ziehen und ablegen: was faellt, wohin, und das programm darf danach aufraeumen
 IMPORT "helfer.dh"
 cargoBauen(GTK_QUELLE, "gtk", CWD$())
