@@ -6874,13 +6874,27 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                                     let mut puffer = rustybuzz::UnicodeBuffer::new();
                                     puffer.push_str(text);
                                     let geformt = rustybuzz::shape(&face, &[], puffer);
+                                    // Je Cluster der GANZE Teiltext bis zum
+                                    // naechsten Cluster: eine Ligatur ("ff",
+                                    // "ffl" in Serif) ist EINE Glyphe fuer
+                                    // mehrere Zeichen. Bis 2026.62 stand hier
+                                    // nur das erste Zeichen -- "Hoffmann" kam
+                                    // als "Hof mann". Mehrere Glyphen eines
+                                    // Clusters (Grundzeichen + Akzent) setzen
+                                    // den Teiltext nur an der ersten.
+                                    let infos = geformt.glyph_infos();
+                                    let mut grenzen: Vec<usize> = infos.iter().map(|i| i.cluster as usize).collect();
+                                    grenzen.sort_unstable();
+                                    grenzen.dedup();
                                     let mut stift = 0.0f64;
-                                    for (info, lage) in geformt.glyph_infos().iter().zip(geformt.glyph_positions()) {
-                                        if let Some(ch) = text.get(info.cluster as usize..).and_then(|r| r.chars().next()) {
-                                            if !ch.is_whitespace() {
+                                    for (k, (info, lage)) in infos.iter().zip(geformt.glyph_positions()).enumerate() {
+                                        let anfang = info.cluster as usize;
+                                        let erste = k == 0 || infos[k - 1].cluster != info.cluster;
+                                        let ende = grenzen.iter().copied().find(|&c| c > anfang).unwrap_or(text.len());
+                                        if let Some(teil) = text.get(anfang..ende) {
+                                            if erste && !teil.chars().all(char::is_whitespace) {
                                                 let gx = *x * f + (stift + lage.x_offset as f64) * mass;
-                                                let mut z = [0u8; 4];
-                                                img.draw_text_ex(font, ch.encode_utf8(&mut z), Vector2::new(gx as f32, ytop - (lage.y_offset as f64 * mass) as f32), *g as f32, 0.0, col);
+                                                img.draw_text_ex(font, teil, Vector2::new(gx as f32, ytop - (lage.y_offset as f64 * mass) as f32), *g as f32, 0.0, col);
                                             }
                                         }
                                         stift += lage.x_advance as f64;

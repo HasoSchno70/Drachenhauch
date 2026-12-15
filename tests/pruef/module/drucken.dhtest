@@ -502,6 +502,38 @@ PRINT IMAGE_WIDTH(b); " "; GETPIXEL(b, 80, 130) BAND 255; " "; GETPIXEL(b, 5, 5)
 --- erwartet
 420 0 255
 
+=== die vorschau zeigt ligaturen ganz
+' Serif (DejaVu) setzt "ff" und "ffl" als EINE Glyphe. Bis 2026.62 zeichnete
+' die Vorschau je Glyphe nur das erste Zeichen ihres Teiltexts: "Hoffmann"
+' hatte genau so viel Tinte wie "Hofmann", "Loeffler" so viel wie "Loefer".
+' Jetzt kommt je Ligatur ein Buchstabe Tinte dazu. Ohne SCREEN (s. o.).
+IMPORT "pdf"
+FUNCTION tinte(t AS STRING) AS INTEGER
+    DIM p AS PDF : p = PDF_NEW()
+    PDF_FONT(p, "serif", 40)
+    PDF_TEXT(p, 20, 20, t)
+    DIM b AS IMAGE : b = PDF_PREVIEW(p, 1, 840)
+    DIM n AS INTEGER, x AS INTEGER, y AS INTEGER
+    FOR y = 60 TO 160
+        FOR x = 60 TO 799
+            DIM c AS INTEGER : c = GETPIXEL(b, x, y)
+            n = n + 765 - ((c SHR 16) BAND 255) - ((c SHR 8) BAND 255) - (c BAND 255)
+        NEXT
+    NEXT
+    IMAGE_FREE(b)
+    PDF_CLOSE(p)
+    RETURN n
+END FUNCTION
+DIM f AS INTEGER : f = tinte("f")
+DIM l AS INTEGER : l = tinte("l")
+DIM ff AS INTEGER : ff = tinte("Hoffmann") - tinte("Hofmann")
+DIM ffl AS INTEGER : ffl = tinte("Löffler") - tinte("Löfer")
+PRINT "zweites f "; ABS(ff - f) < f / 5
+PRINT "f und l "; ABS(ffl - f - l) < (f + l) / 5
+--- erwartet
+zweites f TRUE
+f und l TRUE
+
 === die vorschau zeigt kreise vielecke gedrehten text und deckkraft
 ' A4 bei 420 Punkten: 2 Punkte je mm. Gefuellter Kreis um (50, 50) mm, Ring um
 ' (100, 50), Dreieck (20,100)-(40,100)-(30,120), halb deckendes Schwarz bei
