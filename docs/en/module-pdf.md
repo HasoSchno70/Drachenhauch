@@ -195,7 +195,8 @@ PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' for a dialog of you
   (built in or loaded with `PDF_FONT_LOAD`) and set character by character
   where `PDF_TEXT_WIDTH` measures it -- a right-aligned amount ends in the
   preview at the same place as on paper (up to 2026.41 it used raylib's pixel
-  font). Rotated text stays in the pixel font. The height follows the aspect
+  font). Ligatures such as "ff" and "ffl" (in `serif`) appear whole; up to
+  2026.62 letters went missing there ("Hof mann"). Rotated text stays in the pixel font. The height follows the aspect
   ratio. A program without `SCREEN` (with the module `gtk`, for example) gets
   the preview too.
 

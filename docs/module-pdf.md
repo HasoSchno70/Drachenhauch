@@ -195,7 +195,9 @@ PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' für einen eigenen 
   das PDF (eingebaut oder mit `PDF_FONT_LOAD` geladen) und Zeichen für
   Zeichen so gesetzt, wie `PDF_TEXT_WIDTH` misst -- ein rechtsbündiger Betrag
   endet in der Vorschau an derselben Stelle wie auf dem Papier (bis 2026.41
-  stand dort raylibs Pixelschrift). Gedrehter Text bleibt in der
+  stand dort raylibs Pixelschrift). Ligaturen wie „ff“ und „ffl“ (in
+  `serif`) erscheinen ganz; bis 2026.62 fehlten dort Buchstaben
+  („Hof mann“). Gedrehter Text bleibt in der
   Pixelschrift. Höhe nach Seitenverhältnis. Ein Programm ohne `SCREEN` (mit
   dem Modul `gtk` zum Beispiel) bekommt die Vorschau auch.
 
