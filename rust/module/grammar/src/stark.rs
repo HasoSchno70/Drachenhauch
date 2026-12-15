@@ -43,6 +43,14 @@ const EIGEN: &[(&str, &str, &str)] = &[
 ];
 /// Trennbare Vorsilben; "ueber", "unter", "durch", "um" koennen beides sein
 const VORSILBEN: &[&str] = &["zurück", "zusammen", "hinaus", "hinein", "heraus", "herein", "weiter", "nach", "fest", "los", "weg", "vor", "her", "hin", "mit", "auf", "aus", "ein", "bei", "ab", "an", "zu"];
+/// Zusaetze, die am Ende eines Teilsatzes mit dem Verb ein Wort sind
+/// ("wie er den Stuhl zurechtrueckte"). Nicht "zusammen", "wieder", "fest",
+/// "hoch": "zusammen kommen" und "zusammenkommen" meinen Verschiedenes.
+/// Davon die, die vor einem Verb nie allein stehen: auch wo das
+/// Woerterbuch die Zusammensetzung nicht kennt ("zurechtrueckte")
+const ZUSAETZE_SICHER: &[&str] = &["zurecht", "zurück", "heim", "hinzu", "herbei", "empor", "vorbei", "nieder", "hinab", "hinauf", "hinein", "hinaus", "heraus", "herein", "herunter", "hinunter", "herüber", "hinüber"];
+const ZUSAETZE: &[&str] = &["zurecht", "zurück", "heim", "hinzu", "herbei", "herab", "herauf", "heraus", "herein", "herüber", "herum", "herunter", "hinab", "hinauf", "hinaus", "hinein", "hinüber", "hinunter", "empor", "fort", "vorbei", "voraus", "weg", "los", "nieder"];
+
 /// "Nehm" - "Nimm"
 const BEFEHL: &[(&str, &str)] = &[("nehm", "nimm"), ("nehme", "nimm"), ("les", "lies"), ("lese", "lies"), ("geb", "gib"), ("gebe", "gib"), ("helf", "hilf"), ("helfe", "hilf"), ("ess", "iss"), ("esse", "iss"), ("sprech", "sprich"), ("spreche", "sprich"), ("werf", "wirf"), ("werfe", "wirf"), ("seh", "sieh"), ("vergess", "vergiss"), ("vergesse", "vergiss"), ("tret", "tritt"), ("trete", "tritt"), ("treff", "triff"), ("treffe", "triff"), ("brech", "brich"), ("versprech", "versprich"), ("verspreche", "versprich")];
 
@@ -82,7 +90,39 @@ impl Satz<'_> {
                     self.fund(i, i + 1, "verb_form", "Das „zu“ steht mitten im Wort".into(), vec![n]);
                 }
             }
+            // "wie er den Stuhl zurecht rückte", "um zurück zu gehen" nicht
+            if ZUSAETZE.contains(&k) && !self.s[i].gross() && self.grenze(i + 2) && self.s.get(i + 1).is_some_and(|x| x.wort && !x.gross()) && !self.klammer(i) {
+                let verbunden = format!("{}{}", self.z(i), self.k(i + 1));
+                let verb = self.lex.genau(self.k(i + 1)).unwrap_or_default();
+                // "was weg soll", "bis er zurueck war": Hilfs- und Modalverben bleiben allein
+                // "heraus aufrufen": ein Verb mit eigenem Zusatz nimmt keinen zweiten
+                let eigener = VORSILBEN.iter().any(|v| self.k(i + 1).strip_prefix(v).is_some_and(|r| r.len() > 3));
+                let gebeugt = !eigener && (verb.ist(art::PRT | art::INF) || verb.ist(art::PA2) && self.k(i + 1).starts_with("ge"));
+                let bekannt = self.lex.genau(&verbunden).is_some_and(|w| w.ist(art::PRS | art::PRT | art::INF | art::PA2));
+                if !verb.ist(art::AUX | art::MOD) && (bekannt || ZUSAETZE_SICHER.contains(&k) && gebeugt && self.lex.genau(&verbunden).is_none()) {
+                    self.fund(i, i + 1, "verb_form", "Das wird zusammengeschrieben".into(), vec![verbunden]);
+                }
+            }
         }
+    }
+
+    /// Gehoert der Zusatz zu einer Klammer im Teilsatz? "ueber den Befehl
+    /// hinaus halten", "aus dem Haus heraus rufen", "hin und zurueck messen"
+    fn klammer(&self, i: usize) -> bool {
+        let auf: &[&str] = match self.k(i) {
+            "hinaus" | "heraus" => &["über", "aus", "darüber", "daraus"],
+            "hinein" | "herein" => &["in", "ins", "darin"],
+            "zurück" => return self.vor(i) == "und" && i > 1 && matches!(self.k(i - 2), "hin" | "vor"),
+            _ => return false,
+        };
+        let mut j = i;
+        while j > 0 && !(self.grenze(j - 1) && self.k(j - 1) != "und") {
+            j -= 1;
+            if auf.contains(&self.k(j)) {
+                return true;
+            }
+        }
+        false
     }
 
     /// "abschließen" -> "abzuschließen"

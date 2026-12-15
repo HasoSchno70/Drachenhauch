@@ -352,6 +352,21 @@ impl<'a> Satz<'a> {
         }
     }
 
+    /// Steht das Wort in woertlicher Rede (zwischen Anfuehrungszeichen des Absatzes)?
+    pub fn in_rede(&self, i: usize) -> bool {
+        let bis = self.s.get(i).map_or(self.text.len(), |x| x.von);
+        let mut offen = false;
+        for c in self.text[..bis].chars() {
+            match c {
+                '„' => offen = true,
+                '”' | '\n' => offen = false,
+                '“' | '"' | '»' | '«' => offen = !offen,
+                _ => {}
+            }
+        }
+        offen
+    }
+
     pub fn grenze(&self, i: usize) -> bool {
         let Some(x) = self.s.get(i) else { return true };
         (!x.wort && !x.t.starts_with(|c: char| c.is_ascii_digit())) || matches!(x.klein.as_str(), "und" | "oder" | "sowie")
@@ -533,6 +548,17 @@ impl<'a> Satz<'a> {
                 let grund = format!("„{}“ passt nicht zusammen", self.wortlaut(g.ab, g.bis));
                 let neu = self.gruppe_richtig(g.ab, g.ab, g.bis, faelle);
                 self.fund(g.ab, g.bis, "agreement", grund, neu);
+            }
+            return Some(g.bis);
+        }
+        // "wegen dem Nebel": in der Schriftsprache "wegen des Nebels"; in
+        // woertlicher Rede darf es klingen, wie man spricht
+        if p == "wegen" && g.lage & GEN == 0 && g.lage & DAT != 0 && !self.in_rede(i) {
+            // die Zahl bleibt: "wegen dem Nebel" -> "des Nebels"
+            let gen = if g.lage & DAT & PLU == 0 { GEN & !PLU } else { GEN & PLU };
+            let neu = self.gruppe_richtig(i, i + 1, g.bis, gen);
+            if !neu.is_empty() {
+                self.fund(i, g.bis, "case", nach_steht(&p, GEN), neu);
             }
             return Some(g.bis);
         }

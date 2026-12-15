@@ -96,12 +96,12 @@ NEXT
 | Regel | prüft | Beispiel |
 |---|---|---|
 | `agreement` | Artikel, Eigenschaftswort, Hauptwort | „ein alter Haus“ |
-| `case` | den Fall nach einem Verhältniswort | „ohne ihrem Mantel“ |
+| `case` | den Fall nach einem Verhältniswort | „ohne ihrem Mantel“, „wegen dem Nebel“ (in wörtlicher Rede nicht) |
 | `object` | den Fall und das Verhältniswort, die ein Verb verlangt | „Sie half den alten Mann“, „Er wartet für mich“ |
 | `person` | ob Verb und Täter zusammenpassen | „Wir hat keine Zeit“ |
 | `subject` | dass es einer tut, und nur einer | „Er sah ein großer Vogel“ |
 | `relative` | das Fürwort im Nebensatz | „Die Frau, der gestern kam“ |
-| `verb_form` | Nennform, Mittelwort, haben und sein | „Ich habe gegangen“, „er schreibte“ |
+| `verb_form` | Nennform, Mittelwort, haben und sein | „Ich habe gegangen“, „er schreibte“, „als er zurück kam“ |
 | `word_order` | wo das Verb steht | „Gestern ich habe ihn gesehen“, „weil er ist krank“ |
 | `tense` | die Zeiten von Haupt- und Nebensatz | „Nachdem er gegessen hatte, geht er“ |
 | `mixup` | das und dass, seid und seit, als und wie, den und denn | „Ich glaube, das er kommt“ |
@@ -193,7 +193,8 @@ alte Hütte“.
 Nur Deutsch, in neuer Rechtschreibung. Es prüft weder die Rechtschreibung
 noch Kommas, und es versteht nicht, was ein Satz bedeutet: „Er stieg auf dem
 Berg“ kann richtig sein. Dialekt und Umgangssprache („ohne meinem Wissen“
-als Absicht einer Figur) meldet es wie einen Fehler. Es ersetzt kein
+als Absicht einer Figur) meldet es wie einen Fehler; nur „wegen“ mit dem
+Dativ lässt es in wörtlicher Rede (zwischen Anführungszeichen) stehen. Es ersetzt kein
 Lektorat.
 
 ## Fehler

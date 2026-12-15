@@ -442,3 +442,11 @@ Ich stehe jeden Morgen um sechs Uhr auf und trinkt Kaffee. | trinkt | person | t
 Zum Geburtstag wünsche ich mir von meinem Mann ein warme Jacke. | ein warme Jacke | agreement | eine warme Jacke
 Ich lerne jeden Abend zwei Stunden Vokabeln und Grammatik, um ich die Prüfung im nächsten Monat sicher bestehe. | um | mixup | damit
 Als ich war ein Kind, lebte meine Familie in einem kleinen Dorf, in dem sich alle Leute kannten. | war ein Kind | word_order | ein Kind war
+Sie hörte, wie er den Stuhl zurecht rückte, und dann das Knarren der Dielen. | zurecht rückte | verb_form | zurechtrückte
+Als er nach Hause zurück kam, schlief sie schon. | zurück kam | verb_form | zurückkam
+Er hatte den Stuhl zurecht gerückt. | zurecht gerückt | verb_form | zurechtgerückt
+Er wollte sich im Dorf erst zurecht finden. | zurecht finden | verb_form | zurechtfinden
+Er blieb wegen dem schlechten Wetter zu Hause. | wegen dem schlechten Wetter | case | wegen des schlechten Wetters
+Wegen den Kindern blieben sie im Dorf. | Wegen den Kindern | case | Wegen der Kinder
+Wegen einem Fehler brach alles zusammen. | Wegen einem Fehler | case | Wegen eines Fehlers
+Wegen dem Nebel sah man den Rauch über dem Dorf nicht. | Wegen dem Nebel | case | Wegen des Nebels

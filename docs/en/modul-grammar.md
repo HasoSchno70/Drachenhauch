@@ -95,12 +95,12 @@ NEXT
 | Rule | checks | Example |
 |---|---|---|
 | `agreement` | article, adjective, noun | "ein alter Haus" |
-| `case` | the case after a preposition | "ohne ihrem Mantel" |
+| `case` | the case after a preposition | "ohne ihrem Mantel", "wegen dem Nebel" (not in direct speech) |
 | `object` | the case and the preposition a verb demands | "Sie half den alten Mann", "Er wartet für mich" |
 | `person` | whether verb and subject fit | "Wir hat keine Zeit" |
 | `subject` | that there is a subject, and only one | "Er sah ein großer Vogel" |
 | `relative` | the relative pronoun | "Die Frau, der gestern kam" |
-| `verb_form` | infinitive, participle, haben and sein | "Ich habe gegangen", "er schreibte" |
+| `verb_form` | infinitive, participle, haben and sein | "Ich habe gegangen", "er schreibte", "als er zurück kam" |
 | `word_order` | where the verb stands | "Gestern ich habe ihn gesehen", "weil er ist krank" |
 | `tense` | the tenses of main and subordinate clause | "Nachdem er gegessen hatte, geht er" |
 | `mixup` | das and dass, seid and seit, als and wie, den and denn | "Ich glaube, das er kommt" |
@@ -192,7 +192,8 @@ its suggestion is “die alte Hütte”.
 German only, in the current spelling. It checks neither spelling nor commas,
 and it does not understand what a sentence means: "Er stieg auf dem Berg" can
 be right. It reports dialect and colloquial speech ("ohne meinem Wissen" as a
-character's way of talking) like a mistake. It does not replace an editor.
+character's way of talking) like a mistake; only "wegen" with the dative is
+left alone in direct speech (between quotation marks). It does not replace an editor.
 
 ## Errors
 
