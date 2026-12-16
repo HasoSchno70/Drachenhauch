@@ -135,6 +135,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_CANVAS_SAVE(canvas, path, width, height, scale = 1)` | lets the `draw` function draw into a file: `.png`, `.pdf` or `.svg` / zeichnet in eine Datei |
 | `GTK_SET_CURSOR(widget, name)` | mouse pointer: `"pointer"`, `"grab"`, `"crosshair"` ..., `""` = the usual one / der Mauszeiger darüber |
 | `GTK_DRAW_SCALE(scale, x = 0, y = 0)` | only in `draw`, like all of these: from here the origin is at `x`, `y` and everything `scale` times as large / ab hier verschoben und vergrößert |
+| `GTK_DRAW_ROTATE(degrees, x = 0, y = 0)` | from here everything is turned `degrees` clockwise around `x`, `y` -- text along a circle; `-degrees` turns back / ab hier um `x`, `y` gedreht, im Uhrzeigersinn |
 | `GTK_DRAW_LINE(x1, y1, x2, y2, color, width = 1, dash = 0)` | line, dashed with `dash` / Linie, mit `dash` gestrichelt |
 | `GTK_DRAW_CURVE(x1, y1, x2, y2, x3, y3, x4, y4, color, width = 1, dash = 0)` | Bezier curve from 1 to 4 / Bezierkurve |
 | `GTK_DRAW_RECT(x, y, width, height, color, radius = 0, line = 0)` | filled; `line` > 0 = only the outline, that wide / gefüllt, mit `line` nur der Rand |
