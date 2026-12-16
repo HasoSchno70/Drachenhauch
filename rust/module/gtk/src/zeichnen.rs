@@ -243,6 +243,23 @@ pub(crate) fn scale(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// GTK_DRAW_ROTATE(degrees, x = 0, y = 0): alles Folgende gedreht, im
+/// Uhrzeigersinn (y zeigt nach unten), um den Punkt x, y. Wie GTK_DRAW_SCALE
+/// wirkt es auf das Folgende und auf ein spaeteres Drehen oder Vergroessern.
+pub(crate) fn rotate(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let c = cr(r)?;
+    let grad = r.zahl(0)?;
+    if !grad.is_finite() { return Err(r.fehler(&format!("degrees muss eine endliche Zahl sein, nicht {}", grad))); }
+    let (x, y) = (zahl_oder(r, 1, 0.0)?, zahl_oder(r, 2, 0.0)?);
+    unsafe {
+        (g.cairo_translate)(c, x, y);
+        (g.cairo_rotate)(c, grad.to_radians());
+        (g.cairo_translate)(c, -x, -y);
+    }
+    Ok(())
+}
+
 /// GTK_DRAW_LINE(x1, y1, x2, y2, color, width = 1, dash = 0)
 pub(crate) fn line(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;

@@ -1667,6 +1667,29 @@ WEND
 PRINT "neu gezeichnet "; mal > 0
 PRINT "breite "; GTK_DRAW_TEXT_WIDTH(""); " "; GTK_DRAW_TEXT_WIDTH("MMM", "Sans 24px") > GTK_DRAW_TEXT_WIDTH("MMM", "Sans 12px")
 
+' --- gedreht: ein Balken von 0,0 nach rechts, um 90 Grad um 50,50 -> er zeigt
+' nach unten; Text um seine Mitte, zurueckgedreht faellt das Folgende gerade
+DIM dreh AS INTEGER = 0
+FUNCTION drehMalen(w AS GTKWIDGET) AS BOOLEAN
+    GTK_DRAW_RECT(0, 0, 100, 100, "#ffffff")
+    GTK_DRAW_ROTATE(dreh, 50, 50)
+    GTK_DRAW_RECT(50, 46, 40, 8, "#ff0000")
+    GTK_DRAW_ROTATE(-dreh, 50, 50)
+    GTK_DRAW_RECT(0, 0, 6, 6, "#0000ff")
+    ' Text: gedreht um 90 Grad steht "IIIIIIII" senkrecht
+    GTK_DRAW_ROTATE(dreh, 150, 50)
+    GTK_DRAW_TEXT("IIIIIIIIIIII", 110, 42, "#000000", "Sans Bold 14px", 80, "center")
+    GTK_DRAW_ROTATE(-dreh, 150, 50)
+    RETURN FALSE
+END FUNCTION
+DIM c3 AS GTKWIDGET = GTK_CANVAS()
+GTK_CONNECT(c3, "draw", drehMalen)
+FOR dreh = 0 TO 90 STEP 90
+    GTK_CANVAS_SAVE(c3, "g.png", 200, 100)
+    punkteLaden("g.png")
+    PRINT "gedreht "; dreh; ": rechts "; punkt$(80, 50); " unten "; punkt$(50, 80); " ecke "; punkt$(2, 2); " text breit "; punkteVoll(110, 42, 25, 16) > 10; " text hoch "; punkteVoll(142, 10, 16, 25) > 10
+NEXT
+
 ' --- Maus, Rad, Tasten
 FUNCTION maus(w AS GTKWIDGET) AS BOOLEAN
     PRINT "maus "; GTK_EVENT_GET_X(); " "; GTK_EVENT_GET_Y(); " knopf "; GTK_EVENT_GET_BUTTON(); " klicks "; GTK_EVENT_GET_CLICKS(); " strg "; GTK_EVENT_HAS("ctrl"); " fokus "; GTK_GET_PROPERTY_BOOL(c, "is-focus")
@@ -1741,6 +1764,7 @@ FUNCTION schlechtMalen(w AS GTKWIDGET) AS BOOLEAN
             CASE 1: GTK_DRAW_POLYGON([1.0, 2, 3, 4], "#000")
             CASE 2: GTK_DRAW_TEXT("x", 0, 0, "#000", align: "mitte")
             CASE 3: GTK_DRAW_SCALE(0)
+            CASE 4: GTK_DRAW_ROTATE(1e308 * 10)
         END SELECT
     CATCH e
         PRINT e
@@ -1749,7 +1773,7 @@ FUNCTION schlechtMalen(w AS GTKWIDGET) AS BOOLEAN
 END FUNCTION
 DIM c2 AS GTKWIDGET = GTK_CANVAS()
 GTK_CONNECT(c2, "draw", schlechtMalen)
-FOR schlecht = 0 TO 3
+FOR schlecht = 0 TO 4
     GTK_CANVAS_SAVE(c2, "f.png", 10, 10)
 NEXT
 PRINT satz$(draussen)
@@ -1805,6 +1829,8 @@ schirm ff0000 TRUE TRUE
 %PDF- TRUE
 neu gezeichnet TRUE
 breite 0.0 TRUE
+gedreht 0: rechts ff0000 unten ffffff ecke 0000ff text breit TRUE text hoch FALSE
+gedreht 90: rechts ffffff unten ff0000 ecke 0000ff text breit FALSE text hoch TRUE
 FALSE
 maus 12.0 34.0 knopf 1 klicks 1 strg FALSE fokus TRUE
 TRUE
@@ -1821,6 +1847,7 @@ GTK_DRAW_LINE: 'gibtesnicht' ist keine Farbe (etwa "#b3541e" oder "rgba(0,0,0,0.
 GTK_DRAW_POLYGON: points braucht mindestens drei Punkte, je x und y, nicht 4 Zahlen
 GTK_DRAW_TEXT: align 'mitte' -- erwartet left, center oder right
 GTK_DRAW_SCALE: scale muss zwischen 0.001 und 1000 liegen, nicht 0
+GTK_DRAW_ROTATE: degrees muss eine endliche Zahl sein, nicht inf
 GTK_DRAW_LINE: gezeichnet wird in der Funktion an "draw" -- GTK_CONNECT(canvas, "draw", funktion)
 GTK_EVENT_GET_X: kein Ereignis -- das gibt es nur in einer Funktion an "button-press-event", "motion-notify-event", "scroll-event", "key-press-event" ...
 GTK_CANVAS_SAVE: 'x.bmp': erwartet eine Datei .png, .pdf oder .svg

@@ -266,6 +266,7 @@ tafel! {
     cairo cairo_restore: FP;
     cairo cairo_translate: unsafe extern "C" fn(P, f64, f64);
     cairo cairo_scale: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_rotate: unsafe extern "C" fn(P, f64);
     cairo cairo_paint: FP;
     cairo cairo_image_surface_create: unsafe extern "C" fn(c_int, c_int, c_int) -> P;
     cairo cairo_create: FPP;
@@ -2455,6 +2456,7 @@ modul!("gtk",
         befehl!("GTK_REDRAW", "GTK_REDRAW(widget: GTKWIDGET)", zeichnen::redraw),
         befehl!("GTK_SET_CURSOR", "GTK_SET_CURSOR(widget: GTKWIDGET, name: STRING)", zeichnen::set_cursor),
         befehl!("GTK_DRAW_SCALE", "GTK_DRAW_SCALE(scale: FLOAT, x: FLOAT = 0.0, y: FLOAT = 0.0)", zeichnen::scale),
+        befehl!("GTK_DRAW_ROTATE", "GTK_DRAW_ROTATE(degrees: FLOAT, x: FLOAT = 0.0, y: FLOAT = 0.0)", zeichnen::rotate),
         befehl!("GTK_DRAW_LINE", "GTK_DRAW_LINE(x1: FLOAT, y1: FLOAT, x2: FLOAT, y2: FLOAT, color: STRING, width: FLOAT = 1.0, dash: FLOAT = 0.0)", zeichnen::line),
         befehl!("GTK_DRAW_CURVE", "GTK_DRAW_CURVE(x1: FLOAT, y1: FLOAT, x2: FLOAT, y2: FLOAT, x3: FLOAT, y3: FLOAT, x4: FLOAT, y4: FLOAT, color: STRING, width: FLOAT = 1.0, dash: FLOAT = 0.0)", zeichnen::curve),
         befehl!("GTK_DRAW_RECT", "GTK_DRAW_RECT(x: FLOAT, y: FLOAT, width: FLOAT, height: FLOAT, color: STRING, radius: FLOAT = 0.0, line: FLOAT = 0.0)", zeichnen::rect),
@@ -2596,6 +2598,7 @@ doku!(
         ("GTK_REDRAW", "laesst das Widget neu zeichnen, sobald GTK dazu kommt", "has the widget drawn again as soon as GTK gets to it"),
         ("GTK_SET_CURSOR", "der Mauszeiger ueber dem Widget (\"pointer\", \"grab\", \"crosshair\" ...); \"\" = der uebliche", "the mouse pointer over the widget (\"pointer\", \"grab\", \"crosshair\" ...); \"\" = the usual one"),
         ("GTK_DRAW_SCALE", "ab hier liegt der Nullpunkt bei x, y, und alles ist scale mal so gross, bis die Funktion fertig ist", "from here the origin is at x, y and everything is scale times as large, until the function is done"),
+        ("GTK_DRAW_ROTATE", "ab hier ist alles um degrees Grad im Uhrzeigersinn gedreht, um den Punkt x, y; ein zweites Mal dreht weiter, mit -degrees wieder zurueck", "from here everything is turned degrees clockwise around the point x, y; a second call turns further, -degrees turns back"),
         ("GTK_DRAW_LINE", "eine Linie; dash > 0 strichelt sie", "a line; dash > 0 dashes it"),
         ("GTK_DRAW_CURVE", "eine Bezierkurve von x1, y1 nach x4, y4; die beiden Punkte dazwischen ziehen an ihr", "a Bezier curve from x1, y1 to x4, y4; the two points between pull at it"),
         ("GTK_DRAW_RECT", "ein Rechteck, mit radius rund an den Ecken; line > 0 = nur der Rand, so breit", "a rectangle, rounded with radius; line > 0 = only the outline, that wide"),
