@@ -183,6 +183,10 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_TEXT_CAN_UNDO`, `GTK_TEXT_CAN_REDO`, `GTK_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
 | `GTK_SPINBUTTON(min, max, step = 1)` | spin button / Drehfeld |
+| `GTK_TOOLBAR()`, `GTK_TOOLBAR_ADD(toolbar, label, icon = "", tag = "", position = -1) AS GTKWIDGET` | toolbar; a button with an icon from the theme (tooltip = label), `tag` a tag or a function for `clicked`, `"-"` = separator; other widgets with `GTK_ADD` (expand stretches them) / Werkzeugleiste |
+| `GTK_TOOLBAR_COUNT(toolbar)`, `GTK_TOOLBAR_INDEX(toolbar, item)` | how many items / where an item is (-1 = not here) |
+| `GTK_STATUSBAR()` | status bar: `GTK_SET_TEXT` replaces all messages, `GTK_GET_TEXT$` gives the one shown / Statusleiste |
+| `GTK_STATUSBAR_PUSH(statusbar, text)`, `GTK_STATUSBAR_POP(statusbar)` | a temporary message over the shown one, and away again |
 | `GTK_PROGRESS()` | progress bar (value 0..1) / Fortschritt |
 | `GTK_PROGRESS_PULSE(progress, step = 0.1)` | one pulse when nobody knows how long it takes; `GTK_GET_VALUE` is -1 until `GTK_SET_VALUE` / unbestimmter Fortschritt |
 | `GTK_SWITCH(on = FALSE)` | on/off switch (`GTK_SET_CHECKED`, signal `notify::active`) / Schalter |

@@ -2796,6 +2796,140 @@ GTK_PROGRESS_PULSE: step 0 -- erwartet mehr als 0 bis 1
 GTK_SET_CHECKED: ein Fortschrittsbalken hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK, GTK_SWITCH, GTK_EXPANDER, GTK_SPINNER)
 GTK_STACK_SWITCHER: eine Kiste ist kein Stapel (GTK_STACK)
 
+=== werkzeugleiste und statusleiste
+' Knoepfe mit Sinnbild (Tooltip = Beschriftung ohne Unterstrich), Trenner,
+' ein Eingabefeld per GTK_ADD; ein Knopf meldet ein Kennwort oder ruft eine
+' Funktion. Die Statusleiste zeigt die oberste Meldung.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM gemeldet AS STRING
+FUNCTION oeffnen(w AS GTKWIDGET) AS BOOLEAN
+    gemeldet = gemeldet + "oeffnen " + GTK_GET_TEXT$(w) + " | "
+    RETURN FALSE
+END FUNCTION
+DIM f AS GTKWIDGET = GTK_WINDOW("leisten", 500, 200)
+DIM k AS GTKWIDGET = GTK_BOX(TRUE)
+GTK_ADD(f, k)
+DIM tb AS GTKWIDGET = GTK_TOOLBAR()
+GTK_ADD(k, tb)
+DIM neu AS GTKWIDGET = GTK_TOOLBAR_ADD(tb, "_Neu", "document-new", "neu")
+DIM auf AS GTKWIDGET = GTK_TOOLBAR_ADD(tb, "Oeffnen", "document-open", oeffnen)
+GTK_TOOLBAR_ADD(tb, "-")
+DIM such AS GTKWIDGET = GTK_ENTRY()
+GTK_ADD(tb, such, TRUE)
+DIM vorn AS GTKWIDGET = GTK_TOOLBAR_ADD(tb, "Vorn", "", "", 0)
+PRINT GTK_GET_TYPE$(tb); " "; GTK_GET_TYPE$(neu); " "; GTK_GET_TEXT$(neu); " tip "; GTK_GET_PROPERTY$(neu, "tooltip-text"); " "; GTK_GET_PROPERTY$(neu, "icon-name")
+PRINT "teile "; GTK_TOOLBAR_COUNT(tb); " vorn "; GTK_TOOLBAR_INDEX(tb, vorn); " neu "; GTK_TOOLBAR_INDEX(tb, neu); " feld "; GTK_TOOLBAR_INDEX(tb, such); " fremd "; GTK_TOOLBAR_INDEX(tb, k)
+GTK_SET_TEXT(auf, "Laden")
+PRINT "umbenannt "; GTK_GET_TEXT$(auf)
+GTK_BUTTON_CLICK(neu)
+GTK_BUTTON_CLICK(auf)
+GTK_BUTTON_CLICK(vorn)
+' ohne GTK_MAIN kommt ein Kennwort als Ereignis
+WHILE MODULE_EVENT_NEXT("gtk")
+    gemeldet = gemeldet + MODULE_EVENT_DATA$() + " " + MODULE_EVENT_KIND$() + " | "
+WEND
+DIM sb AS GTKWIDGET = GTK_STATUSBAR()
+GTK_ADD(k, sb)
+PRINT GTK_GET_TYPE$(sb); " leer '"; GTK_GET_TEXT$(sb); "'"
+GTK_SET_TEXT(sb, "Bereit")
+GTK_STATUSBAR_PUSH(sb, "Speichert ...")
+PRINT "oben "; GTK_GET_TEXT$(sb)
+GTK_STATUSBAR_POP(sb)
+PRINT "darunter "; GTK_GET_TEXT$(sb)
+GTK_STATUSBAR_PUSH(sb, "eins")
+GTK_STATUSBAR_PUSH(sb, "zwei")
+GTK_SET_TEXT(sb, "neu")
+'  SET_TEXT hat "eins" und "zwei" mitgenommen: nach POP ist die Leiste leer
+GTK_STATUSBAR_POP(sb)
+PRINT "ersetzt '"; GTK_GET_TEXT$(sb); "'"
+GTK_SHOW(f)
+GTK_ITERATE()
+PRINT "feld gedehnt "; GTK_GET_WIDTH(such) > 220
+PRINT gemeldet
+DIM fehler AS STRING
+FOR EACH fehler IN ["trenner", "kein knopf", "keine leiste", "keine statusleiste"]
+    TRY
+        SELECT CASE fehler
+        CASE "trenner": GTK_TOOLBAR_ADD(tb, "-", "edit-cut")
+        CASE "kein knopf": GTK_BUTTON_CLICK(such)
+        CASE "keine leiste": GTK_TOOLBAR_ADD(k, "x")
+        CASE "keine statusleiste": GTK_STATUSBAR_PUSH(tb, "x")
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+GtkToolbar GtkToolButton _Neu tip Neu document-new
+teile 5 vorn 0 neu 1 feld 4 fremd -1
+umbenannt Laden
+GtkStatusbar leer ''
+oben Speichert ...
+darunter Bereit
+ersetzt ''
+feld gedehnt TRUE
+oeffnen Laden | neu clicked | 
+GTK_TOOLBAR_ADD: ein Trenner hat kein Sinnbild und kein tag -- GTK_TOOLBAR_ADD(toolbar, "-")
+GTK_BUTTON_CLICK: ein Eingabefeld ist kein Knopf
+GTK_TOOLBAR_ADD: eine Kiste ist keine Werkzeugleiste (GTK_TOOLBAR)
+GTK_STATUSBAR_PUSH: ein Behaelter ist keine Statusleiste (GTK_STATUSBAR)
+
 === ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
 ' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
 ' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste

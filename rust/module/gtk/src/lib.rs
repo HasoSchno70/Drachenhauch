@@ -66,6 +66,7 @@ mod kontext;
 mod reiter;
 mod fenster;
 mod kleine;
+mod leisten;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -200,6 +201,30 @@ tafel! {
     gtk gtk_stack_set_transition_type: FPseti;
     gtk gtk_stack_switcher_new: F0;
     gtk gtk_stack_switcher_set_stack: unsafe extern "C" fn(P, P);
+    // Werkzeug- und Statusleiste (leisten.rs)
+    gtk gtk_toolbar_get_type: FT;
+    gtk gtk_toolbar_new: F0;
+    gtk gtk_toolbar_insert: unsafe extern "C" fn(P, P, c_int);
+    gtk gtk_tool_item_get_type: FT;
+    gtk gtk_tool_item_new: F0;
+    gtk gtk_tool_item_set_expand: FPsetb;
+    gtk gtk_widget_set_tooltip_text: FPs;
+    gtk gtk_toolbar_get_n_items: FPi;
+    gtk gtk_toolbar_get_item_index: unsafe extern "C" fn(P, P) -> c_int;
+    gtk gtk_tool_button_get_type: FT;
+    gtk gtk_tool_button_new: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_tool_button_set_use_underline: FPsetb;
+    gtk gtk_tool_button_set_icon_name: FPs;
+    gtk gtk_tool_button_set_label: FPs;
+    gtk gtk_tool_button_get_label: FPg;
+    gtk gtk_separator_tool_item_new: F0;
+    gtk gtk_statusbar_get_type: FT;
+    gtk gtk_statusbar_new: F0;
+    gtk gtk_statusbar_get_context_id: unsafe extern "C" fn(P, *const c_char) -> c_uint;
+    gtk gtk_statusbar_push: unsafe extern "C" fn(P, c_uint, *const c_char) -> c_uint;
+    gtk gtk_statusbar_pop: unsafe extern "C" fn(P, c_uint);
+    gtk gtk_statusbar_remove_all: unsafe extern "C" fn(P, c_uint);
+    gtk gtk_statusbar_get_message_area: FPP;
     // Fenster (fenster.rs)
     gtk gtk_window_get_transient_for: FPP;
     gtk gtk_window_resize: unsafe extern "C" fn(P, c_int, c_int);
@@ -1547,6 +1572,7 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Menue | Art::Menueleiste => return Err(r.fehler("in ein Menue mit GTK_MENU oder GTK_MENU_ITEM")),
             Art::Fenster if ist(g, ep, t.dialog) => dialog::hinein(g, ep, kp, dehnen),
             _ if kleine::ist_stapel(g, ep) => return Err(r.fehler("in einen Stapel mit GTK_STACK_ADD (Name)")),
+            _ if leisten::ist_werkzeugleiste(g, ep) => leisten::hinein(g, ep, kp, dehnen),
             _ if ist(g, ep, t.bin) => {
                 // GTK_BUTTON("") hat eine leere Beschriftung: an ihre Stelle
                 // tritt das Kind.
@@ -1757,7 +1783,9 @@ fn get_setting(r: &mut Ruf) -> Result<(), Fehler> {
 fn button_click(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let (p, art) = widget(r, 0)?;
-    if !matches!(art, Art::Knopf | Art::Kaestchen) { return Err(falsche_art(r, art, "ist kein Knopf")); }
+    let p = if leisten::ist_werkzeugknopf(g, p) { unsafe { leisten::knopf_darin(g, p) } }
+            else if matches!(art, Art::Knopf | Art::Kaestchen) { p }
+            else { return Err(falsche_art(r, art, "ist kein Knopf")) };
     unsafe { (g.gtk_button_clicked)(p) };
     Ok(())
 }
@@ -2111,6 +2139,8 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Kalender => kalender::setzen(r, g, p, t.to_str().unwrap_or(""))?,
             _ if kleine::ist_expander(g, p) => (g.gtk_expander_set_label)(p, t.as_ptr()),
             _ if kleine::ist_stapel(g, p) => kleine::name_setzen(r, g, p, &t)?,
+            _ if leisten::ist_werkzeugknopf(g, p) => (g.gtk_tool_button_set_label)(p, t.as_ptr()),
+            _ if leisten::ist_statusleiste(g, p) => leisten::text_setzen(g, p, &t),
             Art::Fortschritt => {
                 (g.gtk_progress_bar_set_text)(p, t.as_ptr());
                 (g.gtk_progress_bar_set_show_text)(p, 1);
@@ -2142,6 +2172,8 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Kalender => kalender::lesen(g, p),
             _ if kleine::ist_expander(g, p) => aus_c((g.gtk_expander_get_label)(p)),
             _ if kleine::ist_stapel(g, p) => kleine::name_lesen(g, p),
+            _ if leisten::ist_werkzeugknopf(g, p) => aus_c((g.gtk_tool_button_get_label)(p)),
+            _ if leisten::ist_statusleiste(g, p) => leisten::text_lesen(g, p),
             Art::Klappliste => aus_c_frei(g, (g.gtk_combo_box_text_get_active_text)(p)),
             Art::Textbereich => {
                 let puffer = (g.gtk_text_view_get_buffer)(p);
@@ -2848,6 +2880,13 @@ modul!("gtk",
         befehl!("GTK_STACK", "GTK_STACK() AS GTKWIDGET", kleine::stack),
         befehl!("GTK_STACK_ADD", "GTK_STACK_ADD(stack: GTKWIDGET, child: GTKWIDGET, name: STRING, title: STRING = \"\") AS INTEGER", kleine::stack_add),
         befehl!("GTK_STACK_SWITCHER", "GTK_STACK_SWITCHER(stack: GTKWIDGET) AS GTKWIDGET", kleine::stack_switcher),
+        befehl!("GTK_TOOLBAR", "GTK_TOOLBAR() AS GTKWIDGET", leisten::toolbar),
+        befehl!("GTK_TOOLBAR_ADD", "GTK_TOOLBAR_ADD(toolbar: GTKWIDGET, label: STRING, icon: STRING = \"\", tag = \"\", position: INTEGER = -1) AS GTKWIDGET", leisten::toolbar_add),
+        befehl!("GTK_TOOLBAR_COUNT", "GTK_TOOLBAR_COUNT(toolbar: GTKWIDGET) AS INTEGER", leisten::toolbar_count),
+        befehl!("GTK_TOOLBAR_INDEX", "GTK_TOOLBAR_INDEX(toolbar: GTKWIDGET, item: GTKWIDGET) AS INTEGER", leisten::toolbar_index),
+        befehl!("GTK_STATUSBAR", "GTK_STATUSBAR() AS GTKWIDGET", leisten::statusbar),
+        befehl!("GTK_STATUSBAR_PUSH", "GTK_STATUSBAR_PUSH(statusbar: GTKWIDGET, text: STRING)", leisten::statusbar_push),
+        befehl!("GTK_STATUSBAR_POP", "GTK_STATUSBAR_POP(statusbar: GTKWIDGET)", leisten::statusbar_pop),
         befehl!("GTK_REVEALER", "GTK_REVEALER() AS GTKWIDGET", revealer),
         befehl!("GTK_WINDOW_SET_PARENT", "GTK_WINDOW_SET_PARENT(window: GTKWIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
         befehl!("GTK_WINDOW_GET_PARENT", "GTK_WINDOW_GET_PARENT(window: GTKWIDGET) AS GTKWIDGET", fenster::get_parent),
@@ -3007,7 +3046,7 @@ ruft_code![
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_FILES_OPEN", "GTK_FOLDER_OPEN$", "GTK_DROP_FILES", "GTK_CALENDAR",
     "GTK_DIALOG_RUN", "GTK_DIALOG_RESPOND", "GTK_INPUT$", "GTK_TABLE_ADD", "GTK_TABLE_SET", "GTK_TABLE_REMOVE",
     "GTK_TABLE_CLEAR", "GTK_TABLE_EXPAND", "GTK_TABLE_SELECT", "GTK_TABLE_SORT", "GTK_TABLE_EDIT_SEND",
-    "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$", "GTK_SHORTCUT", "GTK_SHORTCUT_SEND", "GTK_MENU_RADIO",
+    "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$", "GTK_SHORTCUT", "GTK_SHORTCUT_SEND", "GTK_MENU_RADIO", "GTK_TOOLBAR_ADD",
     "GTK_NOTEBOOK_REMOVE", "GTK_NOTEBOOK_SET_CLOSABLE", "GTK_NOTEBOOK_CLOSE_SEND", "GTK_NOTEBOOK_MOVE",
     "GTK_WINDOW_SET_SIZE", "GTK_WINDOW_SET_POSITION", "GTK_WINDOW_SET_MAXIMIZED", "GTK_WINDOW_SET_PARENT",
 ];
@@ -3076,6 +3115,13 @@ doku!(
         ("GTK_STACK", "ein Stapel: immer nur eine Seite sichtbar, gewechselt mit GTK_SET_TEXT (Name), GTK_SET_SELECTED (Stelle) oder einem GTK_STACK_SWITCHER", "a stack: one page visible at a time, switched with GTK_SET_TEXT (name), GTK_SET_SELECTED (position) or a GTK_STACK_SWITCHER"),
         ("GTK_STACK_ADD", "legt eine Seite in den Stapel; title steht auf dem Umschalter (sonst der Name); liefert ihre Stelle", "puts a page into the stack; title shows on the switcher (otherwise the name); returns its position"),
         ("GTK_STACK_SWITCHER", "eine Knopfreihe, die die Seiten eines Stapels umschaltet", "a row of buttons that switches the pages of a stack"),
+        ("GTK_TOOLBAR", "eine Werkzeugleiste; Knoepfe mit GTK_TOOLBAR_ADD, andere Widgets mit GTK_ADD (expand dehnt sie)", "a toolbar; buttons with GTK_TOOLBAR_ADD, other widgets with GTK_ADD (expand stretches them)"),
+        ("GTK_TOOLBAR_ADD", "ein Knopf in der Werkzeugleiste mit Sinnbild (Name aus dem Thema), Tooltip = label; tag ist ein Kennwort oder eine Funktion fuer \"clicked\"; \"-\" = Trenner; GTK_SET_TEXT aendert die Beschriftung, GTK_BUTTON_CLICK drueckt ihn", "a toolbar button with an icon (name from the theme), tooltip = label; tag is a tag or a function for \"clicked\"; \"-\" = separator; GTK_SET_TEXT changes the label, GTK_BUTTON_CLICK presses it"),
+        ("GTK_TOOLBAR_COUNT", "wie viele Teile (Knoepfe, Trenner, Widgets) die Werkzeugleiste hat", "how many items (buttons, separators, widgets) the toolbar has"),
+        ("GTK_TOOLBAR_INDEX", "wo ein Teil steht (ab 0), auch ein mit GTK_ADD hineingelegtes Widget; -1 = nicht in dieser Leiste", "where an item is (from 0), also a widget added with GTK_ADD; -1 = not in this toolbar"),
+        ("GTK_STATUSBAR", "eine Statusleiste; GTK_SET_TEXT ersetzt alle Meldungen, GTK_GET_TEXT$ liefert die gezeigte", "a status bar; GTK_SET_TEXT replaces all messages, GTK_GET_TEXT$ gives the one shown"),
+        ("GTK_STATUSBAR_PUSH", "legt eine voruebergehende Meldung ueber die gezeigte", "puts a temporary message over the one shown"),
+        ("GTK_STATUSBAR_POP", "nimmt die oberste Meldung weg; darunter erscheint wieder die vorige", "removes the top message; the previous one shows again"),
         ("GTK_REVEALER", "blendet sein Kind ein und aus (Eigenschaft \"reveal-child\", \"transition-type\")", "shows and hides its child with a transition (property \"reveal-child\", \"transition-type\")"),
         ("GTK_WINDOW_SET_PARENT", "stellt das Fenster ueber parent (immer davor, beim ersten Zeigen mittig darueber, geht mit ihm zu); modal sperrt parent solange; NIL = frei", "puts the window above parent (always in front, centred on it when first shown, closes with it); modal blocks parent meanwhile; NIL = free again"),
         ("GTK_WINDOW_GET_PARENT", "das Fenster darunter, sonst NIL", "the window below, otherwise NIL"),
@@ -3270,6 +3316,11 @@ doku!(
         ("{} ist keine Liste (GTK_LISTBOX)", "{} is not a list (GTK_LISTBOX)"),
         ("{} ist keine Kopfleiste (GTK_HEADERBAR)", "{} is not a header bar (GTK_HEADERBAR)"),
         ("{} ist kein Fenster (GTK_WINDOW)", "{} is not a window (GTK_WINDOW)"),
+        ("{} ist kein Stapel (GTK_STACK)", "{} is not a stack (GTK_STACK)"),
+        ("{} ist kein Fortschrittsbalken (GTK_PROGRESS)", "{} is not a progress bar (GTK_PROGRESS)"),
+        ("{} ist keine Werkzeugleiste (GTK_TOOLBAR)", "{} is not a toolbar (GTK_TOOLBAR)"),
+        ("{} ist keine Statusleiste (GTK_STATUSBAR)", "{} is not a status bar (GTK_STATUSBAR)"),
+        ("{} ist kein Reiterwerk (GTK_NOTEBOOK)", "{} is not a notebook (GTK_NOTEBOOK)"),
         ("'{}' ist kein Ordner", "'{}' is not a folder"),
         ("size muss zwischen 1 und 512 liegen, nicht {}", "size must be between 1 and 512, not {}"),
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
@@ -3278,6 +3329,7 @@ doku!(
         ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} bekommt keine Mausklicks -- ein Kontextmenue braucht ein Widget, das sie nimmt (Eingabefeld, Textbereich, Tabelle, Liste, Zeichenflaeche, Knopf)", "{} gets no mouse clicks -- a context menu needs a widget that takes them (entry, text area, table, list, canvas, button)"),
         ("{} ist kein Radio-Menuepunkt (GTK_MENU_RADIO)", "{} is not a radio menu item (GTK_MENU_RADIO)"),
+        ("ein Trenner hat kein Sinnbild und kein tag -- GTK_TOOLBAR_ADD(toolbar, \"-\")", "a separator has no icon and no tag -- GTK_TOOLBAR_ADD(toolbar, \"-\")"),
         ("step {} -- erwartet mehr als 0 bis 1", "step {} -- expected more than 0 up to 1"),
         ("eine Seite des Stapels braucht einen Namen", "a page of the stack needs a name"),
         ("der Stapel hat schon eine Seite '{}'", "the stack already has a page '{}'"),
