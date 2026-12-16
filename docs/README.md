@@ -118,6 +118,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Gegenstände: das Modul items](modul-items.md)** — Inventar mit Plätzen und Gewicht, Ausrüstung, Beutetafeln und Rezepte aus einer Textdatei, Stand als Text (ein eigenes Modul)
 - **[Jump-and-Run-Spiele: das Modul hop](modul-hop.md)** — Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser, Gegner, Türen und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (ein eigenes Modul)
 - **[Grammatik prüfen: das Modul grammar](modul-grammar.md)** — deutsche Texte auf Artikel, Fälle, Verben, Satzstellung und leicht Verwechseltes prüfen, mit Vorschlägen, ohne Netz (ein eigenes Modul)
+- **[MP3 und Opus schreiben: das Modul audioenc](modul-audioenc.md)** — Ton als MP3 oder Opus speichern, Stück für Stück, mit Titel, Album und Nummer, oder WAV umwandeln; für Hörbücher aus `SPEAK_SOUND` (ein eigenes Modul)
 - **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten

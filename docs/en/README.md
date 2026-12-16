@@ -119,6 +119,7 @@ designed, recommended; none of it is decided.
 - **[Items: the items module](modul-items.md)** — inventory with slots and weight, equipment, loot tables and recipes from a text file, the state as text (a module of its own)
 - **[Platform games: the hop module](modul-hop.md)** — slopes, one-way floors, moving platforms, ladders, water, enemies, doors and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own)
 - **[Checking grammar: the grammar module](modul-grammar.md)** — check German texts for agreement, cases, verbs, word order and common mix-ups, with suggestions, offline (a module of its own)
+- **[Writing MP3 and Opus: the audioenc module](modul-audioenc.md)** — save sound as MP3 or Opus, piece by piece, with title, album and track, or convert WAV; for audio books from `SPEAK_SOUND` (a module of its own)
 - **[Game boards: the grid module](modul-grid.md)** — hex cells, squares and triangles: coordinates, pixels, line, ring, path finding with costs, movement range, field of view (a module of its own)
 - **[The tools around the language](werkzeuge.md)** — `dhrt --version`, `dhrt test` (run test programs), `dhrt fmt` (uniform formatting), `dhrt --check`, `dhrt doku referenz` (reference generated from the source)
 - **[IDE](ide.md)** — the development environment, written in Drachenhauch: tabs, project tree, debugger, profiler, project-wide search, refactorings

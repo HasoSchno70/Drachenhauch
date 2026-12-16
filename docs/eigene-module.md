@@ -651,6 +651,17 @@ seine Daten mitbringt, hier ein Wörterbuch von 0,9 MB in der Bibliothek. Das
 Handbuch dazu ist [Grammatik prüfen: das Modul grammar](modul-grammar.md);
 das Release `modul-grammar` trägt es als `drachenhauch-modul-grammar.zip`.
 
+## Das Modul audioenc
+
+Ton als MP3 und Opus schreibt
+[`rust/module/audioenc`](../rust/module/audioenc/README.md): Stück für Stück
+mit Angaben (`AUDIOENC_OPEN`, `AUDIOENC_WRITE`) oder eine WAV-Datei auf
+einmal (`AUDIOENC_CONVERT`) -- ein Beispiel für ein Modul, das
+C-Bibliotheken mitbaut (LAME mit `cc`, libopus mit cmake) und dessen
+Lizenzdatei ins Paket gehört, weil LAME unter der LGPL steht. Das Handbuch
+dazu ist [MP3 und Opus schreiben: das Modul audioenc](modul-audioenc.md); das
+Release `modul-audioenc` trägt es als `drachenhauch-modul-audioenc.zip`.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem
