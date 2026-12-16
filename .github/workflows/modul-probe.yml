@@ -1,4 +1,4 @@
-# Probe fuer modul.yml: baut die Module qr, gtk, gtk4, grid, mapgen, wfc, story, behavior, score, nav, glow, items, hop und grammar auf allen vier Systemen, wenn ein
+# Probe fuer modul.yml: baut die Module qr, gtk, gtk4, grid, mapgen, wfc, story, behavior, score, nav, glow, items, hop, grammar und audioenc auf allen vier Systemen, wenn ein
 # PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
 # faellt ein kaputter Bau erst beim Release des Moduls auf (modul-release.yml).
 # Nicht Pflicht fuer main.
@@ -205,4 +205,14 @@ jobs:
       name: grammar
       pfad: rust/module/grammar
       zip: drachenhauch-modul-grammar.zip
+      pruefen: true
+
+  audioenc:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',audioenc,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: audioenc
+      pfad: rust/module/audioenc
+      zip: drachenhauch-modul-audioenc.zip
       pruefen: true

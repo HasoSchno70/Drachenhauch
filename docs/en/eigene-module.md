@@ -647,6 +647,17 @@ its data along, here a dictionary of 0.9 MB inside the library. Its manual is
 [Checking grammar: the grammar module](modul-grammar.md); the release
 `modul-grammar` carries it as `drachenhauch-modul-grammar.zip`.
 
+## The module audioenc
+
+Sound as MP3 and Opus is written by
+[`rust/module/audioenc`](../../rust/module/audioenc/README.md): piece by
+piece with tags (`AUDIOENC_OPEN`, `AUDIOENC_WRITE`) or a WAV file at once
+(`AUDIOENC_CONVERT`) -- an example of a module that builds C libraries along
+(LAME with `cc`, libopus with cmake) and whose license file belongs in the
+package, because LAME is under the LGPL. Its manual is
+[Writing MP3 and Opus: the audioenc module](modul-audioenc.md); the release
+`modul-audioenc` carries it as `drachenhauch-modul-audioenc.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the

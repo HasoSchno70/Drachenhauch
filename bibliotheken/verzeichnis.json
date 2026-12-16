@@ -133,6 +133,14 @@
       "description": "checks German grammar: agreement, cases, verbs, word order, common mix-ups, with suggestions, offline and without further files (a module of its own in Rust, dictionary CC BY-SA 4.0)",
       "stichworte": ["grammar", "grammatik", "deutsch", "german", "sprache", "language", "korrektur", "proofreading", "rechtschreibung", "prüfen", "check", "languagetool", "schreiben", "writing", "text", "artikel", "dativ", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "audioenc",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-audioenc/drachenhauch-modul-audioenc.zip",
+      "beschreibung": "Ton als MP3 oder Opus speichern, Stück für Stück, mit Titel, Album und Nummer, oder WAV umwandeln – für Hörbücher aus SPEAK_SOUND (eigenes Modul in Rust, enthält LAME unter LGPL)",
+      "description": "saves sound as MP3 or Opus, piece by piece, with title, album and track, or converts WAV -- for audio books from SPEAK_SOUND (a module of its own in Rust, contains LAME under the LGPL)",
+      "stichworte": ["audioenc", "mp3", "opus", "ogg", "wav", "audio", "ton", "sound", "hörbuch", "audiobook", "podcast", "speak", "vorlesen", "kodieren", "encode", "umwandeln", "convert", "id3", "tags", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

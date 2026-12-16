@@ -1,0 +1,269 @@
+' Das Modul audioenc (rust/module/audioenc): Ton als MP3 und Opus schreiben,
+' als eigenes Modul, gebaut mit cargo (LAME mit cc, libopus mit cmake) und
+' geladen per IMPORT "audioenc". Die Dateien liest der Fall Byte fuer Byte
+' nach: ID3-Angaben, MP3-Rahmen und ihre Zahl, OpusHead, Kommentare und die
+' Endstelle der letzten Ogg-Seite. Dekodiert wird in den Rust-Tests des
+' Moduls (libopus) und im zweiten Fall von dhrt selbst (MP3). Das Release
+' baut das Modul fuer alle Systeme (modul-release.yml, Tag modul-audioenc-<n>).
+--- langsam
+
+=== mp3 und opus schreiben, angaben, umwandeln, fehler
+IMPORT "helfer.dh"
+cargoBauen(AUDIOENC_QUELLE, "audioenc", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "audioenc"
+
+FUNCTION ton(rate AS INTEGER, ms AS INTEGER, kan AS INTEGER) AS BUFFER
+    DIM n AS INTEGER = rate * ms \ 1000
+    DIM b AS BUFFER = BUFFER_NEW(n * kan * 2)
+    DIM i AS INTEGER
+    DIM k AS INTEGER
+    FOR i = 0 TO n - 1
+        FOR k = 0 TO kan - 1
+            BUFFER_SET_I16(b, (i * kan + k) * 2, INT(SIN(2 * PI * 440 * i / rate) * 12000))
+        NEXT
+    NEXT
+    RETURN b
+END FUNCTION
+
+' Opus: Kanaele und Rate aus dem Kopf, die Laenge aus der letzten Seite
+FUNCTION opusSagt$(pfad AS STRING) AS STRING
+    DIM b AS BUFFER = FILE_READ_BYTES(pfad)
+    DIM kopf AS INTEGER = BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OpusHead"))
+    ' die letzte Seite
+    DIM i AS INTEGER = 0
+    WHILE BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OggS"), i + 1) >= 0
+        i = BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OggS"), i + 1)
+    WEND
+    ' die Kommentare: je vier Bytes Laenge, dann der Text
+    DIM tags AS INTEGER = BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OpusTags"))
+    DIM p AS INTEGER = tags + 12 + BUFFER_GET_U32(b, tags + 8)
+    DIM angaben AS STRING = ""
+    DIM k AS INTEGER
+    DIM anzahl AS INTEGER = BUFFER_GET_U32(b, p)
+    p = p + 4
+    FOR k = 1 TO anzahl
+        angaben = angaben + " " + BUFFER_TO_STRING$(BUFFER_SLICE(b, p + 4, p + 4 + BUFFER_GET_U32(b, p)))
+        p = p + 4 + BUFFER_GET_U32(b, p)
+    NEXT
+    RETURN STR$(BUFFER_GET(b, kopf + 9)) + " Kanal, " + STR$(BUFFER_GET_U32(b, kopf + 12)) + " Hz, " + STR$(BUFFER_GET_U32(b, i + 6) - BUFFER_GET_U16(b, kopf + 10)) + " Werte bei 48 kHz, Ende " + STR$(BUFFER_GET(b, i + 5)) + angaben
+END FUNCTION
+
+' MP3: der ID3-Kopf, dann Rahmen fuer Rahmen
+FUNCTION mp3Sagt$(pfad AS STRING) AS STRING
+    DIM b AS BUFFER = FILE_READ_BYTES(pfad)
+    DIM pos AS INTEGER = 0
+    DIM aus AS STRING = ""
+    IF BUFFER_INDEXOF(b, BUFFER_FROM_STRING("ID3")) = 0 THEN
+        pos = 10 + BUFFER_GET(b, 6) * 2097152 + BUFFER_GET(b, 7) * 16384 + BUFFER_GET(b, 8) * 128 + BUFFER_GET(b, 9)
+        aus = "ID3 " + STR$(pos) + " Bytes, "
+        DIM r AS STRING
+        FOR EACH r IN ["TIT2", "TPE1", "TALB", "TRCK", "COMM"]
+            DIM p AS INTEGER = BUFFER_INDEXOF(b, BUFFER_FROM_STRING(r))
+            IF p >= 0 AND p < pos THEN
+                DIM n AS INTEGER = BUFFER_GET_U32(b, p + 4, "be")
+                DIM text AS STRING = ""
+                DIM j AS INTEGER
+                ' UTF-16 hinter Kodierung und BOM; beim Kommentar das letzte Stueck
+                DIM ab AS INTEGER = p + 13
+                IF r = "COMM" THEN ab = p + 10 + n - 2
+                WHILE ab >= p + 13 AND BUFFER_GET_U16(b, ab - 2) <> 65279
+                    ab = ab - 2
+                WEND
+                FOR j = ab TO p + 10 + n - 2 STEP 2
+                    text = text + CHR$(BUFFER_GET_U16(b, j))
+                NEXT
+                ' Kodierung 1 = UTF-16 mit BOM, sonst lesen aeltere Abspieler die Umlaute falsch
+                IF BUFFER_GET(b, p + 10) <> 1 OR BUFFER_GET_U16(b, ab - 2) <> 65279 THEN text = "(Kodierung " + STR$(BUFFER_GET(b, p + 10)) + ")"
+                aus = aus + r + "=" + text + " "
+            END IF
+        NEXT
+    END IF
+    DIM rahmen AS INTEGER = 0
+    DIM werte AS INTEGER = 0
+    DIM art AS STRING = ""
+    WHILE pos + 4 <= BUFFER_LEN(b)
+        IF BUFFER_GET(b, pos) <> 255 OR BUFFER_GET(b, pos + 1) \ 32 <> 7 THEN RETURN aus + "kein Rahmen bei " + STR$(pos)
+        DIM ver AS INTEGER = (BUFFER_GET(b, pos + 1) \ 8) MOD 4
+        DIM bi AS INTEGER = BUFFER_GET(b, pos + 2) \ 16
+        DIM ri AS INTEGER = (BUFFER_GET(b, pos + 2) \ 4) MOD 4
+        DIM polster AS INTEGER = (BUFFER_GET(b, pos + 2) \ 2) MOD 2
+        DIM kbps AS INTEGER
+        DIM rate AS INTEGER
+        DIM je AS INTEGER
+        IF ver = 3 THEN
+            kbps = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][bi]
+            rate = [44100, 48000, 32000][ri]
+            je = 1152
+            pos = pos + 144 * kbps * 1000 \ rate + polster
+        ELSE
+            kbps = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160][bi]
+            rate = [22050, 24000, 16000][ri]
+            je = 576
+            pos = pos + 72 * kbps * 1000 \ rate + polster
+        END IF
+        art = STR$(kbps) + " kbps, " + STR$(rate) + " Hz"
+        rahmen = rahmen + 1
+        werte = werte + je
+    WEND
+    RETURN aus + STR$(rahmen) + " Rahmen zu " + art + ", " + STR$(werte) + " Werte, Rest " + STR$(pos - BUFFER_LEN(b))
+END FUNCTION
+
+SUB versuch(was AS STRING, f AS FUNCREF)
+    TRY
+        f()
+        PRINT was; ": geht"
+    CATCH e
+        ' den Teil des Betriebssystems nicht: er ist uebersetzt
+        IF INSTR(e, " (") > 0 THEN e = LEFT$(e, INSTR(e, " ("))
+        PRINT was; ": "; e
+    END TRY
+END SUB
+
+' Ein Kapitel als MP3 und als Opus, in Stuecken
+DIM satz AS BUFFER = ton(16000, 500, 1)
+DIM m AS AUDIOENC = AUDIOENC_OPEN("kapitel.mp3", 16000)
+DIM o AS AUDIOENC = AUDIOENC_OPEN("kapitel.opus", 16000)
+DIM e AS AUDIOENC
+FOR EACH e IN [m, o]
+    AUDIOENC_SET_TAG(e, "title", "Über den Nebel")
+    AUDIOENC_SET_TAG(e, "artist", "Marit Kessler")
+    AUDIOENC_SET_TAG(e, "album", "Nebel")
+    AUDIOENC_SET_TAG(e, "album", "Nebel über Kalmar")
+    AUDIOENC_SET_TAG(e, "Track", "3")
+    AUDIOENC_SET_TAG(e, "comment", "")
+    PRINT AUDIOENC_SECONDS(e);
+    DIM i AS INTEGER
+    FOR i = 1 TO 4
+        AUDIOENC_WRITE(e, satz)
+    NEXT
+    PRINT " "; AUDIOENC_SECONDS(e)
+    AUDIOENC_CLOSE(e)
+    AUDIOENC_CLOSE(e)
+NEXT
+PRINT mp3Sagt$("kapitel.mp3")
+PRINT opusSagt$("kapitel.opus")
+' Stereo, andere Raten, ohne Angaben
+DIM s AS AUDIOENC = AUDIOENC_OPEN("stereo.mp3", 44100, 2, 128)
+AUDIOENC_WRITE(s, ton(44100, 250, 2))
+AUDIOENC_FREE(s)
+AUDIOENC_FREE(s)
+PRINT mp3Sagt$("stereo.mp3")
+s = AUDIOENC_OPEN("stereo.ogg", 44100, 2)
+AUDIOENC_WRITE(s, ton(44100, 250, 2))
+AUDIOENC_FREE(s)
+PRINT opusSagt$("stereo.ogg")
+s = AUDIOENC_OPEN("leer.opus", 8000)
+AUDIOENC_CLOSE(s)
+PRINT opusSagt$("leer.opus")
+
+' Eine WAV-Datei umwandeln: 22050 Hz, zwei Kanaele, 0,5 s
+DIM d AS BUFFER = ton(22050, 500, 2)
+DIM w AS BUFFER = BUFFER_NEW(44)
+BUFFER_SET(w, 0, 82) : BUFFER_SET(w, 1, 73) : BUFFER_SET(w, 2, 70) : BUFFER_SET(w, 3, 70)
+w = BUFFER_CONCAT(BUFFER_FROM_STRING("RIFF"), BUFFER_SLICE(w, 4, 44))
+BUFFER_SET_U32(w, 4, 36 + BUFFER_LEN(d))
+w = BUFFER_CONCAT(BUFFER_SLICE(w, 0, 8), BUFFER_CONCAT(BUFFER_FROM_STRING("WAVEfmt "), BUFFER_SLICE(w, 16, 44)))
+BUFFER_SET_U32(w, 16, 16)
+BUFFER_SET_U16(w, 20, 1)
+BUFFER_SET_U16(w, 22, 2)
+BUFFER_SET_U32(w, 24, 22050)
+BUFFER_SET_U32(w, 28, 22050 * 4)
+BUFFER_SET_U16(w, 32, 4)
+BUFFER_SET_U16(w, 34, 16)
+w = BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_SLICE(w, 0, 36), BUFFER_FROM_STRING("data")), BUFFER_SLICE(w, 40, 44))
+BUFFER_SET_U32(w, 40, BUFFER_LEN(d))
+FILE_WRITE_BYTES("quelle.wav", BUFFER_CONCAT(w, d))
+AUDIOENC_CONVERT("quelle.wav", "quelle.mp3")
+PRINT mp3Sagt$("quelle.mp3")
+AUDIOENC_CONVERT("quelle.wav", "quelle.opus", 24)
+PRINT opusSagt$("quelle.opus")
+
+' Was nicht geht
+FILE_WRITE_BYTES("text.wav", BUFFER_FROM_STRING("Hallo, das ist Text."))
+versuch("Endung", FUNCTION() AUDIOENC_OPEN("x.wav", 16000))
+versuch("Kanaele", FUNCTION() AUDIOENC_OPEN("x.mp3", 16000, 3))
+versuch("Rate", FUNCTION() AUDIOENC_OPEN("x.mp3", 96000))
+versuch("Rate Opus", FUNCTION() AUDIOENC_OPEN("x.opus", 96000))
+versuch("kbps", FUNCTION() AUDIOENC_OPEN("x.mp3", 16000, 1, 50))
+versuch("kbps Opus", FUNCTION() AUDIOENC_OPEN("x.opus", 16000, 1, 600))
+versuch("Ordner fehlt", FUNCTION() AUDIOENC_OPEN("gibt/es/nicht.mp3", 16000))
+DIM x AS AUDIOENC = AUDIOENC_OPEN("x.mp3", 16000)
+versuch("Angabe", FUNCTION() AUDIOENC_SET_TAG(x, "titel", "a"))
+versuch("ungerade", FUNCTION() AUDIOENC_WRITE(x, BUFFER_NEW(3)))
+AUDIOENC_WRITE(x, BUFFER_NEW(4))
+versuch("Angabe danach", FUNCTION() AUDIOENC_SET_TAG(x, "title", "a"))
+AUDIOENC_CLOSE(x)
+versuch("nach dem Schliessen", FUNCTION() AUDIOENC_WRITE(x, BUFFER_NEW(4)))
+DIM y AS AUDIOENC = AUDIOENC_OPEN("y.mp3", 16000, 2)
+versuch("Stereo ungerade", FUNCTION() AUDIOENC_WRITE(y, BUFFER_NEW(6)))
+AUDIOENC_FREE(x)
+versuch("freigegeben", FUNCTION() AUDIOENC_SECONDS(x))
+versuch("keine WAV", FUNCTION() AUDIOENC_CONVERT("text.wav", "t.mp3"))
+versuch("fehlt", FUNCTION() AUDIOENC_CONVERT("fehlt.wav", "t.mp3"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST AUDIOENC_QUELLE = "{sammlung}/../../../rust/module/audioenc/Cargo.toml"
+--- erwartet
+0
+0.0 2.0
+0.0 2.0
+ID3 152 Bytes, TIT2=Über den Nebel TPE1=Marit Kessler TALB=Nebel über Kalmar TRCK=3 58 Rahmen zu 64 kbps, 16000 Hz, 33408 Werte, Rest 0
+1 Kanal, 16000 Hz, 96000 Werte bei 48 kHz, Ende 4 TITLE=Über den Nebel ARTIST=Marit Kessler ALBUM=Nebel über Kalmar TRACKNUMBER=3
+11 Rahmen zu 128 kbps, 44100 Hz, 12672 Werte, Rest 0
+2 Kanal, 44100 Hz, 12000 Werte bei 48 kHz, Ende 4
+1 Kanal, 8000 Hz, 0 Werte bei 48 kHz, Ende 4
+22 Rahmen zu 128 kbps, 22050 Hz, 12672 Werte, Rest 0
+2 Kanal, 22050 Hz, 24000 Werte bei 48 kHz, Ende 4
+Endung: AUDIOENC_OPEN: 'x.wav': die Endung muss .mp3, .opus oder .ogg sein
+Kanaele: AUDIOENC_OPEN: channels muss 1 oder 2 sein, nicht 3
+Rate: AUDIOENC_OPEN: rate muss zwischen 8000 und 48000 liegen, nicht 96000
+Rate Opus: geht
+kbps: AUDIOENC_OPEN: kbps 50 gibt es bei MP3 nicht -- 8, 16, 24, 32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256 oder 320
+kbps Opus: AUDIOENC_OPEN: kbps muss bei Opus zwischen 6 und 510 liegen, nicht 600
+Ordner fehlt: AUDIOENC_OPEN: 'gibt/es/nicht.mp3' laesst sich nicht anlegen
+Angabe: AUDIOENC_SET_TAG: Angabe 'titel' gibt es nicht -- erwartet title, artist, album, albumartist, track, year, genre, comment
+ungerade: AUDIOENC_WRITE: pcm hat 3 Bytes -- erwartet ein Vielfaches von 2: 16 Bit je Wert und Kanal
+Angabe danach: AUDIOENC_SET_TAG: Angaben gehen nur vor dem ersten AUDIOENC_WRITE
+nach dem Schliessen: AUDIOENC_WRITE: die Datei ist schon geschlossen
+Stereo ungerade: AUDIOENC_WRITE: pcm hat 6 Bytes -- erwartet ein Vielfaches von 4: 16 Bit je Wert und Kanal
+freigegeben: AUDIOENC_SECONDS: das AUDIOENC-Handle 6 wurde mit AUDIOENC_FREE freigegeben
+keine WAV: AUDIOENC_CONVERT: 'text.wav': keine WAV-Datei
+fehlt: AUDIOENC_CONVERT: 'fehlt.wav' laesst sich nicht lesen
+
+=== eine mp3 liest dhrt selbst
+IMPORT "helfer.dh"
+cargoBauen(AUDIOENC_QUELLE, "audioenc", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "audioenc"
+IMPORT "audio"
+DIM rate AS INTEGER = 22050
+DIM b AS BUFFER = BUFFER_NEW(rate * 3)
+DIM i AS INTEGER
+FOR i = 0 TO rate * 3 \ 2 - 1
+    BUFFER_SET_I16(b, i * 2, INT(SIN(2 * PI * 440 * i / rate) * 12000))
+NEXT
+DIM e AS AUDIOENC = AUDIOENC_OPEN("t.mp3", rate)
+AUDIOENC_WRITE(e, b)
+AUDIOENC_CLOSE(e)
+DIM s AS SOUND = LOADSOUND("t.mp3")
+' LAME fuellt den letzten Rahmen auf: ein paar Hundertstel mehr
+PRINT INT(AUDIO_SOUND_DURATION(s) * 10) / 10
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST AUDIOENC_QUELLE = "{sammlung}/../../../rust/module/audioenc/Cargo.toml"
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+0
+1.5

@@ -1,0 +1,26 @@
+[package]
+name = "audioenc"
+version = "1.0.0"
+edition = "2021"
+license = "(MIT OR Apache-2.0) AND LGPL-2.0-or-later AND BSD-3-Clause"
+description = "MP3 and Opus files for Drachenhauch: write sound as it comes, with title, artist, album and track, or convert a WAV file (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+# MP3: LAME, mit cc gebaut (LGPL, siehe LICENSE)
+mp3lame-encoder = "0.3.0"
+# Opus: libopus, mit cmake gebaut (BSD)
+opusic-sys = "0.7.9"
+ogg = "0.9.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
