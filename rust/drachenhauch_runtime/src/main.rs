@@ -191,6 +191,8 @@ mod graphics;
 mod schriftschaerfe;
 #[cfg(feature = "graphics")]
 mod bildschaerfe;
+#[cfg(feature = "graphics")]
+mod bildlager;
 #[cfg(feature = "svg")]
 mod svg;
 #[cfg(feature = "graphics")]

@@ -368,8 +368,13 @@ instead of crashing; `DHRT_NO_WINDOW=1` fakes exactly this error, for
 checking on a computer with a display). Likewise one without sound output
 (reason "keine Tonausgabe") and, with `DHRT_NO_GRAPHICS=1`, one that is
 missing a command of graphics, dialogs or video in the build without raylib
-(reason "ohne grafik gebaut"). If another feature is missing (serial, net
-…), the case fails there too. The warning on IMPORT of a module stops no
+(reason "ohne grafik gebaut"). `DHRT_NO_GRAPHICS` only has an effect here,
+in `dhrt test`; the runtime itself does not read the switch. If another feature is missing (serial, net
+…), the case fails there too. On a machine without a window, `dhrt` goes on
+computing images without `SCREEN` in memory (imgfx, "Without OpenGL") --
+`DHRT_NO_WINDOW` checks this path too. The warning about it deliberately does
+not say "Kein Fenster moeglich": otherwise every case with images that
+computes wrongly would count as not checkable. The warning on IMPORT of a module stops no
 case: if its output is right, it is green; only an otherwise failing case
 with the warning of a graphics module counts as skipped (a child that
 imports `gui` puts the warning into the compared output). **This also

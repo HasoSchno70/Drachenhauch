@@ -198,7 +198,9 @@ PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' for a dialog of you
   font). Ligatures such as "ff" and "ffl" (in `serif`) appear whole; up to
   2026.62 letters went missing there ("Hof mann"). Rotated text stays in the pixel font. The height follows the aspect
   ratio. A program without `SCREEN` (with the module `gtk`, for example) gets
-  the preview too.
+  the preview too, without creating an image first -- and on a computer
+  without OpenGL `dhrt` computes it without graphics, the same image pixel for
+  pixel (imgfx, "Without OpenGL"; up to 2026.62 it was an error there).
 
 Deliberately not included: printing foreign PDFs (the module prints what it has set)
 and a recreated print dialog — `PRINTERS()` plus a dropdown in your

@@ -252,6 +252,13 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   Beenden ab). Render-Ziele legt `render_ziel` selbst an (Linux/GLES).
 - Farbe: Deckkraft 0 im obersten Byte heißt DECKEND; `RGBA(..., 255)` ist
   deckend.
+- Bilder ohne Fenster: geht für das erste Bild ohne `SCREEN` kein Fenster
+  auf (kein OpenGL, kein Bildschirm), rechnet `bildlager.rs` die Befehle in
+  `bildlager::BEFEHLE` (dazu PDF_PREVIEW/PDF_IMAGE, Bilder eigener Module)
+  mit den freien Bildfunktionen aus `graphics.rs` -- wer dort eine Regel
+  ändert, ändert sie für beide. raylib misst eine Schrift ohne Textur als
+  leer (`OHNE_TEXTUR`). Die Warnung darf nicht „Kein Fenster moeglich“
+  sagen, sonst überspringt `dhrt test` jeden falschen Bild-Fall.
 - Kamera: nach `CAMERA_SET` sind alle Zeichenkoordinaten Welt-Koordinaten;
   `TEXT` wird nur verschoben, für scharfen HUD-Text vorher `CAMERA_RESET()`.
 
