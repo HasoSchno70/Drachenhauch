@@ -62,6 +62,7 @@ mod vorschlag;
 mod dialog;
 mod tabelle;
 mod wahl;
+mod kontext;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -209,6 +210,19 @@ tafel! {
     gtk gtk_tree_view_get_type: FT;
     // Farb- und Schriftwahl (wahl.rs)
     gtk gtk_color_chooser_get_type: FT;
+    // Kontextmenue, Radio-Menuepunkte, Popover (kontext.rs)
+    gtk gtk_menu_popup_at_pointer: unsafe extern "C" fn(P, P);
+    gtk gtk_menu_popup_at_widget: unsafe extern "C" fn(P, P, c_int, c_int, P);
+    gtk gtk_menu_attach_to_widget: unsafe extern "C" fn(P, P, P);
+    gtk gtk_tree_view_get_bin_window: FPP;
+    gtk gtk_tree_view_convert_widget_to_bin_window_coords: unsafe extern "C" fn(P, c_int, c_int, *mut c_int, *mut c_int);
+    gtk gtk_tree_view_get_path_at_pos: unsafe extern "C" fn(P, c_int, c_int, *mut P, *mut P, *mut c_int, *mut c_int) -> GBool;
+    gtk gtk_tree_selection_path_is_selected: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_tree_selection_select_path: unsafe extern "C" fn(P, P);
+    gtk gtk_radio_menu_item_get_type: FT;
+    gtk gtk_radio_menu_item_new_with_mnemonic_from_widget: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_radio_menu_item_get_group: FPP;
+    gtk gtk_popover_new: FPP;
     gtk gtk_font_chooser_get_type: FT;
     gtk gtk_color_button_new: F0;
     gtk gtk_font_button_new_with_font: unsafe extern "C" fn(*const c_char) -> P;
@@ -2155,6 +2169,13 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
                     None => return Err(r.fehler(&format!("index {} liegt nicht in der Gruppe (0 bis {})", i, knoepfe.len() as i64 - 1))),
                 }
             }
+            Art::Menuepunkt if kontext::ist_radiopunkt(g, p) => {
+                let punkte = kontext::gruppe(g, p);
+                match usize::try_from(i).ok().and_then(|i| punkte.get(i)) {
+                    Some(&k) => (g.gtk_check_menu_item_set_active)(k, 1),
+                    None => return Err(r.fehler(&format!("index {} liegt nicht in der Gruppe (0 bis {})", i, punkte.len() as i64 - 1))),
+                }
+            }
             andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)")),
         }
     }
@@ -2178,6 +2199,9 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Tabelle if tabelle::ist_tabelle(p) => {
                 r.gib_ganz(tabelle::auswahl(g, p).first().copied().unwrap_or(-1));
                 return Ok(());
+            }
+            Art::Menuepunkt if kontext::ist_radiopunkt(g, p) => {
+                kontext::gruppe(g, p).iter().position(|&k| (g.gtk_check_menu_item_get_active)(k) != 0).map_or(-1, |i| i as c_int)
             }
             andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)")),
         }
@@ -2809,6 +2833,9 @@ modul!("gtk",
         befehl!("GTK_SEPARATOR", "GTK_SEPARATOR(vertical: BOOLEAN = FALSE) AS GTKWIDGET", separator),
         befehl!("GTK_MENUBAR", "GTK_MENUBAR() AS GTKWIDGET", menubar),
         befehl!("GTK_SHORTCUT", "GTK_SHORTCUT(keys: STRING, tag)", shortcut),
+        befehl!("GTK_CONTEXT_MENU", "GTK_CONTEXT_MENU(widget: GTKWIDGET) AS GTKWIDGET", kontext::context_menu),
+        befehl!("GTK_MENU_RADIO", "GTK_MENU_RADIO(menu: GTKWIDGET, label: STRING, group = NIL, tag: STRING = \"\", checked: BOOLEAN = FALSE) AS GTKWIDGET", kontext::menu_radio),
+        befehl!("GTK_POPOVER", "GTK_POPOVER(widget: GTKWIDGET) AS GTKWIDGET", kontext::popover),
         befehl!("GTK_SHORTCUT_SEND", "GTK_SHORTCUT_SEND(window: GTKWIDGET, keys: STRING) AS BOOLEAN", shortcut_send),
         befehl!("GTK_MENU", "GTK_MENU(parent: GTKWIDGET, label: STRING) AS GTKWIDGET", menu),
         befehl!("GTK_MENU_ITEM", "GTK_MENU_ITEM(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTKWIDGET", menu_item),
@@ -2865,7 +2892,7 @@ ruft_code![
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_FILES_OPEN", "GTK_FOLDER_OPEN$", "GTK_DROP_FILES", "GTK_CALENDAR",
     "GTK_DIALOG_RUN", "GTK_DIALOG_RESPOND", "GTK_INPUT$", "GTK_TABLE_ADD", "GTK_TABLE_SET", "GTK_TABLE_REMOVE",
     "GTK_TABLE_CLEAR", "GTK_TABLE_EXPAND", "GTK_TABLE_SELECT", "GTK_TABLE_SORT", "GTK_TABLE_EDIT_SEND",
-    "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$", "GTK_SHORTCUT", "GTK_SHORTCUT_SEND",
+    "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$", "GTK_SHORTCUT", "GTK_SHORTCUT_SEND", "GTK_MENU_RADIO",
 ];
 
 doku!(
@@ -3000,6 +3027,9 @@ doku!(
         ("GTK_IMAGE", "ein Bild aus einer Datei", "an image from a file"),
         ("GTK_SEPARATOR", "eine Trennlinie", "a separator line"),
         ("GTK_MENUBAR", "eine Menueleiste", "a menu bar"),
+        ("GTK_CONTEXT_MENU", "das Kontextmenue des Widgets (rechte Maustaste, Menuetaste, Umschalt+F10) -- fuer GTK_MENU_ITEM & Co.; ein zweiter Ruf liefert dasselbe. Ersetzt ein eingebautes Menue; in einer Tabelle waehlt der Klick erst die Zeile darunter", "the widget's context menu (right mouse button, Menu key, Shift+F10) -- for GTK_MENU_ITEM and friends; a second call returns the same one. Replaces a built-in menu; in a table the click first selects the row under it"),
+        ("GTK_MENU_RADIO", "ein Menuepunkt einer Radiogruppe: ohne group eine neue Gruppe, sonst die von group. Das Kennwort kommt (\"activate\") nur beim neu gewaehlten Punkt; GTK_GET_SELECTED/GTK_SET_SELECTED an einem Punkt meint die ganze Gruppe", "a menu item of a radio group: without group a new group, otherwise group's. The tag comes (\"activate\") only for the newly chosen item; GTK_GET_SELECTED/GTK_SET_SELECTED on any item means the whole group"),
+        ("GTK_POPOVER", "eine Sprechblase an widget, ein Behaelter fuer GTK_ADD; GTK_SHOW zeigt sie, ein Klick daneben schliesst sie", "a popover at widget, a container for GTK_ADD; GTK_SHOW shows it, a click outside closes it"),
         ("GTK_SHORTCUT_SEND", "drueckt ein Kuerzel im Fenster, wie GTK es beim Tastendruck fragt (fuer Tests; auch die Kuerzel der Menues); TRUE = es hat gegriffen", "presses a shortcut in the window the way GTK asks on a key press (for tests; menu shortcuts too); TRUE = it took effect"),
         ("GTK_SHORTCUT", "ein Tastenkuerzel in jedem Fenster des Programms, ohne Menuepunkt (\"<Control>k\", \"F5\"): danach das Signal \"shortcut\" mit dem Kennwort -- oder ruft die Funktion tag(fenster). Dieselbe Taste noch einmal ersetzt es, \"\" nimmt es weg", "a keyboard shortcut in every window of the program, without a menu item (\"<Control>k\", \"F5\"): then the signal \"shortcut\" with the tag -- or calls the function tag(window). The same keys again replace it, \"\" removes it"),
         ("GTK_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
@@ -3098,6 +3128,8 @@ doku!(
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
         ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)", "{} has no selection (drop-down, notebook, list, radio button, table)"),
         ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
+        ("{} bekommt keine Mausklicks -- ein Kontextmenue braucht ein Widget, das sie nimmt (Eingabefeld, Textbereich, Tabelle, Liste, Zeichenflaeche, Knopf)", "{} gets no mouse clicks -- a context menu needs a widget that takes them (entry, text area, table, list, canvas, button)"),
+        ("{} ist kein Radio-Menuepunkt (GTK_MENU_RADIO)", "{} is not a radio menu item (GTK_MENU_RADIO)"),
         ("{} ist keine Tabelle (GTK_TABLE)", "{} is not a table (GTK_TABLE)"),
         ("die Zeile {} gibt es nicht", "there is no row {}"),
         ("die Zeile {} gibt es schon", "row {} already exists"),
