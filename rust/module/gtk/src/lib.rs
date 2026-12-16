@@ -57,6 +57,7 @@ mod puffer;
 mod blattbild;
 mod zeichnen;
 mod ziehen;
+mod kalender;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -141,6 +142,7 @@ tafel! {
     gtk gtk_header_bar_get_type: FT;
     gtk gtk_menu_button_get_type: FT;
     gtk gtk_radio_button_get_type: FT;
+    gtk gtk_calendar_get_type: FT;
     // Fenster und Behaelter
     gtk gtk_window_new: unsafe extern "C" fn(c_int) -> P;
     gtk gtk_window_set_title: FPs;
@@ -174,6 +176,18 @@ tafel! {
     gtk gtk_radio_button_new_with_mnemonic: unsafe extern "C" fn(P, *const c_char) -> P;
     gtk gtk_radio_button_new_with_mnemonic_from_widget: unsafe extern "C" fn(P, *const c_char) -> P;
     gtk gtk_radio_button_get_group: FPP;
+    // Kalender
+    gtk gtk_calendar_new: F0;
+    gtk gtk_calendar_get_date: unsafe extern "C" fn(P, *mut c_uint, *mut c_uint, *mut c_uint);
+    gtk gtk_calendar_select_month: unsafe extern "C" fn(P, c_uint, c_uint);
+    gtk gtk_calendar_select_day: unsafe extern "C" fn(P, c_uint);
+    gtk gtk_calendar_mark_day: unsafe extern "C" fn(P, c_uint);
+    gtk gtk_calendar_unmark_day: unsafe extern "C" fn(P, c_uint);
+    gtk gtk_calendar_clear_marks: FP;
+    gtk gtk_calendar_get_day_is_marked: unsafe extern "C" fn(P, c_uint) -> GBool;
+    gobject g_signal_lookup: unsafe extern "C" fn(*const c_char, GType) -> c_uint;
+    gobject g_signal_handlers_block_matched: unsafe extern "C" fn(P, c_int, c_uint, u32, P, P, P) -> c_uint;
+    gobject g_signal_handlers_unblock_matched: unsafe extern "C" fn(P, c_int, c_uint, u32, P, P, P) -> c_uint;
     gtk gtk_toggle_button_get_active: FPb;
     gtk gtk_toggle_button_set_active: FPsetb;
     gtk gtk_entry_new: F0;
@@ -516,7 +530,7 @@ struct Typen {
     grid: GType, notebook: GType, scrolled: GType, frame: GType, menubar: GType,
     menu: GType, menuitem: GType, image: GType, separator: GType,
     checkmenuitem: GType, liste: GType, kopfleiste: GType, menueknopf: GType,
-    radio: GType,
+    radio: GType, kalender: GType,
 }
 
 static GTK: OnceLock<Gtk> = OnceLock::new();
@@ -722,7 +736,7 @@ unsafe fn typname(g: &Gtk, t: GType) -> String { aus_c((g.g_type_name)(t)) }
 enum Art {
     Fenster, Drehfeld, Feld, Textbereich, Klappliste, Kaestchen, Knopf, Beschriftung,
     Regler, Fortschritt, Kiste, Raster, Reiter, Rollbar, Rahmen, Menueleiste, Menue,
-    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Behaelter, Widget,
+    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Kalender, Behaelter, Widget,
 }
 
 impl Art {
@@ -736,7 +750,7 @@ impl Art {
             Art::Raster => "ein Raster", Art::Reiter => "ein Reiterwerk", Art::Rollbar => "ein Rollbereich",
             Art::Rahmen => "ein Rahmen", Art::Menueleiste => "eine Menueleiste", Art::Menue => "ein Menue",
             Art::Menuepunkt => "ein Menuepunkt", Art::Bild => "ein Bild", Art::Trenner => "ein Trenner",
-            Art::Liste => "eine Liste", Art::Kopfleiste => "eine Kopfleiste",
+            Art::Liste => "eine Liste", Art::Kopfleiste => "eine Kopfleiste", Art::Kalender => "ein Kalender",
             Art::Behaelter => "ein Behaelter", Art::Widget => "ein Widget",
         }
     }
@@ -770,6 +784,7 @@ unsafe fn art_von(g: &Gtk, p: P) -> Art {
     else if a(t.separator) { Art::Trenner }
     else if a(t.liste) { Art::Liste }
     else if a(t.kopfleiste) { Art::Kopfleiste }
+    else if a(t.kalender) { Art::Kalender }
     else if a(t.container) { Art::Behaelter }
     else { Art::Widget }
 }
@@ -1120,7 +1135,7 @@ fn init(r: &mut Ruf) -> Result<(), Fehler> {
             separator: (g.gtk_separator_get_type)(),
             checkmenuitem: (g.gtk_check_menu_item_get_type)(), liste: (g.gtk_list_box_get_type)(),
             kopfleiste: (g.gtk_header_bar_get_type)(), menueknopf: (g.gtk_menu_button_get_type)(),
-            radio: (g.gtk_radio_button_get_type)(),
+            radio: (g.gtk_radio_button_get_type)(), kalender: (g.gtk_calendar_get_type)(),
         }
     };
     let kuerzel = unsafe { (g.gtk_accel_group_new)() };
@@ -1848,6 +1863,7 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
             // Ein neuer Text ist ein neues Dokument: kein Rueckgaengig dorthin.
             Art::Textbereich => puffer::text_setzen(g, (g.gtk_text_view_get_buffer)(p), &t),
             Art::Kopfleiste => (g.gtk_header_bar_set_title)(p, t.as_ptr()),
+            Art::Kalender => kalender::setzen(r, g, p, t.to_str().unwrap_or(""))?,
             Art::Fortschritt => {
                 (g.gtk_progress_bar_set_text)(p, t.as_ptr());
                 (g.gtk_progress_bar_set_show_text)(p, 1);
@@ -1872,6 +1888,7 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Menuepunkt => aus_c((g.gtk_menu_item_get_label)(p)),
             Art::Fortschritt => aus_c((g.gtk_progress_bar_get_text)(p)),
             Art::Kopfleiste => aus_c((g.gtk_header_bar_get_title)(p)),
+            Art::Kalender => kalender::lesen(g, p),
             Art::Klappliste => aus_c_frei(g, (g.gtk_combo_box_text_get_active_text)(p)),
             Art::Textbereich => {
                 let puffer = (g.gtk_text_view_get_buffer)(p);
@@ -2489,6 +2506,9 @@ modul!("gtk",
         befehl!("GTK_BUTTON_CLICK", "GTK_BUTTON_CLICK(button: GTKWIDGET)", button_click),
         befehl!("GTK_LABEL", "GTK_LABEL(text: STRING) AS GTKWIDGET", beschriftung),
         befehl!("GTK_ENTRY", "GTK_ENTRY(text: STRING = \"\") AS GTKWIDGET", feld),
+        befehl!("GTK_CALENDAR", "GTK_CALENDAR(date: STRING = \"\") AS GTKWIDGET", kalender::calendar),
+        befehl!("GTK_CALENDAR_MARK", "GTK_CALENDAR_MARK(calendar: GTKWIDGET, day: INTEGER, on: BOOLEAN = TRUE)", kalender::mark),
+        befehl!("GTK_CALENDAR_IS_MARKED", "GTK_CALENDAR_IS_MARKED(calendar: GTKWIDGET, day: INTEGER) AS BOOLEAN", kalender::is_marked),
         befehl!("GTK_CHECKBOX", "GTK_CHECKBOX(label: STRING, checked: BOOLEAN = FALSE) AS GTKWIDGET", checkbox),
         befehl!("GTK_RADIO", "GTK_RADIO(label: STRING, group = NIL, checked: BOOLEAN = FALSE) AS GTKWIDGET", radio),
         befehl!("GTK_DROPDOWN", "GTK_DROPDOWN(items: ARRAY) AS GTKWIDGET", dropdown),
@@ -2587,7 +2607,7 @@ ruft_code![
     "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
     "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT", "GTK_CANVAS_SAVE", "GTK_EVENT_SEND",
-    "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO",
+    "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_CALENDAR",
 ];
 
 doku!(
@@ -2638,6 +2658,9 @@ doku!(
         ("GTK_BUTTON_CLICK", "drueckt den Knopf (Signal \"clicked\")", "clicks the button (signal \"clicked\")"),
         ("GTK_LABEL", "eine Beschriftung", "a label"),
         ("GTK_ENTRY", "ein Eingabefeld (\"changed\", \"activate\")", "a text entry (\"changed\", \"activate\")"),
+        ("GTK_CALENDAR", "ein Kalender, ohne date auf heute; GTK_GET_TEXT$/GTK_SET_TEXT lesen und setzen den Tag als \"JJJJ-MM-TT\" (\"day-selected\", \"day-selected-double-click\", \"month-changed\")", "a calendar, without date on today; GTK_GET_TEXT$/GTK_SET_TEXT read and set the day as \"YYYY-MM-DD\" (\"day-selected\", \"day-selected-double-click\", \"month-changed\")"),
+        ("GTK_CALENDAR_MARK", "hebt einen Tag des gezeigten Monats hervor (on = FALSE nimmt es ab, day 0 alle); die Marken bleiben beim Blaettern stehen -- neu setzen in \"month-changed\"", "highlights a day of the month shown (on = FALSE removes it, day 0 all); marks stay when the month changes -- set them again on \"month-changed\""),
+        ("GTK_CALENDAR_IS_MARKED", "ist der Tag hervorgehoben?", "is the day highlighted?"),
         ("GTK_CHECKBOX", "ein Kaestchen (\"toggled\")", "a check box (\"toggled\")"),
         ("GTK_RADIO", "ein Radioknopf; group = ein Knopf der Gruppe, ohne ihn beginnt eine neue, deren erster gewaehlt ist. \"toggled\" kommt beim alten und beim neuen; welcher gewaehlt ist, sagt GTK_GET_SELECTED (ab 0, in der Reihenfolge des Anlegens)", "a radio button; group = a button of the group, without it a new group starts whose first is selected. \"toggled\" comes for the old and the new one; GTK_GET_SELECTED tells which is selected (from 0, in the order they were made)"),
         ("GTK_DROPDOWN", "eine Klappliste mit den Eintraegen (\"changed\")", "a drop-down with the items (\"changed\")"),
@@ -2698,7 +2721,7 @@ doku!(
         ("GTK_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK_MENU_ITEM", "ein Menuepunkt mit Kennwort und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz ab 0, -1 = ans Ende", "a menu item with tag and shortcut (\"<Control>s\"); \"-\" = separator; position = its place from 0, -1 = at the end"),
         ("GTK_MENU_CHECK", "ein Menuepunkt mit Haekchen; jeder Wechsel meldet \"activate\", der Stand kommt aus GTK_GET_CHECKED", "a menu item with a check mark; every change raises \"activate\", read the state with GTK_GET_CHECKED"),
-        ("GTK_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Textbereich ...)", "sets the text (entry, label, button, window title, text area ...)"),
+        ("GTK_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Textbereich, Tag im Kalender ...)", "sets the text (entry, label, button, window title, text area, calendar day ...)"),
         ("GTK_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Textbereich ...)", "the text (entry, label, button, drop-down, text area ...)"),
         ("GTK_SET_VALUE", "setzt die Zahl (Regler, Drehfeld, Fortschritt)", "sets the number (slider, spin button, progress)"),
         ("GTK_GET_VALUE", "die Zahl (Regler, Drehfeld, Fortschritt)", "the number (slider, spin button, progress)"),
@@ -2779,6 +2802,9 @@ doku!(
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
         ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)", "{} has no selection (drop-down, notebook, list, radio button)"),
+        ("'{}' ist kein Datum (JJJJ-MM-TT)", "'{}' is not a date (YYYY-MM-DD)"),
+        ("{} ist kein Kalender (GTK_CALENDAR)", "{} is not a calendar (GTK_CALENDAR)"),
+        ("day muss zwischen 0 und 31 liegen, nicht {}", "day must be between 0 and 31, not {}"),
         ("{} ist kein Radioknopf (GTK_RADIO)", "{} is not a radio button (GTK_RADIO)"),
         ("index {} liegt nicht in der Gruppe (0 bis {})", "index {} is not in the group (0 to {})"),
         ("{} ist kein Menue (GTK_MENUBAR, GTK_MENU_BUTTON oder GTK_MENU)", "{} is not a menu (GTK_MENUBAR, GTK_MENU_BUTTON or GTK_MENU)"),

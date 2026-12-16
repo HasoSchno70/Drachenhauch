@@ -117,6 +117,8 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
 | `GTK_RADIO(label, group = NIL, checked = FALSE)` | radio button; `group` = a button already in the group, without it a new group starts; GTK selects the first of a group, `checked` selects this one. `toggled` comes for the old and the new one / Radioknopf; `group` = ein Knopf der Gruppe, ohne ihn beginnt eine neue; `toggled` kommt beim alten und beim neuen, siehe [unten](#radio-buttons--radioknöpfe) |
+| `GTK_CALENDAR(date = "")` | calendar, without `date` on today; `GTK_GET_TEXT$`/`GTK_SET_TEXT` read and set the day as `"YYYY-MM-DD"` (while GTK turns the month without a day only `"YYYY-MM"`); signals `day-selected`, `day-selected-double-click`, `month-changed` / Kalender, der Tag als `"JJJJ-MM-TT"` |
+| `GTK_CALENDAR_MARK(calendar, day, on = TRUE)`, `GTK_CALENDAR_IS_MARKED(calendar, day)` | highlight a day of the month shown (`day` 0 = all); marks stay when the month changes -- set them again on `month-changed` / Tag hervorheben, die Marken bleiben beim Blättern stehen |
 | `GTK_DROPDOWN(items)`, `GTK_DROPDOWN_ADD(dropdown, text)`, `GTK_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
 | `GTK_TEXTAREA()` | multi-line text; takes its buffer's signals too (`changed`, `notify::cursor-position`) / Textbereich |
 | `GTK_TEXT_GET_CURSOR(widget)`, `GTK_TEXT_SET_CURSOR(widget, pos)` | cursor in characters from 0 like `MID$`, -1 = end; setting scrolls it into view / Schreibmarke |
@@ -164,7 +166,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
 | `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item, `"<Control>s"`; label `"-"` = separator; `position` = its place from 0; the shortcut works while the item is sensitive, also behind a menu button and in full screen / Menüpunkt, das Kürzel gilt, solange er bedienbar ist |
 | `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
-| `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
+| `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text, calendar day (drop-down: read only) |
 | `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |
 | `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, radio button, check menu item (FALSE on the selected radio button changes nothing) |
 | `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row, the button of a radio group -- any of its buttons asks for the whole group, counted in the order they were made (from 0, -1 = none; a radio group always has one) |
