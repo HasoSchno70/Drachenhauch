@@ -229,6 +229,15 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_POPOVER(widget) AS GTK4WIDGET` | a popover at `widget`, a container for `GTK4_ADD`; `GTK4_SHOW` opens it / Sprechblase |
 | `GTK4_SHORTCUT(keys, tag)` | a shortcut in every window without a menu item (`"<Control>k"`, `"F5"`): signal `shortcut`, or calls `tag(window)`; the same keys again replace it, `""` removes it / Kürzel ohne Menüpunkt |
 | `GTK4_SHORTCUT_SEND(window, keys) AS BOOLEAN` | presses a shortcut the way GTK asks on a key press, for tests (menu shortcuts too); TRUE = it took effect / drückt ein Kürzel |
+| `GTK4_TEXT_GET_CURSOR(widget)`, `GTK4_TEXT_SET_CURSOR(widget, pos)` | cursor in characters from 0 like `MID$`, -1 = end; setting scrolls it into view / Schreibmarke |
+| `GTK4_TEXT_GET_SELECTION_START`, `GTK4_TEXT_GET_SELECTION_END` `(widget)`, `GTK4_TEXT_SELECT(widget, start, end)` | the selection / Auswahl |
+| `GTK4_TEXT_INSERT(widget, text)` | at the cursor, replacing the selection; one undo step / an der Schreibmarke einfügen |
+| `GTK4_TEXT_REPLACE(widget, start, end, text)` | one undo step / ersetzen |
+| `GTK4_TEXT_SCROLL_TO(widget, pos, align = -1)` | into view; `align` 0..1 = at that height / in Sicht rollen |
+| `GTK4_TEXT_TAG_SET(widget, name, property, value)` | create a tag or set its property (`weight`, `style`, `scale`, `foreground`, `family` ...) / Auszeichnung anlegen |
+| `GTK4_TEXT_TAG_APPLY(widget, name, start, end)`, `GTK4_TEXT_TAG_REMOVE(widget, name = "", start = 0, end = -1)`, `GTK4_TEXT_HAS_TAG(widget, name, pos)` | apply, remove (`""` = all), ask / auszeichnen, abnehmen, fragen |
+| `GTK4_TEXT_UNDO`, `GTK4_TEXT_REDO` `(widget) AS BOOLEAN` | undo and redo (the buffer's own in GTK 4; typed letters merge into words, the space belongs to the next one); FALSE when there is nothing / Rückgängig, Wiederholen |
+| `GTK4_TEXT_CAN_UNDO`, `GTK4_TEXT_CAN_REDO`, `GTK4_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |
@@ -237,7 +246,7 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_SET_VALUE(widget, value)`, `GTK4_GET_VALUE(widget)` | slider, spin button, progress |
 | `GTK4_SET_CHECKED(widget, checked)`, `GTK4_GET_CHECKED(widget)` | check box, toggle button, menu item with check mark, radio button, switch, expander, spinner |
 | `GTK4_SET_SELECTED(widget, index)`, `GTK4_GET_SELECTED(widget)` | drop-down item, notebook page, list row, radio group, stack page (from 0, -1 = none) |
-| `GTK4_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"` / jede Eigenschaft |
+| `GTK4_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"label-widget"`), a colour as in CSS (`"#b3541e"`) / jede Eigenschaft |
 | `GTK4_GET_PROPERTY$`, `GTK4_GET_PROPERTY_INT`, `GTK4_GET_PROPERTY_FLOAT`, `GTK4_GET_PROPERTY_BOOL` `(widget, name)` | read a property / lesen |
 | `GTK4_CSS(css, name = "")` | CSS for all windows; with a name it replaces the previous one of that name / für alle Fenster |
 | `GTK4_SET_SETTING(name, value)`, `GTK4_GET_SETTING$(name)` | a GTK setting (`gtk-application-prefer-dark-theme` ...) / Einstellung |

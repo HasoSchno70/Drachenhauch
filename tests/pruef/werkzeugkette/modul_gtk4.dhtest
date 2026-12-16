@@ -4046,3 +4046,209 @@ GTK4_SET_SELECTED: index 2 liegt nicht in der Gruppe (0 bis 1)
 GTK4_MENU_RADIO: ein Trenner ist kein Radio-Menuepunkt -- GTK4_MENU_ITEM(menu, "-")
 GTK4_ADD: ein Popover hat schon ein Kind -- erst eine Kiste oder ein Raster hinein
 kritisch FALSE
+
+=== der textbereich als puffer wie im modul gtk: stellen, auszeichnungen, rueckgaengig
+' Stellen zaehlen Zeichen ab 0 wie MID$ (auch hinter einem Umlaut); der
+' Textbereich nimmt die Signale seines Puffers ("changed",
+' "notify::cursor-position"). Rueckgaengig hat der Puffer in GTK 4 selbst:
+' getippte Buchstaben fasst GTK zu Woertern zusammen (das Leerzeichen
+' gehoert zum naechsten), GTK4_TEXT_REPLACE ist ein Schritt, GTK4_SET_TEXT
+' ein neues Dokument ohne Verlauf. Eine Eigenschaft nimmt eine Farbe wie
+' die CSS (GdkRGBA ist in GTK 4 float) oder ein Widget.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("puffer", 300, 200)
+DIM t AS GTK4WIDGET = GTK4_TEXTAREA()
+GTK4_ADD(f, t)
+GTK4_CONNECT(t, "changed", "geaendert")
+GTK4_CONNECT(t, "notify::cursor-position", "marke")
+DIM signale AS STRING = ""
+SUB abholen()
+    signale = ""
+    GTK4_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk4")
+        signale = signale + MODULE_EVENT_DATA$() + " "
+    WEND
+END SUB
+GTK4_SET_TEXT(t, "Grüße an Welt")
+abholen()
+PRINT "neu "; GTK4_TEXT_CAN_UNDO(t); " "; INSTR(signale, "geaendert") >= 0
+GTK4_TEXT_SET_CURSOR(t, 5)
+abholen()
+PRINT "marke "; GTK4_TEXT_GET_CURSOR(t); " "; signale
+GTK4_TEXT_INSERT(t, ",")
+PRINT GTK4_GET_TEXT$(t)
+GTK4_TEXT_SET_CURSOR(t, -1)
+DIM s AS STRING = "! Wie geht"
+DIM i AS INTEGER
+FOR i = 0 TO LEN(s) - 1
+    GTK4_TEXT_INSERT(t, MID$(s, i, 1))
+NEXT
+abholen()
+WHILE GTK4_TEXT_UNDO(t)
+    PRINT "  <- ["; GTK4_GET_TEXT$(t); "] "; GTK4_TEXT_GET_CURSOR(t)
+WEND
+PRINT "redo "; GTK4_TEXT_REDO(t); " "; GTK4_TEXT_CAN_REDO(t); " "; GTK4_GET_TEXT$(t)
+GTK4_TEXT_SELECT(t, 7, 9)
+PRINT "auswahl "; GTK4_TEXT_GET_SELECTION_START(t); "-"; GTK4_TEXT_GET_SELECTION_END(t); " "; GTK4_TEXT_GET_CURSOR(t)
+GTK4_TEXT_INSERT(t, "die")
+PRINT GTK4_GET_TEXT$(t); " "; GTK4_TEXT_CAN_REDO(t)
+GTK4_TEXT_REPLACE(t, 0, 5, "Hallo")
+PRINT GTK4_GET_TEXT$(t)
+GTK4_TEXT_UNDO(t)
+PRINT GTK4_GET_TEXT$(t)
+GTK4_TEXT_UNDO_CLEAR(t)
+PRINT "geleert "; GTK4_TEXT_CAN_UNDO(t); " "; GTK4_TEXT_UNDO(t)
+GTK4_TEXT_TAG_SET(t, "fett", "weight", 700)
+GTK4_TEXT_TAG_SET(t, "fett", "foreground", "#b3541e")
+' eine Eigenschaft, die eine Farbe ist (GdkRGBA), nimmt sie wie die CSS
+GTK4_TEXT_TAG_SET(t, "fett", "underline-rgba", "#b3541e")
+DIM farbe AS GTK4WIDGET = GTK4_BUILDER_GET(GTK4_BUILDER("<interface><object class='GtkColorButton' id='f'/></interface>"), "f")
+GTK4_SET_PROPERTY(farbe, "rgba", "rgba(255,128,0,0.5)")
+PRINT "farbe "; GTK4_GET_PROPERTY$(farbe, "rgba")
+TRY
+    GTK4_SET_PROPERTY(farbe, "rgba", "rotgruen")
+CATCH e
+    PRINT e
+END TRY
+GTK4_TEXT_TAG_SET(t, "klein", "scale", 0.8)
+GTK4_TEXT_TAG_APPLY(t, "fett", 0, 5)
+GTK4_TEXT_TAG_APPLY(t, "klein", 6, -1)
+PRINT "fett "; GTK4_TEXT_HAS_TAG(t, "fett", 4); " "; GTK4_TEXT_HAS_TAG(t, "fett", 5); " "; GTK4_TEXT_HAS_TAG(t, "klein", 8)
+PRINT "farbe "; GTK4_TEXT_CAN_UNDO(t)
+GTK4_TEXT_TAG_REMOVE(t, "fett", 0, 2)
+PRINT "teils "; GTK4_TEXT_HAS_TAG(t, "fett", 1); " "; GTK4_TEXT_HAS_TAG(t, "fett", 3)
+GTK4_TEXT_TAG_REMOVE(t)
+PRINT "alle weg "; GTK4_TEXT_HAS_TAG(t, "fett", 3); " "; GTK4_TEXT_HAS_TAG(t, "klein", 8)
+GTK4_TEXT_SCROLL_TO(t, 3, 0.5)
+GTK4_TEXT_INSERT(t, "x")
+GTK4_SET_TEXT(t, "frisch")
+PRINT "frisch "; GTK4_TEXT_CAN_UNDO(t); " "; GTK4_TEXT_UNDO(t); " "; GTK4_GET_TEXT$(t)
+' ein Widget als Wert einer Eigenschaft
+DIM rahmen AS GTK4WIDGET = GTK4_FRAME("alt")
+GTK4_SET_PROPERTY(rahmen, "label-widget", GTK4_LABEL("Kopf"))
+PRINT "rahmen "; GTK4_GET_TEXT$(rahmen)
+DIM mk AS GTK4WIDGET = GTK4_MENU_BUTTON()
+DIM fehler AS STRING
+FOR EACH fehler IN ["tag", "stelle", "rueckwaerts", "art", "eigenschaft", "objekt"]
+    TRY
+        SELECT CASE fehler
+        CASE "tag": GTK4_TEXT_TAG_APPLY(t, "gibts", 0, 1)
+        CASE "stelle": GTK4_TEXT_SET_CURSOR(t, 999)
+        CASE "rueckwaerts": GTK4_TEXT_REPLACE(t, 4, 2, "")
+        CASE "art": GTK4_TEXT_UNDO(f)
+        CASE "eigenschaft": GTK4_TEXT_TAG_SET(t, "fett", "dicke", 1)
+        CASE "objekt": GTK4_SET_PROPERTY(mk, "popover", GTK4_LISTBOX())
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+neu FALSE TRUE
+marke 5 marke 
+Grüße, an Welt
+  <- [Grüße, an Welt! Wie] 19
+  <- [Grüße, an Welt!] 15
+  <- [Grüße, an Welt] 14
+  <- [Grüße an Welt] 5
+redo TRUE TRUE Grüße, an Welt
+auswahl 7-9 9
+Grüße, die Welt FALSE
+Hallo, die Welt
+Grüße, die Welt
+geleert FALSE FALSE
+farbe rgba(255,128,0,0.5)
+GTK4_SET_PROPERTY: 'rotgruen' ist kein Wert von GdkRGBA (Eigenschaft 'rgba')
+fett TRUE FALSE TRUE
+farbe FALSE
+teils FALSE TRUE
+alle weg FALSE FALSE
+frisch FALSE FALSE frisch
+rahmen Kopf
+GTK4_TEXT_TAG_APPLY: keine Auszeichnung 'gibts' -- erst GTK4_TEXT_TAG_SET
+GTK4_TEXT_SET_CURSOR: Stelle 999 liegt nicht im Text (0 bis 6)
+GTK4_TEXT_REPLACE: das Ende 2 liegt vor dem Anfang 4
+GTK4_TEXT_UNDO: ein Fenster ist kein Textbereich (GTK4_TEXTAREA)
+GTK4_TEXT_TAG_SET: GtkTextTag hat keine Eigenschaft 'dicke'
+GTK4_SET_PROPERTY: die Eigenschaft 'popover' erwartet GtkPopover, nicht GtkListBox
+kritisch FALSE

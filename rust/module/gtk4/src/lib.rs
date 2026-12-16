@@ -71,6 +71,7 @@ mod dialog;
 mod vorschlag;
 mod wahl;
 mod kontext;
+mod puffer;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -366,6 +367,37 @@ pflicht {
     gtk gtk_text_buffer_set_text: unsafe extern "C" fn(P, *const c_char, c_int);
     gtk gtk_text_buffer_get_bounds: unsafe extern "C" fn(P, P, P);
     gtk gtk_text_buffer_get_text: unsafe extern "C" fn(P, P, P, GBool) -> *mut c_char;
+    gtk gtk_text_buffer_get_char_count: FPi;
+    gtk gtk_text_buffer_get_insert: FPP;
+    gtk gtk_text_buffer_get_iter_at_mark: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_buffer_get_iter_at_offset: unsafe extern "C" fn(P, P, c_int);
+    gtk gtk_text_buffer_get_selection_bounds: unsafe extern "C" fn(P, P, P) -> GBool;
+    gtk gtk_text_buffer_place_cursor: FPPv;
+    gtk gtk_text_buffer_select_range: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_buffer_insert: unsafe extern "C" fn(P, P, *const c_char, c_int);
+    gtk gtk_text_buffer_delete: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_buffer_begin_user_action: FP;
+    gtk gtk_text_buffer_end_user_action: FP;
+    gtk gtk_text_buffer_begin_irreversible_action: FP;
+    gtk gtk_text_buffer_end_irreversible_action: FP;
+    gtk gtk_text_buffer_get_can_undo: FPb;
+    gtk gtk_text_buffer_get_can_redo: FPb;
+    gtk gtk_text_buffer_undo: FP;
+    gtk gtk_text_buffer_redo: FP;
+    gtk gtk_text_buffer_create_mark: unsafe extern "C" fn(P, *const c_char, P, GBool) -> P;
+    gtk gtk_text_buffer_delete_mark: FPPv;
+    gtk gtk_text_buffer_get_tag_table: FPP;
+    gtk gtk_text_buffer_apply_tag: unsafe extern "C" fn(P, P, P, P);
+    gtk gtk_text_buffer_remove_tag: unsafe extern "C" fn(P, P, P, P);
+    gtk gtk_text_buffer_remove_all_tags: unsafe extern "C" fn(P, P, P);
+    gtk gtk_text_tag_new: FS;
+    gtk gtk_text_tag_table_add: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_text_tag_table_lookup: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_text_iter_get_offset: FPi;
+    gtk gtk_text_iter_has_tag: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_text_view_scroll_mark_onscreen: FPPv;
+    gtk gtk_text_view_scroll_to_mark: unsafe extern "C" fn(P, P, f64, GBool, f64, f64);
+    gtk gdk_rgba_to_string: unsafe extern "C" fn(P) -> *mut c_char;
     gtk gtk_scale_new_with_range: unsafe extern "C" fn(c_int, f64, f64, f64) -> P;
     gtk gtk_range_get_value: FPd;
     gtk gtk_range_set_value: FPsetd;
@@ -392,6 +424,9 @@ pflicht {
     gtk gdk_paintable_get_intrinsic_width: FPi;
     gtk gdk_paintable_get_intrinsic_height: FPi;
     gtk gdk_cairo_set_source_pixbuf: unsafe extern "C" fn(P, P, f64, f64);
+    gobject g_value_set_boxed: FPPv;
+    gobject g_value_get_boxed: FPP;
+    gobject g_value_set_object: FPPv;
     gtk gdk_rgba_parse: unsafe extern "C" fn(P, *const c_char) -> GBool;
     gtk gtk_picture_set_paintable: FPPv;
     gtk gtk_picture_get_paintable: FPP;
@@ -1477,6 +1512,21 @@ unsafe fn verbinden_roh(g: &Gtk, p: P, signal: &str, gemeldet: &str, ziel: Ziel,
     id != 0
 }
 
+/// Hat der Textbereich das Signal (oder die Eigenschaft bei "notify::")
+/// nicht, wohl aber sein Puffer?
+unsafe fn puffer_signal(g: &Gtk, p: P, signal: &str) -> bool {
+    let Ok(name) = CString::new(signal) else { return false };
+    let hat = |o: P| {
+        if let Some(e) = signal.strip_prefix("notify::") {
+            CString::new(e).is_ok_and(|c| !(g.g_object_class_find_property)(*(o as *const P), c.as_ptr()).is_null())
+        } else {
+            let (mut id, mut detail) = (0 as c_uint, 0u32);
+            (g.g_signal_parse_name)(name.as_ptr(), typ_von(o), &mut id, &mut detail, 1) != 0
+        }
+    };
+    !hat(p) && hat((g.gtk_text_view_get_buffer)(p))
+}
+
 /// Die Namen aus GTK 3, die es in GTK 4 so nicht mehr gibt: wohin sie
 /// gehoeren (Objekt und Signal).
 unsafe fn uebersetzen<'s>(g: &Gtk, p: P, art: Art, signal: &'s str) -> (P, &'s str) {
@@ -1485,8 +1535,9 @@ unsafe fn uebersetzen<'s>(g: &Gtk, p: P, art: Art, signal: &'s str) -> (P, &'s s
         (Art::Klappliste, "changed") => (p, "notify::selected"),
         // Das Kreuz heisst in GTK 4 "close-request" (TRUE = offen lassen).
         (Art::Fenster, "delete-event") => (p, "close-request"),
-        // Ein Textbereich aendert sich in seinem Puffer.
-        (Art::Textbereich, "changed") => ((g.gtk_text_view_get_buffer)(p), "changed"),
+        // Ein Textbereich nimmt die Signale seines Puffers ("changed",
+        // "notify::cursor-position", "modified-changed" ...).
+        (Art::Textbereich, _) if puffer_signal(g, p, signal) => ((g.gtk_text_view_get_buffer)(p), signal),
         // Eine Tabelle aendert sich in ihrer Auswahl.
         (Art::Tabelle, "changed") => ((g.gtk_tree_view_get_selection)(p), "changed"),
         _ => (p, signal),
@@ -2522,6 +2573,7 @@ const T_FLAGS: GType = 13 << 2;
 const T_FLOAT: GType = 14 << 2;
 const T_DOUBLE: GType = 15 << 2;
 const T_STRING: GType = 16 << 2;
+const T_OBJECT: GType = 20 << 2;
 
 /// Die Eigenschaft `name` des Objekts: ihr GType und ob sie sich lesen und
 /// schreiben laesst.
@@ -2558,7 +2610,17 @@ fn objekt_setzen(r: &Ruf, g: &Gtk, p: P, name: &str, i: usize) -> Result<(), Feh
         let mut v = GValue { typ: 0, daten: [0; 2] };
         let pv = &mut v as *mut GValue as P;
         (g.g_value_init)(pv, typ);
-        let ergebnis = wert_setzen(r, g, pv, typ, grund, name, &wert);
+        // Ein Widget als Wert (das "popover" eines Menueknopfs ...); ein
+        // Handle kommt beim Modul als INTEGER an.
+        let ergebnis = if grund == T_OBJECT && matches!(wert.typ, typ::INTEGER | typ::HANDLE) {
+            match r.handle::<Widget>(i, WIDGET) {
+                Ok(w) if (g.g_type_is_a)(typ_von(w.p), typ) != 0 => { (g.g_value_set_object)(pv, w.p); Ok(()) }
+                Ok(w) => Err(r.fehler(&format!("die Eigenschaft '{}' erwartet {}, nicht {}", name, typname(g, typ), typname(g, typ_von(w.p))))),
+                Err(e) => Err(e),
+            }
+        } else {
+            wert_setzen(r, g, pv, typ, grund, name, &wert)
+        };
         if ergebnis.is_ok() {
             let c = c_text(r, name)?;
             (g.g_object_set_property)(p, c.as_ptr(), pv);
@@ -2641,6 +2703,17 @@ unsafe fn wert_setzen(r: &Ruf, g: &Gtk, pv: P, typ: GType, grund: GType, name: &
             };
             (g.g_value_set_flags)(pv, n)
         }
+        // Eine Farbe ("underline-rgba" ...) wie in der CSS: "#b3541e",
+        // "rgba(0,0,0,0.5)", "red". struct GdkRGBA sind in GTK 4 vier float.
+        _ if typname(g, typ) == "GdkRGBA" => {
+            let t = text().ok_or_else(|| falsch("STRING"))?;
+            let c = c_text(r, &t)?;
+            let mut farbe = [0.0f32; 4];
+            if (g.gdk_rgba_parse)(farbe.as_mut_ptr() as P, c.as_ptr()) == 0 {
+                return Err(r.fehler(&format!("'{}' ist kein Wert von {} (Eigenschaft '{}')", t, typname(g, typ), name)));
+            }
+            (g.g_value_set_boxed)(pv, farbe.as_mut_ptr() as P)
+        }
         _ => return Err(r.fehler(&format!("die Eigenschaft '{}' hat den Typ {}, den GTK4_SET_PROPERTY nicht setzt", name, typname(g, typ)))),
     }
     Ok(())
@@ -2699,6 +2772,10 @@ fn objekt_lesen(r: &Ruf, g: &Gtk, p: P, name: &str) -> Result<Gelesen, Fehler> {
                 Ok(Gelesen::Text(t))
             }
             T_FLAGS => Ok(Gelesen::Ganz((g.g_value_get_flags)(pv) as i64)),
+            _ if typname(g, typ) == "GdkRGBA" => {
+                let farbe = (g.g_value_get_boxed)(pv);
+                Ok(Gelesen::Text(if farbe.is_null() { String::new() } else { aus_c_frei(g, (g.gdk_rgba_to_string)(farbe)) }))
+            }
             _ => Err(r.fehler(&format!("die Eigenschaft '{}' hat den Typ {}, den GTK4_GET_PROPERTY nicht liest", name, typname(g, typ)))),
         };
         (g.g_value_unset)(pv);
@@ -3312,6 +3389,23 @@ modul!("gtk4",
         befehl!("GTK4_MENU_RADIO", "GTK4_MENU_RADIO(menu: GTK4WIDGET, label: STRING, group = NIL, tag: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", kontext::menu_radio),
         befehl!("GTK4_POPOVER", "GTK4_POPOVER(widget: GTK4WIDGET) AS GTK4WIDGET", kontext::popover),
         befehl!("GTK4_SHORTCUT_SEND", "GTK4_SHORTCUT_SEND(window: GTK4WIDGET, keys: STRING) AS BOOLEAN", kontext::shortcut_send),
+        befehl!("GTK4_TEXT_GET_CURSOR", "GTK4_TEXT_GET_CURSOR(widget: GTK4WIDGET) AS INTEGER", puffer::get_cursor),
+        befehl!("GTK4_TEXT_SET_CURSOR", "GTK4_TEXT_SET_CURSOR(widget: GTK4WIDGET, pos: INTEGER)", puffer::set_cursor),
+        befehl!("GTK4_TEXT_GET_SELECTION_START", "GTK4_TEXT_GET_SELECTION_START(widget: GTK4WIDGET) AS INTEGER", puffer::selection_start),
+        befehl!("GTK4_TEXT_GET_SELECTION_END", "GTK4_TEXT_GET_SELECTION_END(widget: GTK4WIDGET) AS INTEGER", puffer::selection_end),
+        befehl!("GTK4_TEXT_SELECT", "GTK4_TEXT_SELECT(widget: GTK4WIDGET, start: INTEGER, end: INTEGER)", puffer::select),
+        befehl!("GTK4_TEXT_INSERT", "GTK4_TEXT_INSERT(widget: GTK4WIDGET, text: STRING)", puffer::insert),
+        befehl!("GTK4_TEXT_REPLACE", "GTK4_TEXT_REPLACE(widget: GTK4WIDGET, start: INTEGER, end: INTEGER, text: STRING)", puffer::replace),
+        befehl!("GTK4_TEXT_SCROLL_TO", "GTK4_TEXT_SCROLL_TO(widget: GTK4WIDGET, pos: INTEGER, align: FLOAT = -1)", puffer::scroll_to),
+        befehl!("GTK4_TEXT_TAG_SET", "GTK4_TEXT_TAG_SET(widget: GTK4WIDGET, name: STRING, property: STRING, value)", puffer::tag_set),
+        befehl!("GTK4_TEXT_TAG_APPLY", "GTK4_TEXT_TAG_APPLY(widget: GTK4WIDGET, name: STRING, start: INTEGER, end: INTEGER)", puffer::tag_apply),
+        befehl!("GTK4_TEXT_TAG_REMOVE", "GTK4_TEXT_TAG_REMOVE(widget: GTK4WIDGET, name: STRING = \"\", start: INTEGER = 0, end: INTEGER = -1)", puffer::tag_remove),
+        befehl!("GTK4_TEXT_HAS_TAG", "GTK4_TEXT_HAS_TAG(widget: GTK4WIDGET, name: STRING, pos: INTEGER) AS BOOLEAN", puffer::has_tag),
+        befehl!("GTK4_TEXT_UNDO", "GTK4_TEXT_UNDO(widget: GTK4WIDGET) AS BOOLEAN", puffer::undo),
+        befehl!("GTK4_TEXT_REDO", "GTK4_TEXT_REDO(widget: GTK4WIDGET) AS BOOLEAN", puffer::redo),
+        befehl!("GTK4_TEXT_CAN_UNDO", "GTK4_TEXT_CAN_UNDO(widget: GTK4WIDGET) AS BOOLEAN", puffer::can_undo),
+        befehl!("GTK4_TEXT_CAN_REDO", "GTK4_TEXT_CAN_REDO(widget: GTK4WIDGET) AS BOOLEAN", puffer::can_redo),
+        befehl!("GTK4_TEXT_UNDO_CLEAR", "GTK4_TEXT_UNDO_CLEAR(widget: GTK4WIDGET)", puffer::undo_clear),
         befehl!("GTK4_MENU_CHECK", "GTK4_MENU_CHECK(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", menu_check),
         befehl!("GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_PARENT(window: GTK4WIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
         befehl!("GTK4_WINDOW_GET_PARENT", "GTK4_WINDOW_GET_PARENT(window: GTK4WIDGET) AS GTK4WIDGET", fenster::get_parent),
@@ -3441,6 +3535,8 @@ ruft_code![
     "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
     "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND", "GTK4_SHORTCUT_SEND",
+    "GTK4_TEXT_SET_CURSOR", "GTK4_TEXT_SELECT", "GTK4_TEXT_INSERT", "GTK4_TEXT_REPLACE", "GTK4_TEXT_SCROLL_TO",
+    "GTK4_TEXT_TAG_SET", "GTK4_TEXT_TAG_APPLY", "GTK4_TEXT_TAG_REMOVE", "GTK4_TEXT_UNDO", "GTK4_TEXT_REDO",
     "GTK4_TABLE_ADD", "GTK4_TABLE_SET", "GTK4_TABLE_REMOVE", "GTK4_TABLE_CLEAR", "GTK4_TABLE_EXPAND", "GTK4_TABLE_SELECT",
     "GTK4_TABLE_SORT", "GTK4_TABLE_EDIT_SEND", "GTK4_CALENDAR", "GTK4_DIALOG_RUN", "GTK4_DIALOG_RESPOND", "GTK4_INPUT$", "GTK4_COLOR_CHOOSE$", "GTK4_FONT_CHOOSE$",
 ];
@@ -3593,6 +3689,23 @@ doku!(
         ("GTK4_MENU_RADIO", "ein Menuepunkt einer Radiogruppe: ohne group eine neue Gruppe, sonst die von group. Das Kennwort kommt (\"activate\") nur beim neu gewaehlten Punkt; GTK4_GET_SELECTED/GTK4_SET_SELECTED an einem Punkt meint die ganze Gruppe", "a menu item of a radio group: without group a new group, otherwise group's. The tag comes (\"activate\") only for the newly chosen item; GTK4_GET_SELECTED/GTK4_SET_SELECTED on any item means the whole group"),
         ("GTK4_POPOVER", "eine Sprechblase an widget, ein Behaelter fuer GTK4_ADD; GTK4_SHOW zeigt sie, ein Klick daneben schliesst sie", "a popover at widget, a container for GTK4_ADD; GTK4_SHOW shows it, a click outside closes it"),
         ("GTK4_SHORTCUT_SEND", "drueckt ein Kuerzel im Fenster, wie GTK es beim Tastendruck fragt (fuer Tests; auch die Kuerzel der Menues); TRUE = es hat gegriffen", "presses a shortcut in the window the way GTK asks on a key press (for tests; menu shortcuts too); TRUE = it took effect"),
+        ("GTK4_TEXT_GET_CURSOR", "wo die Schreibmarke steht (Zeichen ab 0, wie MID$)", "where the cursor is (characters from 0, like MID$)"),
+        ("GTK4_TEXT_SET_CURSOR", "setzt die Schreibmarke und rollt sie in Sicht; -1 = ans Ende", "places the cursor and scrolls it into view; -1 = at the end"),
+        ("GTK4_TEXT_GET_SELECTION_START", "Anfang der Auswahl (ohne Auswahl die Schreibmarke)", "start of the selection (the cursor if nothing is selected)"),
+        ("GTK4_TEXT_GET_SELECTION_END", "Ende der Auswahl (ohne Auswahl die Schreibmarke)", "end of the selection (the cursor if nothing is selected)"),
+        ("GTK4_TEXT_SELECT", "waehlt von start bis end aus, die Schreibmarke ans Ende", "selects from start to end, the cursor goes to the end"),
+        ("GTK4_TEXT_INSERT", "fuegt an der Schreibmarke ein (ersetzt die Auswahl), ein Schritt fuer Rueckgaengig", "inserts at the cursor (replacing the selection), one step for undo"),
+        ("GTK4_TEXT_REPLACE", "ersetzt start bis end durch den Text, ein Schritt fuer Rueckgaengig", "replaces start to end with the text, one step for undo"),
+        ("GTK4_TEXT_SCROLL_TO", "rollt die Stelle in Sicht; align 0..1 legt sie an diese Hoehe (0 = oben)", "scrolls the position into view; align 0..1 puts it at that height (0 = top)"),
+        ("GTK4_TEXT_TAG_SET", "legt eine Auszeichnung an oder setzt ihre Eigenschaft (\"weight\", \"style\", \"scale\", \"foreground\" ...)", "creates a text tag or sets its property (\"weight\", \"style\", \"scale\", \"foreground\" ...)"),
+        ("GTK4_TEXT_TAG_APPLY", "zeichnet start bis end aus", "applies the tag from start to end"),
+        ("GTK4_TEXT_TAG_REMOVE", "nimmt die Auszeichnung ab (name \"\" = alle), vorgegeben im ganzen Text", "removes the tag (name \"\" = all), by default from the whole text"),
+        ("GTK4_TEXT_HAS_TAG", "traegt das Zeichen an pos die Auszeichnung?", "does the character at pos carry the tag?"),
+        ("GTK4_TEXT_UNDO", "nimmt den letzten Schritt zurueck; FALSE, wenn es keinen gibt", "undoes the last step; FALSE if there is none"),
+        ("GTK4_TEXT_REDO", "wiederholt den zurueckgenommenen Schritt; FALSE, wenn es keinen gibt", "redoes the undone step; FALSE if there is none"),
+        ("GTK4_TEXT_CAN_UNDO", "gibt es etwas zurueckzunehmen?", "is there anything to undo?"),
+        ("GTK4_TEXT_CAN_REDO", "gibt es etwas zu wiederholen?", "is there anything to redo?"),
+        ("GTK4_TEXT_UNDO_CLEAR", "vergisst den Verlauf fuer Rueckgaengig", "forgets the undo history"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
         ("GTK4_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Menuepunkt, Textbereich ...)", "sets the text (entry, label, button, window title, menu item, text area ...)"),
         ("GTK4_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Menuepunkt, Textbereich ...)", "the text (entry, label, button, drop-down, menu item, text area ...)"),
@@ -3602,7 +3715,7 @@ doku!(
         ("GTK4_GET_CHECKED", "ist das Kaestchen angehakt? (ebenso Radioknopf, Schalter, Expander, Ladekringel)", "is the check box checked? (likewise radio button, switch, expander, spinner)"),
         ("GTK4_SET_SELECTED", "waehlt Eintrag oder Seite (ab 0, -1 = keiner)", "selects the item or page (from 0, -1 = none)"),
         ("GTK4_GET_SELECTED", "der gewaehlte Eintrag oder die Seite (ab 0, -1 = keiner)", "the selected item or page (from 0, -1 = none)"),
-        ("GTK4_SET_PROPERTY", "setzt eine Eigenschaft von GTK (\"sensitive\", \"tooltip-text\", \"halign\", bei Menuepunkten \"enabled\" ...)", "sets a GTK property (\"sensitive\", \"tooltip-text\", \"halign\", \"enabled\" for menu items ...)"),
+        ("GTK4_SET_PROPERTY", "setzt eine Eigenschaft von GTK (\"sensitive\", \"tooltip-text\", \"halign\", bei Menuepunkten \"enabled\" ...); ein Widget-Handle fuer eine Widget-Eigenschaft, eine Farbe wie in der CSS", "sets a GTK property (\"sensitive\", \"tooltip-text\", \"halign\", \"enabled\" for menu items ...); a widget handle for a widget property, a colour as in CSS"),
         ("GTK4_GET_PROPERTY$", "eine Eigenschaft als Text", "a property as text"),
         ("GTK4_GET_PROPERTY_INT", "eine Eigenschaft als ganze Zahl", "a property as an integer"),
         ("GTK4_GET_PROPERTY_FLOAT", "eine Eigenschaft als Zahl", "a property as a number"),
@@ -3666,6 +3779,12 @@ doku!(
         ("ein Popover hat schon ein Kind -- erst eine Kiste oder ein Raster hinein", "a popover already has a child -- put a box or a grid in first"),
         ("GTK hat das Menue nicht angelegt", "GTK did not create the menu"),
         ("GTK hat das Popover nicht angelegt", "GTK did not create the popover"),
+        ("{} ist kein Textbereich (GTK4_TEXTAREA)", "{} is not a text area (GTK4_TEXTAREA)"),
+        ("Stelle {} liegt nicht im Text (0 bis {})", "position {} is not in the text (0 to {})"),
+        ("das Ende {} liegt vor dem Anfang {}", "the end {} is before the start {}"),
+        ("keine Auszeichnung '{}' -- erst GTK4_TEXT_TAG_SET", "no tag '{}' -- use GTK4_TEXT_TAG_SET first"),
+        ("eine Auszeichnung braucht einen Namen", "a tag needs a name"),
+        ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
         ("cells: {} Werte, die Tabelle hat {} Spalten", "cells: {} values, the table has {} columns"),
         ("die Zeile {} gibt es schon", "row {} already exists"),
         ("die Spalte {} ist nicht bearbeitbar -- erst GTK4_TABLE_EDITABLE", "column {} is not editable -- call GTK4_TABLE_EDITABLE first"),
