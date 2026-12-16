@@ -378,11 +378,30 @@ pub(crate) fn snapshot(r: &mut Ruf) -> Result<(), Fehler> {
     unsafe {
         let (b, h) = ((g.gtk_widget_get_width)(p), (g.gtk_widget_get_height)(p));
         if (g.gtk_widget_get_mapped)(p) == 0 || b < 1 || h < 1 { return Err(falsche_art(r, art, "ist nicht zu sehen")); }
-        let bild = (g.gtk_widget_paintable_new)(p);
+        // Was eben erst geaendert wurde, hat noch keine Lage (die bekaeme es
+        // erst mit dem naechsten Bild), und so zeichnete GTK es nicht: das
+        // Fenster jetzt verteilen.
+        let wurzel = (g.gtk_widget_get_root)(p);
+        if !wurzel.is_null() {
+            (g.gtk_widget_allocate)(wurzel, (g.gtk_widget_get_width)(wurzel), (g.gtk_widget_get_height)(wurzel), -1, std::ptr::null_mut());
+        }
+        let (b, h) = ((g.gtk_widget_get_width)(p), (g.gtk_widget_get_height)(p));
+        // frisch gezeichnet: ein GtkWidgetPaintable naehme den Stand des
+        // letzten Bilds auf dem Schirm
         let s = (g.gtk_snapshot_new)();
-        (g.gdk_paintable_snapshot)(bild, s, b as f64, h as f64);
+        let eltern = (g.gtk_widget_get_parent)(p);
+        if eltern.is_null() {
+            let bild = (g.gtk_widget_paintable_new)(p);
+            (g.gdk_paintable_snapshot)(bild, s, b as f64, h as f64);
+            (g.g_object_unref)(bild);
+        } else {
+            // snapshot_child setzt das Widget an seine Lage im Elternteil
+            let mut da = [0f32; 2];
+            (g.gtk_widget_compute_point)(p, eltern, &[0.0, 0.0], &mut da);
+            (g.gtk_snapshot_translate)(s, &[-da[0], -da[1]]);
+            (g.gtk_widget_snapshot_child)(eltern, p, s);
+        }
         let knoten = (g.gtk_snapshot_free_to_node)(s);
-        (g.g_object_unref)(bild);
         let flaeche = (g.cairo_image_surface_create)(0 /* ARGB32 */, b, h);
         let cr = (g.cairo_create)(flaeche);
         if !knoten.is_null() {

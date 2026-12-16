@@ -4402,3 +4402,281 @@ drei activate
 GTK4_TEXT_GET_MENU: ein Fenster ist kein Textbereich (GTK4_TEXTAREA)
 GTK4_MENU_ITEM: position muss zwischen -1 (ans Ende) und 10000 liegen, nicht -2
 kritisch FALSE
+
+=== bilder ueber einer zeile des textbereichs wie im modul gtk, der text bleibt, wie er ist
+' Das Bild ist 40 x 20 Punkte einer Farbe; gezeichnet wird es 120 x 60.
+' Was zu sehen ist, sagt die Aufnahme (GTK4_SNAPSHOT): wie viele Punkte die
+' Farbe haben und in welcher Reihe der erste steht. In GTK 4 ist das Bild
+' eine Zeichenflaeche als Overlay-Kind des Textbereichs; "sofort" nimmt auf,
+' ohne dass GTK dazwischen ein Bild gezeichnet hat.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+' Das Bild und das Lesen der Aufnahme von Hand: so laeuft der Fall auch mit
+' einer Laufzeit ohne Grafik.
+FILE_WRITE_BYTES("rot.png", BUFFER_FROM_HEX("89504e470d0a1a0a0000000d4948445200000028000000140806000000ff467fbb0000003a49444154785e633ca1a1f19f6110032686410e461d4869048d86e068080e74261f4d83a36970340d120881d14c329a494633c96826a1711a00004d79023f0915e0cb0000000049454e44ae426082"))
+WRITEALL("kein_bild.png", "nur Text")
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Bilder", 400, 300)
+DIM roll AS GTK4WIDGET = GTK4_SCROLLED()
+DIM t AS GTK4WIDGET = GTK4_TEXTAREA()
+DIM zweiter AS GTK4WIDGET = GTK4_TEXTAREA()
+DIM knopf AS GTK4WIDGET = GTK4_BUTTON("x")
+CONST TEXT$ = !"eins\nzwei Bild\ndrei\n"
+GTK4_SET_TEXT(t, TEXT$)
+GTK4_TEXT_UNDO_CLEAR(t)
+' auch ein Abstand, den das Programm nennt, nimmt dem Bild nicht den Platz
+GTK4_TEXT_TAG_SET(t, "bild", "pixels-above-lines", 3)
+GTK4_ADD(roll, t)
+GTK4_ADD(f, roll)
+
+DIM viele, oben, links, unten AS INTEGER
+SUB sehen()
+    GTK4_SNAPSHOT(t, "a.png")
+    DIM r AS BUFFER = FILE_READ_BYTES("a.png")
+    DIM w AS INTEGER = BUFFER_GET_U32(r, 16, "be")
+    DIM h AS INTEGER = BUFFER_GET_U32(r, 20, "be")
+    DIM je AS INTEGER = IIF(BUFFER_GET(r, 25) = 6, 4, 3)
+    ' alle IDAT hintereinander sind ein Strom
+    DIM gepackt AS BUFFER = BUFFER_NEW(0)
+    DIM p AS INTEGER = 8
+    WHILE p < BUFFER_LEN(r)
+        DIM n AS INTEGER = BUFFER_GET_U32(r, p, "be")
+        IF BUFFER_GET_U32(r, p + 4, "be") = 1229209940 THEN gepackt = BUFFER_CONCAT(gepackt, BUFFER_SLICE(r, p + 8, p + 8 + n))
+        p = p + n + 12
+    WEND
+    DIM z AS BUFFER = BUFFER_INFLATE(gepackt)
+    viele = 0 : oben = -1 : links = -1
+    DIM x, y, k AS INTEGER
+    DIM breit AS INTEGER = w * je + 1
+    FOR y = 0 TO h - 1
+        DIM q AS INTEGER = y * breit
+        DIM art AS INTEGER = BUFFER_GET(z, q)
+        FOR x = 1 TO breit - 1
+            ' die Filter von PNG: links, oben, beides gemittelt, Paeth
+            DIM li, ob, lo AS INTEGER
+            li = 0 : ob = 0 : lo = 0
+            IF x > je THEN li = BUFFER_GET(z, q + x - je)
+            IF y > 0 THEN ob = BUFFER_GET(z, q - breit + x)
+            IF x > je AND y > 0 THEN lo = BUFFER_GET(z, q - breit + x - je)
+            DIM dazu AS INTEGER = 0
+            SELECT CASE art
+                CASE 1: dazu = li
+                CASE 2: dazu = ob
+                CASE 3: dazu = (li + ob) \ 2
+                CASE 4
+                    DIM da, db, dc AS INTEGER
+                    da = ABS(ob - lo) : db = ABS(li - lo) : dc = ABS(li + ob - 2 * lo)
+                    dazu = IIF(da <= db AND da <= dc, li, IIF(db <= dc, ob, lo))
+            END SELECT
+            BUFFER_SET(z, q + x, (BUFFER_GET(z, q + x) + dazu) BAND 255)
+        NEXT
+        FOR x = 0 TO w - 1
+            k = q + 1 + x * je
+            IF BUFFER_GET(z, k) = 200 AND BUFFER_GET(z, k + 1) = 40 AND BUFFER_GET(z, k + 2) = 40 THEN
+                viele = viele + 1
+                unten = y
+                IF oben < 0 THEN oben = y : links = x
+            END IF
+        NEXT
+    NEXT
+END SUB
+FUNCTION satz$(was AS FUNCREF) AS STRING
+    TRY
+        was()
+    CATCH e
+        DIM k AS INTEGER = INSTR(e, " (")
+        IF INSTR(e, "kein_bild") >= 0 THEN e = LEFT$(e, k)
+        RETURN e
+    END TRY
+    RETURN "ging"
+END FUNCTION
+SUB keinText()
+    GTK4_TEXT_IMAGE_SET(knopf, 0, "rot.png", 10, 10)
+END SUB
+SUB zuWeit()
+    GTK4_TEXT_IMAGE_SET(t, 999, "rot.png", 10, 10)
+END SUB
+SUB zuSchmal()
+    GTK4_TEXT_IMAGE_SET(t, 0, "rot.png", 0, 10)
+END SUB
+SUB keinBild()
+    GTK4_TEXT_IMAGE_SET(t, 0, "kein_bild.png", 10, 10)
+END SUB
+SUB nichtZuSehen()
+    GTK4_SNAPSHOT(zweiter, "b.png")
+END SUB
+
+DIM vorher, stand AS INTEGER
+FUNCTION schritt() AS BOOLEAN
+    stand = stand + 1
+    SELECT CASE stand
+        CASE 1
+            sehen()
+            PRINT "ohne "; viele
+            GTK4_TEXT_TAG_APPLY(t, "bild", 5, 15)
+            GTK4_TEXT_IMAGE_SET(t, 9, "rot.png", 120, 60)
+        CASE 2
+            sehen()
+            vorher = oben
+            PRINT "gesetzt "; viele; " "; oben > 12; " mitte "; links = (GTK4_GET_WIDTH(t) - 120) \ 2
+            PRINT "text gleich "; GTK4_GET_TEXT$(t) = TEXT$; " verlauf "; GTK4_TEXT_CAN_UNDO(t)
+            PRINT "darunter "; GTK4_TEXT_IMAGE_AT(t, links + 5, oben + 5); " "; GTK4_TEXT_IMAGE_AT(t, links - 2, oben + 5); " "; GTK4_TEXT_IMAGE_AT(t, links + 5, oben - 2); " "; GTK4_TEXT_IMAGE_AT(t, links + 121, oben + 5); " "; GTK4_TEXT_IMAGE_AT(t, links + 5, oben + 61)
+            ' genau davor geschrieben: es wandert mit seiner Zeile
+            GTK4_TEXT_REPLACE(t, 5, 5, !"null\n")
+        CASE 3
+            sehen()
+            PRINT "davor "; viele; " tiefer "; oben > vorher; " zeile "; GTK4_TEXT_IMAGE_AT(t, links + 5, oben + 5)
+            ' dieselbe Zeile noch einmal: das neue ersetzt das alte
+            GTK4_TEXT_IMAGE_SET(t, 12, "rot.png", 60, 30)
+        CASE 4
+            sehen()
+            PRINT "kleiner "; viele
+            ' gleich danach aufgenommen, ohne ein Bild dazwischen: GTK hat die
+            ' neue Groesse noch nicht verteilt und wollte so nicht zeichnen
+            GTK4_TEXT_IMAGE_SET(t, 12, "rot.png", 80, 40)
+            GTK4_SET_PROPERTY(t, "height-request", 90)
+            sehen()
+            PRINT "sofort "; viele
+            ' eine spaeter angelegte Auszeichnung des Programms gewinnt sonst
+            GTK4_TEXT_TAG_SET(t, "spaeter", "pixels-above-lines", 1)
+            GTK4_TEXT_TAG_APPLY(t, "spaeter", 10, 20)
+            GTK4_TEXT_IMAGE_SET(t, 12, "rot.png", 60, 30)
+            GTK4_TEXT_IMAGE_SET(t, 21, "rot.png", 40, 20)
+        CASE 5
+            sehen()
+            PRINT "untereinander "; viele; " "; unten - oben > 70
+            GTK4_TEXT_IMAGE_SET(t, 0, "rot.png", 40, 20)
+        CASE 6
+            sehen()
+            PRINT "zwei "; viele
+            ' ohne Auszeichnung kein Bild
+            GTK4_TEXT_TAG_REMOVE(t)
+        CASE 7
+            sehen()
+            PRINT "abgenommen "; viele; " "; GTK4_TEXT_IMAGE_AT(t, 200, 20)
+            GTK4_TEXT_IMAGE_SET(t, 0, "rot.png", 40, 20)
+            GTK4_TEXT_IMAGE_SET(t, 12, "rot.png", 40, 20)
+            GTK4_TEXT_IMAGE_CLEAR(t)
+        CASE 8
+            sehen()
+            PRINT "geleert "; viele
+            PRINT satz$(keinText)
+            PRINT satz$(zuWeit)
+            PRINT satz$(zuSchmal)
+            PRINT satz$(keinBild)
+            PRINT satz$(nichtZuSehen)
+            GTK4_TEXT_IMAGE_SET(t, 0, "rot.png", 40, 20)
+            GTK4_TEXT_IMAGE_SET(zweiter, 0, "rot.png", 40, 20)
+            GTK4_FREE(t)
+            GTK4_QUIT()
+            RETURN FALSE
+    END SELECT
+    GTK4_TIMEOUT(150, schritt)
+    RETURN FALSE
+END FUNCTION
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag
+    GTK4_QUIT()
+    RETURN FALSE
+END FUNCTION
+GTK4_SHOW(f)
+GTK4_TIMEOUT(150, schritt)
+GTK4_TIMEOUT(15000, "frist")
+GTK4_MAIN(h)
+PRINT "fertig"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+ohne 0
+gesetzt 7200 TRUE mitte TRUE
+text gleich TRUE verlauf FALSE
+darunter 5 -1 -1 -1 -1
+davor 7200 tiefer TRUE zeile 10
+kleiner 1800
+sofort 3200
+untereinander 2600 TRUE
+zwei 3400
+abgenommen 0 -1
+geleert 0
+GTK4_TEXT_IMAGE_SET: ein Knopf ist kein Textbereich (GTK4_TEXTAREA)
+GTK4_TEXT_IMAGE_SET: Stelle 999 liegt nicht im Text (0 bis 25)
+GTK4_TEXT_IMAGE_SET: width muss zwischen 1 und 8192 liegen, nicht 0
+GTK4_TEXT_IMAGE_SET: 'kein_bild.png' laesst sich nicht als Bild laden
+GTK4_SNAPSHOT: ein Textbereich ist nicht zu sehen
+fertig
+kritisch FALSE

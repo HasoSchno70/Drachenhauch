@@ -72,6 +72,7 @@ mod vorschlag;
 mod wahl;
 mod kontext;
 mod puffer;
+mod blattbild;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -396,6 +397,24 @@ pflicht {
     gtk gtk_text_iter_get_offset: FPi;
     gtk gtk_text_iter_has_tag: unsafe extern "C" fn(P, P) -> GBool;
     gtk gtk_text_view_scroll_mark_onscreen: FPPv;
+    gtk gtk_text_view_add_overlay: unsafe extern "C" fn(P, P, c_int, c_int);
+    gtk gtk_text_view_move_overlay: unsafe extern "C" fn(P, P, c_int, c_int);
+    gtk gtk_text_view_get_line_yrange: unsafe extern "C" fn(P, P, *mut c_int, *mut c_int);
+    gtk gtk_text_view_get_left_margin: FPi;
+    gtk gtk_text_view_get_right_margin: FPi;
+    gtk gtk_text_iter_set_line_offset: FPseti;
+    gtk gtk_text_iter_forward_line: FPb;
+    gtk gtk_text_tag_set_priority: FPseti;
+    gtk gtk_text_tag_table_get_size: FPi;
+    gtk gtk_text_tag_table_remove: FPPv;
+    gtk gtk_drawing_area_set_content_width: FPseti;
+    gtk gtk_drawing_area_set_content_height: FPseti;
+    gtk gtk_widget_set_can_target: FPsetb;
+    gtk gtk_widget_get_scale_factor: FPi;
+    gtk gtk_widget_allocate: unsafe extern "C" fn(P, c_int, c_int, c_int, P);
+    gtk gtk_widget_add_tick_callback: unsafe extern "C" fn(P, P, P, P) -> c_uint;
+    gtk gtk_scrollable_get_hadjustment: FPP;
+    gtk gtk_scrollable_get_vadjustment: FPP;
     gtk gtk_text_view_window_to_buffer_coords: unsafe extern "C" fn(P, c_int, c_int, c_int, *mut c_int, *mut c_int);
     gtk gtk_text_view_get_iter_at_location: unsafe extern "C" fn(P, P, c_int, c_int) -> GBool;
     gtk gtk_text_view_set_extra_menu: FPPv;
@@ -468,6 +487,9 @@ pflicht {
     gtk gtk_snapshot_new: F0;
     gtk gdk_paintable_snapshot: unsafe extern "C" fn(P, P, f64, f64);
     gtk gtk_snapshot_free_to_node: FPP;
+    gtk gtk_widget_snapshot_child: unsafe extern "C" fn(P, P, P);
+    gtk gtk_widget_compute_point: unsafe extern "C" fn(P, P, *const [f32; 2], *mut [f32; 2]) -> GBool;
+    gtk gtk_snapshot_translate: unsafe extern "C" fn(P, *const [f32; 2]);
     gtk gsk_render_node_draw: FPPv;
     gtk gsk_render_node_unref: FP;
     // cairo
@@ -3411,6 +3433,9 @@ modul!("gtk4",
         befehl!("GTK4_TEXT_UNDO_CLEAR", "GTK4_TEXT_UNDO_CLEAR(widget: GTK4WIDGET)", puffer::undo_clear),
         befehl!("GTK4_TEXT_POS_AT", "GTK4_TEXT_POS_AT(widget: GTK4WIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", puffer::pos_at),
         befehl!("GTK4_TEXT_GET_MENU", "GTK4_TEXT_GET_MENU(widget: GTK4WIDGET) AS GTK4WIDGET", puffer::get_menu),
+        befehl!("GTK4_TEXT_IMAGE_SET", "GTK4_TEXT_IMAGE_SET(widget: GTK4WIDGET, pos: INTEGER, path: STRING, width: INTEGER, height: INTEGER)", blattbild::set),
+        befehl!("GTK4_TEXT_IMAGE_CLEAR", "GTK4_TEXT_IMAGE_CLEAR(widget: GTK4WIDGET)", blattbild::clear),
+        befehl!("GTK4_TEXT_IMAGE_AT", "GTK4_TEXT_IMAGE_AT(widget: GTK4WIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", blattbild::at),
         befehl!("GTK4_MENU_CHECK", "GTK4_MENU_CHECK(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", menu_check),
         befehl!("GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_PARENT(window: GTK4WIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
         befehl!("GTK4_WINDOW_GET_PARENT", "GTK4_WINDOW_GET_PARENT(window: GTK4WIDGET) AS GTK4WIDGET", fenster::get_parent),
@@ -3540,6 +3565,7 @@ ruft_code![
     "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
     "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND", "GTK4_SHORTCUT_SEND",
+    "GTK4_TEXT_IMAGE_SET", "GTK4_TEXT_IMAGE_CLEAR",
     "GTK4_TEXT_SET_CURSOR", "GTK4_TEXT_SELECT", "GTK4_TEXT_INSERT", "GTK4_TEXT_REPLACE", "GTK4_TEXT_SCROLL_TO",
     "GTK4_TEXT_TAG_SET", "GTK4_TEXT_TAG_APPLY", "GTK4_TEXT_TAG_REMOVE", "GTK4_TEXT_UNDO", "GTK4_TEXT_REDO",
     "GTK4_TABLE_ADD", "GTK4_TABLE_SET", "GTK4_TABLE_REMOVE", "GTK4_TABLE_CLEAR", "GTK4_TABLE_EXPAND", "GTK4_TABLE_SELECT",
@@ -3713,6 +3739,9 @@ doku!(
         ("GTK4_TEXT_UNDO_CLEAR", "vergisst den Verlauf fuer Rueckgaengig", "forgets the undo history"),
         ("GTK4_TEXT_POS_AT", "das Zeichen an einem Punkt des Textbereichs, ohne x, y unter dem Mausereignis, das gerade laeuft (\"button-press-event\"); -1 = dort steht keins", "the character at a point of the text area, without x, y under the mouse event being handled (\"button-press-event\"); -1 = none there"),
         ("GTK4_TEXT_GET_MENU", "das Zusatzmenue des Textbereichs, das GTK 4 an sein Rechtsklick-Menue haengt -- fuer GTK4_MENU_ITEM(menu, label, tag); gilt jederzeit (\"populate-popup\" gibt es in GTK 4 nicht), ein zweiter Ruf liefert dasselbe", "the text area's extra menu that GTK 4 appends to its right-click menu -- for GTK4_MENU_ITEM(menu, label, tag); valid at any time (GTK 4 has no \"populate-popup\"), a second call returns the same"),
+        ("GTK4_TEXT_IMAGE_SET", "zeichnet ein Bild ueber die Zeile mit der Stelle pos, der Text bleibt, wie er ist; je Zeile eines, bis ihre Auszeichnungen abgenommen werden", "draws a picture above the line containing pos, the text stays as it is; one per line, until its tags are removed"),
+        ("GTK4_TEXT_IMAGE_CLEAR", "nimmt alle Bilder aus dem Textbereich", "removes all pictures from the text area"),
+        ("GTK4_TEXT_IMAGE_AT", "der Anfang der Zeile, zu der das Bild an einem Punkt gehoert, ohne x, y unter dem laufenden Mausereignis; -1 = dort ist keins", "the start of the line whose picture is at a point, without x, y under the mouse event being handled; -1 = none there"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
         ("GTK4_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Menuepunkt, Textbereich ...)", "sets the text (entry, label, button, window title, menu item, text area ...)"),
         ("GTK4_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Menuepunkt, Textbereich ...)", "the text (entry, label, button, drop-down, menu item, text area ...)"),
@@ -3768,6 +3797,7 @@ doku!(
         ("kein Objekt '{}' in der Oberflaeche", "no object '{}' in the UI"),
         ("'{}' ist kein Widget, sondern {}", "'{}' is not a widget but {}"),
         ("'{}' laesst sich nicht als Bild laden ({})", "'{}' cannot be loaded as an image ({})"),
+        ("{} muss zwischen 1 und 8192 liegen, nicht {}", "{} must be between 1 and 8192, not {}"),
         ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} hat kein Eingabefeld (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)", "{} has no entry (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)"),
         ("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK4_DROPDOWN_ENTRY", "a drop-down is selected with GTK4_SET_SELECTED (index) -- GTK4_DROPDOWN_ENTRY can be typed into"),

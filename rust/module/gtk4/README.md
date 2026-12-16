@@ -179,7 +179,7 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_IMAGE(path, width = -1, height = -1)` | image from a file or from an IMAGE of the program; -1 = by the aspect ratio; a photo comes turned as the camera noted / Bild |
 | `GTK4_IMAGE_SET(image, path, width = -1, height = -1)` | shows another picture (file or IMAGE) / Bild tauschen |
 | `GTK4_IMAGE_GET_WIDTH(image)`, `GTK4_IMAGE_GET_HEIGHT(image)` | the size shown (for `GTK4_ICON` its pixel size) |
-| `GTK4_SNAPSHOT(widget, path)` | what a widget currently shows, as a PNG / was ein Widget gerade zeigt, als PNG |
+| `GTK4_SNAPSHOT(widget, path)` | what a widget currently shows, as a PNG; lays the window out and draws afresh, so a change made just before is in it / was ein Widget gerade zeigt, als PNG |
 | `GTK4_CANVAS() AS GTK4WIDGET` | an area the program draws itself, in a function on `draw`; reports mouse, wheel and keys / eine Fläche, die das Programm selbst zeichnet; in GTK 4 eine Zeichenfunktion je Fläche, eine zweite ersetzt die erste |
 | `GTK4_REDRAW(widget)` | draw it again soon / bald neu zeichnen |
 | `GTK4_CANVAS_SAVE(canvas, path, width, height, scale = 1)` | lets the `draw` function draw into a file: `.png`, `.pdf` or `.svg` / zeichnet in eine Datei |
@@ -240,6 +240,8 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_TEXT_CAN_UNDO`, `GTK4_TEXT_CAN_REDO`, `GTK4_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK4_TEXT_POS_AT(widget, x = -1, y = -1)` | the character at a point, without `x`, `y` under the mouse event being handled (`button-press-event`); -1 = none there / das Zeichen an einem Punkt, sonst unter dem laufenden Mausereignis |
 | `GTK4_TEXT_GET_MENU(widget)` | the extra menu GTK 4 appends to the text area's own right-click menu, for `GTK4_MENU_ITEM`; valid at any time (GTK 4 has no `populate-popup`) / das Zusatzmenü am Rechtsklick-Menü |
+| `GTK4_TEXT_IMAGE_SET(widget, pos, path, width, height)` | draws a picture, centred, above the line containing `pos`; the text, its positions and the undo history stay as they are. One per line, gone once its tags are removed (`GTK4_TEXT_TAG_REMOVE`) / Bild über einer Zeile, der Text bleibt, wie er ist |
+| `GTK4_TEXT_IMAGE_CLEAR(widget)`, `GTK4_TEXT_IMAGE_AT(widget, x = -1, y = -1)` | remove all pictures; the start of the line whose picture is at a point (without `x`, `y` under the mouse event being handled), -1 = none there / alle wegnehmen, das Bild an einem Punkt |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |
