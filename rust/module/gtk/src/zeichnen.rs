@@ -23,9 +23,9 @@ struct Farbe { r: f64, g: f64, b: f64, a: f64 }
 /// das Modul sie selbst fuellt (`GTK_EVENT_SEND`); angelegt werden sie von GDK
 /// und sind dort so gross wie das groesste.
 #[repr(C)]
-struct Kopf { typ: c_int, fenster: P, gesendet: i8, zeit: c_uint }
+pub(crate) struct Kopf { pub(crate) typ: c_int, pub(crate) fenster: P, gesendet: i8, zeit: c_uint }
 #[repr(C)]
-struct MausKnopf { kopf: Kopf, x: f64, y: f64, achsen: P, zustand: c_uint, knopf: c_uint, geraet: P, xr: f64, yr: f64 }
+pub(crate) struct MausKnopf { pub(crate) kopf: Kopf, pub(crate) x: f64, pub(crate) y: f64, achsen: P, zustand: c_uint, pub(crate) knopf: c_uint, geraet: P, xr: f64, yr: f64 }
 #[repr(C)]
 struct MausWeg { kopf: Kopf, x: f64, y: f64, achsen: P, zustand: c_uint, wink: i16, geraet: P, xr: f64, yr: f64 }
 #[repr(C)]

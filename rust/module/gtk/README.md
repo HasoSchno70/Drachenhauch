@@ -98,6 +98,14 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_BOX(vertical = TRUE, spacing = 6)` | a box / eine Kiste |
 | `GTK_GRID(spacing = 6)` | a grid / ein Raster |
 | `GTK_NOTEBOOK()`, `GTK_NOTEBOOK_ADD(notebook, child, label) AS INTEGER` | tabs / Reiterwerk |
+| `GTK_NOTEBOOK_REMOVE(notebook, page)`, `GTK_NOTEBOOK_COUNT(notebook)` | removes a page (the child stays a valid handle) / how many pages / Seite weg, Anzahl |
+| `GTK_NOTEBOOK_INDEX(notebook, child)`, `GTK_NOTEBOOK_GET_PAGE(notebook, page)` | where a child is now (-1 = not here) / the child of a page -- pages move, children stay / wo ein Kind steht, das Kind einer Seite |
+| `GTK_NOTEBOOK_SET_LABEL(notebook, page, label)`, `GTK_NOTEBOOK_GET_LABEL$(notebook, page)` | the tab's label, also with a close button / Reiter umbenennen |
+| `GTK_NOTEBOOK_SET_CLOSABLE(notebook, page, tag)` | a close button in the tab: reports `close` or calls `tag(child)`; it does not close by itself -- the program removes the page (after asking about unsaved work); `""` = no button / schließbar |
+| `GTK_NOTEBOOK_GET_CLOSING() AS GTKWIDGET` | the child whose close button was pressed last (for a tag), otherwise NIL |
+| `GTK_NOTEBOOK_CLOSE_SEND(notebook, page)` | presses the close button, for tests |
+| `GTK_NOTEBOOK_SET_REORDERABLE(notebook, on)`, `GTK_NOTEBOOK_GET_REORDERABLE(notebook, page)` | tabs can be dragged (all pages, later ones too); signal `page-reordered` / umordnen |
+| `GTK_NOTEBOOK_MOVE(notebook, page, to)` | moves a page (-1 = to the end) / verschieben |
 | `GTK_SCROLLED()` | scrolled area / Rollbereich |
 | `GTK_SCROLL_TO(widget)` | scrolls the widget into view / rollt das Widget in Sicht |
 | `GTK_FRAME(label = "")` | frame / Rahmen |
@@ -113,10 +121,33 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_LISTBOX()`, `GTK_LISTBOX_CLEAR(listbox)` | a list of any widgets (`row-selected`, `row-activated`) / Liste |
 | `GTK_PANED(vertical = FALSE)` | two panes with a movable divider (`position`) / zwei Flächen mit Teiler |
 | `GTK_REVEALER()` | shows and hides its child with a transition (`reveal-child`) / blendet ein und aus |
+| `GTK_EXPANDER(label, expanded = FALSE)` | a heading that folds its child open; open = `GTK_SET_CHECKED`, heading = `GTK_SET_TEXT`, signal `notify::expanded` / Aufklapper |
+| `GTK_STACK()`, `GTK_STACK_ADD(stack, child, name, title = "") AS INTEGER` | one page visible at a time; switch with `GTK_SET_TEXT` (name) or `GTK_SET_SELECTED` (position) / Stapel |
+| `GTK_STACK_SWITCHER(stack)` | a row of buttons for the pages of a stack (shows `title`) / Umschalter |
 | `GTK_LABEL(text)` | label / Beschriftung |
 | `GTK_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
+| `GTK_RADIO(label, group = NIL, checked = FALSE)` | radio button; `group` = a button already in the group, without it a new group starts; GTK selects the first of a group, `checked` selects this one. `toggled` comes for the old and the new one / Radioknopf; `group` = ein Knopf der Gruppe, ohne ihn beginnt eine neue; `toggled` kommt beim alten und beim neuen, siehe [unten](#radio-buttons--radioknöpfe) |
+| `GTK_TABLE(columns, multiple = FALSE) AS GTKWIDGET` | a table with column headers, also a tree (GtkTreeView); put it into `GTK_SCROLLED`. Rows carry a fixed number, never their position. Clicking a header sorts naturally (2 before 10, ignoring case). Signals `changed` (selection), `row-activated` (double click, Enter) / Tabelle oder Baum mit Spalten |
+| `GTK_TABLE_ADD(table, cells, parent = -1, id = -1) AS INTEGER` | appends a row below `parent` (-1 = top level); returns its number: `id`, or with -1 the next free one. Numbers become text / hängt eine Zeile an |
+| `GTK_TABLE_SET(table, row, column, text)`, `GTK_TABLE_GET$(table, row, column)` | a cell / eine Zelle |
+| `GTK_TABLE_REMOVE(table, row)`, `GTK_TABLE_CLEAR(table)` | removes a row with everything below it / empties the table (numbers count from 1 again) |
+| `GTK_TABLE_ROWS(table, parent = -1) AS ARRAY OF INTEGER` | the numbers of the rows below `parent`, in the order shown / die Nummern in der Reihenfolge der Anzeige |
+| `GTK_TABLE_PARENT(table, row) AS INTEGER` | the row above, -1 = top level / die Zeile darüber |
+| `GTK_TABLE_EXPAND(table, row = -1, on = TRUE)`, `GTK_TABLE_IS_EXPANDED(table, row)` | expand or collapse a row, -1 = all / auf- und zuklappen |
+| `GTK_TABLE_SELECT(table, row, on = TRUE)`, `GTK_TABLE_SELECTION(table) AS ARRAY OF INTEGER` | add a row to the selection or remove it (with `multiple`); all selected rows. `GTK_SET_SELECTED`/`GTK_GET_SELECTED` take the row number, -1 = none / Auswahl |
+| `GTK_TABLE_SORT(table, column, descending = FALSE)` | sorts like a click on the header; -1 = no longer (the order stays) / sortieren |
+| `GTK_TABLE_EDITABLE(table, column, tag)` | makes a column editable: after an edit the text is in the cell, then signal `edited`, or calls `tag(table)`; `""` = no longer / Spalte bearbeitbar |
+| `GTK_TABLE_EDITED_ROW()`, `GTK_TABLE_EDITED_COLUMN()` | where the last edit was / wo zuletzt bearbeitet wurde |
+| `GTK_TABLE_EDIT_SEND(table, row, column, text)` | edits a cell as typing would, for tests / bearbeitet wie eine Eingabe |
+| `GTK_COLOR_BUTTON(color = "#000000") AS GTKWIDGET` | a button showing a colour; `GTK_GET_TEXT$`/`GTK_SET_TEXT` = `"#rrggbb"` (with opacity `"#rrggbbaa"`; anything CSS understands goes in), signal `color-set` / Farbknopf |
+| `GTK_FONT_BUTTON(font = "Sans 12") AS GTKWIDGET` | a button for a font like `"Sans Bold 12"`; `GTK_GET_TEXT$`/`GTK_SET_TEXT`, signal `font-set` / Schriftknopf |
+| `GTK_CALENDAR(date = "")` | calendar, without `date` on today; `GTK_GET_TEXT$`/`GTK_SET_TEXT` read and set the day as `"YYYY-MM-DD"` (while GTK turns the month without a day only `"YYYY-MM"`); signals `day-selected`, `day-selected-double-click`, `month-changed` / Kalender, der Tag als `"JJJJ-MM-TT"` |
+| `GTK_CALENDAR_MARK(calendar, day, on = TRUE)`, `GTK_CALENDAR_IS_MARKED(calendar, day)` | highlight a day of the month shown (`day` 0 = all); marks stay when the month changes -- set them again on `month-changed` / Tag hervorheben, die Marken bleiben beim Blättern stehen |
 | `GTK_DROPDOWN(items)`, `GTK_DROPDOWN_ADD(dropdown, text)`, `GTK_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
+| `GTK_DROPDOWN_ENTRY(items, text = "")` | a drop-down one can also type into (`changed` also while typing); `GTK_GET_TEXT$`/`GTK_SET_TEXT` = the text, `GTK_GET_SELECTED` = -1 if it is none of the items / Klappliste, in die man auch schreiben kann |
+| `GTK_ENTRY_COMPLETION(entry, items, anywhere = FALSE)` | suggestions while typing in an entry or `GTK_DROPDOWN_ENTRY`, ignoring case; `anywhere` = also inside an item (`"burg"` finds `"Hamburg"`); empty `items` removes them / Vorschläge beim Tippen, mit `anywhere` auch mitten im Eintrag |
+| `GTK_ENTRY_SUGGESTIONS(entry) AS ARRAY OF STRING` | what is suggested for the current text, in the order of `items` / was gerade vorgeschlagen wird |
 | `GTK_TEXTAREA()` | multi-line text; takes its buffer's signals too (`changed`, `notify::cursor-position`) / Textbereich |
 | `GTK_TEXT_GET_CURSOR(widget)`, `GTK_TEXT_SET_CURSOR(widget, pos)` | cursor in characters from 0 like `MID$`, -1 = end; setting scrolls it into view / Schreibmarke |
 | `GTK_TEXT_GET_SELECTION_START`, `GTK_TEXT_GET_SELECTION_END` `(widget)`, `GTK_TEXT_SELECT(widget, start, end)` | the selection / Auswahl |
@@ -152,33 +183,113 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_TEXT_CAN_UNDO`, `GTK_TEXT_CAN_REDO`, `GTK_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
 | `GTK_SPINBUTTON(min, max, step = 1)` | spin button / Drehfeld |
+| `GTK_TOOLBAR()`, `GTK_TOOLBAR_ADD(toolbar, label, icon = "", tag = "", position = -1) AS GTKWIDGET` | toolbar; a button with an icon from the theme (tooltip = label), `tag` a tag or a function for `clicked`, `"-"` = separator; other widgets with `GTK_ADD` (expand stretches them) / Werkzeugleiste |
+| `GTK_TOOLBAR_COUNT(toolbar)`, `GTK_TOOLBAR_INDEX(toolbar, item)` | how many items / where an item is (-1 = not here) |
+| `GTK_STATUSBAR()` | status bar: `GTK_SET_TEXT` replaces all messages, `GTK_GET_TEXT$` gives the one shown / Statusleiste |
+| `GTK_STATUSBAR_PUSH(statusbar, text)`, `GTK_STATUSBAR_POP(statusbar)` | a temporary message over the shown one, and away again |
 | `GTK_PROGRESS()` | progress bar (value 0..1) / Fortschritt |
-| `GTK_IMAGE(path)` | image from a file / Bild |
+| `GTK_PROGRESS_PULSE(progress, step = 0.1)` | one pulse when nobody knows how long it takes; `GTK_GET_VALUE` is -1 until `GTK_SET_VALUE` / unbestimmter Fortschritt |
+| `GTK_SWITCH(on = FALSE)` | on/off switch (`GTK_SET_CHECKED`, signal `notify::active`) / Schalter |
+| `GTK_SPINNER(on = FALSE)` | busy spinner, `GTK_SET_CHECKED` starts and stops it / Ladekringel |
+| `GTK_IMAGE(path, width = -1, height = -1)` | image from a file or from an IMAGE of the program; -1 = by the aspect ratio; a photo comes turned as the camera noted / Bild |
+| `GTK_IMAGE_SET(image, path, width = -1, height = -1)` | shows another picture (file or IMAGE) / Bild tauschen |
+| `GTK_IMAGE_GET_WIDTH(image)`, `GTK_IMAGE_GET_HEIGHT(image)` | the size shown (for `GTK_ICON` its pixel size) |
 | `GTK_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK_DRAG_SOURCE(widget, text)` | can be dragged with the mouse, carrying `text`; a picture of it follows the pointer; `""` = no longer / lässt sich mit der Maus ziehen und nimmt `text` mit |
 | `GTK_DROP_TARGET(widget, tag)` | takes what is dragged in this program: signal `drop`, or calls the function `tag(widget)`, once the drag is over (so the widgets may be freed); `""` = no longer. At its edge the scrolled area around it scrolls along / hier lässt sich ablegen: Signal `drop` oder die Funktion, wenn das Ziehen vorbei ist (die Widgets dürfen dann weg); am Rand rollt der Rollbereich mit |
 | `GTK_DRAG_GET_TEXT$()`, `GTK_DRAG_GET_X()`, `GTK_DRAG_GET_Y()` | what is (or was last) dragged, and where in the target the pointer is -- in `drop` and in `GTK_CONNECT(target, "drag-motion", ...)`; `drag-motion` of the new target comes before `drag-leave` of the old / was gezogen wird oder wurde, und wo im Ziel der Zeiger steht |
+| `GTK_DROP_FILES(widget, tag)` | takes files from the file manager -- always copied, never moved: signal `drop-files`, or calls the function `tag(widget)`; `""` = no longer. Works next to `GTK_DROP_TARGET` on the same widget / nimmt Dateien aus dem Dateimanager an, immer kopiert, nie verschoben |
+| `GTK_DRAG_GET_FILES() AS ARRAY OF STRING` | the files dropped last, full paths (what is no file, such as a web address, is left out) / die zuletzt abgelegten Dateien |
+| `GTK_DROP_ACCEPTS(widget, kind) AS BOOLEAN` | does GTK take `"text"` (from `GTK_DRAG_SOURCE`) or `"files"` here? / nimmt GTK hier Text oder Dateien an? |
+| `GTK_DROP_FILES_SEND(widget, files, x = 0, y = 0)` | drops files as if from the file manager, through the same `file://` list, for tests / legt Dateien ab wie der Dateimanager |
 | `GTK_DROP_SEND(widget, text, x = 0, y = 0)` | drops `text` as if the mouse had done it (like `GTK_BUTTON_CLICK`) / legt ab, als hätte es die Maus getan |
 | `GTK_MENUBAR()` | menu bar / Menüleiste |
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
 | `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item, `"<Control>s"`; label `"-"` = separator; `position` = its place from 0; the shortcut works while the item is sensitive, also behind a menu button and in full screen / Menüpunkt, das Kürzel gilt, solange er bedienbar ist |
+| `GTK_MENU_RADIO(menu, label, group = NIL, tag = "", checked = FALSE) AS GTKWIDGET` | a menu item of a radio group (without `group` a new one); the tag comes only for the newly chosen item; `GTK_GET_SELECTED`/`GTK_SET_SELECTED` on any item mean the group / Radio-Menüpunkt |
+| `GTK_CONTEXT_MENU(widget) AS GTKWIDGET` | the widget's context menu (right button, Menu key, Shift+F10) for `GTK_MENU_ITEM`; replaces a built-in one; in a table the click first selects the row under it. Needs a widget that takes clicks (not a label, image or box) / Kontextmenü |
+| `GTK_POPOVER(widget) AS GTKWIDGET` | a popover at `widget`, a container for `GTK_ADD`; `GTK_SHOW` opens it / Sprechblase |
+| `GTK_SHORTCUT(keys, tag)` | a shortcut in every window without a menu item (`"<Control>k"`, `"F5"`): signal `shortcut`, or calls `tag(window)`; the same keys again replace it, `""` removes it / Kürzel ohne Menüpunkt |
+| `GTK_SHORTCUT_SEND(window, keys) AS BOOLEAN` | presses a shortcut the way GTK asks on a key press, for tests (menu shortcuts too); TRUE = it took effect / drückt ein Kürzel |
 | `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
-| `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
+| `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text, calendar day, drop-down with entry (plain drop-down: read only) |
 | `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |
-| `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, check menu item |
-| `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row (from 0, -1 = none) |
+| `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, radio button, check menu item (FALSE on the selected radio button changes nothing) |
+| `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row, the button of a radio group -- any of its buttons asks for the whole group, counted in the order they were made (from 0, -1 = none; a radio group always has one) |
 | `GTK_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"image"`), a colour as in CSS (`"#b3541e"`) / jede Eigenschaft |
 | `GTK_GET_PROPERTY$`, `GTK_GET_PROPERTY_INT`, `GTK_GET_PROPERTY_FLOAT`, `GTK_GET_PROPERTY_BOOL` `(widget, name)` | read a property / lesen |
 | `GTK_CSS(css, name = "")` | CSS for all windows; with a name it replaces the previous CSS of that name / für alle Fenster, mit Namen ersetzt sie die vorige |
 | `GTK_SET_SETTING(name, value)`, `GTK_GET_SETTING$(name)` | GTK settings (`gtk-application-prefer-dark-theme`, `gtk-theme-name` ...) / Einstellungen von GTK |
 | `GTK_WINDOW_SET_FULLSCREEN(window, on)` | full screen / Vollbild |
+| `GTK_WINDOW_SET_PARENT(window, parent = NIL, modal = FALSE)`, `GTK_WINDOW_GET_PARENT(window)` | keeps the window above `parent` (centred on it when first shown, closes with it); `modal` blocks `parent` meanwhile; NIL = free / über einem anderen Fenster |
+| `GTK_WINDOW_SET_SIZE(window, width, height)`, `GTK_WINDOW_GET_WIDTH(window)`, `GTK_WINDOW_GET_HEIGHT(window)` | the size to remember until the next start (without the window manager's border) / Größe |
+| `GTK_WINDOW_SET_POSITION(window, x, y)`, `GTK_WINDOW_GET_X(window)`, `GTK_WINDOW_GET_Y(window)` | the place on the screen / Lage |
+| `GTK_WINDOW_SET_MAXIMIZED(window, on)`, `GTK_WINDOW_GET_MAXIMIZED(window)` | the window manager does it, not at once / maximieren |
+| `GTK_WINDOW_SET_ICON(window, icon)`, `GTK_WINDOW_GET_ICON$(window)` | an image file or an icon name (`"text-editor"`); `""` = none / Fenstersymbol |
 | `GTK_ADD_CLASS(widget, class)`, `GTK_REMOVE_CLASS(widget, class)` | CSS classes |
 | `GTK_BUILDER(source) AS GTKBUILDER` | a Glade/Cambalache UI from a file or text; `<signal handler="x">` becomes tag `x` / Oberfläche laden |
 | `GTK_BUILDER_GET(builder, id) AS GTKWIDGET` | a widget by id |
 | `GTK_BUILDER_FREE(builder)` | free the UI (its widgets stay) / freigeben |
 | `GTK_MESSAGE$(parent, text, kind = "info")` | `info`, `warning`, `error`, `question`; returns `ok`, `yes`, `no` or "" |
+| `GTK_INPUT$(parent, text, value = "", title = "")` | asks for a line of text, `value` given in advance; "" = cancelled. The buttons speak the language of GTK / fragt nach einer Zeile Text |
+| `GTK_COLOR_CHOOSE$(parent, color = "", title = "")`, `GTK_FONT_CHOOSE$(parent, font = "", title = "")` | the colour or font dialog of GTK, value given in advance; "" = cancelled. Runs like `GTK_DIALOG_RUN` (0 = cancel, 1 = OK) / Farb- oder Schriftwahl als Dialog |
+| `GTK_DIALOG(parent, title, buttons, width = -1, height = -1) AS GTKWIDGET` | a dialog of your own, modal above `parent`; `GTK_ADD` puts widgets into it, an entry presses the last button with Enter / ein eigener Dialog |
+| `GTK_DIALOG_RUN(dialog) AS INTEGER` | shows it and waits (signals keep coming): the index of the button from 0, -1 = closed or Escape; then hidden, can be shown again until `GTK_FREE` / zeigt und wartet |
+| `GTK_DIALOG_RESPOND(dialog, index)` | ends it as if button `index` had been pressed (-1 = closed), e.g. from a callback / beendet ihn |
+| `GTK_DIALOG_RUNNING() AS GTKWIDGET` | the innermost running dialog (also `GTK_INPUT$`), otherwise NIL / der laufende Dialog |
 | `GTK_FILE_OPEN$(parent, title = "", filter = "", folder = "")` | the system file chooser; filter `"Text\|*.txt;*.md"`; opens in `folder` if it exists, otherwise the system decides; "" = cancelled |
 | `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "", folder = "")` | the same for saving, asks before overwriting |
+| `GTK_FILES_OPEN(parent, title = "", filter = "", folder = "") AS ARRAY OF STRING` | several files at once; an empty array = cancelled / mehrere Dateien auf einmal |
+| `GTK_FOLDER_OPEN$(parent, title = "", folder = "")` | chooses a folder; "" = cancelled / einen Ordner wählen |
+
+### A table / Eine Tabelle
+
+```basic
+DIM t AS GTKWIDGET = GTK_TABLE(["Datei", "Größe"])
+DIM ordner AS INTEGER = GTK_TABLE_ADD(t, ["Bilder"])
+GTK_TABLE_ADD(t, ["Bild10.png", 300], ordner)
+GTK_TABLE_ADD(t, ["Bild2.png", 120], ordner)
+GTK_TABLE_SORT(t, 0)                          ' Bild2 before Bild10
+GTK_TABLE_EXPAND(t, ordner)
+GTK_ADD(rollbar, t)
+' later: GTK_GET_SELECTED(t) is the number GTK_TABLE_ADD returned
+```
+
+### A dialog of your own / Ein eigener Dialog
+
+```basic
+DIM d AS GTKWIDGET = GTK_DIALOG(fenster, "Person", ["_Abbrechen", "_Speichern"])
+DIM name AS GTKWIDGET = GTK_ENTRY("Anna")
+GTK_ADD(d, GTK_LABEL("Name:"))
+GTK_ADD(d, name)
+IF GTK_DIALOG_RUN(d) = 1 THEN PRINT "gespeichert: "; GTK_GET_TEXT$(name)
+DIM ort AS STRING = GTK_INPUT$(fenster, "Wie heißt der Ort?", "Erfurt")
+```
+
+### Radio buttons / Radioknöpfe
+
+```basic
+DIM klein AS GTKWIDGET = GTK_RADIO("_Klein")
+DIM mittel AS GTKWIDGET = GTK_RADIO("_Mittel", klein)
+DIM gross AS GTKWIDGET = GTK_RADIO("_Groß", klein, TRUE)
+FUNCTION gewechselt(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_GET_CHECKED(w) THEN PRINT "Größe "; GTK_GET_SELECTED(w)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(klein, "toggled", gewechselt)    ' each button of the group
+GTK_CONNECT(mittel, "toggled", gewechselt)
+GTK_CONNECT(gross, "toggled", gewechselt)
+GTK_SET_SELECTED(klein, 0)                   ' 0 = Klein, the first made
+```
+
+A group always has exactly one selected button. A change raises `toggled`
+twice -- for the button that loses the mark and for the one that gets it --,
+so a function reads `GTK_GET_CHECKED`. `GTK_SET_SELECTED`, `GTK_SET_CHECKED`
+and `GTK_RADIO(..., checked)` raise it as well. Radio buttons from a Glade UI
+(`group` property) work the same. / Eine Gruppe hat immer genau einen
+gewählten Knopf. Ein Wechsel meldet `toggled` zweimal, beim Knopf, der die
+Marke verliert, und bei dem, der sie bekommt -- die Funktion fragt
+`GTK_GET_CHECKED`. Auch Knöpfe aus einer Glade-Oberfläche gehen so.
 
 ### Drawing / Zeichnen
 

@@ -6,8 +6,14 @@
 //! Systems. Abgelegt ist erst, wenn GTK mit dem Ziehen fertig ist (aus der
 //! Schleife heraus) -- das Programm darf dann auch die Widgets freigeben, die
 //! daran beteiligt waren.
+//!
+//! Dateien aus dem Dateimanager (`GTK_DROP_FILES`) kommen als "text/uri-list"
+//! und werden immer KOPIERT angenommen -- mit "verschieben" loeschte mancher
+//! Dateimanager das Original. Ein Widget kann beides annehmen; die Liste der
+//! Arten setzt `arten_setzen` aus beiden Tafeln.
 
 use super::*;
+use std::mem::ManuallyDrop;
 
 /// `GtkTargetEntry`
 #[repr(C)]
@@ -19,7 +25,9 @@ struct Zielart { name: *const c_char, flags: c_uint, info: c_uint }
 struct Platz { x: c_int, y: c_int, b: c_int, h: c_int }
 
 const ZIELART: &std::ffi::CStr = c"application/x-dhrt-drag";
+const DATEIART: &std::ffi::CStr = c"text/uri-list";
 const SAME_APP: c_uint = 1;
+const ACTION_COPY: c_int = 2;
 const BUTTON1: c_uint = 1 << 8;
 const ACTION_MOVE: c_int = 4;
 const DEFAULT_MOTION: c_int = 1;
@@ -32,7 +40,12 @@ struct Ablage { ziel: std::rc::Rc<Verbindung> }
 
 thread_local! {
     static QUELLEN: RefCell<HashMap<usize, String>> = RefCell::new(HashMap::new());
-    static ABLAGEN: RefCell<HashMap<usize, Ablage>> = RefCell::new(HashMap::new());
+    // ManuallyDrop: beim Ende des Fadens nicht abraeumen -- eine Funktion
+    // liesse sich dann nicht mehr loslassen (die Laufzeit ist schon fort).
+    static ABLAGEN: RefCell<ManuallyDrop<HashMap<usize, Ablage>>> = RefCell::new(ManuallyDrop::new(HashMap::new()));
+    /// Ziele fuer Dateien von aussen, und was zuletzt abgelegt wurde.
+    static DATEI_ABLAGEN: RefCell<ManuallyDrop<HashMap<usize, Ablage>>> = RefCell::new(ManuallyDrop::new(HashMap::new()));
+    static DATEIEN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// Was gerade gezogen wird (oder zuletzt wurde), und wo darin der Zeiger
     /// zuletzt ueber einem Ziel stand.
     static GEZOGEN: RefCell<String> = const { RefCell::new(String::new()) };
@@ -45,6 +58,25 @@ thread_local! {
 }
 
 fn zielart() -> Zielart { Zielart { name: ZIELART.as_ptr(), flags: SAME_APP, info: 0 } }
+
+/// Was das Widget annimmt: aus dem Programm, Dateien von aussen, beides
+/// oder nichts mehr.
+unsafe fn arten_setzen(g: &Gtk, p: P) {
+    let intern = ABLAGEN.with(|a| a.borrow().contains_key(&(p as usize)));
+    let dateien = DATEI_ABLAGEN.with(|a| a.borrow().contains_key(&(p as usize)));
+    let mut arten = Vec::new();
+    if intern { arten.push(zielart()) }
+    if dateien { arten.push(Zielart { name: DATEIART.as_ptr(), flags: 0, info: 1 }) }
+    if arten.is_empty() { (g.gtk_drag_dest_unset)(p); return; }
+    let aktion = if dateien { ACTION_MOVE | ACTION_COPY } else { ACTION_MOVE };
+    (g.gtk_drag_dest_set)(p, DEFAULT_MOTION | DEFAULT_HIGHLIGHT, arten.as_ptr() as P, arten.len() as c_int, aktion);
+}
+
+/// Kommt das Gezogene von aussen (Dateien)?
+unsafe fn sind_dateien(g: &Gtk, p: P, ctx: P) -> Option<P> {
+    let art = (g.gtk_drag_dest_find_target)(p, ctx, std::ptr::null_mut());
+    (!art.is_null() && art == (g.gdk_atom_intern)(DATEIART.as_ptr(), 0)).then_some(art)
+}
 
 unsafe fn einmal(g: &Gtk, p: P, merker: &std::ffi::CStr) -> bool {
     if !(g.g_object_get_data)(p, merker.as_ptr()).is_null() { return false; }
@@ -109,39 +141,60 @@ pub(crate) fn drop_target(r: &mut Ruf) -> Result<(), Fehler> {
     let (p, _) = widget(r, 0)?;
     let ziel = ziel(r, 1)?;
     // Das Kennwort "" meldet es wieder ab.
+    ziel_anmelden(g, p, ziel, "drop", &ABLAGEN);
+    Ok(())
+}
+
+/// Ein Ziel in die Tafel `tafel` (ABLAGEN oder DATEI_ABLAGEN); das Kennwort
+/// "" meldet es dort wieder ab.
+fn ziel_anmelden(g: &Gtk, p: P, ziel: Ziel, signal: &str,
+                 tafel: &'static std::thread::LocalKey<RefCell<ManuallyDrop<HashMap<usize, Ablage>>>>) {
     if matches!(&ziel, Ziel::Kennwort(t) if t.is_empty()) {
-        unsafe { (g.gtk_drag_dest_unset)(p) };
-        let alt = ABLAGEN.with(|a| a.borrow_mut().remove(&(p as usize)));
+        let alt = tafel.with(|a| a.borrow_mut().remove(&(p as usize)));
+        unsafe { arten_setzen(g, p) };
         drop(alt);
-        return Ok(());
+        return;
     }
-    let v = std::rc::Rc::new(Verbindung { signal: "drop".into(), ziel, objekt: p });
-    let alt = ABLAGEN.with(|a| a.borrow_mut().insert(p as usize, Ablage { ziel: v }));
+    let v = std::rc::Rc::new(Verbindung { signal: signal.into(), ziel, objekt: p });
+    let alt = tafel.with(|a| a.borrow_mut().insert(p as usize, Ablage { ziel: v }));
     unsafe {
-        if alt.is_none() {
-            let art = zielart();
-            (g.gtk_drag_dest_set)(p, DEFAULT_MOTION | DEFAULT_HIGHLIGHT, &art as *const Zielart as P, 1, ACTION_MOVE);
-        }
+        if alt.is_none() { arten_setzen(g, p) }
         if einmal(g, p, c"dh-ziel") {
             haengen(g, p, c"drag-motion", darueber as *const ());
             haengen(g, p, c"drag-leave", hinaus as *const ());
             haengen(g, p, c"drag-drop", gefallen as *const ());
+            haengen(g, p, c"drag-data-received", empfangen as *const ());
             haengen(g, p, c"destroy", ziel_weg as *const ());
         }
     }
+    drop(alt);
+}
+
+pub(crate) fn drop_files(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (p, _) = widget(r, 0)?;
+    let ziel = ziel(r, 1)?;
+    ziel_anmelden(g, p, ziel, "drop-files", &DATEI_ABLAGEN);
     Ok(())
 }
 
 unsafe extern "C" fn ziel_weg(p: P, _d: P) {
     let alt = ABLAGEN.try_with(|a| a.try_borrow_mut().ok().and_then(|mut a| a.remove(&(p as usize))));
     drop(alt);
+    let alt = DATEI_ABLAGEN.try_with(|a| a.try_borrow_mut().ok().and_then(|mut a| a.remove(&(p as usize))));
+    drop(alt);
 }
 
-unsafe extern "C" fn darueber(p: P, _ctx: P, x: c_int, y: c_int, _zeit: c_uint, _d: P) -> GBool {
+unsafe extern "C" fn darueber(p: P, ctx: P, x: c_int, y: c_int, zeit: c_uint, _d: P) -> GBool {
     STELLE.with(|s| s.set((x, y)));
     UEBER.with(|u| u.set(p));
-    if let Some(g) = GTK.get() { mitrollen(g, p, x, y) }
-    0 // die Antwort gibt GTK (DEFAULT_MOTION); das Programm hoert auch noch zu
+    if let Some(g) = GTK.get() {
+        mitrollen(g, p, x, y);
+        // GTK hat schon geantwortet (DEFAULT_MOTION), vielleicht mit
+        // "verschieben": Dateien werden nur kopiert.
+        if sind_dateien(g, p, ctx).is_some() { (g.gdk_drag_status)(ctx, ACTION_COPY, zeit) }
+    }
+    0 // das Programm hoert auch noch zu
 }
 
 unsafe extern "C" fn hinaus(p: P, _ctx: P, _zeit: c_uint, _d: P) {
@@ -154,6 +207,11 @@ unsafe extern "C" fn hinaus(p: P, _ctx: P, _zeit: c_uint, _d: P) {
 unsafe extern "C" fn gefallen(p: P, ctx: P, x: c_int, y: c_int, zeit: c_uint, _d: P) -> GBool {
     let Some(g) = GTK.get() else { return 0 };
     STELLE.with(|s| s.set((x, y)));
+    // Dateien: erst die Liste holen, weiter in "drag-data-received".
+    if let Some(art) = sind_dateien(g, p, ctx) {
+        (g.gtk_drag_get_data)(p, ctx, art, zeit);
+        return 1;
+    }
     (g.gtk_drag_finish)(ctx, 1, 0, zeit);
     spaeter_ablegen(g, p);
     1
@@ -166,8 +224,46 @@ unsafe fn spaeter_ablegen(g: &Gtk, p: P) {
     (g.g_idle_add)(ablegen_jetzt as *const () as P, p);
 }
 
-unsafe extern "C" fn ablegen_jetzt(p: P) -> GBool {
-    let v = ABLAGEN.with(|a| a.borrow().get(&(p as usize)).map(|a| a.ziel.clone()));
+/// Die Liste der Dateien ist da.
+unsafe extern "C" fn empfangen(p: P, ctx: P, x: c_int, y: c_int, auswahl: P, info: c_uint, zeit: c_uint, _d: P) {
+    let Some(g) = GTK.get() else { return };
+    if info != 1 { return; }
+    let uris = (g.gtk_selection_data_get_uris)(auswahl);
+    let pfade = uris_lesen(g, uris);
+    if !uris.is_null() { (g.g_strfreev)(uris) }
+    (g.gtk_drag_finish)(ctx, !pfade.is_empty() as GBool, 0, zeit);
+    if !pfade.is_empty() { dateien_ablegen(g, p, pfade, x, y) }
+}
+
+/// Aus einer Liste "file:///..." die Pfade; was keine Datei ist (eine
+/// Adresse im Netz), faellt weg.
+unsafe fn uris_lesen(g: &Gtk, uris: *mut *mut c_char) -> Vec<String> {
+    let mut pfade = Vec::new();
+    if uris.is_null() { return pfade; }
+    let mut i = 0;
+    loop {
+        let u = *uris.add(i);
+        if u.is_null() { break; }
+        let p = (g.g_filename_from_uri)(u, std::ptr::null_mut(), std::ptr::null_mut());
+        if !p.is_null() { pfade.push(aus_c_frei(g, p)) }
+        i += 1;
+    }
+    pfade
+}
+
+unsafe fn dateien_ablegen(g: &Gtk, p: P, pfade: Vec<String>, x: c_int, y: c_int) {
+    DATEIEN.with(|d| *d.borrow_mut() = pfade);
+    STELLE.with(|s| s.set((x, y)));
+    (g.g_object_ref)(p);
+    (g.g_idle_add)(dateien_jetzt as *const () as P, p);
+}
+
+unsafe extern "C" fn dateien_jetzt(p: P) -> GBool { ausliefern_aus(&DATEI_ABLAGEN, p) }
+
+unsafe extern "C" fn ablegen_jetzt(p: P) -> GBool { ausliefern_aus(&ABLAGEN, p) }
+
+unsafe fn ausliefern_aus(tafel: &'static std::thread::LocalKey<RefCell<ManuallyDrop<HashMap<usize, Ablage>>>>, p: P) -> GBool {
+    let v = tafel.with(|a| a.borrow().get(&(p as usize)).map(|a| a.ziel.clone()));
     if let Some(v) = v {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ausliefern(&v)));
     }
@@ -189,6 +285,56 @@ pub(crate) fn drop_send(r: &mut Ruf) -> Result<(), Fehler> {
     STELLE.with(|s| s.set((x, y)));
     unsafe { spaeter_ablegen(g, p) };
     Ok(())
+}
+
+/// Wie ein Ablegen aus dem Dateimanager: die Pfade gehen als "file://"-Liste
+/// durch dieselbe Lesung wie ein echtes Ablegen.
+pub(crate) fn drop_files_send(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (p, _) = widget(r, 0)?;
+    let dateien = vorschlag::texte_aus(r, 1, "files")?;
+    let (x, y) = (r.ganz_oder(2, 0)? as i32, r.ganz_oder(3, 0)? as i32);
+    if !DATEI_ABLAGEN.with(|a| a.borrow().contains_key(&(p as usize))) {
+        return Err(r.fehler("hier lassen sich keine Dateien ablegen -- erst GTK_DROP_FILES"));
+    }
+    unsafe {
+        let mut uris: Vec<*mut c_char> = Vec::new();
+        for d in &dateien {
+            let voll = std::path::absolute(d.to_string_lossy().as_ref()).map(|v| v.to_string_lossy().into_owned())
+                .unwrap_or_else(|_| d.to_string_lossy().into_owned());
+            let c = c_text(r, &voll)?;
+            let u = (g.g_filename_to_uri)(c.as_ptr(), std::ptr::null(), std::ptr::null_mut());
+            if !u.is_null() { uris.push(u) }
+        }
+        uris.push(std::ptr::null_mut());
+        let pfade = uris_lesen(g, uris.as_mut_ptr());
+        for u in uris.into_iter().filter(|u| !u.is_null()) { (g.g_free)(u as P) }
+        dateien_ablegen(g, p, pfade, x, y);
+    }
+    Ok(())
+}
+
+pub(crate) fn drop_accepts(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (p, _) = widget(r, 0)?;
+    let art = match r.text(1)? {
+        "text" => ZIELART,
+        "files" => DATEIART,
+        andere => return Err(r.fehler(&format!("kind '{}' -- erwartet text oder files", andere))),
+    };
+    let ja = unsafe {
+        let liste = (g.gtk_drag_dest_get_target_list)(p);
+        let mut info = 0 as c_uint;
+        !liste.is_null() && (g.gtk_target_list_find)(liste, (g.gdk_atom_intern)(art.as_ptr(), 0), &mut info) != 0
+    };
+    r.gib_bool(ja);
+    Ok(())
+}
+
+pub(crate) fn drag_get_files(r: &mut Ruf) -> Result<(), Fehler> {
+    gtk(r)?;
+    let werte: Vec<Wert> = DATEIEN.with(|d| d.borrow().iter().cloned().map(Wert::Text).collect());
+    r.gib_feld(typ::STRING, &werte)
 }
 
 pub(crate) fn drag_get_text(r: &mut Ruf) -> Result<(), Fehler> {
