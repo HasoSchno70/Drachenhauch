@@ -3657,3 +3657,392 @@ GTK4_SET_TEXT: 'kaum' ist keine Farbe (etwa "#b3541e" oder "red")
 GTK4_COLOR_BUTTON: '#12' ist keine Farbe (etwa "#b3541e" oder "red")
 GTK4_COLOR_CHOOSE$: ein Widget ist kein Fenster (GTK4_WINDOW)
 kritisch FALSE
+
+=== tastenkuerzel ohne menuepunkt wie im modul gtk
+' GTK4_SHORTCUT gilt in jedem Fenster: die eigenen Kuerzel stehen in einem
+' Modell, jedes Fenster hat einen Controller darueber. GTK4_SHORTCUT_SEND
+' fragt die Kuerzel der Menues und die eigenen wie GTK beim Tastendruck.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("kuerzel", 300, 200)
+DIM zweites AS GTK4WIDGET = GTK4_WINDOW("zweites", 200, 100)
+GTK4_SHOW(f)
+GTK4_SHOW(zweites)
+DIM gesehen AS STRING
+FUNCTION suchen(w AS GTK4WIDGET) AS BOOLEAN
+    gesehen = gesehen + "suchen in " + GTK4_GET_TEXT$(w) + " | "
+    RETURN FALSE
+END FUNCTION
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    gesehen = gesehen + tag + " " + signal + " | "
+    RETURN FALSE
+END FUNCTION
+GTK4_SHORTCUT("<Control>f", suchen)
+GTK4_SHORTCUT("F5", "neu laden")
+PRINT GTK4_SHORTCUT_SEND(f, "<Control>f"); " "; GTK4_SHORTCUT_SEND(zweites, "<Primary>F"); " "; GTK4_SHORTCUT_SEND(f, "<Control>g")
+PRINT gesehen
+gesehen = ""
+' ein Kennwort kommt ueber den Handler von GTK4_MAIN
+FUNCTION druecken() AS BOOLEAN
+    PRINT "F5 "; GTK4_SHORTCUT_SEND(f, "F5")
+    GTK4_SHORTCUT("F5", "")
+    PRINT "weg "; GTK4_SHORTCUT_SEND(f, "F5")
+    GTK4_SHORTCUT("<Control>f", "suchen2")
+    PRINT "ersetzt "; GTK4_SHORTCUT_SEND(f, "<Control>f")
+    GTK4_TIMEOUT(10, "ende")
+    RETURN FALSE
+END FUNCTION
+FUNCTION handler(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "ende" THEN
+        PRINT gesehen
+        GTK4_QUIT()
+    ELSE
+        gesehen = gesehen + tag + " " + signal + " | "
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(10, druecken)
+GTK4_MAIN(handler)
+' ein Menuepunkt mit Kuerzel antwortet ebenso
+DIM b AS GTK4WIDGET = GTK4_BOX()
+DIM leiste AS GTK4WIDGET = GTK4_MENUBAR(f)
+GTK4_ADD(b, leiste)
+GTK4_ADD(f, b)
+GTK4_MENU_ITEM(GTK4_MENU(leiste, "_Datei"), "Sichern", "sichern", "<Control>s")
+GTK4_SHOW(f)
+PRINT "menue "; GTK4_SHORTCUT_SEND(f, "<Control>s")
+DIM fehler AS STRING
+FOR EACH fehler IN ["taste", "fenster"]
+    TRY
+        SELECT CASE fehler
+        CASE "taste": GTK4_SHORTCUT("<Strg>x", "x")
+        CASE "fenster": GTK4_SHORTCUT_SEND(b, "F5")
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+TRUE TRUE FALSE
+suchen in kuerzel | suchen in zweites | 
+F5 TRUE
+weg FALSE
+ersetzt TRUE
+neu laden shortcut | suchen2 shortcut | 
+menue TRUE
+GTK4_SHORTCUT: das Kuerzel '<Strg>x' versteht GTK nicht (etwa "<Control>s" oder "F5")
+GTK4_SHORTCUT_SEND: eine Kiste ist kein Fenster (GTK4_WINDOW)
+kritisch FALSE
+
+=== kontextmenue, radio-menuepunkte und popover wie im modul gtk
+' Die rechte Maustaste (GTK4_EVENT_SEND, Knopf 3) oeffnet das Kontextmenue
+' (ein GtkPopoverMenu); die linke nicht. In einer Tabelle waehlt der
+' Rechtsklick vorher die Zeile darunter. In GTK 4 nimmt auch eine
+' Beschriftung Klicks; ein Kind mit eigenem Kontextmenue geht vor.
+' Radio-Menuepunkte: das Kennwort nur beim neuen Punkt, die Gruppe ueber
+' GTK4_GET/SET_SELECTED; umbenennen und freigeben wie andere Punkte.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+SUB warten()
+    DIM n AS INTEGER
+    FOR n = 1 TO 10
+        GTK4_ITERATE()
+        SLEEP(10)
+    NEXT
+END SUB
+DIM f AS GTK4WIDGET = GTK4_WINDOW("kontext", 400, 300)
+DIM kiste AS GTK4WIDGET = GTK4_BOX()
+DIM feld AS GTK4WIDGET = GTK4_ENTRY("text")
+DIM t AS GTK4WIDGET = GTK4_TABLE(["Name"])
+DIM i AS INTEGER
+FOR i = 1 TO 5
+    GTK4_TABLE_ADD(t, ["Zeile " + STR$(i)])
+NEXT
+GTK4_ADD(kiste, feld)
+GTK4_ADD(kiste, t, TRUE)
+GTK4_ADD(f, kiste)
+DIM m AS GTK4WIDGET = GTK4_CONTEXT_MENU(feld)
+GTK4_MENU_ITEM(m, "Kopieren", "kopieren")
+PRINT GTK4_GET_TYPE$(m); " gleich "; GTK4_CONTEXT_MENU(feld) = m
+DIM tm AS GTK4WIDGET = GTK4_CONTEXT_MENU(t)
+GTK4_MENU_ITEM(tm, "Loeschen", "loeschen")
+GTK4_SHOW(f)
+warten()
+PRINT "links "; GTK4_EVENT_SEND(feld, "button-press-event", 5, 5, button: 1); " "; GTK4_GET_PROPERTY_BOOL(m, "visible")
+PRINT "rechts "; GTK4_EVENT_SEND(feld, "button-press-event", 5, 5, button: 3); " "; GTK4_GET_PROPERTY_BOOL(m, "visible")
+GTK4_SET_PROPERTY(m, "visible", FALSE)
+warten()
+' tiefer unten, nicht mehr in der ersten Zeile
+GTK4_SET_SELECTED(t, 1)
+GTK4_EVENT_SEND(t, "button-press-event", 10, 80, button: 3)
+DIM nach AS INTEGER = GTK4_GET_SELECTED(t)
+PRINT "tabelle "; GTK4_GET_PROPERTY_BOOL(tm, "visible"); " zeile gewechselt "; nach <> 1
+GTK4_SET_PROPERTY(tm, "visible", FALSE)
+warten()
+' mehrere gewaehlt und rechts auf eine davon: die Auswahl bleibt
+DIM mt AS GTK4WIDGET = GTK4_TABLE(["x"], TRUE)
+FOR i = 1 TO 5
+    GTK4_TABLE_ADD(mt, [i])
+NEXT
+GTK4_ADD(kiste, mt, TRUE)
+GTK4_CONTEXT_MENU(mt)
+GTK4_SHOW(f)
+warten()
+DIM unten AS INTEGER = GTK4_GET_SELECTED(t)
+FOR i = 1 TO 5
+    GTK4_TABLE_SELECT(mt, i)
+NEXT
+GTK4_EVENT_SEND(mt, "button-press-event", 10, 40, button: 3)
+PRINT "mehrere bleiben "; LEN(GTK4_TABLE_SELECTION(mt))
+' Radio-Menuepunkte
+DIM leiste AS GTK4WIDGET = GTK4_MENUBAR(f)
+GTK4_ADD(kiste, leiste)
+DIM ansicht AS GTK4WIDGET = GTK4_MENU(leiste, "_Ansicht")
+DIM klein AS GTK4WIDGET = GTK4_MENU_RADIO(ansicht, "_Klein", tag: "klein")
+DIM mittel AS GTK4WIDGET = GTK4_MENU_RADIO(ansicht, "_Mittel", klein, "mittel", TRUE)
+DIM gross AS GTK4WIDGET = GTK4_MENU_RADIO(ansicht, "_Gross", klein, "gross")
+PRINT GTK4_GET_TYPE$(klein); " gewaehlt "; GTK4_GET_SELECTED(gross); " "; GTK4_GET_CHECKED(mittel); " "; GTK4_GET_CHECKED(klein)
+DIM gemeldet AS STRING
+FUNCTION handler(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "ende" THEN
+        PRINT gemeldet
+        GTK4_QUIT()
+    ELSE
+        gemeldet = gemeldet + tag + " " + signal + " | "
+    END IF
+    RETURN FALSE
+END FUNCTION
+FUNCTION umschalten() AS BOOLEAN
+    GTK4_SET_SELECTED(klein, 2)
+    GTK4_SET_CHECKED(klein, TRUE)
+    PRINT "jetzt "; GTK4_GET_SELECTED(mittel)
+    GTK4_TIMEOUT(10, "ende")
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(10, umschalten)
+GTK4_MAIN(handler)
+GTK4_SET_TEXT(gross, "_Riesig")
+PRINT GTK4_GET_TEXT$(gross); " "; GTK4_GET_TEXT$(klein)
+GTK4_SET_SELECTED(gross, 1)
+GTK4_FREE(klein)
+PRINT "ohne klein "; GTK4_GET_SELECTED(gross); " "; GTK4_GET_CHECKED(mittel)
+' Popover
+DIM knopf AS GTK4WIDGET = GTK4_BUTTON("mehr")
+GTK4_ADD(kiste, knopf)
+DIM po AS GTK4WIDGET = GTK4_POPOVER(knopf)
+GTK4_ADD(po, GTK4_LABEL("darin"))
+GTK4_SHOW(f)
+PRINT GTK4_GET_TYPE$(po); " vorher "; GTK4_GET_PROPERTY_BOOL(po, "visible")
+GTK4_SHOW(po)
+warten()
+PRINT "gezeigt "; GTK4_GET_PROPERTY_BOOL(po, "visible")
+' In GTK 4 nimmt jedes Widget Klicks, auch eine Beschriftung; ein Kind mit
+' eigenem Kontextmenue geht vor
+DIM schild AS GTK4WIDGET = GTK4_LABEL("schild")
+GTK4_ADD(kiste, schild)
+DIM sm AS GTK4WIDGET = GTK4_CONTEXT_MENU(schild)
+GTK4_SHOW(f)
+warten()
+PRINT "beschriftung "; GTK4_EVENT_SEND(schild, "button-press-event", 5, 5, button: 3); " "; GTK4_GET_PROPERTY_BOOL(sm, "visible")
+GTK4_SET_PROPERTY(sm, "visible", FALSE)
+warten()
+DIM km AS GTK4WIDGET = GTK4_CONTEXT_MENU(kiste)
+PRINT "kind zuerst "; GTK4_EVENT_SEND(kiste, "button-press-event", 5, 5, button: 3); " "; GTK4_GET_PROPERTY_BOOL(km, "visible")
+' freigegeben: das naechste ist ein neues
+GTK4_FREE(sm)
+DIM sm2 AS GTK4WIDGET = GTK4_CONTEXT_MENU(schild)
+PRINT "neu "; GTK4_EVENT_SEND(schild, "button-press-event", 5, 5, button: 3); " "; GTK4_GET_PROPERTY_BOOL(sm2, "visible")
+DIM fehler AS STRING
+FOR EACH fehler IN ["fenster", "gruppe", "index", "trenner", "zweites kind"]
+    TRY
+        SELECT CASE fehler
+        CASE "fenster": GTK4_CONTEXT_MENU(f)
+        CASE "gruppe": GTK4_MENU_RADIO(ansicht, "x", feld)
+        CASE "index": GTK4_SET_SELECTED(gross, 2)
+        CASE "trenner": GTK4_MENU_RADIO(ansicht, "-", gross)
+        CASE "zweites kind": GTK4_ADD(po, GTK4_LABEL("noch eins"))
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkPopoverMenu gleich TRUE
+links FALSE FALSE
+rechts TRUE TRUE
+tabelle TRUE zeile gewechselt TRUE
+mehrere bleiben 5
+GSimpleAction gewaehlt 1 TRUE FALSE
+jetzt 0
+gross activate | klein activate | 
+_Riesig _Klein
+ohne klein 0 TRUE
+GtkPopover vorher FALSE
+gezeigt TRUE
+beschriftung TRUE TRUE
+kind zuerst FALSE FALSE
+neu TRUE TRUE
+GTK4_CONTEXT_MENU: ein Fenster bekommt kein Kontextmenue und kein Popover -- beides gehoert an ein Widget im Fenster
+GTK4_MENU_RADIO: ein Eingabefeld ist kein Radio-Menuepunkt (GTK4_MENU_RADIO)
+GTK4_SET_SELECTED: index 2 liegt nicht in der Gruppe (0 bis 1)
+GTK4_MENU_RADIO: ein Trenner ist kein Radio-Menuepunkt -- GTK4_MENU_ITEM(menu, "-")
+GTK4_ADD: ein Popover hat schon ein Kind -- erst eine Kiste oder ein Raster hinein
+kritisch FALSE

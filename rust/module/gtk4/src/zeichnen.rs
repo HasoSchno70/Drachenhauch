@@ -138,6 +138,9 @@ pub(crate) unsafe fn ereignis_verbinden(g: &Gtk, p: P, art: Art4, signal: &str, 
     if id == 0 { drop(Box::from_raw(v)); }
 }
 
+/// Ein gesendetes Ereignis wurde genommen (GTK4_EVENT_SEND liefert TRUE).
+pub(crate) fn genommen() { GENOMMEN.with(|n| n.set(true)) }
+
 /// Die Funktion des Programms rufen, waehrend das Ereignis gilt.
 unsafe fn melden(d: P, e: Ereignis) -> GBool {
     let v = &*(d as *const Verbindung);
@@ -809,7 +812,9 @@ pub(crate) fn event_send(r: &mut Ruf) -> Result<(), Fehler> {
         return Err(r.fehler(&format!("keys '{}' nennt keine Taste (etwa \"Delete\" oder \"<Control>z\")", tasten)));
     }
     let ctl = unsafe { controller(g, p, a, false) };
-    if ctl.is_null() { r.gib_bool(false); return Ok(()); }      // niemand hoert zu
+    // Das Kontextmenue faengt die rechte Taste vorher (Phase CAPTURE).
+    let kontext = if a == Art4::Druck && knopf == 3 { unsafe { crate::kontext::klick(g, p) } } else { std::ptr::null_mut() };
+    if ctl.is_null() && kontext.is_null() { r.gib_bool(false); return Ok(()); }      // niemand hoert zu
     if a == Art4::Weg && (1..=3).contains(&knopf) { zustand |= KNOPF1 << (knopf - 1) }
     let vorher = GESENDET.with(|s| s.replace(Some(Gesendet { x, y, knopf, zustand })));
     let genommen_vorher = GENOMMEN.with(|n| n.replace(false));
@@ -817,13 +822,15 @@ pub(crate) fn event_send(r: &mut Ruf) -> Result<(), Fehler> {
     let sig = a.signal().as_ptr();
     unsafe {
         (g.g_object_ref)(p);
-        match a {
+        if !kontext.is_null() { (g.g_signal_emit_by_name)(kontext, sig, klicks as c_int, x, y) }
+        let ctl = if GENOMMEN.with(|n| n.get()) { std::ptr::null_mut() } else { ctl };
+        if !ctl.is_null() { match a {
             Art4::Druck | Art4::Los => (g.g_signal_emit_by_name)(ctl, sig, klicks as c_int, x, y),
             Art4::Weg => (g.g_signal_emit_by_name)(ctl, sig, x, y),
             Art4::Rad => (g.g_signal_emit_by_name)(ctl, sig, 0.0f64, if knopf > 0 { 1.0f64 } else { -1.0f64 }, &mut antwort as *mut GBool),
             Art4::TasteDruck => (g.g_signal_emit_by_name)(ctl, sig, wert, 0 as c_uint, zustand, &mut antwort as *mut GBool),
             Art4::TasteLos => (g.g_signal_emit_by_name)(ctl, sig, wert, 0 as c_uint, zustand),
-        }
+        } }
         (g.g_object_unref)(p);
     }
     GESENDET.with(|s| s.set(vorher));

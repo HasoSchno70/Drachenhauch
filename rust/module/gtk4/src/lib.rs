@@ -70,6 +70,7 @@ mod kalender;
 mod dialog;
 mod vorschlag;
 mod wahl;
+mod kontext;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -576,6 +577,32 @@ pflicht {
     gtk gtk_shortcut_new: unsafe extern "C" fn(P, P) -> P;
     gtk gtk_shortcut_trigger_parse_string: FS;
     gtk gtk_named_action_new: FS;
+    gtk gtk_shortcut_controller_new_for_model: FPP;
+    gtk gtk_shortcut_get_type: FT;
+    gtk gtk_shortcut_get_trigger: FPP;
+    gtk gtk_shortcut_get_action: FPP;
+    gtk gtk_shortcut_trigger_equal: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_shortcut_action_activate: unsafe extern "C" fn(P, c_uint, P, P) -> GBool;
+    gtk gtk_callback_action_new: unsafe extern "C" fn(P, P, P) -> P;
+    gtk gtk_event_controller_set_propagation_phase: FPseti;
+    gtk gtk_widget_insert_after: unsafe extern "C" fn(P, P, P);
+    gtk gtk_widget_unparent: FP;
+    gtk gtk_widget_pick: unsafe extern "C" fn(P, f64, f64, c_int) -> P;
+    gtk gtk_root_get_focus: FPP;
+    gtk gtk_popover_get_type: FT;
+    gtk gtk_popover_menu_get_type: FT;
+    gtk gtk_popover_new: F0;
+    gtk gtk_popover_menu_new_from_model: FPP;
+    gtk gtk_popover_set_child: FPPv;
+    gtk gtk_popover_get_child: FPP;
+    gtk gtk_popover_popup: FP;
+    gtk gtk_popover_set_pointing_to: FPPv;
+    gtk gtk_popover_set_has_arrow: FPsetb;
+    gtk gtk_widget_set_halign: FPseti;
+    gtk gtk_tree_view_get_path_at_pos: unsafe extern "C" fn(P, c_int, c_int, *mut P, P, P, P) -> GBool;
+    gtk gtk_tree_view_convert_widget_to_bin_window_coords: unsafe extern "C" fn(P, c_int, c_int, *mut c_int, *mut c_int);
+    gtk gtk_tree_selection_path_is_selected: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_tree_selection_select_path: FPPv;
     // Oberflaechen
     gtk gtk_builder_new: F0;
     gtk gtk_builder_add_from_string: unsafe extern "C" fn(P, *const c_char, isize, *mut P) -> GBool;
@@ -652,6 +679,8 @@ pflicht {
     glib g_variant_new_boolean: unsafe extern "C" fn(GBool) -> P;
     glib g_variant_get_boolean: FPb;
     glib g_variant_unref: FP;
+    glib g_variant_new_string: FS;
+    glib g_variant_get_string: unsafe extern "C" fn(P, *mut usize) -> *const c_char;
     glib g_error_free: FP;
     // GIO
     gio g_menu_get_type: FT;
@@ -677,6 +706,8 @@ pflicht {
     gio g_list_model_get_item: unsafe extern "C" fn(P, c_uint) -> P;
     gio g_list_store_new: unsafe extern "C" fn(GType) -> P;
     gio g_list_store_append: FPPv;
+    gio g_list_store_remove: unsafe extern "C" fn(P, c_uint);
+    gio g_action_map_lookup_action: unsafe extern "C" fn(P, *const c_char) -> P;
     gio g_file_new_for_path: FS;
     gio g_file_get_path: unsafe extern "C" fn(P) -> *mut c_char;
     gio g_cancellable_new: F0;
@@ -1428,6 +1459,7 @@ unsafe fn fenster_zaehlen(g: &Gtk, p: P) {
     (g.g_object_set_data)(p, schluessel.as_ptr(), 1 as P);
     (g.g_signal_connect_data)(p, c"destroy".as_ptr(), fenster_weg as *const () as P,
                               std::ptr::null_mut(), std::ptr::null_mut(), 0);
+    kontext::fenster_dran(g, p);
     FENSTER.with(|f| f.set(f.get() + 1));
 }
 
@@ -1640,6 +1672,11 @@ unsafe fn aus_behaelter(g: &Gtk, p: P) {
     }
     let e = (g.gtk_widget_get_parent)(p);
     if e.is_null() { return; }
+    if kontext::ist_popover(g, p) {
+        if (g.g_object_get_data)(e, c"dh-kontextmenue".as_ptr()) == p { (g.g_object_set_data)(e, c"dh-kontextmenue".as_ptr(), std::ptr::null_mut()) }
+        (g.gtk_widget_unparent)(p);
+        return;
+    }
     if ist(g, e, (g.gtk_list_box_row_get_type)()) {
         // Ein Kind einer Liste steckt in einer Zeile: die Zeile geht.
         let l = (g.gtk_widget_get_parent)(e);
@@ -1812,6 +1849,11 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
     let aufklapper = kleine::ist_expander(g, ep);
     match eart {
         _ if kleine::ist_stapel(g, ep) => return Err(r.fehler("in einen Stapel mit GTK4_STACK_ADD (Name)")),
+        _ if unsafe { kontext::ist_kontextmenue(g, ep) } => return Err(r.fehler("in ein Menue mit GTK4_MENU oder GTK4_MENU_ITEM")),
+        _ if unsafe { kontext::ist_popover(g, ep) } => {
+            let kp = kind_pruefen(r, g, 1)?;
+            return kontext::hinein(r, g, ep, kp);
+        }
         _ if aufklapper => {}
         Art::Liste => {
             let kp = kind_pruefen(r, g, 1)?;
@@ -2085,7 +2127,7 @@ fn menubar(r: &mut Ruf) -> Result<(), Fehler> {
 /// die Gruppe und die Kuerzel des Fensters.
 unsafe fn menue_ziel(r: &Ruf, g: &Gtk) -> Result<(P, P, P), Fehler> {
     let (p, art) = widget(r, 0)?;
-    if !matches!(art, Art::Menue | Art::Menueleiste) {
+    if !matches!(art, Art::Menue | Art::Menueleiste) && !kontext::ist_kontextmenue(g, p) {
         return Err(falsche_art(r, art, "ist kein Menue (GTK4_MENUBAR oder GTK4_MENU)"));
     }
     let hole = |k: &CStr| (g.g_object_get_data)(p, k.as_ptr());
@@ -2218,14 +2260,16 @@ fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
 unsafe fn punkt_stelle(g: &Gtk, aktion: P) -> Option<(P, c_int)> {
     let ab = (g.g_object_get_data)(aktion, c"dh-abschnitt".as_ptr());
     if ab.is_null() { return None; }
-    let voll = format!("dh.{}", aus_c((g.g_action_get_name)(aktion)));
-    for i in 0..(g.g_menu_model_get_n_items)(ab) {
+    let (voll, ziel) = kontext::im_menue(g, aktion);
+    let attribut = |i: c_int, name: &CStr| {
         let mut wert: *mut c_char = std::ptr::null_mut();
-        if (g.g_menu_model_get_item_attribute)(ab, i, c"action".as_ptr(), c"s".as_ptr(), &mut wert as *mut *mut c_char) != 0 {
-            if aus_c_frei(g, wert) == voll { return Some((ab, i)); }
-        }
-    }
-    None
+        if (g.g_menu_model_get_item_attribute)(ab, i, name.as_ptr(), c"s".as_ptr(), &mut wert as *mut *mut c_char) != 0 {
+            Some(aus_c_frei(g, wert))
+        } else { None }
+    };
+    (0..(g.g_menu_model_get_n_items)(ab)).find(|&i| {
+        attribut(i, c"action").as_ref() == Some(&voll) && (ziel.is_none() || attribut(i, c"target") == ziel)
+    }).map(|i| (ab, i))
 }
 
 unsafe fn punkt_text(g: &Gtk, aktion: P) -> String {
@@ -2239,7 +2283,11 @@ unsafe fn punkt_text(g: &Gtk, aktion: P) -> String {
 /// Ein `GMenu` aendert keinen Eintrag: herausnehmen und neu einsetzen.
 unsafe fn punkt_umbenennen(g: &Gtk, aktion: P, text: &CStr) {
     if let Some((ab, i)) = punkt_stelle(g, aktion) {
-        let voll = CString::new(format!("dh.{}", aus_c((g.g_action_get_name)(aktion)))).unwrap_or_default();
+        let voll = match kontext::im_menue(g, aktion) {
+            (a, Some(z)) => format!("{}::{}", a, z),
+            (a, None) => a,
+        };
+        let voll = CString::new(voll).unwrap_or_default();
         (g.g_menu_remove)(ab, i);
         (g.g_menu_insert)(ab, i, text.as_ptr(), voll.as_ptr());
     }
@@ -2396,6 +2444,7 @@ fn set_checked(r: &mut Ruf) -> Result<(), Fehler> {
     if art == Art::Kaestchen { unsafe { (g.gtk_check_button_set_active)(p, an as GBool) } }
     else if art == Art::Knopf && unsafe { einfach::ist_umschalter(g, p) } { unsafe { (g.gtk_toggle_button_set_active)(p, an as GBool) } }
     else if art == Art::Menuepunkt && unsafe { punkt_haken(g, p) }.is_some() { unsafe { punkt_haken_setzen(g, p, an) } }
+    else if art == Art::Menuepunkt && unsafe { !kontext::radiogruppe(g, p).is_null() } { unsafe { kontext::radio_setzen(g, p, an) } }
     else if !unsafe { kleine::haken_setzen(g, p, an) } { return Err(falsche_art(r, art, HAKEN)); }
     Ok(())
 }
@@ -2406,6 +2455,7 @@ fn get_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let an = if art == Art::Kaestchen { unsafe { (g.gtk_check_button_get_active)(p) != 0 } }
              else if art == Art::Knopf && unsafe { einfach::ist_umschalter(g, p) } { unsafe { (g.gtk_toggle_button_get_active)(p) != 0 } }
              else if let Some(an) = if art == Art::Menuepunkt { unsafe { punkt_haken(g, p) } } else { None } { an }
+             else if art == Art::Menuepunkt && unsafe { !kontext::radiogruppe(g, p).is_null() } { unsafe { kontext::radio_an(g, p) } }
              else { unsafe { kleine::haken_lesen(g, p) }.ok_or_else(|| falsche_art(r, art, HAKEN))? };
     r.gib_bool(an);
     Ok(())
@@ -2418,6 +2468,7 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
     let i = r.ganz(1)?;
     let (p, art) = widget(r, 0)?;
     if kleine::ist_radio(p) { return kleine::auswahl_setzen(r, g, p, i); }
+    if art == Art::Menuepunkt && unsafe { !kontext::radiogruppe(g, p).is_null() } { return kontext::radio_index_setzen(r, g, p, i); }
     if kleine::ist_stapel(g, p) { return kleine::stelle_setzen(r, g, p, i); }
     if art == Art::Tabelle && tabelle::ist_tabelle(p) { return tabelle::auswahl_setzen(r, g, p, i); }
     unsafe {
@@ -2444,6 +2495,7 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Eingabeliste => (g.gtk_combo_box_get_active)(p) as i64,
             Art::Tabelle if tabelle::ist_tabelle(p) => tabelle::auswahl(g, p).first().copied().unwrap_or(-1),
             _ if kleine::ist_radio(p) => kleine::auswahl(g, p),
+            Art::Menuepunkt if !kontext::radiogruppe(g, p).is_null() => kontext::radio_index(g, p),
             _ if kleine::ist_stapel(g, p) => kleine::stelle_lesen(g, p),
             andere => return Err(falsche_art(r, andere, AUSWAHL)),
         }
@@ -3255,6 +3307,11 @@ modul!("gtk4",
         befehl!("GTK4_WINDOW_SET_FULLSCREEN", "GTK4_WINDOW_SET_FULLSCREEN(window: GTK4WIDGET, on: BOOLEAN)", einfach::window_set_fullscreen),
         befehl!("GTK4_SET_SETTING", "GTK4_SET_SETTING(name: STRING, value)", einfach::set_setting),
         befehl!("GTK4_GET_SETTING$", "GTK4_GET_SETTING$(name: STRING) AS STRING", einfach::get_setting),
+        befehl!("GTK4_SHORTCUT", "GTK4_SHORTCUT(keys: STRING, tag)", kontext::shortcut),
+        befehl!("GTK4_CONTEXT_MENU", "GTK4_CONTEXT_MENU(widget: GTK4WIDGET) AS GTK4WIDGET", kontext::context_menu),
+        befehl!("GTK4_MENU_RADIO", "GTK4_MENU_RADIO(menu: GTK4WIDGET, label: STRING, group = NIL, tag: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", kontext::menu_radio),
+        befehl!("GTK4_POPOVER", "GTK4_POPOVER(widget: GTK4WIDGET) AS GTK4WIDGET", kontext::popover),
+        befehl!("GTK4_SHORTCUT_SEND", "GTK4_SHORTCUT_SEND(window: GTK4WIDGET, keys: STRING) AS BOOLEAN", kontext::shortcut_send),
         befehl!("GTK4_MENU_CHECK", "GTK4_MENU_CHECK(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", menu_check),
         befehl!("GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_PARENT(window: GTK4WIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
         befehl!("GTK4_WINDOW_GET_PARENT", "GTK4_WINDOW_GET_PARENT(window: GTK4WIDGET) AS GTK4WIDGET", fenster::get_parent),
@@ -3383,7 +3440,7 @@ ruft_code![
     "GTK4_LISTBOX_CLEAR", "GTK4_HEADERBAR_ADD", "GTK4_MENU_CHECK", "GTK4_SET_SETTING", "GTK4_WINDOW_SET_FULLSCREEN",
     "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
-    "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND",
+    "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND", "GTK4_SHORTCUT_SEND",
     "GTK4_TABLE_ADD", "GTK4_TABLE_SET", "GTK4_TABLE_REMOVE", "GTK4_TABLE_CLEAR", "GTK4_TABLE_EXPAND", "GTK4_TABLE_SELECT",
     "GTK4_TABLE_SORT", "GTK4_TABLE_EDIT_SEND", "GTK4_CALENDAR", "GTK4_DIALOG_RUN", "GTK4_DIALOG_RESPOND", "GTK4_INPUT$", "GTK4_COLOR_CHOOSE$", "GTK4_FONT_CHOOSE$",
 ];
@@ -3531,6 +3588,11 @@ doku!(
         ("GTK4_FONT_CHOOSE$", "der Dialog zur Schriftwahl, mit font vorgegeben; \"\" = abgebrochen", "the font chooser dialog, font given in advance; \"\" = cancelled"),
         ("GTK4_MENUBAR", "eine Menueleiste fuer das Fenster (ein Widget, das man hineinsetzt)", "a menu bar for the window (a widget to place in it)"),
         ("GTK4_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
+        ("GTK4_SHORTCUT", "ein Tastenkuerzel in jedem Fenster des Programms, ohne Menuepunkt (\"<Control>k\", \"F5\"): danach das Signal \"shortcut\" mit dem Kennwort -- oder ruft die Funktion tag(fenster). Dieselbe Taste noch einmal ersetzt es, \"\" nimmt es weg", "a keyboard shortcut in every window of the program, without a menu item (\"<Control>k\", \"F5\"): then the signal \"shortcut\" with the tag -- or calls the function tag(window). The same keys again replace it, \"\" removes it"),
+        ("GTK4_CONTEXT_MENU", "das Kontextmenue des Widgets (rechte Maustaste, Menuetaste, Umschalt+F10) -- fuer GTK4_MENU_ITEM & Co.; ein zweiter Ruf liefert dasselbe. Ersetzt ein eingebautes Menue; in GTK 4 an jedem Widget im Fenster, ein Kind mit eigenem Kontextmenue geht vor; in einer Tabelle waehlt der Klick erst die Zeile darunter", "the widget's context menu (right mouse button, Menu key, Shift+F10) -- for GTK4_MENU_ITEM and friends; a second call returns the same one. Replaces a built-in menu; in GTK 4 on any widget in the window, a child with its own context menu comes first; in a table the click first selects the row under it"),
+        ("GTK4_MENU_RADIO", "ein Menuepunkt einer Radiogruppe: ohne group eine neue Gruppe, sonst die von group. Das Kennwort kommt (\"activate\") nur beim neu gewaehlten Punkt; GTK4_GET_SELECTED/GTK4_SET_SELECTED an einem Punkt meint die ganze Gruppe", "a menu item of a radio group: without group a new group, otherwise group's. The tag comes (\"activate\") only for the newly chosen item; GTK4_GET_SELECTED/GTK4_SET_SELECTED on any item means the whole group"),
+        ("GTK4_POPOVER", "eine Sprechblase an widget, ein Behaelter fuer GTK4_ADD; GTK4_SHOW zeigt sie, ein Klick daneben schliesst sie", "a popover at widget, a container for GTK4_ADD; GTK4_SHOW shows it, a click outside closes it"),
+        ("GTK4_SHORTCUT_SEND", "drueckt ein Kuerzel im Fenster, wie GTK es beim Tastendruck fragt (fuer Tests; auch die Kuerzel der Menues); TRUE = es hat gegriffen", "presses a shortcut in the window the way GTK asks on a key press (for tests; menu shortcuts too); TRUE = it took effect"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
         ("GTK4_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Menuepunkt, Textbereich ...)", "sets the text (entry, label, button, window title, menu item, text area ...)"),
         ("GTK4_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Menuepunkt, Textbereich ...)", "the text (entry, label, button, drop-down, menu item, text area ...)"),
@@ -3598,6 +3660,12 @@ doku!(
         ("columns: mindestens eine Spalte", "columns: at least one column"),
         ("GTK hat die Tabelle nicht angelegt", "GTK did not create the table"),
         ("GTK hat den Dialog nicht angelegt", "GTK did not create the dialog"),
+        ("{} bekommt kein Kontextmenue und kein Popover -- beides gehoert an ein Widget im Fenster", "{} gets no context menu and no popover -- both belong to a widget in the window"),
+        ("{} ist kein Radio-Menuepunkt (GTK4_MENU_RADIO)", "{} is not a radio menu item (GTK4_MENU_RADIO)"),
+        ("ein Trenner ist kein Radio-Menuepunkt -- GTK4_MENU_ITEM(menu, \"-\")", "a separator is not a radio menu item -- GTK4_MENU_ITEM(menu, \"-\")"),
+        ("ein Popover hat schon ein Kind -- erst eine Kiste oder ein Raster hinein", "a popover already has a child -- put a box or a grid in first"),
+        ("GTK hat das Menue nicht angelegt", "GTK did not create the menu"),
+        ("GTK hat das Popover nicht angelegt", "GTK did not create the popover"),
         ("cells: {} Werte, die Tabelle hat {} Spalten", "cells: {} values, the table has {} columns"),
         ("die Zeile {} gibt es schon", "row {} already exists"),
         ("die Spalte {} ist nicht bearbeitbar -- erst GTK4_TABLE_EDITABLE", "column {} is not editable -- call GTK4_TABLE_EDITABLE first"),

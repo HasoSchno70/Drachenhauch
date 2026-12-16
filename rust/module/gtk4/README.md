@@ -224,6 +224,11 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_COLOR_BUTTON(color = "#000000") AS GTK4WIDGET` | a button showing a colour; `GTK4_GET_TEXT$`/`GTK4_SET_TEXT` = `"#rrggbb"` (with opacity `"#rrggbbaa"`; anything CSS understands goes in), signal `color-set` / Farbknopf |
 | `GTK4_FONT_BUTTON(font = "Sans 12") AS GTK4WIDGET` | a button for a font like `"Sans Bold 12"`; `GTK4_GET_TEXT$`/`GTK4_SET_TEXT`, signal `font-set` / Schriftknopf |
 | `GTK4_COLOR_CHOOSE$(parent, color = "", title = "")`, `GTK4_FONT_CHOOSE$(parent, font = "", title = "")` | the colour or font dialog of GTK (deprecated since 4.10 but still there), value given in advance; "" = cancelled. Runs like `GTK4_DIALOG_RUN` (0 = cancel, 1 = OK); the font stays as given while GTK 4 is still loading its list / Farb- oder Schriftwahl als Dialog |
+| `GTK4_MENU_RADIO(menu, label, group = NIL, tag = "", checked = FALSE) AS GTK4WIDGET` | a menu item of a radio group (without `group` a new one); the tag comes only for the newly chosen item; `GTK4_GET_SELECTED`/`GTK4_SET_SELECTED` on any item mean the group / Radio-Menüpunkt |
+| `GTK4_CONTEXT_MENU(widget) AS GTK4WIDGET` | the widget's context menu (right button, Menu key, Shift+F10) for `GTK4_MENU_ITEM`; replaces a built-in one; in a table the click first selects the row under it. In GTK 4 any widget in the window takes clicks (a label or a box too); a child with its own context menu comes first / Kontextmenü |
+| `GTK4_POPOVER(widget) AS GTK4WIDGET` | a popover at `widget`, a container for `GTK4_ADD`; `GTK4_SHOW` opens it / Sprechblase |
+| `GTK4_SHORTCUT(keys, tag)` | a shortcut in every window without a menu item (`"<Control>k"`, `"F5"`): signal `shortcut`, or calls `tag(window)`; the same keys again replace it, `""` removes it / Kürzel ohne Menüpunkt |
+| `GTK4_SHORTCUT_SEND(window, keys) AS BOOLEAN` | presses a shortcut the way GTK asks on a key press, for tests (menu shortcuts too); TRUE = it took effect / drückt ein Kürzel |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |
