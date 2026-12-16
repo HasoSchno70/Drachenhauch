@@ -440,12 +440,14 @@ tafel! {
     gtk gtk_dialog_run: FPi;
     gtk gtk_file_chooser_native_new: unsafe extern "C" fn(*const c_char, P, c_int, *const c_char, *const c_char) -> P;
     gtk gtk_native_dialog_run: FPi;
-    gtk gtk_file_chooser_get_filename: unsafe extern "C" fn(P) -> *mut c_char;
     gtk gtk_file_chooser_set_current_name: FPs;
     gtk gtk_file_chooser_set_current_folder: unsafe extern "C" fn(P, *const c_char) -> GBool;
     gtk gtk_file_chooser_set_do_overwrite_confirmation: FPsetb;
     gtk gtk_file_chooser_add_filter: unsafe extern "C" fn(P, P);
     gtk gtk_file_filter_new: F0;
+    gtk gtk_file_chooser_set_select_multiple: FPsetb;
+    gtk gtk_file_chooser_get_filenames: FPP;
+    glib g_slist_free: FP;
     gtk gtk_file_filter_set_name: FPs;
     gtk gtk_file_filter_add_pattern: FPs;
     // Builder
@@ -528,6 +530,17 @@ tafel! {
     gtk gtk_adjustment_set_value: FPsetd;
     gtk gtk_adjustment_clamp_page: unsafe extern "C" fn(P, f64, f64);
     gtk gtk_container_remove: unsafe extern "C" fn(P, P);
+    // Dateien von aussen ablegen (ziehen.rs)
+    gdk gdk_atom_intern: unsafe extern "C" fn(*const c_char, GBool) -> P;
+    gdk gdk_drag_status: unsafe extern "C" fn(P, c_int, c_uint);
+    gtk gtk_drag_dest_find_target: unsafe extern "C" fn(P, P, P) -> P;
+    gtk gtk_drag_get_data: unsafe extern "C" fn(P, P, P, c_uint);
+    gtk gtk_drag_dest_get_target_list: FPP;
+    gtk gtk_target_list_find: unsafe extern "C" fn(P, P, *mut c_uint) -> GBool;
+    gtk gtk_selection_data_get_uris: unsafe extern "C" fn(P) -> *mut *mut c_char;
+    glib g_strfreev: unsafe extern "C" fn(*mut *mut c_char);
+    glib g_filename_from_uri: unsafe extern "C" fn(*const c_char, *mut *mut c_char, *mut P) -> *mut c_char;
+    glib g_filename_to_uri: unsafe extern "C" fn(*const c_char, *const c_char, *mut P) -> *mut c_char;
     // fuer den Wecker (wecker.rs)
     glib g_main_context_default: F0;
     glib g_main_context_acquire: FPb;
@@ -2438,40 +2451,82 @@ fn start_ordner(ordner: &str) -> Option<String> {
     voll.to_str().map(str::to_string)
 }
 
-fn datei_waehlen(r: &mut Ruf, speichern: bool) -> Result<(), Fehler> {
+/// Was die Dateiwahl tut; die Zahl ist die GtkFileChooserAction.
+#[derive(Clone, Copy, PartialEq)]
+enum Wahl { Oeffnen = 0, Speichern = 1, Ordner = 2, Mehrere = 3 }
+
+/// Die Dateiwahl des Systems; "" bzw. ein leeres Feld = abgebrochen.
+/// Argumente: parent, title, dann je nach Art name (Speichern), filter
+/// (nicht beim Ordner) und folder.
+fn datei_waehlen(r: &mut Ruf, wahl: Wahl) -> Result<Vec<String>, Fehler> {
     let g = gtk(r)?;
-    let titel = if r.anzahl() > 1 { r.text(1)? } else { "" };
-    let titel = c_text(r, if titel.is_empty() { if speichern { "Speichern" } else { "Öffnen" } } else { titel })?;
-    let (name, filter, ordner) = if speichern {
-        (if r.anzahl() > 2 { r.text(2)? } else { "" }, if r.anzahl() > 3 { r.text(3)? } else { "" }, if r.anzahl() > 4 { r.text(4)? } else { "" })
-    } else {
-        ("", if r.anzahl() > 2 { r.text(2)? } else { "" }, if r.anzahl() > 3 { r.text(3)? } else { "" })
+    let text_oder = |i: usize| -> Result<&str, Fehler> { if r.anzahl() > i { r.text(i) } else { Ok("") } };
+    let titel = text_oder(1)?;
+    let titel = c_text(r, if !titel.is_empty() { titel } else {
+        match wahl { Wahl::Speichern => "Speichern", Wahl::Ordner => "Ordner wählen", _ => "Öffnen" }
+    })?;
+    let (name, filter, ordner) = match wahl {
+        Wahl::Speichern => (text_oder(2)?, text_oder(3)?, text_oder(4)?),
+        Wahl::Ordner => ("", "", text_oder(2)?),
+        _ => ("", text_oder(2)?, text_oder(3)?),
     };
     let ordner = match start_ordner(ordner) { Some(o) => Some(c_text(r, &o)?), None => None };
     let (ep, _) = widget(r, 0)?;
-    let pfad = unsafe {
-        let wahl = (g.gtk_file_chooser_native_new)(titel.as_ptr(), ep, speichern as c_int, std::ptr::null(), std::ptr::null());
-        if wahl.is_null() { return Err(r.fehler("GTK hat die Dateiwahl nicht angelegt")); }
-        if speichern {
-            (g.gtk_file_chooser_set_do_overwrite_confirmation)(wahl, 1);
+    let aktion = if wahl == Wahl::Mehrere { Wahl::Oeffnen } else { wahl } as c_int;
+    let pfade = unsafe {
+        let d = (g.gtk_file_chooser_native_new)(titel.as_ptr(), ep, aktion, std::ptr::null(), std::ptr::null());
+        if d.is_null() { return Err(r.fehler("GTK hat die Dateiwahl nicht angelegt")); }
+        if wahl == Wahl::Speichern {
+            (g.gtk_file_chooser_set_do_overwrite_confirmation)(d, 1);
             if !name.is_empty() {
                 let c = c_text(r, name)?;
-                (g.gtk_file_chooser_set_current_name)(wahl, c.as_ptr());
+                (g.gtk_file_chooser_set_current_name)(d, c.as_ptr());
             }
         }
-        if let Some(o) = &ordner { (g.gtk_file_chooser_set_current_folder)(wahl, o.as_ptr()); }
-        if let Err(e) = filter_dran(r, g, wahl, filter) { (g.g_object_unref)(wahl); return Err(e); }
-        let antwort = (g.gtk_native_dialog_run)(wahl);
-        let p = if antwort == -3 /* ACCEPT */ { aus_c_frei(g, (g.gtk_file_chooser_get_filename)(wahl)) } else { String::new() };
-        (g.g_object_unref)(wahl);
-        p
+        if wahl == Wahl::Mehrere { (g.gtk_file_chooser_set_select_multiple)(d, 1) }
+        if let Some(o) = &ordner { (g.gtk_file_chooser_set_current_folder)(d, o.as_ptr()); }
+        if let Err(e) = filter_dran(r, g, d, filter) { (g.g_object_unref)(d); return Err(e); }
+        let antwort = (g.gtk_native_dialog_run)(d);
+        let mut pfade = Vec::new();
+        if antwort == -3 /* ACCEPT */ {
+            // GSList { data, next } mit Texten, die der Rufer freigibt
+            let liste = (g.gtk_file_chooser_get_filenames)(d);
+            let mut l = liste;
+            while !l.is_null() {
+                pfade.push(aus_c_frei(g, *(l as *const *mut c_char)));
+                l = *((l as *const P).add(1));
+            }
+            if !liste.is_null() { (g.g_slist_free)(liste) }
+        }
+        (g.g_object_unref)(d);
+        pfade
     };
-    r.gib_text(&pfad);
+    Ok(pfade)
+}
+
+fn file_open(r: &mut Ruf) -> Result<(), Fehler> {
+    let p = datei_waehlen(r, Wahl::Oeffnen)?;
+    r.gib_text(p.first().map_or("", |s| s.as_str()));
     Ok(())
 }
 
-fn file_open(r: &mut Ruf) -> Result<(), Fehler> { datei_waehlen(r, false) }
-fn file_save(r: &mut Ruf) -> Result<(), Fehler> { datei_waehlen(r, true) }
+fn file_save(r: &mut Ruf) -> Result<(), Fehler> {
+    let p = datei_waehlen(r, Wahl::Speichern)?;
+    r.gib_text(p.first().map_or("", |s| s.as_str()));
+    Ok(())
+}
+
+fn folder_open(r: &mut Ruf) -> Result<(), Fehler> {
+    let p = datei_waehlen(r, Wahl::Ordner)?;
+    r.gib_text(p.first().map_or("", |s| s.as_str()));
+    Ok(())
+}
+
+fn files_open(r: &mut Ruf) -> Result<(), Fehler> {
+    let p = datei_waehlen(r, Wahl::Mehrere)?;
+    let werte: Vec<Wert> = p.into_iter().map(Wert::Text).collect();
+    r.gib_feld(typ::STRING, &werte)
+}
 
 modul!("gtk",
     befehle: [
@@ -2498,6 +2553,10 @@ modul!("gtk",
         befehl!("GTK_DRAG_SOURCE", "GTK_DRAG_SOURCE(widget: GTKWIDGET, text: STRING)", ziehen::drag_source),
         befehl!("GTK_DROP_TARGET", "GTK_DROP_TARGET(widget: GTKWIDGET, tag)", ziehen::drop_target),
         befehl!("GTK_DROP_SEND", "GTK_DROP_SEND(widget: GTKWIDGET, text: STRING, x: INTEGER = 0, y: INTEGER = 0)", ziehen::drop_send),
+        befehl!("GTK_DROP_FILES", "GTK_DROP_FILES(widget: GTKWIDGET, tag)", ziehen::drop_files),
+        befehl!("GTK_DROP_FILES_SEND", "GTK_DROP_FILES_SEND(widget: GTKWIDGET, files: ARRAY, x: INTEGER = 0, y: INTEGER = 0)", ziehen::drop_files_send),
+        befehl!("GTK_DROP_ACCEPTS", "GTK_DROP_ACCEPTS(widget: GTKWIDGET, kind: STRING) AS BOOLEAN", ziehen::drop_accepts),
+        befehl!("GTK_DRAG_GET_FILES", "GTK_DRAG_GET_FILES() AS ARRAY OF STRING", ziehen::drag_get_files),
         befehl!("GTK_DRAG_GET_TEXT$", "GTK_DRAG_GET_TEXT$() AS STRING", ziehen::drag_get_text),
         befehl!("GTK_DRAG_GET_X", "GTK_DRAG_GET_X() AS INTEGER", ziehen::drag_get_x),
         befehl!("GTK_DRAG_GET_Y", "GTK_DRAG_GET_Y() AS INTEGER", ziehen::drag_get_y),
@@ -2608,6 +2667,8 @@ modul!("gtk",
         befehl!("GTK_BUILDER_FREE", "GTK_BUILDER_FREE(builder: GTKBUILDER)", builder_free),
         befehl!("GTK_MESSAGE$", "GTK_MESSAGE$(parent: GTKWIDGET, text: STRING, kind: STRING = \"info\") AS STRING", message),
         befehl!("GTK_FILE_OPEN$", "GTK_FILE_OPEN$(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS STRING", file_open),
+        befehl!("GTK_FILES_OPEN", "GTK_FILES_OPEN(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS ARRAY OF STRING", files_open),
+        befehl!("GTK_FOLDER_OPEN$", "GTK_FOLDER_OPEN$(parent: GTKWIDGET, title: STRING = \"\", folder: STRING = \"\") AS STRING", folder_open),
         befehl!("GTK_FILE_SAVE$", "GTK_FILE_SAVE$(parent: GTKWIDGET, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS STRING", file_save),
     ],
     arten: [art!("GTKWIDGET", "GTK_FREE", Widget), art!("GTKBUILDER", "GTK_BUILDER_FREE", Builder)],
@@ -2625,7 +2686,7 @@ ruft_code![
     "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
     "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT", "GTK_CANVAS_SAVE", "GTK_EVENT_SEND",
-    "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_CALENDAR",
+    "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_FILES_OPEN", "GTK_FOLDER_OPEN$", "GTK_DROP_FILES", "GTK_CALENDAR",
 ];
 
 doku!(
@@ -2654,6 +2715,10 @@ doku!(
         ("GTK_DROP_TARGET", "hier laesst sich ablegen, was aus GTK_DRAG_SOURCE kommt: danach das Signal \"drop\" mit dem Kennwort -- oder ruft die Funktion tag(widget); \"\" = nicht mehr. Unterwegs: GTK_CONNECT mit \"drag-motion\", \"drag-leave\"", "takes what comes from GTK_DRAG_SOURCE: then the signal \"drop\" with the tag -- or calls the function tag(widget); \"\" = no longer. On the way: GTK_CONNECT with \"drag-motion\", \"drag-leave\""),
         ("GTK_DROP_SEND", "legt text an x, y auf dem Ziel ab, als haette es die Maus getan", "drops text at x, y on the target, as if the mouse had done it"),
         ("GTK_DRAG_GET_TEXT$", "was gezogen wird oder zuletzt wurde", "what is being dragged, or was last"),
+        ("GTK_DROP_FILES", "hier lassen sich Dateien aus dem Dateimanager ablegen (kopiert, nie verschoben): danach das Signal \"drop-files\" mit dem Kennwort -- oder ruft die Funktion tag(widget); die Pfade liefert GTK_DRAG_GET_FILES. \"\" = nicht mehr; geht zusammen mit GTK_DROP_TARGET", "files from the file manager can be dropped here (copied, never moved): then the signal \"drop-files\" with the tag -- or calls the function tag(widget); GTK_DRAG_GET_FILES returns the paths. \"\" = no longer; works together with GTK_DROP_TARGET"),
+        ("GTK_DROP_FILES_SEND", "legt Dateien ab, als kaemen sie aus dem Dateimanager (fuer Tests, wie GTK_DROP_SEND)", "drops files as if they came from the file manager (for tests, like GTK_DROP_SEND)"),
+        ("GTK_DROP_ACCEPTS", "nimmt das Widget kind an: \"text\" (aus GTK_DRAG_SOURCE) oder \"files\" (aus dem Dateimanager)? Gefragt wird GTK selbst", "does the widget take kind: \"text\" (from GTK_DRAG_SOURCE) or \"files\" (from the file manager)? GTK itself is asked"),
+        ("GTK_DRAG_GET_FILES", "die zuletzt abgelegten Dateien, mit vollem Pfad", "the files dropped last, with full paths"),
         ("GTK_DRAG_GET_X", "wo im Ziel der Zeiger beim Ziehen steht oder abgelegt hat, von links", "where in the target the pointer is while dragging, or dropped, from the left"),
         ("GTK_DRAG_GET_Y", "dasselbe von oben", "the same from the top"),
         ("GTK_FRAME", "ein Rahmen mit Beschriftung", "a frame with a label"),
@@ -2763,6 +2828,8 @@ doku!(
         ("GTK_BUILDER_FREE", "gibt die Oberflaeche frei (ihre Widgets bleiben)", "frees the UI (its widgets stay)"),
         ("GTK_MESSAGE$", "ein Meldungsdialog; liefert \"ok\", \"yes\", \"no\" oder \"\"", "a message dialog; returns \"ok\", \"yes\", \"no\" or \"\""),
         ("GTK_FILE_OPEN$", "die Dateiwahl des Systems zum Oeffnen, auf Wunsch in einem Ordner; \"\" = abgebrochen", "the system file chooser for opening, starting in a folder if given; \"\" = cancelled"),
+        ("GTK_FILES_OPEN", "die Dateiwahl des Systems fuer mehrere Dateien auf einmal; ein leeres Feld = abgebrochen", "the system file chooser for several files at once; an empty array = cancelled"),
+        ("GTK_FOLDER_OPEN$", "die Wahl eines Ordners, auf Wunsch ab einem Ordner; \"\" = abgebrochen", "chooses a folder, starting in a folder if given; \"\" = cancelled"),
         ("GTK_FILE_SAVE$", "die Dateiwahl des Systems zum Speichern, auf Wunsch in einem Ordner; \"\" = abgebrochen", "the system file chooser for saving, starting in a folder if given; \"\" = cancelled"),
     ],
     meldungen: [
@@ -2823,6 +2890,8 @@ doku!(
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
         ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)", "{} has no selection (drop-down, notebook, list, radio button)"),
+        ("kind '{}' -- erwartet text oder files", "kind '{}' -- expected text or files"),
+        ("hier lassen sich keine Dateien ablegen -- erst GTK_DROP_FILES", "no files can be dropped here -- call GTK_DROP_FILES first"),
         ("{} hat kein Eingabefeld (GTK_ENTRY, GTK_DROPDOWN_ENTRY)", "{} has no entry (GTK_ENTRY, GTK_DROPDOWN_ENTRY)"),
         ("{}: Eintrag {} ist kein Text", "{}: item {} is not text"),
         ("eine Klappliste waehlt man mit GTK_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK_DROPDOWN_ENTRY", "a drop-down is selected with GTK_SET_SELECTED (index) -- GTK_DROPDOWN_ENTRY can be typed into"),

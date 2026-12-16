@@ -164,6 +164,10 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_DRAG_SOURCE(widget, text)` | can be dragged with the mouse, carrying `text`; a picture of it follows the pointer; `""` = no longer / lässt sich mit der Maus ziehen und nimmt `text` mit |
 | `GTK_DROP_TARGET(widget, tag)` | takes what is dragged in this program: signal `drop`, or calls the function `tag(widget)`, once the drag is over (so the widgets may be freed); `""` = no longer. At its edge the scrolled area around it scrolls along / hier lässt sich ablegen: Signal `drop` oder die Funktion, wenn das Ziehen vorbei ist (die Widgets dürfen dann weg); am Rand rollt der Rollbereich mit |
 | `GTK_DRAG_GET_TEXT$()`, `GTK_DRAG_GET_X()`, `GTK_DRAG_GET_Y()` | what is (or was last) dragged, and where in the target the pointer is -- in `drop` and in `GTK_CONNECT(target, "drag-motion", ...)`; `drag-motion` of the new target comes before `drag-leave` of the old / was gezogen wird oder wurde, und wo im Ziel der Zeiger steht |
+| `GTK_DROP_FILES(widget, tag)` | takes files from the file manager -- always copied, never moved: signal `drop-files`, or calls the function `tag(widget)`; `""` = no longer. Works next to `GTK_DROP_TARGET` on the same widget / nimmt Dateien aus dem Dateimanager an, immer kopiert, nie verschoben |
+| `GTK_DRAG_GET_FILES() AS ARRAY OF STRING` | the files dropped last, full paths (what is no file, such as a web address, is left out) / die zuletzt abgelegten Dateien |
+| `GTK_DROP_ACCEPTS(widget, kind) AS BOOLEAN` | does GTK take `"text"` (from `GTK_DRAG_SOURCE`) or `"files"` here? / nimmt GTK hier Text oder Dateien an? |
+| `GTK_DROP_FILES_SEND(widget, files, x = 0, y = 0)` | drops files as if from the file manager, through the same `file://` list, for tests / legt Dateien ab wie der Dateimanager |
 | `GTK_DROP_SEND(widget, text, x = 0, y = 0)` | drops `text` as if the mouse had done it (like `GTK_BUTTON_CLICK`) / legt ab, als hätte es die Maus getan |
 | `GTK_MENUBAR()` | menu bar / Menüleiste |
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
@@ -185,6 +189,8 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_MESSAGE$(parent, text, kind = "info")` | `info`, `warning`, `error`, `question`; returns `ok`, `yes`, `no` or "" |
 | `GTK_FILE_OPEN$(parent, title = "", filter = "", folder = "")` | the system file chooser; filter `"Text\|*.txt;*.md"`; opens in `folder` if it exists, otherwise the system decides; "" = cancelled |
 | `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "", folder = "")` | the same for saving, asks before overwriting |
+| `GTK_FILES_OPEN(parent, title = "", filter = "", folder = "") AS ARRAY OF STRING` | several files at once; an empty array = cancelled / mehrere Dateien auf einmal |
+| `GTK_FOLDER_OPEN$(parent, title = "", folder = "")` | chooses a folder; "" = cancelled / einen Ordner wählen |
 
 ### Radio buttons / Radioknöpfe
 
