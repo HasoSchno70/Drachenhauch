@@ -1169,7 +1169,7 @@ GTK_RADIO: eine Kiste ist kein Radioknopf (GTK_RADIO)
 GTK_RADIO: ein Kaestchen ist kein Radioknopf (GTK_RADIO)
 GTK_SET_SELECTED: index 3 liegt nicht in der Gruppe (0 bis 2)
 GTK_SET_SELECTED: index -1 liegt nicht in der Gruppe (0 bis 2)
-GTK_GET_SELECTED: ein Kaestchen hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)
+GTK_GET_SELECTED: ein Kaestchen hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)
 
 === der kalender: ein tag als jjjj-mm-tt, monatswechsel, hervorgehobene tage
 ' GTK zaehlt die Monate ab 0, nach aussen ab 1. Setzt das Programm einen Tag
