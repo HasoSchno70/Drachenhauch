@@ -396,9 +396,9 @@ pub(crate) fn snapshot(r: &mut Ruf) -> Result<(), Fehler> {
             (g.g_object_unref)(bild);
         } else {
             // snapshot_child setzt das Widget an seine Lage im Elternteil
-            let mut da = [0f32; 2];
-            (g.gtk_widget_compute_point)(p, eltern, &[0.0, 0.0], &mut da);
-            (g.gtk_snapshot_translate)(s, &[-da[0], -da[1]]);
+            let (mut x, mut y) = (0f64, 0f64);
+            (g.gtk_widget_translate_coordinates)(p, eltern, 0.0, 0.0, &mut x, &mut y);
+            (g.gtk_snapshot_translate)(s, &[-x as f32, -y as f32]);
             (g.gtk_widget_snapshot_child)(eltern, p, s);
         }
         let knoten = (g.gtk_snapshot_free_to_node)(s);

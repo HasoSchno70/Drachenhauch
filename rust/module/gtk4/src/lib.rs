@@ -73,6 +73,7 @@ mod wahl;
 mod kontext;
 mod puffer;
 mod blattbild;
+mod ziehen;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -283,6 +284,7 @@ pflicht {
     gtk gtk_toggle_button_get_active: FPb;
     gtk gtk_button_set_icon_name: FPs;
     gtk gtk_button_set_child: FPPv;
+    gtk gtk_button_get_child: FPP;
     gtk gtk_button_set_has_frame: FPsetb;
     gtk gtk_button_new_from_icon_name: FS;
     gtk gtk_label_new_with_mnemonic: FS;
@@ -412,6 +414,32 @@ pflicht {
     gtk gtk_widget_set_can_target: FPsetb;
     gtk gtk_widget_get_scale_factor: FPi;
     gtk gtk_widget_allocate: unsafe extern "C" fn(P, c_int, c_int, c_int, P);
+    gtk gtk_drag_source_new: F0;
+    gtk gtk_drag_source_set_actions: FPseti;
+    gtk gtk_drag_source_set_icon: unsafe extern "C" fn(P, P, c_int, c_int);
+    gtk gtk_drag_source_set_content: FPPv;
+    gtk gtk_drag_source_get_content: FPP;
+    gtk gdk_content_provider_new_for_bytes: unsafe extern "C" fn(*const c_char, P) -> P;
+    gtk gtk_drop_target_async_new: unsafe extern "C" fn(P, c_int) -> P;
+    gtk gdk_content_formats_new: unsafe extern "C" fn(*const *const c_char, c_uint) -> P;
+    gtk gdk_drop_finish: FPseti;
+    gtk gtk_drop_target_new: unsafe extern "C" fn(GType, c_int) -> P;
+    gtk gdk_file_list_get_type: unsafe extern "C" fn() -> GType;
+    gtk gdk_file_list_get_files: FPP;
+    gtk gtk_drop_controller_motion_new: F0;
+    gtk gtk_widget_remove_controller: FPPv;
+    gtk gtk_scrolled_window_get_hadjustment: FPP;
+    gtk gtk_scrolled_window_get_vadjustment: FPP;
+    gtk gtk_adjustment_set_value: unsafe extern "C" fn(P, f64);
+    gtk gtk_adjustment_get_value: unsafe extern "C" fn(P) -> f64;
+    gtk gtk_adjustment_clamp_page: unsafe extern "C" fn(P, f64, f64);
+    gtk gtk_viewport_get_child: FPP;
+    glib g_bytes_new: unsafe extern "C" fn(P, usize) -> P;
+    glib g_bytes_unref: FP;
+    glib g_slist_free: FP;
+    glib g_idle_add: unsafe extern "C" fn(P, P) -> c_uint;
+    glib g_filename_to_uri: unsafe extern "C" fn(*const c_char, *const c_char, *mut P) -> *mut c_char;
+    glib g_filename_from_uri: unsafe extern "C" fn(*const c_char, *mut P, *mut P) -> *mut c_char;
     gtk gtk_widget_add_tick_callback: unsafe extern "C" fn(P, P, P, P) -> c_uint;
     gtk gtk_scrollable_get_hadjustment: FPP;
     gtk gtk_scrollable_get_vadjustment: FPP;
@@ -488,7 +516,6 @@ pflicht {
     gtk gdk_paintable_snapshot: unsafe extern "C" fn(P, P, f64, f64);
     gtk gtk_snapshot_free_to_node: FPP;
     gtk gtk_widget_snapshot_child: unsafe extern "C" fn(P, P, P);
-    gtk gtk_widget_compute_point: unsafe extern "C" fn(P, P, *const [f32; 2], *mut [f32; 2]) -> GBool;
     gtk gtk_snapshot_translate: unsafe extern "C" fn(P, *const [f32; 2]);
     gtk gsk_render_node_draw: FPPv;
     gtk gsk_render_node_unref: FP;
@@ -774,6 +801,7 @@ pflicht {
     gio g_cancellable_cancel: FP;
 }
 frei {
+    gtk gtk_viewport_scroll_to: unsafe extern "C" fn(P, P, P);
     // ab GTK 4.10
     gtk gtk_alert_dialog_new: unsafe extern "C" fn(*const c_char, ...) -> P;
     gtk gtk_alert_dialog_set_buttons: unsafe extern "C" fn(P, *const *const c_char);
@@ -1565,6 +1593,8 @@ unsafe fn uebersetzen<'s>(g: &Gtk, p: P, art: Art, signal: &'s str) -> (P, &'s s
         (Art::Textbereich, _) if puffer_signal(g, p, signal) => ((g.gtk_text_view_get_buffer)(p), signal),
         // Eine Tabelle aendert sich in ihrer Auswahl.
         (Art::Tabelle, "changed") => ((g.gtk_tree_view_get_selection)(p), "changed"),
+        // Ziehen haengt an Controllern ("drag-end", "drag-motion", "drag-leave")
+        _ if ziehen::signal_ziel(g, p, signal).is_some() => ziehen::signal_ziel(g, p, signal).unwrap_or((p, signal)),
         _ => (p, signal),
     }
 }
@@ -1957,6 +1987,20 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
         Art::Fenster if unsafe { ist(g, ep, typen().dialog) } => {
             let kp = kind_pruefen(r, g, 1)?;
             unsafe { dialog::hinein(g, ep, kp, dehnen) };
+            return Ok(());
+        }
+        // GTK4_BUTTON("") hat eine leere Beschriftung: an ihre Stelle tritt
+        // das Kind (wie im Modul gtk).
+        Art::Knopf if unsafe { ist(g, ep, typen().button) } => {
+            let kp = kind_pruefen(r, g, 1)?;
+            unsafe {
+                let da = (g.gtk_button_get_child)(ep);
+                let leer = da.is_null() || (ist(g, da, typen().label) && aus_c((g.gtk_label_get_text)(da)).is_empty());
+                if !leer {
+                    return Err(r.fehler(&format!("{} hat schon ein Kind -- erst eine Kiste oder ein Raster hinein", eart.name())));
+                }
+                (g.gtk_button_set_child)(ep, kp);
+            }
             return Ok(());
         }
         Art::Kiste | Art::Fenster | Art::Rahmen | Art::Rollbar => {}
@@ -3436,6 +3480,17 @@ modul!("gtk4",
         befehl!("GTK4_TEXT_IMAGE_SET", "GTK4_TEXT_IMAGE_SET(widget: GTK4WIDGET, pos: INTEGER, path: STRING, width: INTEGER, height: INTEGER)", blattbild::set),
         befehl!("GTK4_TEXT_IMAGE_CLEAR", "GTK4_TEXT_IMAGE_CLEAR(widget: GTK4WIDGET)", blattbild::clear),
         befehl!("GTK4_TEXT_IMAGE_AT", "GTK4_TEXT_IMAGE_AT(widget: GTK4WIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", blattbild::at),
+        befehl!("GTK4_SCROLL_TO", "GTK4_SCROLL_TO(widget: GTK4WIDGET)", ziehen::scroll_to),
+        befehl!("GTK4_DRAG_SOURCE", "GTK4_DRAG_SOURCE(widget: GTK4WIDGET, text: STRING)", ziehen::drag_source),
+        befehl!("GTK4_DROP_TARGET", "GTK4_DROP_TARGET(widget: GTK4WIDGET, tag)", ziehen::drop_target),
+        befehl!("GTK4_DROP_SEND", "GTK4_DROP_SEND(widget: GTK4WIDGET, text: STRING, x: INTEGER = 0, y: INTEGER = 0)", ziehen::drop_send),
+        befehl!("GTK4_DROP_FILES", "GTK4_DROP_FILES(widget: GTK4WIDGET, tag)", ziehen::drop_files),
+        befehl!("GTK4_DROP_FILES_SEND", "GTK4_DROP_FILES_SEND(widget: GTK4WIDGET, files: ARRAY, x: INTEGER = 0, y: INTEGER = 0)", ziehen::drop_files_send),
+        befehl!("GTK4_DROP_ACCEPTS", "GTK4_DROP_ACCEPTS(widget: GTK4WIDGET, kind: STRING) AS BOOLEAN", ziehen::drop_accepts),
+        befehl!("GTK4_DRAG_GET_FILES", "GTK4_DRAG_GET_FILES() AS ARRAY OF STRING", ziehen::drag_get_files),
+        befehl!("GTK4_DRAG_GET_TEXT$", "GTK4_DRAG_GET_TEXT$() AS STRING", ziehen::drag_get_text),
+        befehl!("GTK4_DRAG_GET_X", "GTK4_DRAG_GET_X() AS INTEGER", ziehen::drag_get_x),
+        befehl!("GTK4_DRAG_GET_Y", "GTK4_DRAG_GET_Y() AS INTEGER", ziehen::drag_get_y),
         befehl!("GTK4_MENU_CHECK", "GTK4_MENU_CHECK(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", menu_check),
         befehl!("GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_PARENT(window: GTK4WIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
         befehl!("GTK4_WINDOW_GET_PARENT", "GTK4_WINDOW_GET_PARENT(window: GTK4WIDGET) AS GTK4WIDGET", fenster::get_parent),
@@ -3565,7 +3620,7 @@ ruft_code![
     "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
     "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND", "GTK4_SHORTCUT_SEND",
-    "GTK4_TEXT_IMAGE_SET", "GTK4_TEXT_IMAGE_CLEAR",
+    "GTK4_TEXT_IMAGE_SET", "GTK4_TEXT_IMAGE_CLEAR", "GTK4_DRAG_SOURCE", "GTK4_DROP_TARGET", "GTK4_DROP_FILES",
     "GTK4_TEXT_SET_CURSOR", "GTK4_TEXT_SELECT", "GTK4_TEXT_INSERT", "GTK4_TEXT_REPLACE", "GTK4_TEXT_SCROLL_TO",
     "GTK4_TEXT_TAG_SET", "GTK4_TEXT_TAG_APPLY", "GTK4_TEXT_TAG_REMOVE", "GTK4_TEXT_UNDO", "GTK4_TEXT_REDO",
     "GTK4_TABLE_ADD", "GTK4_TABLE_SET", "GTK4_TABLE_REMOVE", "GTK4_TABLE_CLEAR", "GTK4_TABLE_EXPAND", "GTK4_TABLE_SELECT",
@@ -3742,6 +3797,17 @@ doku!(
         ("GTK4_TEXT_IMAGE_SET", "zeichnet ein Bild ueber die Zeile mit der Stelle pos, der Text bleibt, wie er ist; je Zeile eines, bis ihre Auszeichnungen abgenommen werden", "draws a picture above the line containing pos, the text stays as it is; one per line, until its tags are removed"),
         ("GTK4_TEXT_IMAGE_CLEAR", "nimmt alle Bilder aus dem Textbereich", "removes all pictures from the text area"),
         ("GTK4_TEXT_IMAGE_AT", "der Anfang der Zeile, zu der das Bild an einem Punkt gehoert, ohne x, y unter dem laufenden Mausereignis; -1 = dort ist keins", "the start of the line whose picture is at a point, without x, y under the mouse event being handled; -1 = none there"),
+        ("GTK4_SCROLL_TO", "rollt das Widget in Sicht, in jedem Rollbereich um es herum", "scrolls the widget into view, in every scrolled area around it"),
+        ("GTK4_DRAG_SOURCE", "das Widget laesst sich mit der Maus ziehen und nimmt text mit; ein Bild von ihm haengt am Zeiger; \"\" = nicht mehr", "the widget can be dragged with the mouse and carries text; a picture of it follows the pointer; \"\" = no longer"),
+        ("GTK4_DROP_TARGET", "hier laesst sich ablegen, was aus GTK4_DRAG_SOURCE kommt: danach das Signal \"drop\" mit dem Kennwort -- oder ruft die Funktion tag(widget); \"\" = nicht mehr. Unterwegs: GTK4_CONNECT mit \"drag-motion\", \"drag-leave\"", "takes what comes from GTK4_DRAG_SOURCE: then the signal \"drop\" with the tag -- or calls the function tag(widget); \"\" = no longer. On the way: GTK4_CONNECT with \"drag-motion\", \"drag-leave\""),
+        ("GTK4_DROP_SEND", "legt text an x, y auf dem Ziel ab, als haette es die Maus getan", "drops text at x, y on the target, as if the mouse had done it"),
+        ("GTK4_DROP_FILES", "hier lassen sich Dateien aus dem Dateimanager ablegen (kopiert, nie verschoben): danach das Signal \"drop-files\" mit dem Kennwort -- oder ruft die Funktion tag(widget); die Pfade liefert GTK4_DRAG_GET_FILES. \"\" = nicht mehr; geht zusammen mit GTK4_DROP_TARGET", "files from the file manager can be dropped here (copied, never moved): then the signal \"drop-files\" with the tag -- or calls the function tag(widget); GTK4_DRAG_GET_FILES returns the paths. \"\" = no longer; works together with GTK4_DROP_TARGET"),
+        ("GTK4_DROP_FILES_SEND", "legt Dateien ab, als kaemen sie aus dem Dateimanager (fuer Tests, wie GTK4_DROP_SEND)", "drops files as if they came from the file manager (for tests, like GTK4_DROP_SEND)"),
+        ("GTK4_DROP_ACCEPTS", "nimmt das Widget kind an: \"text\" (aus GTK4_DRAG_SOURCE) oder \"files\" (aus dem Dateimanager)? Gefragt wird, ob der Controller dafuer am Widget haengt", "does the widget take kind: \"text\" (from GTK4_DRAG_SOURCE) or \"files\" (from the file manager)? asks whether the controller for it is on the widget"),
+        ("GTK4_DRAG_GET_FILES", "die zuletzt abgelegten Dateien, mit vollem Pfad", "the files dropped last, with full paths"),
+        ("GTK4_DRAG_GET_TEXT$", "was gezogen wird oder zuletzt wurde", "what is being dragged, or was last"),
+        ("GTK4_DRAG_GET_X", "wo im Ziel der Zeiger beim Ziehen steht oder abgelegt hat, von links", "where in the target the pointer is while dragging, or dropped, from the left"),
+        ("GTK4_DRAG_GET_Y", "dasselbe von oben", "the same from the top"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
         ("GTK4_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Menuepunkt, Textbereich ...)", "sets the text (entry, label, button, window title, menu item, text area ...)"),
         ("GTK4_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Menuepunkt, Textbereich ...)", "the text (entry, label, button, drop-down, menu item, text area ...)"),
@@ -3798,6 +3864,9 @@ doku!(
         ("'{}' ist kein Widget, sondern {}", "'{}' is not a widget but {}"),
         ("'{}' laesst sich nicht als Bild laden ({})", "'{}' cannot be loaded as an image ({})"),
         ("{} muss zwischen 1 und 8192 liegen, nicht {}", "{} must be between 1 and 8192, not {}"),
+        ("hier laesst sich nichts ablegen -- erst GTK4_DROP_TARGET", "nothing can be dropped here -- call GTK4_DROP_TARGET first"),
+        ("hier lassen sich keine Dateien ablegen -- erst GTK4_DROP_FILES", "no files can be dropped here -- call GTK4_DROP_FILES first"),
+        ("kind '{}' -- erwartet text oder files", "kind '{}' -- expected text or files"),
         ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} hat kein Eingabefeld (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)", "{} has no entry (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)"),
         ("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK4_DROPDOWN_ENTRY", "a drop-down is selected with GTK4_SET_SELECTED (index) -- GTK4_DROPDOWN_ENTRY can be typed into"),

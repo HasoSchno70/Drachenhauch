@@ -4680,3 +4680,586 @@ GTK4_TEXT_IMAGE_SET: 'kein_bild.png' laesst sich nicht als Bild laden
 GTK4_SNAPSHOT: ein Textbereich ist nicht zu sehen
 fertig
 kritisch FALSE
+
+=== ziehen und ablegen wie im modul gtk: was faellt, wohin, und das programm darf danach aufraeumen
+' GTK4_DRAG_SOURCE ist ein GtkDragSource, GTK4_DROP_TARGET ein
+' GtkDropTargetAsync, der nur die eigene Art annimmt. Abgelegt wird aus der
+' Schleife heraus; das Programm darf dann aufraeumen. Ein Ziel, das das
+' Programm vorher freigibt, bekommt nichts mehr -- in GTK 4 lebt es noch,
+' bis die letzte Referenz geht. Ein Knopf mit leerer Beschriftung nimmt ein
+' Kind auf wie im Modul gtk.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Ziehen", 200, 200)
+DIM kiste AS GTK4WIDGET = GTK4_BOX(TRUE, 0)
+GTK4_ADD(f, kiste)
+DIM k AS ARRAY OF GTK4WIDGET
+DIM i AS INTEGER
+FOR i = 0 TO 2
+    ' ein leerer Knopf nimmt ein Kind auf
+    DIM b AS GTK4WIDGET = GTK4_BUTTON("")
+    GTK4_ADD(b, GTK4_LABEL("Karte " + STR$(i)))
+    GTK4_DRAG_SOURCE(b, "k" + STR$(i))
+    GTK4_ADD(kiste, b)
+    ARRAY_PUSH(k, b)
+NEXT
+FUNCTION satz$(was AS FUNCREF) AS STRING
+    TRY
+        was()
+    CATCH m
+        RETURN m
+    END TRY
+    RETURN "kein Fehler"
+END FUNCTION
+SUB nochEinKind()
+    GTK4_ADD(k[0], GTK4_LABEL("x"))
+END SUB
+SUB beschriftet()
+    GTK4_ADD(GTK4_BUTTON("Los"), GTK4_LABEL("x"))
+END SUB
+SUB keinZiel()
+    GTK4_DROP_SEND(k[2], "k0")
+END SUB
+PRINT satz$(nochEinKind)
+PRINT satz$(beschriftet)
+PRINT satz$(keinZiel)
+PRINT "vorher ["; GTK4_DRAG_GET_TEXT$(); "] "; GTK4_DRAG_GET_X(); " "; GTK4_DRAG_GET_Y()
+FUNCTION abgelegt(w AS GTK4WIDGET) AS BOOLEAN
+    PRINT "funktion "; w = k[1]; " "; GTK4_DRAG_GET_TEXT$(); " "; GTK4_DRAG_GET_X(); " "; GTK4_DRAG_GET_Y()
+    ' das Ziel selbst darf weg
+    GTK4_FREE(k[1])
+    RETURN FALSE
+END FUNCTION
+GTK4_DROP_TARGET(k[0], "erst")
+GTK4_DROP_TARGET(k[0], "ziel")               ' das neue Kennwort gilt
+GTK4_DROP_TARGET(k[1], abgelegt)
+GTK4_SHOW(f)
+GTK4_SCROLL_TO(k[2])                          ' ohne Rollbereich geschieht nichts
+DIM schritt AS INTEGER = 0
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag; " "; signal; " "; GTK4_DRAG_GET_TEXT$(); " "; GTK4_DRAG_GET_X(); " "; GTK4_DRAG_GET_Y()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK4_DROP_SEND(k[0], "k2", 7, 9)
+            PRINT "noch im Rueckruf"
+        CASE 2
+            GTK4_DROP_SEND(k[1], "k0", 3)
+            GTK4_TIMEOUT(100, "weiter")
+        CASE 3
+            ' abgemeldet, bevor es faellt: niemand hoert es
+            GTK4_DROP_SEND(k[0], "k2")
+            GTK4_DROP_TARGET(k[0], "")
+            GTK4_DRAG_SOURCE(k[0], "")
+            PRINT satz$(zuSpaet)
+            ' freigegeben, bevor es faellt
+            GTK4_DROP_TARGET(k[2], "weg")
+            GTK4_DROP_SEND(k[2], "k0")
+            GTK4_FREE(k[2])
+            GTK4_TIMEOUT(100, "schluss")
+        CASE 4
+            GTK4_QUIT()
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+SUB zuSpaet()
+    GTK4_DROP_SEND(k[0], "k1")
+END SUB
+GTK4_TIMEOUT(50, "los")
+GTK4_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GTK4_ADD: ein Knopf hat schon ein Kind -- erst eine Kiste oder ein Raster hinein
+GTK4_ADD: ein Knopf hat schon ein Kind -- erst eine Kiste oder ein Raster hinein
+GTK4_DROP_SEND: hier laesst sich nichts ablegen -- erst GTK4_DROP_TARGET
+vorher [] 0 0
+los timeout  0 0
+noch im Rueckruf
+ziel drop k2 7 9
+funktion TRUE k0 3 0
+weiter timeout k0 3 0
+GTK4_DROP_SEND: hier laesst sich nichts ablegen -- erst GTK4_DROP_TARGET
+schluss timeout k0 0 0
+kritisch FALSE
+
+=== dateien aus dem dateimanager ablegen wie im modul gtk, neben dem ziehen im programm
+' GTK4_DROP_FILES ist ein GtkDropTarget fuer GdkFileList (immer kopiert);
+' die Pfade gehen ueber file://-Adressen hin und zurueck (GTK4_DROP_FILES_SEND),
+' auch mit Leerzeichen und Umlauten. Ein Widget nimmt beides an; was es
+' annimmt, fragt GTK4_DROP_ACCEPTS die Controller. Am Ende haelt ein Ziel
+' noch eine Funktion: sie wird beim Ende des Fadens nicht losgelassen (sonst
+' Panik auf stderr).
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+    IF INSTR(dlErr, "panicked") >= 0 THEN PRINT "Panik: "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM meldungen AS STRING
+FUNCTION kurz(p AS STRING) AS STRING
+    RETURN MID$(REPLACE$(p, "\", "/"), LEN(REPLACE$(CWD$(), "\", "/")) + 1)
+END FUNCTION
+FUNCTION dateienDa(w AS GTK4WIDGET) AS BOOLEAN
+    DIM d AS STRING
+    meldungen = meldungen + "dateien " + STR$(GTK4_DRAG_GET_X()) + "," + STR$(GTK4_DRAG_GET_Y())
+    FOR EACH d IN GTK4_DRAG_GET_FILES()
+        meldungen = meldungen + " " + kurz(d) + "=" + STR$(FILEEXISTS(d))
+    NEXT
+    meldungen = meldungen + " | "
+    RETURN FALSE
+END FUNCTION
+FUNCTION textDa(w AS GTK4WIDGET) AS BOOLEAN
+    meldungen = meldungen + "text " + GTK4_DRAG_GET_TEXT$() + " | "
+    RETURN FALSE
+END FUNCTION
+SUB warten()
+    DIM n AS INTEGER
+    FOR n = 1 TO 10
+        GTK4_ITERATE()
+        SLEEP(10)
+    NEXT
+END SUB
+WRITEALL("a b.txt", "x")
+MKDIR("ordner ä")
+WRITEALL("ordner ä/c.txt", "y")
+DIM f AS GTK4WIDGET = GTK4_WINDOW("ablegen", 300, 200)
+DIM flaeche AS GTK4WIDGET = GTK4_LABEL("hier ablegen")
+GTK4_ADD(f, flaeche)
+GTK4_SHOW(f)
+warten()
+PRINT "vorher "; GTK4_DROP_ACCEPTS(flaeche, "files"); " "; GTK4_DROP_ACCEPTS(flaeche, "text")
+GTK4_DROP_FILES(flaeche, dateienDa)
+PRINT "dateien "; GTK4_DROP_ACCEPTS(flaeche, "files"); " "; GTK4_DROP_ACCEPTS(flaeche, "text")
+GTK4_DROP_FILES_SEND(flaeche, ["a b.txt", "ordner ä/c.txt"], 5, 7)
+PRINT "sofort '"; meldungen; "'"
+warten()
+PRINT meldungen
+meldungen = ""
+GTK4_DROP_TARGET(flaeche, textDa)
+PRINT "beides "; GTK4_DROP_ACCEPTS(flaeche, "files"); " "; GTK4_DROP_ACCEPTS(flaeche, "text")
+GTK4_DROP_SEND(flaeche, "karte 3")
+warten()
+GTK4_DROP_FILES_SEND(flaeche, ["a b.txt"])
+warten()
+PRINT meldungen
+GTK4_DROP_FILES(flaeche, "")
+PRINT "nur text "; GTK4_DROP_ACCEPTS(flaeche, "files"); " "; GTK4_DROP_ACCEPTS(flaeche, "text"); " "; LEN(GTK4_DRAG_GET_FILES())
+GTK4_DROP_TARGET(flaeche, "")
+PRINT "nichts "; GTK4_DROP_ACCEPTS(flaeche, "files"); " "; GTK4_DROP_ACCEPTS(flaeche, "text")
+DIM fehler AS STRING
+FOR EACH fehler IN ["kein ziel", "kein text", "art", "mehrere", "ordner"]
+    TRY
+        SELECT CASE fehler
+        CASE "kein ziel": GTK4_DROP_FILES_SEND(flaeche, ["a b.txt"])
+        CASE "kein text": GTK4_DROP_FILES(flaeche, "x") : GTK4_DROP_FILES_SEND(flaeche, [1])
+        CASE "art": GTK4_DROP_ACCEPTS(flaeche, "bilder")
+        CASE "mehrere": GTK4_FILES_OPEN(f, "Bilder", "Bilder|*.png", 5)
+        CASE "ordner": GTK4_FOLDER_OPEN$(f, "Ordner", 5)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+GTK4_DROP_TARGET(flaeche, textDa)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+vorher FALSE FALSE
+dateien TRUE FALSE
+sofort ''
+dateien 5,7 a b.txt=TRUE ordner ä/c.txt=TRUE | 
+beides TRUE TRUE
+text karte 3 | dateien 0,0 a b.txt=TRUE | 
+nur text FALSE TRUE 1
+nichts FALSE FALSE
+GTK4_DROP_FILES_SEND: hier lassen sich keine Dateien ablegen -- erst GTK4_DROP_FILES
+GTK4_DROP_FILES_SEND: files: Eintrag 0 ist kein Text
+GTK4_DROP_ACCEPTS: kind 'bilder' -- erwartet text oder files
+GTK4_FILES_OPEN: erwartet STRING (Arg 4), erhalten INTEGER
+GTK4_FOLDER_OPEN$: erwartet STRING (Arg 3), erhalten INTEGER
+kritisch FALSE
+
+=== mit der maus gezogen wie im modul gtk: klick bleibt klick, am rand rollt es, in sicht rollen
+' Echte Mausbewegungen (xdotool) auf einem eigenen Bildschirm (xvfb-run):
+' niemandes Zeiger bewegt sich. Fehlt eins davon, ueberspringt er sich.
+' In GTK 4 faengt die Quelle in der CAPTURE-Phase: ein Knopf beanspruchte
+' sonst beim Loslassen jeden Klick, und ein Zug danach begaenne nie.
+' GTK4_SCROLL_TO rollt ab GTK 4.12 ueber gtk_viewport_scroll_to -- der
+' Viewport rollte sonst beim Verteilen zurueck zum geklickten Knopf.
+IMPORT "helfer.dh"
+IF NOT FILEEXISTS("/usr/bin/xdotool") OR NOT FILEEXISTS("/usr/bin/xvfb-run") THEN
+    PRINT "UEBERSPRINGEN: xdotool oder xvfb-run fehlt"
+    END
+END IF
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+SETENV("GDK_BACKEND", "x11")
+DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "-s", "-screen 0 800x600x24", "sh", "maus.sh", SYSTEM_EXE_PATH$())
+DIM aus AS STRING
+DIM leer AS INTEGER = 0
+DIM t0 AS INTEGER = MILLIS()
+WHILE MILLIS() - t0 < 60000 AND leer < 5
+    DIM a AS STRING = PROCESS_READ$(p) + PROCESS_ERR$(p)
+    aus = aus + a
+    IF a = "" AND NOT PROCESS_RUNNING(p) THEN leer = leer + 1
+    SLEEP(20)
+WEND
+IF INSTR(aus, "KEIN") >= 0 THEN aus = "UEBERSPRINGEN: GTK 4 fehlt"
+PRINT aus;
+--- datei maus.sh
+"$1" run main.dh > aus.txt 2>fehler.txt &
+i=0
+while [ $i -lt 100 ] && ! grep -q "bereit\|KEIN" aus.txt; do sleep 0.1; i=$((i+1)); done
+sleep 0.5
+zu() { xdotool mousemove $1 $2; sleep 0.05; }
+# nur ein Klick
+zu 100 25; xdotool click 1; sleep 0.3
+# Karte 1 auf Karte 3
+zu 100 75; xdotool mousedown 1; sleep 0.1
+for y in 80 90 100 120 140 160 170; do zu 110 $y; done
+xdotool mouseup 1; sleep 0.5
+# Karte 0 an den unteren Rand und dort warten. Der letzte Sprung wechselt das
+# Ziel: GTK meldet das neue, bevor es das alte verlaesst.
+zu 100 25; xdotool mousedown 1; sleep 0.1
+for y in 40 60 100 200 290; do zu 120 $y; done
+sleep 1.5; zu 121 291; sleep 0.1; xdotool mouseup 1; sleep 0.5
+# jetzt steht unten die letzte, nach GTK_SCROLL_TO oben wieder die erste
+zu 100 275; xdotool click 1; sleep 0.5
+zu 100 25; xdotool click 1; sleep 0.3
+wait
+cat aus.txt
+echo "kritisch $(grep -c CRITICAL fehler.txt)"
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Ziehen", 300, 300)
+GTK4_SET_PROPERTY(f, "decorated", FALSE)
+DIM roll AS GTK4WIDGET = GTK4_SCROLLED()
+DIM kiste AS GTK4WIDGET = GTK4_BOX(TRUE, 0)
+DIM k AS ARRAY OF GTK4WIDGET
+DIM i AS INTEGER
+FOR i = 0 TO 19
+    DIM b AS GTK4WIDGET = GTK4_BUTTON("")
+    GTK4_ADD(b, GTK4_LABEL("Karte " + STR$(i)))
+    GTK4_SET_PROPERTY(b, "height-request", 50)
+    GTK4_DRAG_SOURCE(b, "k" + STR$(i))
+    GTK4_DROP_TARGET(b, "ziel" + STR$(i))
+    GTK4_CONNECT(b, "clicked", "klick" + STR$(i))
+    GTK4_CONNECT(b, "drag-end", "ende" + STR$(i))
+    GTK4_ADD(kiste, b)
+    ARRAY_PUSH(k, b)
+NEXT
+GTK4_ADD(roll, kiste)
+GTK4_ADD(f, roll)
+' ohne den Rand, den das Modul dem Kind eines Fensters gibt, und ohne die
+' Abstaende des Themas: die Karten liegen wie in GTK 3 ab (0, 0)
+DIM seite AS STRING
+FOR EACH seite IN ["start", "end", "top", "bottom"]
+    GTK4_SET_PROPERTY(roll, "margin-" + seite, 0)
+NEXT
+GTK4_CSS("scrolledwindow, viewport, box, button { margin: 0; padding: 0; border: 0; }")
+GTK4_SHOW(f)
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag <> "bereit" THEN PRINT tag; " "; signal;
+    IF signal = "drop" THEN PRINT " "; GTK4_DRAG_GET_TEXT$(); " "; GTK4_DRAG_GET_X(); " "; GTK4_DRAG_GET_Y() >= 0 AND GTK4_DRAG_GET_Y() < 50;
+    PRINT IIF(tag = "bereit", tag, "")
+    IF tag = "klick19" THEN GTK4_SCROLL_TO(k[0])
+    IF tag = "klick0" THEN klicks = klicks + 1
+    IF klicks = 2 OR tag = "frist" THEN GTK4_QUIT()
+    RETURN FALSE
+END FUNCTION
+DIM klicks AS INTEGER = 0
+GTK4_TIMEOUT(200, "bereit")
+GTK4_TIMEOUT(20000, "frist")
+GTK4_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- system linux
+--- erwartet
+bereit
+klick0 clicked
+ende1 drag-end
+ziel3 drop k1 110 TRUE
+ende0 drag-end
+ziel19 drop k0 121 TRUE
+klick19 clicked
+klick0 clicked
+kritisch 0
