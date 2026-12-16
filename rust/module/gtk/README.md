@@ -116,6 +116,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_LABEL(text)` | label / Beschriftung |
 | `GTK_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
+| `GTK_RADIO(label, group = NIL, checked = FALSE)` | radio button; `group` = a button already in the group, without it a new group starts; GTK selects the first of a group, `checked` selects this one. `toggled` comes for the old and the new one / Radioknopf; `group` = ein Knopf der Gruppe, ohne ihn beginnt eine neue; `toggled` kommt beim alten und beim neuen, siehe [unten](#radio-buttons--radioknöpfe) |
 | `GTK_DROPDOWN(items)`, `GTK_DROPDOWN_ADD(dropdown, text)`, `GTK_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
 | `GTK_TEXTAREA()` | multi-line text; takes its buffer's signals too (`changed`, `notify::cursor-position`) / Textbereich |
 | `GTK_TEXT_GET_CURSOR(widget)`, `GTK_TEXT_SET_CURSOR(widget, pos)` | cursor in characters from 0 like `MID$`, -1 = end; setting scrolls it into view / Schreibmarke |
@@ -165,8 +166,8 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
 | `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
 | `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |
-| `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, check menu item |
-| `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row (from 0, -1 = none) |
+| `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, radio button, check menu item (FALSE on the selected radio button changes nothing) |
+| `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row, the button of a radio group -- any of its buttons asks for the whole group, counted in the order they were made (from 0, -1 = none; a radio group always has one) |
 | `GTK_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"image"`), a colour as in CSS (`"#b3541e"`) / jede Eigenschaft |
 | `GTK_GET_PROPERTY$`, `GTK_GET_PROPERTY_INT`, `GTK_GET_PROPERTY_FLOAT`, `GTK_GET_PROPERTY_BOOL` `(widget, name)` | read a property / lesen |
 | `GTK_CSS(css, name = "")` | CSS for all windows; with a name it replaces the previous CSS of that name / für alle Fenster, mit Namen ersetzt sie die vorige |
@@ -179,6 +180,31 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_MESSAGE$(parent, text, kind = "info")` | `info`, `warning`, `error`, `question`; returns `ok`, `yes`, `no` or "" |
 | `GTK_FILE_OPEN$(parent, title = "", filter = "", folder = "")` | the system file chooser; filter `"Text\|*.txt;*.md"`; opens in `folder` if it exists, otherwise the system decides; "" = cancelled |
 | `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "", folder = "")` | the same for saving, asks before overwriting |
+
+### Radio buttons / Radioknöpfe
+
+```basic
+DIM klein AS GTKWIDGET = GTK_RADIO("_Klein")
+DIM mittel AS GTKWIDGET = GTK_RADIO("_Mittel", klein)
+DIM gross AS GTKWIDGET = GTK_RADIO("_Groß", klein, TRUE)
+FUNCTION gewechselt(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_GET_CHECKED(w) THEN PRINT "Größe "; GTK_GET_SELECTED(w)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(klein, "toggled", gewechselt)    ' each button of the group
+GTK_CONNECT(mittel, "toggled", gewechselt)
+GTK_CONNECT(gross, "toggled", gewechselt)
+GTK_SET_SELECTED(klein, 0)                   ' 0 = Klein, the first made
+```
+
+A group always has exactly one selected button. A change raises `toggled`
+twice -- for the button that loses the mark and for the one that gets it --,
+so a function reads `GTK_GET_CHECKED`. `GTK_SET_SELECTED`, `GTK_SET_CHECKED`
+and `GTK_RADIO(..., checked)` raise it as well. Radio buttons from a Glade UI
+(`group` property) work the same. / Eine Gruppe hat immer genau einen
+gewählten Knopf. Ein Wechsel meldet `toggled` zweimal, beim Knopf, der die
+Marke verliert, und bei dem, der sie bekommt -- die Funktion fragt
+`GTK_GET_CHECKED`. Auch Knöpfe aus einer Glade-Oberfläche gehen so.
 
 ### Drawing / Zeichnen
 

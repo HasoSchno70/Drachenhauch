@@ -140,6 +140,7 @@ tafel! {
     gtk gtk_list_box_get_type: FT;
     gtk gtk_header_bar_get_type: FT;
     gtk gtk_menu_button_get_type: FT;
+    gtk gtk_radio_button_get_type: FT;
     // Fenster und Behaelter
     gtk gtk_window_new: unsafe extern "C" fn(c_int) -> P;
     gtk gtk_window_set_title: FPs;
@@ -170,6 +171,9 @@ tafel! {
     gtk gtk_button_get_label: FPg;
     gtk gtk_button_clicked: FP;
     gtk gtk_check_button_new_with_mnemonic: unsafe extern "C" fn(*const c_char) -> P;
+    gtk gtk_radio_button_new_with_mnemonic: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_radio_button_new_with_mnemonic_from_widget: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_radio_button_get_group: FPP;
     gtk gtk_toggle_button_get_active: FPb;
     gtk gtk_toggle_button_set_active: FPsetb;
     gtk gtk_entry_new: F0;
@@ -512,6 +516,7 @@ struct Typen {
     grid: GType, notebook: GType, scrolled: GType, frame: GType, menubar: GType,
     menu: GType, menuitem: GType, image: GType, separator: GType,
     checkmenuitem: GType, liste: GType, kopfleiste: GType, menueknopf: GType,
+    radio: GType,
 }
 
 static GTK: OnceLock<Gtk> = OnceLock::new();
@@ -1115,6 +1120,7 @@ fn init(r: &mut Ruf) -> Result<(), Fehler> {
             separator: (g.gtk_separator_get_type)(),
             checkmenuitem: (g.gtk_check_menu_item_get_type)(), liste: (g.gtk_list_box_get_type)(),
             kopfleiste: (g.gtk_header_bar_get_type)(), menueknopf: (g.gtk_menu_button_get_type)(),
+            radio: (g.gtk_radio_button_get_type)(),
         }
     };
     let kuerzel = unsafe { (g.gtk_accel_group_new)() };
@@ -1576,6 +1582,50 @@ fn checkbox(r: &mut Ruf) -> Result<(), Fehler> {
     neues(r, g, p)
 }
 
+/// Ein Radioknopf. Seine Gruppe nennt ein Knopf, der schon darin ist; ohne
+/// ihn (oder mit NIL) beginnt eine neue. Eine 0 ist kein "ohne": ein Handle
+/// kommt als INTEGER an, und das erste Widget eines Programms hat die 0. GTK waehlt den ersten einer Gruppe
+/// von selbst, `checked` waehlt diesen -- dann meldet der bisher gewaehlte
+/// "toggled", darum steht der Befehl in `ruft_code!`.
+fn radio(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let t = c_text(r, r.text(0)?)?;
+    let an = if r.anzahl() > 2 { r.schalter(2)? } else { false };
+    let mitglied = match r.arg(1) {
+        None => std::ptr::null_mut(),
+        Some(a) if a.typ == typ::NIL => std::ptr::null_mut(),
+        Some(_) => {
+            let (p, art) = widget(r, 1)?;
+            if !ist_radio(g, p) { return Err(falsche_art(r, art, "ist kein Radioknopf (GTK_RADIO)")); }
+            p
+        }
+    };
+    let p = unsafe {
+        if mitglied.is_null() { (g.gtk_radio_button_new_with_mnemonic)(std::ptr::null_mut(), t.as_ptr()) }
+        else { (g.gtk_radio_button_new_with_mnemonic_from_widget)(mitglied, t.as_ptr()) }
+    };
+    if !p.is_null() && an { unsafe { (g.gtk_toggle_button_set_active)(p, 1) } }
+    neues(r, g, p)
+}
+
+fn ist_radio(g: &Gtk, p: P) -> bool { unsafe { ist(g, p, typen().radio) } }
+
+/// Die Knoepfe der Gruppe von `p` in der Reihenfolge, in der sie dazukamen
+/// (GTK stellt jeden neuen vorn an). Die Liste gehoert GTK.
+fn gruppe(g: &Gtk, p: P) -> Vec<P> {
+    let mut v = Vec::new();
+    unsafe {
+        // GSList { data, next }
+        let mut l = (g.gtk_radio_button_get_group)(p);
+        while !l.is_null() {
+            v.push(*(l as *const P));
+            l = *((l as *const P).add(1));
+        }
+    }
+    v.reverse();
+    v
+}
+
 fn dropdown(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let eintraege = r.feld(0)?;
@@ -1908,7 +1958,15 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
                 let zeile = if i < 0 { std::ptr::null_mut() } else { (g.gtk_list_box_get_row_at_index)(p, i) };
                 if zeile.is_null() { (g.gtk_list_box_unselect_all)(p) } else { (g.gtk_list_box_select_row)(p, zeile) }
             }
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste)")),
+            // Eine Gruppe hat immer einen gewaehlten Knopf: -1 gibt es nicht.
+            Art::Kaestchen if ist_radio(g, p) => {
+                let knoepfe = gruppe(g, p);
+                match usize::try_from(i).ok().and_then(|i| knoepfe.get(i)) {
+                    Some(&k) => (g.gtk_toggle_button_set_active)(k, 1),
+                    None => return Err(r.fehler(&format!("index {} liegt nicht in der Gruppe (0 bis {})", i, knoepfe.len() as i64 - 1))),
+                }
+            }
+            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)")),
         }
     }
     Ok(())
@@ -1925,7 +1983,10 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
                 let zeile = (g.gtk_list_box_get_selected_row)(p);
                 if zeile.is_null() { -1 } else { (g.gtk_list_box_row_get_index)(zeile) }
             }
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste)")),
+            Art::Kaestchen if ist_radio(g, p) => {
+                gruppe(g, p).iter().position(|&k| (g.gtk_toggle_button_get_active)(k) != 0).map_or(-1, |i| i as c_int)
+            }
+            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)")),
         }
     };
     r.gib_ganz(i as i64);
@@ -2429,6 +2490,7 @@ modul!("gtk",
         befehl!("GTK_LABEL", "GTK_LABEL(text: STRING) AS GTKWIDGET", beschriftung),
         befehl!("GTK_ENTRY", "GTK_ENTRY(text: STRING = \"\") AS GTKWIDGET", feld),
         befehl!("GTK_CHECKBOX", "GTK_CHECKBOX(label: STRING, checked: BOOLEAN = FALSE) AS GTKWIDGET", checkbox),
+        befehl!("GTK_RADIO", "GTK_RADIO(label: STRING, group = NIL, checked: BOOLEAN = FALSE) AS GTKWIDGET", radio),
         befehl!("GTK_DROPDOWN", "GTK_DROPDOWN(items: ARRAY) AS GTKWIDGET", dropdown),
         befehl!("GTK_DROPDOWN_ADD", "GTK_DROPDOWN_ADD(dropdown: GTKWIDGET, text: STRING)", dropdown_add),
         befehl!("GTK_DROPDOWN_CLEAR", "GTK_DROPDOWN_CLEAR(dropdown: GTKWIDGET)", dropdown_clear),
@@ -2525,7 +2587,7 @@ ruft_code![
     "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
     "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT", "GTK_CANVAS_SAVE", "GTK_EVENT_SEND",
-    "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET",
+    "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO",
 ];
 
 doku!(
@@ -2577,6 +2639,7 @@ doku!(
         ("GTK_LABEL", "eine Beschriftung", "a label"),
         ("GTK_ENTRY", "ein Eingabefeld (\"changed\", \"activate\")", "a text entry (\"changed\", \"activate\")"),
         ("GTK_CHECKBOX", "ein Kaestchen (\"toggled\")", "a check box (\"toggled\")"),
+        ("GTK_RADIO", "ein Radioknopf; group = ein Knopf der Gruppe, ohne ihn beginnt eine neue, deren erster gewaehlt ist. \"toggled\" kommt beim alten und beim neuen; welcher gewaehlt ist, sagt GTK_GET_SELECTED (ab 0, in der Reihenfolge des Anlegens)", "a radio button; group = a button of the group, without it a new group starts whose first is selected. \"toggled\" comes for the old and the new one; GTK_GET_SELECTED tells which is selected (from 0, in the order they were made)"),
         ("GTK_DROPDOWN", "eine Klappliste mit den Eintraegen (\"changed\")", "a drop-down with the items (\"changed\")"),
         ("GTK_DROPDOWN_ADD", "haengt einen Eintrag an", "appends an item"),
         ("GTK_DROPDOWN_CLEAR", "leert die Klappliste", "removes all items"),
@@ -2641,8 +2704,8 @@ doku!(
         ("GTK_GET_VALUE", "die Zahl (Regler, Drehfeld, Fortschritt)", "the number (slider, spin button, progress)"),
         ("GTK_SET_CHECKED", "setzt das Haekchen", "sets the check mark"),
         ("GTK_GET_CHECKED", "ist das Kaestchen angehakt?", "is the check box checked?"),
-        ("GTK_SET_SELECTED", "waehlt Eintrag oder Seite (ab 0, -1 = keiner)", "selects the item or page (from 0, -1 = none)"),
-        ("GTK_GET_SELECTED", "der gewaehlte Eintrag oder die Seite (ab 0, -1 = keiner)", "the selected item or page (from 0, -1 = none)"),
+        ("GTK_SET_SELECTED", "waehlt Eintrag, Seite oder den Knopf einer Radiogruppe (ab 0, -1 = keiner; eine Radiogruppe hat immer einen)", "selects the item, page or button of a radio group (from 0, -1 = none; a radio group always has one)"),
+        ("GTK_GET_SELECTED", "der gewaehlte Eintrag, die Seite oder der Knopf der Radiogruppe (ab 0, -1 = keiner)", "the selected item, page or button of the radio group (from 0, -1 = none)"),
         ("GTK_SET_PROPERTY", "setzt eine Eigenschaft von GTK (\"sensitive\", \"tooltip-text\", \"halign\" ...)", "sets a GTK property (\"sensitive\", \"tooltip-text\", \"halign\" ...)"),
         ("GTK_GET_PROPERTY$", "eine Eigenschaft als Text", "a property as text"),
         ("GTK_GET_PROPERTY_INT", "eine Eigenschaft als ganze Zahl", "a property as an integer"),
@@ -2715,7 +2778,9 @@ doku!(
         ("size muss zwischen 1 und 512 liegen, nicht {}", "size must be between 1 and 512, not {}"),
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
-        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste)", "{} has no selection (drop-down, notebook, list)"),
+        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)", "{} has no selection (drop-down, notebook, list, radio button)"),
+        ("{} ist kein Radioknopf (GTK_RADIO)", "{} is not a radio button (GTK_RADIO)"),
+        ("index {} liegt nicht in der Gruppe (0 bis {})", "index {} is not in the group (0 to {})"),
         ("{} ist kein Menue (GTK_MENUBAR, GTK_MENU_BUTTON oder GTK_MENU)", "{} is not a menu (GTK_MENUBAR, GTK_MENU_BUTTON or GTK_MENU)"),
     ]);
 
