@@ -63,6 +63,7 @@ mod dialog;
 mod tabelle;
 mod wahl;
 mod kontext;
+mod reiter;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -167,6 +168,19 @@ tafel! {
     gtk gtk_notebook_append_page: unsafe extern "C" fn(P, P, P) -> c_int;
     gtk gtk_notebook_get_current_page: FPi;
     gtk gtk_notebook_set_current_page: FPseti;
+    // Reiterwerk (reiter.rs)
+    gtk gtk_notebook_get_n_pages: FPi;
+    gtk gtk_notebook_get_nth_page: unsafe extern "C" fn(P, c_int) -> P;
+    gtk gtk_notebook_remove_page: FPseti;
+    gtk gtk_notebook_page_num: unsafe extern "C" fn(P, P) -> c_int;
+    gtk gtk_notebook_get_tab_label: unsafe extern "C" fn(P, P) -> P;
+    gtk gtk_notebook_set_tab_label: unsafe extern "C" fn(P, P, P);
+    gtk gtk_notebook_set_tab_reorderable: unsafe extern "C" fn(P, P, GBool);
+    gtk gtk_notebook_get_tab_reorderable: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_notebook_reorder_child: unsafe extern "C" fn(P, P, c_int);
+    gtk gtk_button_new_from_icon_name: unsafe extern "C" fn(*const c_char, c_int) -> P;
+    gtk gtk_button_set_relief: FPseti;
+    gtk gtk_widget_set_focus_on_click: FPsetb;
     gtk gtk_scrolled_window_new: unsafe extern "C" fn(P, P) -> P;
     gtk gtk_frame_new: unsafe extern "C" fn(*const c_char) -> P;
     gtk gtk_frame_set_label: FPs;
@@ -1452,7 +1466,11 @@ fn notebook_add(r: &mut Ruf) -> Result<(), Fehler> {
     let (nb, art) = widget(r, 0)?;
     if art != Art::Reiter { return Err(falsche_art(r, art, "ist kein Reiterwerk (GTK_NOTEBOOK)")); }
     let (kind, _) = widget(r, 1)?;
-    let n = unsafe { (g.gtk_notebook_append_page)(nb, kind, (g.gtk_label_new)(t.as_ptr())) };
+    let n = unsafe {
+        let n = (g.gtk_notebook_append_page)(nb, kind, (g.gtk_label_new)(t.as_ptr()));
+        reiter::neue_seite(g, nb, kind);
+        n
+    };
     r.gib_ganz(n as i64);
     Ok(())
 }
@@ -2720,6 +2738,18 @@ modul!("gtk",
         befehl!("GTK_GRID", "GTK_GRID(spacing: INTEGER = 6) AS GTKWIDGET", raster),
         befehl!("GTK_NOTEBOOK", "GTK_NOTEBOOK() AS GTKWIDGET", notebook),
         befehl!("GTK_NOTEBOOK_ADD", "GTK_NOTEBOOK_ADD(notebook: GTKWIDGET, child: GTKWIDGET, label: STRING) AS INTEGER", notebook_add),
+        befehl!("GTK_NOTEBOOK_REMOVE", "GTK_NOTEBOOK_REMOVE(notebook: GTKWIDGET, page: INTEGER)", reiter::remove),
+        befehl!("GTK_NOTEBOOK_COUNT", "GTK_NOTEBOOK_COUNT(notebook: GTKWIDGET) AS INTEGER", reiter::count),
+        befehl!("GTK_NOTEBOOK_INDEX", "GTK_NOTEBOOK_INDEX(notebook: GTKWIDGET, child: GTKWIDGET) AS INTEGER", reiter::index),
+        befehl!("GTK_NOTEBOOK_GET_PAGE", "GTK_NOTEBOOK_GET_PAGE(notebook: GTKWIDGET, page: INTEGER) AS GTKWIDGET", reiter::get_page),
+        befehl!("GTK_NOTEBOOK_SET_LABEL", "GTK_NOTEBOOK_SET_LABEL(notebook: GTKWIDGET, page: INTEGER, label: STRING)", reiter::set_label),
+        befehl!("GTK_NOTEBOOK_GET_LABEL$", "GTK_NOTEBOOK_GET_LABEL$(notebook: GTKWIDGET, page: INTEGER) AS STRING", reiter::get_label),
+        befehl!("GTK_NOTEBOOK_SET_CLOSABLE", "GTK_NOTEBOOK_SET_CLOSABLE(notebook: GTKWIDGET, page: INTEGER, tag)", reiter::set_closable),
+        befehl!("GTK_NOTEBOOK_CLOSE_SEND", "GTK_NOTEBOOK_CLOSE_SEND(notebook: GTKWIDGET, page: INTEGER)", reiter::close_send),
+        befehl!("GTK_NOTEBOOK_GET_CLOSING", "GTK_NOTEBOOK_GET_CLOSING() AS GTKWIDGET", reiter::get_closing),
+        befehl!("GTK_NOTEBOOK_SET_REORDERABLE", "GTK_NOTEBOOK_SET_REORDERABLE(notebook: GTKWIDGET, on: BOOLEAN)", reiter::set_reorderable),
+        befehl!("GTK_NOTEBOOK_GET_REORDERABLE", "GTK_NOTEBOOK_GET_REORDERABLE(notebook: GTKWIDGET, page: INTEGER) AS BOOLEAN", reiter::get_reorderable),
+        befehl!("GTK_NOTEBOOK_MOVE", "GTK_NOTEBOOK_MOVE(notebook: GTKWIDGET, page: INTEGER, to: INTEGER)", reiter::move_page),
         befehl!("GTK_SCROLLED", "GTK_SCROLLED() AS GTKWIDGET", scrolled),
         befehl!("GTK_SCROLL_TO", "GTK_SCROLL_TO(widget: GTKWIDGET)", ziehen::scroll_to),
         befehl!("GTK_DRAG_SOURCE", "GTK_DRAG_SOURCE(widget: GTKWIDGET, text: STRING)", ziehen::drag_source),
@@ -2893,6 +2923,7 @@ ruft_code![
     "GTK_DIALOG_RUN", "GTK_DIALOG_RESPOND", "GTK_INPUT$", "GTK_TABLE_ADD", "GTK_TABLE_SET", "GTK_TABLE_REMOVE",
     "GTK_TABLE_CLEAR", "GTK_TABLE_EXPAND", "GTK_TABLE_SELECT", "GTK_TABLE_SORT", "GTK_TABLE_EDIT_SEND",
     "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$", "GTK_SHORTCUT", "GTK_SHORTCUT_SEND", "GTK_MENU_RADIO",
+    "GTK_NOTEBOOK_REMOVE", "GTK_NOTEBOOK_SET_CLOSABLE", "GTK_NOTEBOOK_CLOSE_SEND", "GTK_NOTEBOOK_MOVE",
 ];
 
 doku!(
@@ -2915,6 +2946,18 @@ doku!(
         ("GTK_GRID", "ein Raster: Kinder nach Spalte und Zeile (GTK_ATTACH)", "a grid: children by column and row (GTK_ATTACH)"),
         ("GTK_NOTEBOOK", "ein Reiterwerk (GTK_NOTEBOOK_ADD)", "a notebook with tabs (GTK_NOTEBOOK_ADD)"),
         ("GTK_NOTEBOOK_ADD", "eine Seite mit Beschriftung; liefert ihre Stelle", "adds a page with a label; returns its index"),
+        ("GTK_NOTEBOOK_REMOVE", "nimmt eine Seite weg (das Kind bleibt als Handle erhalten); die folgenden ruecken nach", "removes a page (the child stays a valid handle); the following pages move up"),
+        ("GTK_NOTEBOOK_COUNT", "wie viele Seiten es gibt", "how many pages there are"),
+        ("GTK_NOTEBOOK_INDEX", "wo das Kind gerade steht (ab 0), -1 = nicht in diesem Reiterwerk", "where the child is now (from 0), -1 = not in this notebook"),
+        ("GTK_NOTEBOOK_GET_PAGE", "das Kind der Seite", "the child of the page"),
+        ("GTK_NOTEBOOK_SET_LABEL", "benennt den Reiter einer Seite um", "renames the tab of a page"),
+        ("GTK_NOTEBOOK_GET_LABEL$", "die Beschriftung des Reiters", "the label of the tab"),
+        ("GTK_NOTEBOOK_SET_CLOSABLE", "ein Knopf zum Schliessen im Reiter: er meldet \"close\" mit dem Kennwort oder ruft tag(kind) -- weg nimmt die Seite erst GTK_NOTEBOOK_REMOVE; \"\" = kein Knopf mehr", "a close button in the tab: it reports \"close\" with the tag or calls tag(child) -- the page goes only with GTK_NOTEBOOK_REMOVE; \"\" = no button any more"),
+        ("GTK_NOTEBOOK_CLOSE_SEND", "drueckt den Knopf zum Schliessen (fuer Tests)", "presses the close button (for tests)"),
+        ("GTK_NOTEBOOK_GET_CLOSING", "das Kind der Seite, deren Knopf zum Schliessen zuletzt gedrueckt wurde, sonst NIL", "the child of the page whose close button was pressed last, otherwise NIL"),
+        ("GTK_NOTEBOOK_SET_REORDERABLE", "laesst die Reiter mit der Maus umordnen (alle, auch spaetere); Signal \"page-reordered\"", "lets the user reorder the tabs with the mouse (all, later ones too); signal \"page-reordered\""),
+        ("GTK_NOTEBOOK_GET_REORDERABLE", "laesst sich der Reiter dieser Seite mit der Maus verschieben?", "can the tab of this page be moved with the mouse?"),
+        ("GTK_NOTEBOOK_MOVE", "stellt eine Seite an die Stelle to (-1 = ans Ende)", "moves a page to position to (-1 = to the end)"),
         ("GTK_SCROLLED", "ein Rollbereich fuer ein grosses Kind", "a scrolled area for a large child"),
         ("GTK_SCROLL_TO", "rollt das Widget in Sicht, in jedem Rollbereich um es herum", "scrolls the widget into view, in every scrolled area around it"),
         ("GTK_DRAG_SOURCE", "das Widget laesst sich mit der Maus ziehen und nimmt text mit; ein Bild von ihm haengt am Zeiger; \"\" = nicht mehr", "the widget can be dragged with the mouse and carries text; a picture of it follows the pointer; \"\" = no longer"),
@@ -3130,6 +3173,9 @@ doku!(
         ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} bekommt keine Mausklicks -- ein Kontextmenue braucht ein Widget, das sie nimmt (Eingabefeld, Textbereich, Tabelle, Liste, Zeichenflaeche, Knopf)", "{} gets no mouse clicks -- a context menu needs a widget that takes them (entry, text area, table, list, canvas, button)"),
         ("{} ist kein Radio-Menuepunkt (GTK_MENU_RADIO)", "{} is not a radio menu item (GTK_MENU_RADIO)"),
+        ("page {} -- erwartet 0 bis {}", "page {} -- expected 0 to {}"),
+        ("to {} -- erwartet 0 bis {} (-1 = ans Ende)", "to {} -- expected 0 to {} (-1 = to the end)"),
+        ("die Seite {} hat keinen Knopf zum Schliessen -- erst GTK_NOTEBOOK_SET_CLOSABLE", "page {} has no close button -- call GTK_NOTEBOOK_SET_CLOSABLE first"),
         ("{} ist keine Tabelle (GTK_TABLE)", "{} is not a table (GTK_TABLE)"),
         ("die Zeile {} gibt es nicht", "there is no row {}"),
         ("die Zeile {} gibt es schon", "row {} already exists"),
