@@ -98,6 +98,14 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_BOX(vertical = TRUE, spacing = 6)` | a box / eine Kiste |
 | `GTK_GRID(spacing = 6)` | a grid / ein Raster |
 | `GTK_NOTEBOOK()`, `GTK_NOTEBOOK_ADD(notebook, child, label) AS INTEGER` | tabs / Reiterwerk |
+| `GTK_NOTEBOOK_REMOVE(notebook, page)`, `GTK_NOTEBOOK_COUNT(notebook)` | removes a page (the child stays a valid handle) / how many pages / Seite weg, Anzahl |
+| `GTK_NOTEBOOK_INDEX(notebook, child)`, `GTK_NOTEBOOK_GET_PAGE(notebook, page)` | where a child is now (-1 = not here) / the child of a page -- pages move, children stay / wo ein Kind steht, das Kind einer Seite |
+| `GTK_NOTEBOOK_SET_LABEL(notebook, page, label)`, `GTK_NOTEBOOK_GET_LABEL$(notebook, page)` | the tab's label, also with a close button / Reiter umbenennen |
+| `GTK_NOTEBOOK_SET_CLOSABLE(notebook, page, tag)` | a close button in the tab: reports `close` or calls `tag(child)`; it does not close by itself -- the program removes the page (after asking about unsaved work); `""` = no button / schließbar |
+| `GTK_NOTEBOOK_GET_CLOSING() AS GTKWIDGET` | the child whose close button was pressed last (for a tag), otherwise NIL |
+| `GTK_NOTEBOOK_CLOSE_SEND(notebook, page)` | presses the close button, for tests |
+| `GTK_NOTEBOOK_SET_REORDERABLE(notebook, on)`, `GTK_NOTEBOOK_GET_REORDERABLE(notebook, page)` | tabs can be dragged (all pages, later ones too); signal `page-reordered` / umordnen |
+| `GTK_NOTEBOOK_MOVE(notebook, page, to)` | moves a page (-1 = to the end) / verschieben |
 | `GTK_SCROLLED()` | scrolled area / Rollbereich |
 | `GTK_SCROLL_TO(widget)` | scrolls the widget into view / rollt das Widget in Sicht |
 | `GTK_FRAME(label = "")` | frame / Rahmen |
