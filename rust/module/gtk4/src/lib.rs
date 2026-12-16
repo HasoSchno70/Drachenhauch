@@ -60,6 +60,9 @@ use std::sync::OnceLock;
 
 mod wecker;
 mod kleine;
+mod einfach;
+mod fenster;
+mod reiter;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -216,6 +219,76 @@ pflicht {
     gtk gtk_stack_set_transition_type: FPseti;
     gtk gtk_stack_switcher_new: F0;
     gtk gtk_stack_switcher_set_stack: FPPv;
+    // Bausteine (einfach.rs), Fenster (fenster.rs), Reiter (reiter.rs)
+    gtk gtk_toggle_button_get_type: FT;
+    gtk gtk_toggle_button_new_with_mnemonic: FS;
+    gtk gtk_toggle_button_set_active: FPsetb;
+    gtk gtk_toggle_button_get_active: FPb;
+    gtk gtk_button_set_icon_name: FPs;
+    gtk gtk_button_set_child: FPPv;
+    gtk gtk_button_set_has_frame: FPsetb;
+    gtk gtk_button_new_from_icon_name: FS;
+    gtk gtk_label_new_with_mnemonic: FS;
+    gtk gtk_label_set_mnemonic_widget: FPPv;
+    gtk gtk_label_set_text_with_mnemonic: FPs;
+    gtk gtk_label_get_label: FPg;
+    gtk gtk_image_new_from_icon_name: FS;
+    gtk gtk_image_set_pixel_size: FPseti;
+    gtk gtk_icon_theme_get_for_display: FPP;
+    gtk gtk_icon_theme_add_search_path: FPs;
+    gtk gtk_list_box_get_type: FT;
+    gtk gtk_list_box_row_get_type: FT;
+    gtk gtk_list_box_new: F0;
+    gtk gtk_list_box_append: FPPv;
+    gtk gtk_list_box_remove: FPPv;
+    gtk gtk_list_box_get_row_at_index: unsafe extern "C" fn(P, c_int) -> P;
+    gtk gtk_list_box_get_selected_row: FPP;
+    gtk gtk_list_box_select_row: FPPv;
+    gtk gtk_list_box_unselect_all: FP;
+    gtk gtk_list_box_row_get_index: FPi;
+    gtk gtk_header_bar_get_type: FT;
+    gtk gtk_header_bar_new: F0;
+    gtk gtk_header_bar_set_title_widget: FPPv;
+    gtk gtk_header_bar_pack_start: FPPv;
+    gtk gtk_header_bar_pack_end: FPPv;
+    gtk gtk_header_bar_remove: FPPv;
+    gtk gtk_window_set_titlebar: FPPv;
+    gtk gtk_menu_button_get_type: FT;
+    gtk gtk_menu_button_new: F0;
+    gtk gtk_menu_button_set_icon_name: FPs;
+    gtk gtk_menu_button_set_menu_model: FPPv;
+    gtk gtk_paned_get_type: FT;
+    gtk gtk_paned_new: unsafe extern "C" fn(c_int) -> P;
+    gtk gtk_paned_set_start_child: FPPv;
+    gtk gtk_paned_set_end_child: FPPv;
+    gtk gtk_paned_get_start_child: FPP;
+    gtk gtk_paned_get_end_child: FPP;
+    gtk gtk_revealer_get_type: FT;
+    gtk gtk_revealer_new: F0;
+    gtk gtk_revealer_set_child: FPPv;
+    gtk gtk_revealer_get_child: FPP;
+    gtk gtk_stack_remove: FPPv;
+    gtk gtk_settings_get_default: F0;
+    gtk gtk_window_fullscreen: FP;
+    gtk gtk_window_unfullscreen: FP;
+    gtk gtk_window_set_transient_for: FPPv;
+    gtk gtk_window_get_transient_for: FPP;
+    gtk gtk_window_set_modal: FPsetb;
+    gtk gtk_window_set_destroy_with_parent: FPsetb;
+    gtk gtk_window_get_default_size: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
+    gtk gtk_window_maximize: FP;
+    gtk gtk_window_unmaximize: FP;
+    gtk gtk_window_is_maximized: FPb;
+    gtk gtk_window_set_icon_name: FPs;
+    gtk gtk_notebook_get_n_pages: FPi;
+    gtk gtk_notebook_get_nth_page: unsafe extern "C" fn(P, c_int) -> P;
+    gtk gtk_notebook_get_tab_label: unsafe extern "C" fn(P, P) -> P;
+    gtk gtk_notebook_set_tab_label: unsafe extern "C" fn(P, P, P);
+    gtk gtk_notebook_set_tab_reorderable: unsafe extern "C" fn(P, P, GBool);
+    gtk gtk_notebook_get_tab_reorderable: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_notebook_reorder_child: unsafe extern "C" fn(P, P, c_int);
+    gtk gtk_widget_set_focus_on_click: FPsetb;
+    gtk gtk_style_context_remove_provider_for_display: FPPv;
     gtk gtk_label_new: FS;
     gtk gtk_label_set_text: FPs;
     gtk gtk_label_get_text: FPg;
@@ -295,6 +368,7 @@ pflicht {
     gobject g_object_unref: FP;
     gobject g_object_get_data: unsafe extern "C" fn(P, *const c_char) -> P;
     gobject g_object_set_data: unsafe extern "C" fn(P, *const c_char, P);
+    gobject g_object_set_data_full: unsafe extern "C" fn(P, *const c_char, P, P);
     gobject g_object_class_find_property: unsafe extern "C" fn(P, *const c_char) -> P;
     gobject g_object_set_property: unsafe extern "C" fn(P, *const c_char, P);
     gobject g_object_get_property: unsafe extern "C" fn(P, *const c_char, P);
@@ -350,6 +424,10 @@ pflicht {
     glib g_main_context_check: unsafe extern "C" fn(P, c_int, *mut wecker::GPollFD, c_int) -> GBool;
     glib g_main_context_dispatch: FP;
     glib g_free: FP;
+    glib g_strdup: unsafe extern "C" fn(*const c_char) -> *mut c_char;
+    glib g_variant_new_boolean: unsafe extern "C" fn(GBool) -> P;
+    glib g_variant_get_boolean: FPb;
+    glib g_variant_unref: FP;
     glib g_error_free: FP;
     // GIO
     gio g_menu_get_type: FT;
@@ -364,6 +442,9 @@ pflicht {
     gio g_menu_model_get_item_attribute: unsafe extern "C" fn(P, c_int, *const c_char, *const c_char, ...) -> GBool;
     gio g_simple_action_group_new: F0;
     gio g_simple_action_new: unsafe extern "C" fn(*const c_char, P) -> P;
+    gio g_simple_action_new_stateful: unsafe extern "C" fn(*const c_char, P, P) -> P;
+    gio g_action_get_state: FPP;
+    gio g_action_change_state: FPPv;
     gio g_action_map_add_action: FPPv;
     gio g_action_map_remove_action: FPs;
     gio g_action_activate: FPPv;
@@ -784,7 +865,7 @@ thread_local! {
 enum Art {
     Fenster, Drehfeld, Feld, Textbereich, Klappliste, Kaestchen, Knopf, Beschriftung,
     Regler, Fortschritt, Kiste, Raster, Reiter, Rollbar, Rahmen, Menueleiste, Menue,
-    Menuepunkt, Bild, Trenner, Widget, Objekt,
+    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Menueknopf, Widget, Objekt,
 }
 
 impl Art {
@@ -798,6 +879,7 @@ impl Art {
             Art::Raster => "ein Raster", Art::Reiter => "ein Reiterwerk", Art::Rollbar => "ein Rollbereich",
             Art::Rahmen => "ein Rahmen", Art::Menueleiste => "eine Menueleiste", Art::Menue => "ein Menue",
             Art::Menuepunkt => "ein Menuepunkt", Art::Bild => "ein Bild", Art::Trenner => "ein Trenner",
+            Art::Liste => "eine Liste", Art::Kopfleiste => "eine Kopfleiste", Art::Menueknopf => "ein Menueknopf",
             Art::Widget => "ein Widget", Art::Objekt => "ein Objekt",
         }
     }
@@ -827,6 +909,9 @@ unsafe fn art_von(g: &Gtk, p: P) -> Art {
     else if a(t.menubar) { Art::Menueleiste }
     else if a(t.picture) || a(t.image) { Art::Bild }
     else if a(t.separator) { Art::Trenner }
+    else if a((g.gtk_list_box_get_type)()) { Art::Liste }
+    else if a((g.gtk_header_bar_get_type)()) { Art::Kopfleiste }
+    else if a((g.gtk_menu_button_get_type)()) { Art::Menueknopf }
     else if a(t.widget) { Art::Widget }
     else if a(t.menu) { Art::Menue }
     else if a(t.action) { Art::Menuepunkt }
@@ -1296,7 +1381,26 @@ unsafe fn aus_behaelter(g: &Gtk, p: P) {
     }
     let e = (g.gtk_widget_get_parent)(p);
     if e.is_null() { return; }
+    if ist(g, e, (g.gtk_list_box_row_get_type)()) {
+        // Ein Kind einer Liste steckt in einer Zeile: die Zeile geht.
+        let l = (g.gtk_widget_get_parent)(e);
+        if !l.is_null() && einfach::ist_liste(g, l) { (g.gtk_list_box_remove)(l, e) }
+        return;
+    }
+    // In einer Kopfleiste steckt ein Kind in einer ihrer Kisten (Kopfleiste
+    // > Griff > Mittelkiste > Kiste); herausnehmen muss die Kopfleiste selbst.
+    let hoch = |w: P| if w.is_null() { w } else { (g.gtk_widget_get_parent)(w) };
+    let k = hoch(hoch(hoch(e)));
+    if !k.is_null() && einfach::ist_kopfleiste(g, k) { (g.gtk_header_bar_remove)(k, p); return; }
     if ist(g, e, t.kiste) { (g.gtk_box_remove)(e, p) }
+    else if einfach::ist_teiler(g, e) {
+        if (g.gtk_paned_get_start_child)(e) == p { (g.gtk_paned_set_start_child)(e, std::ptr::null_mut()) }
+        else { (g.gtk_paned_set_end_child)(e, std::ptr::null_mut()) }
+    }
+    else if einfach::ist_aufdecker(g, e) { (g.gtk_revealer_set_child)(e, std::ptr::null_mut()) }
+    else if kleine::ist_expander(g, e) { (g.gtk_expander_set_child)(e, std::ptr::null_mut()) }
+    else if kleine::ist_stapel(g, e) { (g.gtk_stack_remove)(e, p) }
+    else if ist(g, e, t.button) { (g.gtk_button_set_child)(e, std::ptr::null_mut()) }
     else if ist(g, e, t.grid) { (g.gtk_grid_remove)(e, p) }
     else if ist(g, e, t.window) { (g.gtk_window_set_child)(e, std::ptr::null_mut()) }
     else if ist(g, e, t.frame) { (g.gtk_frame_set_child)(e, std::ptr::null_mut()) }
@@ -1407,7 +1511,11 @@ fn notebook_add(r: &mut Ruf) -> Result<(), Fehler> {
     let (nb, art) = widget(r, 0)?;
     if art != Art::Reiter { return Err(falsche_art(r, art, "ist kein Reiterwerk (GTK4_NOTEBOOK)")); }
     let kind = kind_pruefen(r, g, 1)?;
-    let n = unsafe { (g.gtk_notebook_append_page)(nb, kind, (g.gtk_label_new)(t.as_ptr())) };
+    let n = unsafe {
+        let n = (g.gtk_notebook_append_page)(nb, kind, (g.gtk_label_new)(t.as_ptr()));
+        reiter::neue_seite(g, nb, kind);
+        n
+    };
     r.gib_ganz(n as i64);
     Ok(())
 }
@@ -1446,6 +1554,26 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
     match eart {
         _ if kleine::ist_stapel(g, ep) => return Err(r.fehler("in einen Stapel mit GTK4_STACK_ADD (Name)")),
         _ if aufklapper => {}
+        Art::Liste => {
+            let kp = kind_pruefen(r, g, 1)?;
+            unsafe { (g.gtk_list_box_append)(ep, kp) };
+            return Ok(());
+        }
+        _ if unsafe { einfach::ist_teiler(g, ep) } => {
+            let kp = kind_pruefen(r, g, 1)?;
+            return einfach::teiler_hinein(r, g, ep, kp);
+        }
+        _ if unsafe { einfach::ist_aufdecker(g, ep) } => {
+            let kp = kind_pruefen(r, g, 1)?;
+            unsafe {
+                if !(g.gtk_revealer_get_child)(ep).is_null() {
+                    return Err(r.fehler(&format!("{} hat schon ein Kind -- erst eine Kiste oder ein Raster hinein", eart.name())));
+                }
+                (g.gtk_revealer_set_child)(ep, kp);
+            }
+            return Ok(());
+        }
+        Art::Kopfleiste => return Err(r.fehler("in eine Kopfleiste mit GTK4_HEADERBAR_ADD")),
         Art::Raster => return Err(r.fehler("in ein Raster mit GTK4_ATTACH (Spalte, Zeile)")),
         Art::Reiter => return Err(r.fehler("in ein Reiterwerk mit GTK4_NOTEBOOK_ADD (Beschriftung)")),
         Art::Menue | Art::Menueleiste | Art::Menuepunkt => return Err(r.fehler("in ein Menue mit GTK4_MENU oder GTK4_MENU_ITEM")),
@@ -1503,7 +1631,9 @@ fn attach(r: &mut Ruf) -> Result<(), Fehler> {
 fn knopf(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let t = c_text(r, r.text(0)?)?;
+    let sinnbild = if r.anzahl() > 1 { r.text(1)? } else { "" };
     let p = unsafe { (g.gtk_button_new_with_mnemonic)(t.as_ptr()) };
+    if !p.is_null() { einfach::sinnbild_dran(r, g, p, sinnbild, &t)?; }
     neues(r, g, p)
 }
 
@@ -1727,6 +1857,13 @@ unsafe fn menue_neu(g: &Gtk, gruppe: P, kuerzel: P) -> P {
 fn menu(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let t = c_text(r, r.text(1)?)?;
+    // Ein Menueknopf bekommt das Menue als Aufklapper; die Beschriftung
+    // braucht er nicht.
+    let (ep, art) = widget(r, 0)?;
+    if art == Art::Menueknopf {
+        let m = unsafe { einfach::knopfmenue(g, ep) };
+        return neues(r, g, m);
+    }
     unsafe {
         let (ziel, gruppe, kuerzel) = menue_ziel(r, g)?;
         let unter = menue_neu(g, gruppe, kuerzel);
@@ -1741,11 +1878,36 @@ static ZAEHLER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize:
 /// "activate" das Kennwort meldet; das Kuerzel ruft dieselbe Aktion. "-"
 /// beginnt einen neuen Abschnitt (GTK 4 zeichnet dazwischen eine Linie) und
 /// liefert ihn als Menue.
-fn menu_item(r: &mut Ruf) -> Result<(), Fehler> {
+fn menu_item(r: &mut Ruf) -> Result<(), Fehler> { menue_punkt(r, false) }
+fn menu_check(r: &mut Ruf) -> Result<(), Fehler> { menue_punkt(r, true) }
+
+/// Ein Punkt mit Haekchen: seine Aktion hat einen Stand (BOOLEAN); GIO
+/// schaltet ihn beim Ausloesen selbst um, weil niemand an "activate"
+/// haengt -- das Kennwort kommt als "activate", wenn der Stand wechselt
+/// (wie in GTK 3, auch bei GTK4_SET_CHECKED).
+unsafe fn punkt_haken(g: &Gtk, aktion: P) -> Option<bool> {
+    if !ist(g, aktion, typen().action) { return None; }
+    let v = (g.g_action_get_state)(aktion);
+    if v.is_null() { return None; }
+    if (g.g_object_get_data)(aktion, c"dh-haken".as_ptr()).is_null() { (g.g_variant_unref)(v); return None; }
+    let an = (g.g_variant_get_boolean)(v) != 0;
+    (g.g_variant_unref)(v);
+    Some(an)
+}
+
+unsafe fn punkt_haken_setzen(g: &Gtk, aktion: P, an: bool) {
+    (g.g_action_change_state)(aktion, (g.g_variant_new_boolean)(an as GBool));
+}
+
+fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let text = r.text(1)?;
     let tag = if r.anzahl() > 2 { r.text(2)? } else { "" };
     let kuerzel_text = if r.anzahl() > 3 { r.text(3)? } else { "" };
+    let an = if haken && r.anzahl() > 4 { r.schalter(4)? } else { false };
+    let platz = if !haken && r.anzahl() > 4 { r.ganz(4)? } else { -1 };
+    if !(-1..=10_000).contains(&platz) { return Err(r.fehler(&format!("position muss zwischen -1 (ans Ende) und 10000 liegen, nicht {}", platz))); }
+    if haken && text == "-" { return Err(r.fehler("ein Trenner hat kein Haekchen -- GTK4_MENU_ITEM(menu, \"-\")")); }
     unsafe {
         let (ziel, gruppe, kuerzel) = menue_ziel(r, g)?;
         let (p, art) = widget(r, 0)?;
@@ -1776,10 +1938,20 @@ fn menu_item(r: &mut Ruf) -> Result<(), Fehler> {
         let name = format!("a{}", ZAEHLER.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         let voll = format!("dh.{}", name);
         let (cname, cvoll, ctext) = (c_text(r, &name)?, c_text(r, &voll)?, c_text(r, text)?);
-        let aktion = (g.g_simple_action_new)(cname.as_ptr(), std::ptr::null_mut());
-        if !tag.is_empty() { verbinden_roh(g, aktion, "activate", "activate", Ziel::Kennwort(tag.to_string()), aktion); }
+        let aktion = if haken {
+            let a = (g.g_simple_action_new_stateful)(cname.as_ptr(), std::ptr::null_mut(), (g.g_variant_new_boolean)(an as GBool));
+            (g.g_object_set_data)(a, c"dh-haken".as_ptr(), 1 as P);
+            if !tag.is_empty() { verbinden_roh(g, a, "notify::state", "activate", Ziel::Kennwort(tag.to_string()), a); }
+            a
+        } else {
+            let a = (g.g_simple_action_new)(cname.as_ptr(), std::ptr::null_mut());
+            if !tag.is_empty() { verbinden_roh(g, a, "activate", "activate", Ziel::Kennwort(tag.to_string()), a); }
+            a
+        };
         (g.g_action_map_add_action)(gruppe, aktion);
-        (g.g_menu_append)(ziel, ctext.as_ptr(), cvoll.as_ptr());
+        let n = (g.g_menu_model_get_n_items)(ziel);
+        if platz >= 0 && (platz as c_int) < n { (g.g_menu_insert)(ziel, platz as c_int, ctext.as_ptr(), cvoll.as_ptr()) }
+        else { (g.g_menu_append)(ziel, ctext.as_ptr(), cvoll.as_ptr()) }
         (g.g_object_set_data)(aktion, c"dh-abschnitt".as_ptr(), ziel);
         (g.g_object_set_data)(aktion, c"dh-gruppe".as_ptr(), gruppe);
         if !ausloeser.is_null() && !kuerzel.is_null() {
@@ -1843,9 +2015,11 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Feld | Art::Drehfeld => (g.gtk_editable_set_text)(p, t.as_ptr()),
             Art::Beschriftung => (g.gtk_label_set_text)(p, t.as_ptr()),
+            Art::Knopf if !einfach::schild(g, p).is_null() => (g.gtk_label_set_text_with_mnemonic)(einfach::schild(g, p), t.as_ptr()),
             Art::Knopf => (g.gtk_button_set_label)(p, t.as_ptr()),
             Art::Kaestchen => (g.gtk_check_button_set_label)(p, t.as_ptr()),
             Art::Fenster => (g.gtk_window_set_title)(p, t.as_ptr()),
+            Art::Kopfleiste => einfach::kopf_setzen(g, p, &t, false),
             Art::Rahmen => (g.gtk_frame_set_label)(p, t.as_ptr()),
             Art::Menuepunkt => punkt_umbenennen(g, p, &t),
             Art::Textbereich => (g.gtk_text_buffer_set_text)((g.gtk_text_view_get_buffer)(p), t.as_ptr(), -1),
@@ -1869,9 +2043,11 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Feld | Art::Drehfeld => aus_c((g.gtk_editable_get_text)(p)),
             Art::Beschriftung => aus_c((g.gtk_label_get_text)(p)),
+            Art::Knopf if !einfach::schild(g, p).is_null() => aus_c((g.gtk_label_get_label)(einfach::schild(g, p))),
             Art::Knopf => aus_c((g.gtk_button_get_label)(p)),
             Art::Kaestchen => aus_c((g.gtk_check_button_get_label)(p)),
             Art::Fenster => aus_c((g.gtk_window_get_title)(p)),
+            Art::Kopfleiste => einfach::kopf_lesen(g, p, false),
             Art::Rahmen => aus_c((g.gtk_frame_get_label)(p)),
             Art::Menuepunkt => punkt_text(g, p),
             Art::Fortschritt => aus_c((g.gtk_progress_bar_get_text)(p)),
@@ -1930,13 +2106,15 @@ fn get_value(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
-const HAKEN: &str = "hat kein Haekchen (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)";
+const HAKEN: &str = "hat kein Haekchen (GTK4_CHECKBOX, GTK4_TOGGLE_BUTTON, GTK4_MENU_CHECK, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)";
 
 fn set_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let an = r.schalter(1)?;
     let (p, art) = widget(r, 0)?;
     if art == Art::Kaestchen { unsafe { (g.gtk_check_button_set_active)(p, an as GBool) } }
+    else if art == Art::Knopf && unsafe { einfach::ist_umschalter(g, p) } { unsafe { (g.gtk_toggle_button_set_active)(p, an as GBool) } }
+    else if art == Art::Menuepunkt && unsafe { punkt_haken(g, p) }.is_some() { unsafe { punkt_haken_setzen(g, p, an) } }
     else if !unsafe { kleine::haken_setzen(g, p, an) } { return Err(falsche_art(r, art, HAKEN)); }
     Ok(())
 }
@@ -1945,12 +2123,14 @@ fn get_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let (p, art) = widget(r, 0)?;
     let an = if art == Art::Kaestchen { unsafe { (g.gtk_check_button_get_active)(p) != 0 } }
+             else if art == Art::Knopf && unsafe { einfach::ist_umschalter(g, p) } { unsafe { (g.gtk_toggle_button_get_active)(p) != 0 } }
+             else if let Some(an) = if art == Art::Menuepunkt { unsafe { punkt_haken(g, p) } } else { None } { an }
              else { unsafe { kleine::haken_lesen(g, p) }.ok_or_else(|| falsche_art(r, art, HAKEN))? };
     r.gib_bool(an);
     Ok(())
 }
 
-const AUSWAHL: &str = "hat keine Auswahl (Klappliste, Reiterwerk, Radioknopf, Stapel)";
+const AUSWAHL: &str = "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Stapel)";
 
 fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
@@ -1963,6 +2143,7 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
             // -1 = keiner (GTK_INVALID_LIST_POSITION)
             Art::Klappliste => (g.gtk_drop_down_set_selected)(p, if i < 0 { c_uint::MAX } else { i.min(c_uint::MAX as i64 - 1) as c_uint }),
             Art::Reiter => (g.gtk_notebook_set_current_page)(p, i.clamp(-1, c_int::MAX as i64) as c_int),
+            Art::Liste => einfach::liste_waehlen(g, p, i),
             andere => return Err(falsche_art(r, andere, AUSWAHL)),
         }
     }
@@ -1976,6 +2157,7 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Klappliste => { let i = (g.gtk_drop_down_get_selected)(p); if i == c_uint::MAX { -1 } else { i as i64 } }
             Art::Reiter => (g.gtk_notebook_get_current_page)(p) as i64,
+            Art::Liste => einfach::liste_auswahl(g, p),
             _ if kleine::ist_radio(p) => kleine::auswahl(g, p),
             _ if kleine::ist_stapel(g, p) => kleine::stelle_lesen(g, p),
             andere => return Err(falsche_art(r, andere, AUSWAHL)),
@@ -2026,7 +2208,12 @@ fn set_property(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let name = r.text(1)?;
     let (p, _) = widget(r, 0)?;
-    let wert = *r.arg(2).ok_or_else(|| r.fehler("value fehlt"))?;
+    objekt_setzen(r, g, p, name, 2)
+}
+
+/// Die Eigenschaft `name` eines Objekts auf den Wert am Argument `i`.
+fn objekt_setzen(r: &Ruf, g: &Gtk, p: P, name: &str, i: usize) -> Result<(), Fehler> {
+    let wert = *r.arg(i).ok_or_else(|| r.fehler("value fehlt"))?;
     unsafe {
         let (typ, _, schreibbar) = eigenschaft(r, g, p, name)?;
         if !schreibbar { return Err(r.fehler(&format!("die Eigenschaft '{}' laesst sich nur lesen", name))); }
@@ -2125,10 +2312,26 @@ unsafe fn wert_setzen(r: &Ruf, g: &Gtk, pv: P, typ: GType, grund: GType, name: &
 /// Was eine gelesene Eigenschaft ist.
 enum Gelesen { Bool(bool), Ganz(i64), Zahl(f64), Text(String) }
 
+impl Gelesen {
+    fn als_text(self) -> String {
+        match self {
+            Gelesen::Bool(b) => if b { "TRUE".into() } else { "FALSE".into() },
+            Gelesen::Ganz(n) => n.to_string(),
+            Gelesen::Zahl(x) => x.to_string(),
+            Gelesen::Text(t) => t,
+        }
+    }
+}
+
 fn eigenschaft_lesen(r: &Ruf) -> Result<Gelesen, Fehler> {
     let g = gtk(r)?;
     let name = r.text(1)?;
     let (p, _) = widget(r, 0)?;
+    objekt_lesen(r, g, p, name)
+}
+
+/// Die Eigenschaft `name` eines Objekts.
+fn objekt_lesen(r: &Ruf, g: &Gtk, p: P, name: &str) -> Result<Gelesen, Fehler> {
     unsafe {
         let (typ, lesbar, _) = eigenschaft(r, g, p, name)?;
         if !lesbar { return Err(r.fehler(&format!("die Eigenschaft '{}' laesst sich nicht lesen", name))); }
@@ -2167,12 +2370,7 @@ fn eigenschaft_lesen(r: &Ruf) -> Result<Gelesen, Fehler> {
 }
 
 fn get_property_text(r: &mut Ruf) -> Result<(), Fehler> {
-    let t = match eigenschaft_lesen(r)? {
-        Gelesen::Bool(b) => if b { "TRUE".into() } else { "FALSE".into() },
-        Gelesen::Ganz(n) => n.to_string(),
-        Gelesen::Zahl(x) => x.to_string(),
-        Gelesen::Text(t) => t,
-    };
+    let t = eigenschaft_lesen(r)?.als_text();
     r.gib_text(&t);
     Ok(())
 }
@@ -2214,9 +2412,15 @@ unsafe extern "C" fn css_fehler(_anbieter: P, _abschnitt: P, fehler: P, _d: P) {
     CSS_FEHLER.with(|f| { f.borrow_mut().get_or_insert(t); });
 }
 
+thread_local! {
+    /// Die CSS-Anbieter nach Namen (GTK4_CSS mit name): ein neuer ersetzt den alten.
+    static CSS_NAMEN: RefCell<HashMap<String, usize>> = RefCell::new(HashMap::new());
+}
+
 fn css(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let text = r.text(0)?;
+    let name = if r.anzahl() > 1 { r.text(1)? } else { "" };
     unsafe {
         let anbieter = (g.gtk_css_provider_new)();
         CSS_FEHLER.with(|f| f.borrow_mut().take());
@@ -2234,6 +2438,13 @@ fn css(r: &mut Ruf) -> Result<(), Fehler> {
         }
         // 800 = GTK_STYLE_PROVIDER_PRIORITY_USER: vor dem Thema
         (g.gtk_style_context_add_provider_for_display)(schirm, anbieter, 800);
+        if !name.is_empty() {
+            if let Some(alt) = CSS_NAMEN.with(|n| n.borrow_mut().insert(name.to_string(), anbieter as usize)) {
+                (g.gtk_style_context_remove_provider_for_display)(schirm, alt as P);
+                (g.g_object_unref)(alt as P);
+            }
+            return Ok(());
+        }
         (g.g_object_unref)(anbieter);
     }
     Ok(())
@@ -2650,7 +2861,7 @@ modul!("gtk4",
         befehl!("GTK4_FRAME", "GTK4_FRAME(label: STRING = \"\") AS GTK4WIDGET", frame),
         befehl!("GTK4_ADD", "GTK4_ADD(parent: GTK4WIDGET, child: GTK4WIDGET, expand: BOOLEAN = FALSE)", add),
         befehl!("GTK4_ATTACH", "GTK4_ATTACH(grid: GTK4WIDGET, child: GTK4WIDGET, column: INTEGER, row: INTEGER, width: INTEGER = 1, height: INTEGER = 1)", attach),
-        befehl!("GTK4_BUTTON", "GTK4_BUTTON(label: STRING) AS GTK4WIDGET", knopf),
+        befehl!("GTK4_BUTTON", "GTK4_BUTTON(label: STRING, icon: STRING = \"\") AS GTK4WIDGET", knopf),
         befehl!("GTK4_BUTTON_CLICK", "GTK4_BUTTON_CLICK(button: GTK4WIDGET)", button_click),
         befehl!("GTK4_LABEL", "GTK4_LABEL(text: STRING) AS GTK4WIDGET", beschriftung),
         befehl!("GTK4_ENTRY", "GTK4_ENTRY(text: STRING = \"\") AS GTK4WIDGET", feld),
@@ -2672,9 +2883,44 @@ modul!("gtk4",
         befehl!("GTK4_PROGRESS", "GTK4_PROGRESS() AS GTK4WIDGET", progress),
         befehl!("GTK4_IMAGE", "GTK4_IMAGE(path: STRING) AS GTK4WIDGET", image),
         befehl!("GTK4_SEPARATOR", "GTK4_SEPARATOR(vertical: BOOLEAN = FALSE) AS GTK4WIDGET", separator),
+        befehl!("GTK4_TOGGLE_BUTTON", "GTK4_TOGGLE_BUTTON(label: STRING, icon: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", einfach::toggle_button),
+        befehl!("GTK4_ICON", "GTK4_ICON(name: STRING, size: INTEGER = 16) AS GTK4WIDGET", einfach::icon),
+        befehl!("GTK4_ICON_PATH_ADD", "GTK4_ICON_PATH_ADD(path: STRING)", einfach::icon_path_add),
+        befehl!("GTK4_LISTBOX", "GTK4_LISTBOX() AS GTK4WIDGET", einfach::listbox),
+        befehl!("GTK4_LISTBOX_CLEAR", "GTK4_LISTBOX_CLEAR(listbox: GTK4WIDGET)", einfach::listbox_clear),
+        befehl!("GTK4_HEADERBAR", "GTK4_HEADERBAR(window: GTK4WIDGET, title: STRING = \"\", subtitle: STRING = \"\") AS GTK4WIDGET", einfach::headerbar),
+        befehl!("GTK4_HEADERBAR_ADD", "GTK4_HEADERBAR_ADD(headerbar: GTK4WIDGET, child: GTK4WIDGET, end: BOOLEAN = FALSE)", einfach::headerbar_add),
+        befehl!("GTK4_MENU_BUTTON", "GTK4_MENU_BUTTON(icon: STRING = \"open-menu-symbolic\") AS GTK4WIDGET", einfach::menu_button),
+        befehl!("GTK4_PANED", "GTK4_PANED(vertical: BOOLEAN = FALSE) AS GTK4WIDGET", einfach::paned),
+        befehl!("GTK4_REVEALER", "GTK4_REVEALER() AS GTK4WIDGET", einfach::revealer),
+        befehl!("GTK4_WINDOW_SET_FULLSCREEN", "GTK4_WINDOW_SET_FULLSCREEN(window: GTK4WIDGET, on: BOOLEAN)", einfach::window_set_fullscreen),
+        befehl!("GTK4_SET_SETTING", "GTK4_SET_SETTING(name: STRING, value)", einfach::set_setting),
+        befehl!("GTK4_GET_SETTING$", "GTK4_GET_SETTING$(name: STRING) AS STRING", einfach::get_setting),
+        befehl!("GTK4_MENU_CHECK", "GTK4_MENU_CHECK(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", menu_check),
+        befehl!("GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_PARENT(window: GTK4WIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
+        befehl!("GTK4_WINDOW_GET_PARENT", "GTK4_WINDOW_GET_PARENT(window: GTK4WIDGET) AS GTK4WIDGET", fenster::get_parent),
+        befehl!("GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_SIZE(window: GTK4WIDGET, width: INTEGER, height: INTEGER)", fenster::set_size),
+        befehl!("GTK4_WINDOW_GET_WIDTH", "GTK4_WINDOW_GET_WIDTH(window: GTK4WIDGET) AS INTEGER", fenster::get_width),
+        befehl!("GTK4_WINDOW_GET_HEIGHT", "GTK4_WINDOW_GET_HEIGHT(window: GTK4WIDGET) AS INTEGER", fenster::get_height),
+        befehl!("GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_MAXIMIZED(window: GTK4WIDGET, on: BOOLEAN)", fenster::set_maximized),
+        befehl!("GTK4_WINDOW_GET_MAXIMIZED", "GTK4_WINDOW_GET_MAXIMIZED(window: GTK4WIDGET) AS BOOLEAN", fenster::get_maximized),
+        befehl!("GTK4_WINDOW_SET_ICON", "GTK4_WINDOW_SET_ICON(window: GTK4WIDGET, icon: STRING)", fenster::set_icon),
+        befehl!("GTK4_WINDOW_GET_ICON$", "GTK4_WINDOW_GET_ICON$(window: GTK4WIDGET) AS STRING", fenster::get_icon),
+        befehl!("GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_REMOVE(notebook: GTK4WIDGET, page: INTEGER)", reiter::remove),
+        befehl!("GTK4_NOTEBOOK_COUNT", "GTK4_NOTEBOOK_COUNT(notebook: GTK4WIDGET) AS INTEGER", reiter::count),
+        befehl!("GTK4_NOTEBOOK_INDEX", "GTK4_NOTEBOOK_INDEX(notebook: GTK4WIDGET, child: GTK4WIDGET) AS INTEGER", reiter::index),
+        befehl!("GTK4_NOTEBOOK_GET_PAGE", "GTK4_NOTEBOOK_GET_PAGE(notebook: GTK4WIDGET, page: INTEGER) AS GTK4WIDGET", reiter::get_page),
+        befehl!("GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_LABEL(notebook: GTK4WIDGET, page: INTEGER, label: STRING)", reiter::set_label),
+        befehl!("GTK4_NOTEBOOK_GET_LABEL$", "GTK4_NOTEBOOK_GET_LABEL$(notebook: GTK4WIDGET, page: INTEGER) AS STRING", reiter::get_label),
+        befehl!("GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_SET_CLOSABLE(notebook: GTK4WIDGET, page: INTEGER, tag)", reiter::set_closable),
+        befehl!("GTK4_NOTEBOOK_CLOSE_SEND", "GTK4_NOTEBOOK_CLOSE_SEND(notebook: GTK4WIDGET, page: INTEGER)", reiter::close_send),
+        befehl!("GTK4_NOTEBOOK_GET_CLOSING", "GTK4_NOTEBOOK_GET_CLOSING() AS GTK4WIDGET", reiter::get_closing),
+        befehl!("GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_SET_REORDERABLE(notebook: GTK4WIDGET, on: BOOLEAN)", reiter::set_reorderable),
+        befehl!("GTK4_NOTEBOOK_GET_REORDERABLE", "GTK4_NOTEBOOK_GET_REORDERABLE(notebook: GTK4WIDGET, page: INTEGER) AS BOOLEAN", reiter::get_reorderable),
+        befehl!("GTK4_NOTEBOOK_MOVE", "GTK4_NOTEBOOK_MOVE(notebook: GTK4WIDGET, page: INTEGER, to: INTEGER)", reiter::move_page),
         befehl!("GTK4_MENUBAR", "GTK4_MENUBAR(window: GTK4WIDGET) AS GTK4WIDGET", menubar),
         befehl!("GTK4_MENU", "GTK4_MENU(parent: GTK4WIDGET, label: STRING) AS GTK4WIDGET", menu),
-        befehl!("GTK4_MENU_ITEM", "GTK4_MENU_ITEM(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\") AS GTK4WIDGET", menu_item),
+        befehl!("GTK4_MENU_ITEM", "GTK4_MENU_ITEM(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTK4WIDGET", menu_item),
         befehl!("GTK4_SET_TEXT", "GTK4_SET_TEXT(widget: GTK4WIDGET, text: STRING)", set_text),
         befehl!("GTK4_GET_TEXT$", "GTK4_GET_TEXT$(widget: GTK4WIDGET) AS STRING", get_text),
         befehl!("GTK4_SET_VALUE", "GTK4_SET_VALUE(widget: GTK4WIDGET, value: FLOAT)", set_value),
@@ -2688,7 +2934,7 @@ modul!("gtk4",
         befehl!("GTK4_GET_PROPERTY_INT", "GTK4_GET_PROPERTY_INT(widget: GTK4WIDGET, name: STRING) AS INTEGER", get_property_int),
         befehl!("GTK4_GET_PROPERTY_FLOAT", "GTK4_GET_PROPERTY_FLOAT(widget: GTK4WIDGET, name: STRING) AS FLOAT", get_property_float),
         befehl!("GTK4_GET_PROPERTY_BOOL", "GTK4_GET_PROPERTY_BOOL(widget: GTK4WIDGET, name: STRING) AS BOOLEAN", get_property_bool),
-        befehl!("GTK4_CSS", "GTK4_CSS(css: STRING)", css),
+        befehl!("GTK4_CSS", "GTK4_CSS(css: STRING, name: STRING = \"\")", css),
         befehl!("GTK4_ADD_CLASS", "GTK4_ADD_CLASS(widget: GTK4WIDGET, class: STRING)", add_class),
         befehl!("GTK4_REMOVE_CLASS", "GTK4_REMOVE_CLASS(widget: GTK4WIDGET, class: STRING)", remove_class),
         befehl!("GTK4_BUILDER", "GTK4_BUILDER(source: STRING) AS GTK4BUILDER", builder),
@@ -2714,6 +2960,10 @@ ruft_code![
     "GTK4_SET_VALUE", "GTK4_SET_CHECKED", "GTK4_SET_SELECTED", "GTK4_SET_PROPERTY", "GTK4_CSS", "GTK4_ADD_CLASS",
     "GTK4_REMOVE_CLASS", "GTK4_BUILDER_FREE", "GTK4_MESSAGE", "GTK4_MESSAGE$", "GTK4_FILE_OPEN", "GTK4_FILE_OPEN$",
     "GTK4_FILE_SAVE", "GTK4_FILE_SAVE$", "GTK4_DIALOG_CANCEL", "GTK4_RADIO", "GTK4_STACK_ADD",
+    "GTK4_LISTBOX_CLEAR", "GTK4_HEADERBAR_ADD", "GTK4_MENU_CHECK", "GTK4_SET_SETTING", "GTK4_WINDOW_SET_FULLSCREEN",
+    "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
+    "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
+    "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE",
 ];
 
 doku!(
@@ -2741,7 +2991,7 @@ doku!(
         ("GTK4_FRAME", "ein Rahmen mit Beschriftung", "a frame with a label"),
         ("GTK4_ADD", "ein Kind in eine Kiste, ein Fenster (mit 10 Punkten Rand), einen Rahmen oder Rollbereich; expand: es waechst mit", "adds a child to a box, window (with a 10 pixel margin), frame or scrolled area; expand: it grows"),
         ("GTK4_ATTACH", "ein Kind ins Raster an Spalte, Zeile", "attaches a child to the grid at column, row"),
-        ("GTK4_BUTTON", "ein Knopf (\"_Speichern\": Alt+S)", "a button (\"_Save\": Alt+S)"),
+        ("GTK4_BUTTON", "ein Knopf (\"_Speichern\": Alt+S), wahlweise mit Sinnbild (\"document-save-symbolic\"); ohne Beschriftung nur das Sinnbild", "a button (\"_Save\": Alt+S), optionally with an icon (\"document-save-symbolic\"); without a label just the icon"),
         ("GTK4_BUTTON_CLICK", "drueckt den Knopf (\"clicked\"), schaltet ein Kaestchen um oder loest einen Menuepunkt aus", "clicks the button (\"clicked\"), toggles a check box or activates a menu item"),
         ("GTK4_LABEL", "eine Beschriftung", "a label"),
         ("GTK4_ENTRY", "ein Eingabefeld (\"changed\", \"activate\")", "a text entry (\"changed\", \"activate\")"),
@@ -2763,9 +3013,44 @@ doku!(
         ("GTK4_PROGRESS", "ein Fortschrittsbalken (GTK4_SET_VALUE 0..1)", "a progress bar (GTK4_SET_VALUE 0..1)"),
         ("GTK4_IMAGE", "ein Bild aus einer Datei in natuerlicher Groesse", "an image from a file at its natural size"),
         ("GTK4_SEPARATOR", "eine Trennlinie", "a separator line"),
+        ("GTK4_TOGGLE_BUTTON", "ein Umschaltknopf (\"toggled\"), mit Sinnbild wie GTK4_BUTTON; GTK4_GET_CHECKED/GTK4_SET_CHECKED", "a toggle button (\"toggled\"), with an icon like GTK4_BUTTON; GTK4_GET_CHECKED/GTK4_SET_CHECKED"),
+        ("GTK4_ICON", "ein Sinnbild aus dem Thema in size Punkten", "an icon from the theme, size pixels"),
+        ("GTK4_ICON_PATH_ADD", "ein Ordner mit eigenen Sinnbildern (Aufbau wie hicolor/scalable/actions)", "a folder with icons of your own (laid out like hicolor/scalable/actions)"),
+        ("GTK4_LISTBOX", "eine Liste: Kinder mit GTK4_ADD, Auswahl mit GTK4_GET_SELECTED (\"row-selected\", \"row-activated\")", "a list: children with GTK4_ADD, selection with GTK4_GET_SELECTED (\"row-selected\", \"row-activated\")"),
+        ("GTK4_LISTBOX_CLEAR", "leert die Liste", "removes all rows"),
+        ("GTK4_HEADERBAR", "eine Kopfleiste statt der Titelleiste des Fensters, mit Titel und Untertitel (GTK4_SET_TEXT setzt den Titel)", "a header bar in place of the window's title bar, with title and subtitle (GTK4_SET_TEXT sets the title)"),
+        ("GTK4_HEADERBAR_ADD", "ein Kind in die Kopfleiste, links oder mit end rechts", "adds a child to the header bar, on the left or with end on the right"),
+        ("GTK4_MENU_BUTTON", "ein Knopf mit Sinnbild, der ein Menue aufklappt (GTK4_MENU(knopf, \"\"))", "a button with an icon that pops up a menu (GTK4_MENU(button, \"\"))"),
+        ("GTK4_PANED", "zwei Flaechen mit verschiebbarem Teiler (zwei GTK4_ADD, Eigenschaft \"position\")", "two panes with a movable divider (two GTK4_ADD, property \"position\")"),
+        ("GTK4_REVEALER", "blendet sein Kind ein und aus (Eigenschaft \"reveal-child\", \"transition-type\")", "shows and hides its child with a transition (property \"reveal-child\", \"transition-type\")"),
+        ("GTK4_WINDOW_SET_FULLSCREEN", "Vollbild an oder aus", "turns full screen on or off"),
+        ("GTK4_SET_SETTING", "setzt eine Einstellung von GTK (\"gtk-application-prefer-dark-theme\", \"gtk-theme-name\" ...)", "sets a GTK setting (\"gtk-application-prefer-dark-theme\", \"gtk-theme-name\" ...)"),
+        ("GTK4_GET_SETTING$", "eine Einstellung von GTK als Text", "a GTK setting as text"),
+        ("GTK4_MENU_CHECK", "ein Menuepunkt mit Haekchen; jeder Wechsel meldet \"activate\", der Stand kommt aus GTK4_GET_CHECKED", "a menu item with a check mark; every change raises \"activate\", read the state with GTK4_GET_CHECKED"),
+        ("GTK4_WINDOW_SET_PARENT", "stellt das Fenster ueber parent (immer davor, geht mit ihm zu); modal sperrt parent solange; NIL = frei", "puts the window above parent (always in front, closes with it); modal blocks parent meanwhile; NIL = free again"),
+        ("GTK4_WINDOW_GET_PARENT", "das Fenster darunter, sonst NIL", "the window below, otherwise NIL"),
+        ("GTK4_WINDOW_SET_SIZE", "die Groesse des Fensters (seine Vorgabegroesse, die GTK 4 beim Ziehen nachfuehrt)", "the size of the window (its default size, which GTK 4 follows when the user resizes it)"),
+        ("GTK4_WINDOW_GET_WIDTH", "die Breite, wie GTK4_WINDOW_SET_SIZE sie nimmt -- zum Merken bis zum naechsten Start", "the width as GTK4_WINDOW_SET_SIZE takes it -- to remember until the next start"),
+        ("GTK4_WINDOW_GET_HEIGHT", "die Hoehe, wie GTK4_WINDOW_SET_SIZE sie nimmt", "the height as GTK4_WINDOW_SET_SIZE takes it"),
+        ("GTK4_WINDOW_SET_MAXIMIZED", "maximiert das Fenster oder stellt es wieder her (die Fensterverwaltung tut es, nicht sofort)", "maximizes or restores the window (the window manager does it, not at once)"),
+        ("GTK4_WINDOW_GET_MAXIMIZED", "ist das Fenster maximiert?", "is the window maximized?"),
+        ("GTK4_WINDOW_SET_ICON", "das Symbol des Fensters: eine Bilddatei (ihr Ordner kommt in die Suche nach Sinnbildern) oder der Name eines Sinnbilds (\"text-editor\"); \"\" = keins", "the window icon: an image file (its folder joins the icon search path) or the name of an icon (\"text-editor\"); \"\" = none"),
+        ("GTK4_WINDOW_GET_ICON$", "was GTK4_WINDOW_SET_ICON gesetzt hat; \"\" = keins", "what GTK4_WINDOW_SET_ICON set; \"\" = none"),
+        ("GTK4_NOTEBOOK_REMOVE", "nimmt eine Seite weg (das Kind bleibt als Handle erhalten); die folgenden ruecken nach", "removes a page (the child stays a valid handle); the following pages move up"),
+        ("GTK4_NOTEBOOK_COUNT", "wie viele Seiten es gibt", "how many pages there are"),
+        ("GTK4_NOTEBOOK_INDEX", "wo das Kind gerade steht (ab 0), -1 = nicht in diesem Reiterwerk", "where the child is now (from 0), -1 = not in this notebook"),
+        ("GTK4_NOTEBOOK_GET_PAGE", "das Kind der Seite", "the child of the page"),
+        ("GTK4_NOTEBOOK_SET_LABEL", "benennt den Reiter einer Seite um", "renames the tab of a page"),
+        ("GTK4_NOTEBOOK_GET_LABEL$", "die Beschriftung des Reiters", "the label of the tab"),
+        ("GTK4_NOTEBOOK_SET_CLOSABLE", "ein Knopf zum Schliessen im Reiter: er meldet \"close\" mit dem Kennwort oder ruft tag(kind) -- weg nimmt die Seite erst GTK4_NOTEBOOK_REMOVE; \"\" = kein Knopf mehr", "a close button in the tab: it reports \"close\" with the tag or calls tag(child) -- the page goes only with GTK4_NOTEBOOK_REMOVE; \"\" = no button any more"),
+        ("GTK4_NOTEBOOK_CLOSE_SEND", "drueckt den Knopf zum Schliessen (fuer Tests)", "presses the close button (for tests)"),
+        ("GTK4_NOTEBOOK_GET_CLOSING", "das Kind der Seite, deren Knopf zum Schliessen zuletzt gedrueckt wurde, sonst NIL", "the child of the page whose close button was pressed last, otherwise NIL"),
+        ("GTK4_NOTEBOOK_SET_REORDERABLE", "laesst die Reiter mit der Maus umordnen (alle, auch spaetere); Signal \"page-reordered\"", "lets the user reorder the tabs with the mouse (all, later ones too); signal \"page-reordered\""),
+        ("GTK4_NOTEBOOK_GET_REORDERABLE", "laesst sich der Reiter dieser Seite mit der Maus verschieben?", "can the tab of this page be moved with the mouse?"),
+        ("GTK4_NOTEBOOK_MOVE", "stellt eine Seite an die Stelle to (-1 = ans Ende)", "moves a page to position to (-1 = to the end)"),
         ("GTK4_MENUBAR", "eine Menueleiste fuer das Fenster (ein Widget, das man hineinsetzt)", "a menu bar for the window (a widget to place in it)"),
         ("GTK4_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
-        ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator"),
+        ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
         ("GTK4_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Menuepunkt, Textbereich ...)", "sets the text (entry, label, button, window title, menu item, text area ...)"),
         ("GTK4_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Menuepunkt, Textbereich ...)", "the text (entry, label, button, drop-down, menu item, text area ...)"),
         ("GTK4_SET_VALUE", "setzt die Zahl (Regler, Drehfeld, Fortschritt)", "sets the number (slider, spin button, progress)"),
@@ -2779,7 +3064,7 @@ doku!(
         ("GTK4_GET_PROPERTY_INT", "eine Eigenschaft als ganze Zahl", "a property as an integer"),
         ("GTK4_GET_PROPERTY_FLOAT", "eine Eigenschaft als Zahl", "a property as a number"),
         ("GTK4_GET_PROPERTY_BOOL", "eine Eigenschaft als Schalter", "a property as a boolean"),
-        ("GTK4_CSS", "Aussehen ueber CSS fuer alle Fenster", "styling through CSS for all windows"),
+        ("GTK4_CSS", "Aussehen ueber CSS fuer alle Fenster; mit name ersetzt sie die vorige dieses Namens", "styling through CSS for all windows; with a name it replaces the previous one of that name"),
         ("GTK4_ADD_CLASS", "haengt eine CSS-Klasse an", "adds a CSS class"),
         ("GTK4_REMOVE_CLASS", "nimmt eine CSS-Klasse ab", "removes a CSS class"),
         ("GTK4_BUILDER", "laedt eine Oberflaeche (Cambalache) aus Datei oder Text; ihre Signale tragen den Namen des Handlers als Kennwort", "loads a UI (Cambalache) from a file or text; its signals carry the handler name as tag"),
@@ -2832,8 +3117,25 @@ doku!(
         ("der Stapel hat keine Seite '{}'", "the stack has no page '{}'"),
         ("index {} -- der Stapel hat die Seiten 0 bis {}", "index {} -- the stack has the pages 0 to {}"),
         ("in einen Stapel mit GTK4_STACK_ADD (Name)", "into a stack with GTK4_STACK_ADD (name)"),
-        ("{} hat kein Haekchen (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)", "{} has no check mark (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)"),
-        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Radioknopf, Stapel)", "{} has no selection (drop-down, notebook, radio button, stack)"),
+        ("{} hat kein Haekchen (GTK4_CHECKBOX, GTK4_TOGGLE_BUTTON, GTK4_MENU_CHECK, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)", "{} has no check mark (GTK4_CHECKBOX, GTK4_TOGGLE_BUTTON, GTK4_MENU_CHECK, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)"),
+        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Stapel)", "{} has no selection (drop-down, notebook, list, radio button, stack)"),
+        ("'{}' ist kein Ordner", "'{}' is not a folder"),
+        ("'{}' laesst sich nicht als Symbol laden: {}", "'{}' cannot be loaded as an icon: {}"),
+        ("size muss zwischen 1 und 512 liegen, nicht {}", "size must be between 1 and 512, not {}"),
+        ("{} ist keine Liste (GTK4_LISTBOX)", "{} is not a list (GTK4_LISTBOX)"),
+        ("{} ist kein Fenster (GTK4_WINDOW)", "{} is not a window (GTK4_WINDOW)"),
+        ("{} ist keine Kopfleiste (GTK4_HEADERBAR)", "{} is not a header bar (GTK4_HEADERBAR)"),
+        ("in eine Kopfleiste mit GTK4_HEADERBAR_ADD", "into a header bar with GTK4_HEADERBAR_ADD"),
+        ("ein Teiler hat schon zwei Kinder", "a paned already has two children"),
+        ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
+        ("ein Fenster kann nicht ueber sich selbst stehen", "a window cannot stand above itself"),
+        ("{} x {} -- Breite und Hoehe von 1 bis 16384", "{} x {} -- width and height from 1 to 16384"),
+        ("{} ist kein Reiterwerk (GTK4_NOTEBOOK)", "{} is not a notebook (GTK4_NOTEBOOK)"),
+        ("page {} -- erwartet 0 bis {}", "page {} -- expected 0 to {}"),
+        ("die Seite {} hat keinen Knopf zum Schliessen -- erst GTK4_NOTEBOOK_SET_CLOSABLE", "page {} has no close button -- call GTK4_NOTEBOOK_SET_CLOSABLE first"),
+        ("to {} -- erwartet 0 bis {} (-1 = ans Ende)", "to {} -- expected 0 to {} (-1 = to the end)"),
+        ("position muss zwischen -1 (ans Ende) und 10000 liegen, nicht {}", "position must be between -1 (at the end) and 10000, not {}"),
+        ("ein Trenner hat kein Haekchen -- GTK4_MENU_ITEM(menu, \"-\")", "a separator has no check mark -- GTK4_MENU_ITEM(menu, \"-\")"),
         ("{} ist kein Radioknopf (GTK4_RADIO)", "{} is not a radio button (GTK4_RADIO)"),
         ("{} ist kein Stapel (GTK4_STACK)", "{} is not a stack (GTK4_STACK)"),
         ("{} ist kein Fortschrittsbalken (GTK4_PROGRESS)", "{} is not a progress bar (GTK4_PROGRESS)"),

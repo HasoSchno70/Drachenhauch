@@ -140,11 +140,27 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_BOX(vertical = TRUE, spacing = 6)` | a box / eine Kiste |
 | `GTK4_GRID(spacing = 6)` | a grid / ein Raster |
 | `GTK4_NOTEBOOK()`, `GTK4_NOTEBOOK_ADD(notebook, child, label) AS INTEGER` | tabs / Reiterwerk |
+| `GTK4_NOTEBOOK_COUNT(notebook)`, `GTK4_NOTEBOOK_INDEX(notebook, child)`, `GTK4_NOTEBOOK_GET_PAGE(notebook, page)` | how many pages, where a child is now (-1 = not here), the child of a page / Seiten zählen und finden |
+| `GTK4_NOTEBOOK_REMOVE(notebook, page)`, `GTK4_NOTEBOOK_MOVE(notebook, page, to)` | remove a page (its child stays a handle), move it (`-1` = to the end) / entfernen, umstellen |
+| `GTK4_NOTEBOOK_SET_LABEL(notebook, page, label)`, `GTK4_NOTEBOOK_GET_LABEL$(notebook, page)` | the label of a tab / Reiter umbenennen |
+| `GTK4_NOTEBOOK_SET_CLOSABLE(notebook, page, tag)`, `GTK4_NOTEBOOK_CLOSE_SEND(notebook, page)`, `GTK4_NOTEBOOK_GET_CLOSING()` | a close button in the tab: reports `close` or calls `tag(child)`, the program removes the page; `""` = no button / Knopf zum Schließen |
+| `GTK4_NOTEBOOK_SET_REORDERABLE(notebook, on)`, `GTK4_NOTEBOOK_GET_REORDERABLE(notebook, page)` | tabs movable with the mouse (later ones too), signal `page-reordered` / umordnen |
+| `GTK4_WINDOW_SET_PARENT(window, parent = NIL, modal = FALSE)`, `GTK4_WINDOW_GET_PARENT(window)` | keep the window above another (closes with it), modal blocks it / über einem anderen |
+| `GTK4_WINDOW_SET_SIZE(window, width, height)`, `GTK4_WINDOW_GET_WIDTH(window)`, `GTK4_WINDOW_GET_HEIGHT(window)` | the default size, which GTK 4 follows when the user resizes -- to remember until the next start; GTK 4 has no window position / Größe zum Merken, eine Lage kennt GTK 4 nicht |
+| `GTK4_WINDOW_SET_MAXIMIZED(window, on)`, `GTK4_WINDOW_GET_MAXIMIZED(window)`, `GTK4_WINDOW_SET_FULLSCREEN(window, on)` | maximize (the window manager does it, not at once), full screen / maximieren, Vollbild |
+| `GTK4_WINDOW_SET_ICON(window, icon)`, `GTK4_WINDOW_GET_ICON$(window)` | an image file (its folder joins the icon search path) or an icon name, `""` = none / Symbol |
+| `GTK4_HEADERBAR(window, title = "", subtitle = "")`, `GTK4_HEADERBAR_ADD(headerbar, child, end = FALSE)` | header bar in place of the title bar; `GTK4_SET_TEXT` sets the title / Kopfleiste |
+| `GTK4_PANED(vertical = FALSE)` | two panes with a divider: the first `GTK4_ADD` left (top), the second right / Teiler |
+| `GTK4_REVEALER()` | shows and hides its child (property `reveal-child`) / Aufdecker |
+| `GTK4_LISTBOX()`, `GTK4_LISTBOX_CLEAR(listbox)` | a list: rows with `GTK4_ADD`, selection with `GTK4_GET_SELECTED` / Liste |
 | `GTK4_SCROLLED()` | scrolled area / Rollbereich |
 | `GTK4_FRAME(label = "")` | frame / Rahmen |
 | `GTK4_ADD(parent, child, expand = FALSE)` | into a box, window, frame or scrolled area / hinein |
 | `GTK4_ATTACH(grid, child, column, row, width = 1, height = 1)` | into the grid / ins Raster |
-| `GTK4_BUTTON(label)`, `GTK4_BUTTON_CLICK(button)` | button (`_` = Alt key); click also toggles a check box or triggers a menu item / Knopf |
+| `GTK4_BUTTON(label, icon = "")`, `GTK4_BUTTON_CLICK(button)` | button (`_` = Alt key), with an icon from the theme (without a label just the icon); click also toggles a check box or triggers a menu item / Knopf |
+| `GTK4_TOGGLE_BUTTON(label, icon = "", checked = FALSE)` | toggle button (`GTK4_SET_CHECKED`, `toggled`) / Umschaltknopf |
+| `GTK4_ICON(name, size = 16)`, `GTK4_ICON_PATH_ADD(path)` | an icon from the theme; a folder of your own icons / Sinnbild |
+| `GTK4_MENU_BUTTON(icon = "open-menu-symbolic")` | a button that pops up its menu, `GTK4_MENU(button, "")` / Menüknopf |
 | `GTK4_LABEL(text)` | label / Beschriftung |
 | `GTK4_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK4_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
@@ -164,14 +180,16 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
-| `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "")` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section / Menüpunkt |
+| `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |
+| `GTK4_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark: every change raises `activate`, `GTK4_GET_CHECKED` reads it / mit Häkchen |
 | `GTK4_SET_TEXT(widget, text)`, `GTK4_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
 | `GTK4_SET_VALUE(widget, value)`, `GTK4_GET_VALUE(widget)` | slider, spin button, progress |
-| `GTK4_SET_CHECKED(widget, checked)`, `GTK4_GET_CHECKED(widget)` | check box |
-| `GTK4_SET_SELECTED(widget, index)`, `GTK4_GET_SELECTED(widget)` | drop-down item, notebook page (from 0, -1 = none) |
+| `GTK4_SET_CHECKED(widget, checked)`, `GTK4_GET_CHECKED(widget)` | check box, toggle button, menu item with check mark, radio button, switch, expander, spinner |
+| `GTK4_SET_SELECTED(widget, index)`, `GTK4_GET_SELECTED(widget)` | drop-down item, notebook page, list row, radio group, stack page (from 0, -1 = none) |
 | `GTK4_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"` / jede Eigenschaft |
 | `GTK4_GET_PROPERTY$`, `GTK4_GET_PROPERTY_INT`, `GTK4_GET_PROPERTY_FLOAT`, `GTK4_GET_PROPERTY_BOOL` `(widget, name)` | read a property / lesen |
-| `GTK4_CSS(css)` | CSS for all windows / für alle Fenster |
+| `GTK4_CSS(css, name = "")` | CSS for all windows; with a name it replaces the previous one of that name / für alle Fenster |
+| `GTK4_SET_SETTING(name, value)`, `GTK4_GET_SETTING$(name)` | a GTK setting (`gtk-application-prefer-dark-theme` ...) / Einstellung |
 | `GTK4_ADD_CLASS(widget, class)`, `GTK4_REMOVE_CLASS(widget, class)` | CSS classes |
 | `GTK4_BUILDER(source) AS GTK4BUILDER` | a Cambalache UI from a file or text; `<signal handler="x">` becomes tag `x` / Oberfläche laden |
 | `GTK4_BUILDER_GET(builder, id) AS GTK4WIDGET` | a widget by id |

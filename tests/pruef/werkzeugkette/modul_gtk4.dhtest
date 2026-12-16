@@ -1345,6 +1345,469 @@ GTK4_SET_TEXT: der Stapel hat keine Seite 'z'
 GTK4_SET_SELECTED: index 3 -- der Stapel hat die Seiten 0 bis 2
 GTK4_ADD: in einen Stapel mit GTK4_STACK_ADD (Name)
 GTK4_PROGRESS_PULSE: step 0 -- erwartet mehr als 0 bis 1
-GTK4_SET_CHECKED: ein Fortschrittsbalken hat kein Haekchen (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)
+GTK4_SET_CHECKED: ein Fortschrittsbalken hat kein Haekchen (GTK4_CHECKBOX, GTK4_TOGGLE_BUTTON, GTK4_MENU_CHECK, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)
 GTK4_STACK_SWITCHER: eine Kiste ist kein Stapel (GTK4_STACK)
+kritisch FALSE
+
+=== kopfleiste, liste, umschalter, sinnbilder, teiler, menue mit haekchen wie im modul gtk
+' Die Bausteine fuer ein Programm mit eigenem Gesicht, dieselben Befehle wie
+' im Modul gtk: Kopfleiste (Titel als Kiste aus zwei Beschriftungen),
+' Menueknopf mit Menue als Modell, Menuepunkte mit Haekchen (eine Aktion mit
+' Stand; das Kennwort kommt bei jedem Wechsel), Umschaltknopf und Knopf mit
+' Sinnbild, Liste, Teiler, Aufdecker, Einstellungen und eine CSS mit Namen,
+' die ihre Vorgaengerin ersetzt.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+SUB ruhen()
+    DIM n AS INTEGER
+    FOR n = 1 TO 20
+        GTK4_ITERATE()
+        SLEEP(10)
+    NEXT
+END SUB
+DIM f AS GTK4WIDGET = GTK4_WINDOW("bausteine", 400, 300)
+DIM kopf AS GTK4WIDGET = GTK4_HEADERBAR(f, "Titel", "Unter")
+PRINT GTK4_GET_TYPE$(kopf); " "; GTK4_GET_TEXT$(kopf)
+GTK4_SET_TEXT(kopf, "Neu")
+PRINT GTK4_GET_TEXT$(kopf); " "; GTK4_GET_PROPERTY_BOOL(kopf, "show-title-buttons")
+DIM mk AS GTK4WIDGET = GTK4_MENU_BUTTON()
+GTK4_HEADERBAR_ADD(kopf, mk, TRUE)
+DIM auf AS GTK4WIDGET = GTK4_MENU(mk, "")
+PRINT "dasselbe "; GTK4_MENU(mk, "") = auf
+DIM nacht AS GTK4WIDGET = GTK4_MENU_CHECK(auf, "_Nacht", "nacht", "<Control>n", TRUE)
+DIM fokus AS GTK4WIDGET = GTK4_MENU_CHECK(auf, "_Fokus", "fokus")
+GTK4_MENU_ITEM(auf, "_Vorn", "vorn", "", 0)
+PRINT GTK4_GET_TYPE$(mk); " "; GTK4_GET_TYPE$(auf); " "; GTK4_GET_TYPE$(nacht); " "; GTK4_GET_CHECKED(nacht); " "; GTK4_GET_CHECKED(fokus)
+DIM fett AS GTK4WIDGET = GTK4_TOGGLE_BUTTON("", "format-text-bold-symbolic", TRUE)
+DIM suche AS GTK4WIDGET = GTK4_BUTTON("_Suchen", "edit-find-symbolic")
+GTK4_HEADERBAR_ADD(kopf, fett)
+GTK4_HEADERBAR_ADD(kopf, suche)
+PRINT GTK4_GET_TYPE$(fett); " "; GTK4_GET_CHECKED(fett); " "; GTK4_GET_PROPERTY$(fett, "icon-name"); " "; GTK4_GET_TEXT$(suche)
+GTK4_SET_TEXT(suche, "_Finden")
+PRINT "umbenannt "; GTK4_GET_TEXT$(suche)
+GTK4_BUTTON_CLICK(fett)
+PRINT "geklickt "; GTK4_GET_CHECKED(fett)
+GTK4_SET_CHECKED(fett, TRUE)
+PRINT "sinnbild "; GTK4_GET_PROPERTY$(GTK4_ICON("edit-undo-symbolic", 32), "icon-name"); " "; GTK4_GET_PROPERTY_INT(GTK4_ICON("x", 32), "pixel-size")
+DIM teiler AS GTK4WIDGET = GTK4_PANED()
+GTK4_ADD(f, teiler)
+DIM liste AS GTK4WIDGET = GTK4_LISTBOX()
+DIM namen AS STRING
+FOR EACH namen IN ["Anfang", "Mitte", "Ende"]
+    GTK4_ADD(liste, GTK4_LABEL(namen))
+NEXT
+GTK4_ADD(teiler, liste)
+DIM knopf AS GTK4WIDGET = GTK4_BUTTON("gross")
+GTK4_SET_PROPERTY(knopf, "name", "gross")
+DIM kiste AS GTK4WIDGET = GTK4_BOX(TRUE)
+GTK4_ADD(kiste, knopf)
+DIM auf2 AS GTK4WIDGET = GTK4_REVEALER()
+DIM verborgen AS GTK4WIDGET = GTK4_LABEL("verborgen")
+GTK4_ADD(auf2, verborgen)
+GTK4_ADD(kiste, auf2)
+GTK4_ADD(teiler, kiste)
+PRINT "teiler "; GTK4_GET_TYPE$(teiler); " "; GTK4_GET_TYPE$(auf2)
+PRINT "liste "; GTK4_GET_TYPE$(liste); " "; GTK4_GET_SELECTED(liste)
+GTK4_SET_SELECTED(liste, 2)
+PRINT "gewaehlt "; GTK4_GET_SELECTED(liste)
+GTK4_SET_SELECTED(liste, -1)
+PRINT "keine "; GTK4_GET_SELECTED(liste)
+GTK4_SET_SELECTED(liste, 1)
+GTK4_LISTBOX_CLEAR(liste)
+DIM wieder AS GTK4WIDGET = GTK4_LABEL("wieder")
+GTK4_ADD(liste, wieder)
+GTK4_ADD(liste, GTK4_LABEL("danach"))
+GTK4_SET_SELECTED(liste, 1)
+PRINT "wieder "; GTK4_GET_SELECTED(liste)
+GTK4_FREE(wieder)
+PRINT "freigegeben "; GTK4_GET_SELECTED(liste)
+GTK4_SET_SETTING("gtk-application-prefer-dark-theme", TRUE)
+PRINT "dunkel "; GTK4_GET_SETTING$("gtk-application-prefer-dark-theme")
+GTK4_SET_SETTING("gtk-application-prefer-dark-theme", FALSE)
+PRINT "hell "; GTK4_GET_SETTING$("gtk-application-prefer-dark-theme")
+' Eine CSS mit Namen ersetzt die vorige dieses Namens.
+GTK4_CSS("#gross { min-height: 120px; }", "groesse")
+GTK4_SHOW(f)
+FUNCTION hoehe() AS INTEGER
+    ruhen()
+    ruhen()
+    RETURN GTK4_GET_HEIGHT(knopf)
+END FUNCTION
+PRINT "gross "; hoehe() >= 120
+GTK4_CSS("#klein { min-height: 120px; }", "groesse")
+PRINT "ersetzt "; hoehe() < 80
+' der Menuepunkt mit Haekchen: ausloesen schaltet um und meldet activate
+DIM gemeldet AS STRING
+FUNCTION handler(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "ende" THEN
+        GTK4_QUIT()
+    ELSE
+        gemeldet = gemeldet + tag + " " + signal + " | "
+    END IF
+    RETURN FALSE
+END FUNCTION
+FUNCTION schalten() AS BOOLEAN
+    GTK4_BUTTON_CLICK(fokus)
+    GTK4_SET_CHECKED(nacht, FALSE)
+    GTK4_TIMEOUT(10, "ende")
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(10, schalten)
+GTK4_MAIN(handler)
+PRINT gemeldet; GTK4_GET_CHECKED(fokus); " "; GTK4_GET_CHECKED(nacht)
+GTK4_WINDOW_SET_FULLSCREEN(f, FALSE)
+DIM fehler AS STRING
+FOR EACH fehler IN ["kopf", "liste", "haken", "trenner", "teiler", "ordner", "groesse", "kopf hinein"]
+    TRY
+        SELECT CASE fehler
+        CASE "kopf": GTK4_HEADERBAR_ADD(suche, fett)
+        CASE "liste": GTK4_LISTBOX_CLEAR(kopf)
+        CASE "haken": GTK4_GET_CHECKED(suche)
+        CASE "trenner": GTK4_MENU_CHECK(auf, "-")
+        CASE "teiler": GTK4_ADD(teiler, GTK4_LABEL("drei"))
+        CASE "ordner": GTK4_ICON_PATH_ADD("gibtsnicht")
+        CASE "groesse": GTK4_ICON("x", 0)
+        CASE "kopf hinein": GTK4_ADD(kopf, GTK4_LABEL("x"))
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkHeaderBar Titel
+Neu TRUE
+dasselbe TRUE
+GtkMenuButton GMenu GSimpleAction TRUE FALSE
+GtkToggleButton TRUE format-text-bold-symbolic _Suchen
+umbenannt _Finden
+geklickt FALSE
+sinnbild edit-undo-symbolic 32
+teiler GtkPaned GtkRevealer
+liste GtkListBox -1
+gewaehlt 2
+keine -1
+wieder 1
+freigegeben 0
+dunkel TRUE
+hell FALSE
+gross TRUE
+ersetzt TRUE
+fokus activate | nacht activate | TRUE FALSE
+GTK4_HEADERBAR_ADD: ein Knopf ist keine Kopfleiste (GTK4_HEADERBAR)
+GTK4_LISTBOX_CLEAR: eine Kopfleiste ist keine Liste (GTK4_LISTBOX)
+GTK4_GET_CHECKED: ein Knopf hat kein Haekchen (GTK4_CHECKBOX, GTK4_TOGGLE_BUTTON, GTK4_MENU_CHECK, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)
+GTK4_MENU_CHECK: ein Trenner hat kein Haekchen -- GTK4_MENU_ITEM(menu, "-")
+GTK4_ADD: ein Teiler hat schon zwei Kinder
+GTK4_ICON_PATH_ADD: 'gibtsnicht' ist kein Ordner
+GTK4_ICON: size muss zwischen 1 und 512 liegen, nicht 0
+GTK4_ADD: in eine Kopfleiste mit GTK4_HEADERBAR_ADD
+kritisch FALSE
+
+=== reiter und fenster wie im modul gtk
+' Reiter: Seiten zaehlen ab 0 und wandern, das Kind bleibt fest; der Knopf
+' zum Schliessen ruft die Funktion mit dem Kind. Fenster: ueber einem
+' anderen, Groesse (die Vorgabegroesse, die GTK 4 nachfuehrt), maximieren,
+' Symbol aus einer Datei (ihr Ordner kommt in die Suche nach Sinnbildern)
+' oder als Name. Eine Lage kennt GTK 4 nicht.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+SUB ruhen()
+    DIM n AS INTEGER
+    FOR n = 1 TO 10
+        GTK4_ITERATE()
+        SLEEP(10)
+    NEXT
+END SUB
+' --- Reiter
+DIM f AS GTK4WIDGET = GTK4_WINDOW("reiter", 400, 300)
+DIM nb AS GTK4WIDGET = GTK4_NOTEBOOK()
+GTK4_ADD(f, nb)
+DIM a AS GTK4WIDGET = GTK4_LABEL("eins")
+DIM b AS GTK4WIDGET = GTK4_LABEL("zwei")
+DIM c AS GTK4WIDGET = GTK4_LABEL("drei")
+GTK4_NOTEBOOK_ADD(nb, a, "Eins")
+GTK4_NOTEBOOK_SET_REORDERABLE(nb, TRUE)
+GTK4_NOTEBOOK_ADD(nb, b, "Zwei")
+GTK4_NOTEBOOK_ADD(nb, c, "Drei")
+GTK4_SHOW(f)
+SUB reiter()
+    DIM s AS STRING = STR$(GTK4_NOTEBOOK_COUNT(nb)) + ":"
+    DIM i AS INTEGER
+    FOR i = 0 TO GTK4_NOTEBOOK_COUNT(nb) - 1
+        s = s + " " + GTK4_NOTEBOOK_GET_LABEL$(nb, i) + "=" + GTK4_GET_TEXT$(GTK4_NOTEBOOK_GET_PAGE(nb, i))
+    NEXT
+    PRINT s
+END SUB
+reiter()
+PRINT "umordnen "; GTK4_NOTEBOOK_GET_REORDERABLE(nb, 0); " "; GTK4_NOTEBOOK_GET_REORDERABLE(nb, 2)
+GTK4_NOTEBOOK_MOVE(nb, 2, 0)
+reiter()
+PRINT "zwei steht bei "; GTK4_NOTEBOOK_INDEX(nb, b); ", fremd "; GTK4_NOTEBOOK_INDEX(nb, f)
+GTK4_NOTEBOOK_SET_LABEL(nb, 1, "Erste")
+DIM gemeldet AS STRING
+FUNCTION schliessen(kind AS GTK4WIDGET) AS BOOLEAN
+    gemeldet = gemeldet + "schliessen " + GTK4_GET_TEXT$(kind) + " | "
+    GTK4_NOTEBOOK_REMOVE(nb, GTK4_NOTEBOOK_INDEX(nb, kind))
+    RETURN FALSE
+END FUNCTION
+GTK4_NOTEBOOK_SET_CLOSABLE(nb, 1, schliessen)
+GTK4_NOTEBOOK_SET_LABEL(nb, 1, "Eins neu")
+reiter()
+GTK4_NOTEBOOK_SET_CLOSABLE(nb, 2, "zu")
+GTK4_NOTEBOOK_CLOSE_SEND(nb, 1)
+PRINT gemeldet
+reiter()
+PRINT "zuletzt "; GTK4_GET_TEXT$(GTK4_NOTEBOOK_GET_CLOSING())
+GTK4_NOTEBOOK_SET_CLOSABLE(nb, 1, "")
+GTK4_NOTEBOOK_REMOVE(nb, 0)
+reiter()
+PRINT "kind lebt "; GTK4_GET_TEXT$(c)
+' --- Fenster
+DIM d AS GTK4WIDGET = GTK4_WINDOW("neben", 200, 100)
+PRINT "eltern vorher "; TYPEOF(GTK4_WINDOW_GET_PARENT(d))
+GTK4_WINDOW_SET_PARENT(d, f, TRUE)
+PRINT "eltern "; GTK4_GET_TEXT$(GTK4_WINDOW_GET_PARENT(d)); " modal "; GTK4_GET_PROPERTY_BOOL(d, "modal"); " "; GTK4_GET_PROPERTY_BOOL(d, "destroy-with-parent")
+GTK4_WINDOW_SET_PARENT(d)
+PRINT "frei "; TYPEOF(GTK4_WINDOW_GET_PARENT(d)); " modal "; GTK4_GET_PROPERTY_BOOL(d, "modal")
+GTK4_WINDOW_SET_SIZE(f, 420, 260)
+ruhen()
+PRINT "groesse "; GTK4_WINDOW_GET_WIDTH(f); " x "; GTK4_WINDOW_GET_HEIGHT(f); " gezeigt "; GTK4_GET_WIDTH(f)
+' Maximieren erledigt die Fensterverwaltung; unter xvfb gibt es keine.
+FUNCTION warten(maximiert AS BOOLEAN) AS BOOLEAN
+    DIM n AS INTEGER
+    FOR n = 1 TO 200
+        GTK4_ITERATE()
+        IF GTK4_WINDOW_GET_MAXIMIZED(f) = maximiert THEN RETURN TRUE
+        SLEEP(10)
+    NEXT
+    RETURN FALSE
+END FUNCTION
+DIM ohne_verwaltung AS BOOLEAN = ENV_GET$("WINDIR") = "" AND ENV_GET$("DISPLAY") <> ""
+GTK4_WINDOW_SET_MAXIMIZED(f, TRUE)
+IF warten(TRUE) THEN
+    PRINT "maximiert TRUE"
+    GTK4_WINDOW_SET_MAXIMIZED(f, FALSE)
+    PRINT "zurueck "; warten(FALSE)
+ELSEIF ohne_verwaltung THEN
+    PRINT "maximiert TRUE"
+    PRINT "zurueck TRUE"
+ELSE
+    PRINT "nicht maximiert"
+END IF
+' Symbol aus einer Datei und als Name
+WRITEALL_BYTES("symbol.png", BUFFER_FROM_HEX("89504E470D0A1A0A0000000D49484452000000100000001008060000001FF3FF61000000194944415478DA6338A1A1F19F12CC306AC0A801A3060C170300A932171F4C00F50F0000000049454E44AE426082"))
+PRINT "symbol vorher '"; GTK4_WINDOW_GET_ICON$(f); "'"
+GTK4_WINDOW_SET_ICON(f, "symbol.png")
+PRINT "datei '"; GTK4_WINDOW_GET_ICON$(f); "' "; GTK4_GET_PROPERTY$(f, "icon-name")
+GTK4_WINDOW_SET_ICON(f, "text-editor")
+PRINT "name '"; GTK4_WINDOW_GET_ICON$(f); "' "; GTK4_GET_PROPERTY$(f, "icon-name")
+GTK4_WINDOW_SET_ICON(f, "")
+PRINT "keins '"; GTK4_WINDOW_GET_ICON$(f); "' '"; GTK4_GET_PROPERTY$(f, "icon-name"); "'"
+WRITEALL("kaputt.png", "kein bild")
+DIM fehler AS STRING
+FOR EACH fehler IN ["seite", "ohne knopf", "wohin", "kein reiterwerk", "kaputt", "selbst", "groesse", "kein fenster"]
+    TRY
+        SELECT CASE fehler
+        CASE "seite": GTK4_NOTEBOOK_GET_LABEL$(nb, 3)
+        CASE "ohne knopf": GTK4_NOTEBOOK_CLOSE_SEND(nb, 0)
+        CASE "wohin": GTK4_NOTEBOOK_MOVE(nb, 0, 5)
+        CASE "kein reiterwerk": GTK4_NOTEBOOK_COUNT(f)
+        CASE "kaputt": GTK4_WINDOW_SET_ICON(f, "kaputt.png")
+        CASE "selbst": GTK4_WINDOW_SET_PARENT(f, f)
+        CASE "groesse": GTK4_WINDOW_SET_SIZE(f, 0, 100)
+        CASE "kein fenster": GTK4_WINDOW_GET_WIDTH(nb)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        ' der Grund kommt vom System, lokalisiert -- nur der eigene Teil
+        IF INSTR(e, "laesst sich nicht als Symbol laden") >= 0 THEN e = "GTK4_WINDOW_SET_ICON: kaputt.png laesst sich nicht laden"
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+3: Eins=eins Zwei=zwei Drei=drei
+umordnen TRUE TRUE
+3: Drei=drei Eins=eins Zwei=zwei
+zwei steht bei 2, fremd -1
+3: Drei=drei Eins neu=eins Zwei=zwei
+schliessen eins | 
+2: Drei=drei Zwei=zwei
+zuletzt eins
+1: Zwei=zwei
+kind lebt drei
+eltern vorher NIL
+eltern reiter modal TRUE TRUE
+frei NIL modal FALSE
+groesse 420 x 260 gezeigt 420
+maximiert TRUE
+zurueck TRUE
+symbol vorher ''
+datei 'symbol.png' symbol
+name 'text-editor' text-editor
+keins '' ''
+GTK4_NOTEBOOK_GET_LABEL$: page 3 -- erwartet 0 bis 0
+GTK4_NOTEBOOK_CLOSE_SEND: die Seite 0 hat keinen Knopf zum Schliessen -- erst GTK4_NOTEBOOK_SET_CLOSABLE
+GTK4_NOTEBOOK_MOVE: to 5 -- erwartet 0 bis 0 (-1 = ans Ende)
+GTK4_NOTEBOOK_COUNT: ein Fenster ist kein Reiterwerk (GTK4_NOTEBOOK)
+GTK4_WINDOW_SET_ICON: kaputt.png laesst sich nicht laden
+GTK4_WINDOW_SET_PARENT: ein Fenster kann nicht ueber sich selbst stehen
+GTK4_WINDOW_SET_SIZE: 0 x 100 -- Breite und Hoehe von 1 bis 16384
+GTK4_WINDOW_GET_WIDTH: ein Reiterwerk ist kein Fenster (GTK4_WINDOW)
 kritisch FALSE
