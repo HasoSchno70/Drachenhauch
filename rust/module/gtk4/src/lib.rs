@@ -68,6 +68,7 @@ mod zeichnen;
 mod tabelle;
 mod kalender;
 mod dialog;
+mod vorschlag;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -130,6 +131,28 @@ pflicht {
     gtk gtk_window_get_type: FT;
     gtk gtk_dialog_get_type: FT;
     gtk gtk_dialog_new: F0;
+    gtk gtk_combo_box_get_type: FT;
+    gtk gtk_combo_box_text_get_type: FT;
+    gtk gtk_combo_box_text_new_with_entry: F0;
+    gtk gtk_combo_box_text_append_text: FPs;
+    gtk gtk_combo_box_text_remove_all: FP;
+    gtk gtk_combo_box_get_child: FPP;
+    gtk gtk_combo_box_text_get_active_text: unsafe extern "C" fn(P) -> *mut c_char;
+    gtk gtk_combo_box_get_has_entry: FPb;
+    gtk gtk_combo_box_set_active: FPseti;
+    gtk gtk_combo_box_get_active: FPi;
+    gtk gtk_entry_set_completion: FPPv;
+    gtk gtk_entry_get_completion: FPP;
+    gtk gtk_entry_completion_new: F0;
+    gtk gtk_entry_completion_set_model: FPPv;
+    gtk gtk_entry_completion_get_model: FPP;
+    gtk gtk_entry_completion_set_text_column: FPseti;
+    gtk gtk_entry_completion_set_match_func: unsafe extern "C" fn(P, P, P, P);
+    gtk gtk_list_store_newv: unsafe extern "C" fn(c_int, *mut GType) -> P;
+    gtk gtk_list_store_append: FPPv;
+    gtk gtk_list_store_set_value: unsafe extern "C" fn(P, P, c_int, P);
+    gtk gtk_tree_model_get_iter_first: unsafe extern "C" fn(P, P) -> GBool;
+    glib g_utf8_normalize: unsafe extern "C" fn(*const c_char, isize, c_int) -> *mut c_char;
     gtk gtk_window_set_hide_on_close: FPsetb;
     gtk gtk_dialog_add_button: unsafe extern "C" fn(P, *const c_char, c_int) -> P;
     gtk gtk_dialog_set_default_response: FPseti;
@@ -1061,7 +1084,7 @@ thread_local! {
 enum Art {
     Fenster, Drehfeld, Feld, Textbereich, Klappliste, Kaestchen, Knopf, Beschriftung,
     Regler, Fortschritt, Kiste, Raster, Reiter, Rollbar, Rahmen, Menueleiste, Menue,
-    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Menueknopf, Kalender, Tabelle, Widget, Objekt,
+    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Menueknopf, Kalender, Tabelle, Eingabeliste, Widget, Objekt,
 }
 
 impl Art {
@@ -1076,7 +1099,7 @@ impl Art {
             Art::Rahmen => "ein Rahmen", Art::Menueleiste => "eine Menueleiste", Art::Menue => "ein Menue",
             Art::Menuepunkt => "ein Menuepunkt", Art::Bild => "ein Bild", Art::Trenner => "ein Trenner",
             Art::Liste => "eine Liste", Art::Kopfleiste => "eine Kopfleiste", Art::Menueknopf => "ein Menueknopf",
-            Art::Kalender => "ein Kalender", Art::Tabelle => "eine Tabelle",
+            Art::Kalender => "ein Kalender", Art::Tabelle => "eine Tabelle", Art::Eingabeliste => "eine Klappliste mit Eingabe",
             Art::Widget => "ein Widget", Art::Objekt => "ein Objekt",
         }
     }
@@ -1111,6 +1134,7 @@ unsafe fn art_von(g: &Gtk, p: P) -> Art {
     else if a((g.gtk_menu_button_get_type)()) { Art::Menueknopf }
     else if a((g.gtk_calendar_get_type)()) { Art::Kalender }
     else if a((g.gtk_tree_view_get_type)()) { Art::Tabelle }
+    else if a((g.gtk_combo_box_get_type)()) { Art::Eingabeliste }
     else if a(t.widget) { Art::Widget }
     else if a(t.menu) { Art::Menue }
     else if a(t.action) { Art::Menuepunkt }
@@ -1936,6 +1960,11 @@ fn textliste(r: &Ruf, g: &Gtk, i: usize) -> Result<P, Fehler> {
 fn dropdown_add(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let t = c_text(r, r.text(1)?)?;
+    let (p, _) = widget(r, 0)?;
+    if unsafe { vorschlag::ist_textliste(g, p) } {
+        unsafe { (g.gtk_combo_box_text_append_text)(p, t.as_ptr()) };
+        return Ok(());
+    }
     let m = textliste(r, g, 0)?;
     unsafe { (g.gtk_string_list_append)(m, t.as_ptr()) };
     Ok(())
@@ -1943,6 +1972,11 @@ fn dropdown_add(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn dropdown_clear(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
+    let (p, _) = widget(r, 0)?;
+    if unsafe { vorschlag::ist_textliste(g, p) } {
+        unsafe { (g.gtk_combo_box_text_remove_all)(p) };
+        return Ok(());
+    }
     let m = textliste(r, g, 0)?;
     unsafe {
         let n = (g.g_list_model_get_n_items)(m);
@@ -2207,13 +2241,26 @@ unsafe fn punkt_entfernen(g: &Gtk, aktion: P) {
 #[repr(C, align(8))]
 struct TextIter([u8; 256]);
 
+/// Text in ein Feld setzen wie GTK 3 (und das Modul gtk): ein "changed",
+/// keins bei gleichem Text. `gtk_editable_set_text` loescht und fuegt ein,
+/// GTK 4 meldete zweimal (dazwischen mit leerem Feld), auch bei gleichem Text.
+unsafe fn editable_setzen(g: &Gtk, f: P, t: &CStr) {
+    if CStr::from_ptr((g.gtk_editable_get_text)(f)) == t { return; }
+    let signal = (g.g_signal_lookup)(c"changed".as_ptr(), typ_von(f));
+    let n = std::ptr::null_mut();
+    (g.g_signal_handlers_block_matched)(f, 1 /* SIGNAL */, signal, 0, n, n, n);
+    (g.gtk_editable_set_text)(f, t.as_ptr());
+    (g.g_signal_handlers_unblock_matched)(f, 1, signal, 0, n, n, n);
+    (g.g_signal_emit_by_name)(f, c"changed".as_ptr());
+}
+
 fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let t = c_text(r, r.text(1)?)?;
     let (p, art) = widget(r, 0)?;
     unsafe {
         match art {
-            Art::Feld | Art::Drehfeld => (g.gtk_editable_set_text)(p, t.as_ptr()),
+            Art::Feld | Art::Drehfeld => editable_setzen(g, p, &t),
             Art::Beschriftung => (g.gtk_label_set_text)(p, t.as_ptr()),
             Art::Knopf if !einfach::schild(g, p).is_null() => (g.gtk_label_set_text_with_mnemonic)(einfach::schild(g, p), t.as_ptr()),
             Art::Knopf => (g.gtk_button_set_label)(p, t.as_ptr()),
@@ -2228,7 +2275,11 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
                 (g.gtk_progress_bar_set_text)(p, t.as_ptr());
                 (g.gtk_progress_bar_set_show_text)(p, 1);
             }
-            Art::Klappliste => return Err(r.fehler("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle)")),
+            Art::Klappliste => return Err(r.fehler("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK4_DROPDOWN_ENTRY")),
+            Art::Eingabeliste => match vorschlag::feld_der_klappliste(g, p) {
+                Some(f) => editable_setzen(g, f, &t),
+                None => return Err(r.fehler("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK4_DROPDOWN_ENTRY")),
+            },
             _ if kleine::ist_expander(g, p) => (g.gtk_expander_set_label)(p, t.as_ptr()),
             _ if kleine::ist_stapel(g, p) => kleine::name_setzen(r, g, p, &t)?,
             andere => return Err(falsche_art(r, andere, "hat keinen Text")),
@@ -2255,6 +2306,13 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Fortschritt => aus_c((g.gtk_progress_bar_get_text)(p)),
             _ if kleine::ist_expander(g, p) => aus_c((g.gtk_expander_get_label)(p)),
             _ if kleine::ist_stapel(g, p) => kleine::name_lesen(g, p),
+            Art::Eingabeliste => match vorschlag::feld_der_klappliste(g, p) {
+                Some(f) => aus_c((g.gtk_editable_get_text)(f)),
+                None => {
+                    let t = (g.gtk_combo_box_text_get_active_text)(p);
+                    if t.is_null() { String::new() } else { aus_c_frei(g, t) }
+                }
+            },
             Art::Klappliste => {
                 let o = (g.gtk_drop_down_get_selected_item)(p);
                 if o.is_null() || !ist(g, o, typen().stringobject) { String::new() } else { aus_c((g.gtk_string_object_get_string)(o)) }
@@ -2347,6 +2405,7 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Klappliste => (g.gtk_drop_down_set_selected)(p, if i < 0 { c_uint::MAX } else { i.min(c_uint::MAX as i64 - 1) as c_uint }),
             Art::Reiter => (g.gtk_notebook_set_current_page)(p, i.clamp(-1, c_int::MAX as i64) as c_int),
             Art::Liste => einfach::liste_waehlen(g, p, i),
+            Art::Eingabeliste => (g.gtk_combo_box_set_active)(p, i.clamp(-1, c_int::MAX as i64) as c_int),
             andere => return Err(falsche_art(r, andere, AUSWAHL)),
         }
     }
@@ -2361,6 +2420,7 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Klappliste => { let i = (g.gtk_drop_down_get_selected)(p); if i == c_uint::MAX { -1 } else { i as i64 } }
             Art::Reiter => (g.gtk_notebook_get_current_page)(p) as i64,
             Art::Liste => einfach::liste_auswahl(g, p),
+            Art::Eingabeliste => (g.gtk_combo_box_get_active)(p) as i64,
             Art::Tabelle if tabelle::ist_tabelle(p) => tabelle::auswahl(g, p).first().copied().unwrap_or(-1),
             _ if kleine::ist_radio(p) => kleine::auswahl(g, p),
             _ if kleine::ist_stapel(g, p) => kleine::stelle_lesen(g, p),
@@ -3174,6 +3234,9 @@ modul!("gtk4",
         befehl!("GTK4_DIALOG_RESPOND", "GTK4_DIALOG_RESPOND(dialog: GTK4WIDGET, index: INTEGER)", dialog::respond),
         befehl!("GTK4_DIALOG_RUNNING", "GTK4_DIALOG_RUNNING() AS GTK4WIDGET", dialog::running),
         befehl!("GTK4_INPUT$", "GTK4_INPUT$(parent: GTK4WIDGET, text: STRING, value: STRING = \"\", title: STRING = \"\") AS STRING", dialog::input),
+        befehl!("GTK4_DROPDOWN_ENTRY", "GTK4_DROPDOWN_ENTRY(items: ARRAY, text: STRING = \"\") AS GTK4WIDGET", vorschlag::dropdown_entry),
+        befehl!("GTK4_ENTRY_COMPLETION", "GTK4_ENTRY_COMPLETION(entry: GTK4WIDGET, items: ARRAY, anywhere: BOOLEAN = FALSE)", vorschlag::completion),
+        befehl!("GTK4_ENTRY_SUGGESTIONS", "GTK4_ENTRY_SUGGESTIONS(entry: GTK4WIDGET) AS ARRAY OF STRING", vorschlag::suggestions),
         befehl!("GTK4_MENUBAR", "GTK4_MENUBAR(window: GTK4WIDGET) AS GTK4WIDGET", menubar),
         befehl!("GTK4_MENU", "GTK4_MENU(parent: GTK4WIDGET, label: STRING) AS GTK4WIDGET", menu),
         befehl!("GTK4_MENU_ITEM", "GTK4_MENU_ITEM(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTK4WIDGET", menu_item),
@@ -3358,6 +3421,9 @@ doku!(
         ("GTK4_DIALOG_RESPOND", "beendet den laufenden Dialog, als waere der Knopf index gedrueckt (-1 = geschlossen) -- aus einem Rueckruf im Dialog", "ends the running dialog as if button index had been pressed (-1 = closed) -- from a callback in the dialog"),
         ("GTK4_DIALOG_RUNNING", "der innerste Dialog, der gerade laeuft (GTK4_DIALOG_RUN, GTK4_INPUT$), sonst NIL", "the innermost dialog running now (GTK4_DIALOG_RUN, GTK4_INPUT$), otherwise NIL"),
         ("GTK4_INPUT$", "fragt nach einer Zeile Text, mit value vorgegeben; \"\" = abgebrochen", "asks for a line of text, value given in advance; \"\" = cancelled"),
+        ("GTK4_DROPDOWN_ENTRY", "eine Klappliste, in die man auch schreiben kann (\"changed\" auch beim Tippen); GTK4_GET_TEXT$/GTK4_SET_TEXT = der Text, GTK4_GET_SELECTED = -1, wenn er in keinem Eintrag steht", "a drop-down one can also type into (\"changed\" also while typing); GTK4_GET_TEXT$/GTK4_SET_TEXT = the text, GTK4_GET_SELECTED = -1 if it is not one of the items"),
+        ("GTK4_ENTRY_COMPLETION", "schlaegt beim Tippen in einem Feld (oder GTK4_DROPDOWN_ENTRY) passende Eintraege vor, ohne Gross/klein; anywhere = auch mitten im Eintrag statt nur am Anfang; leeres items nimmt die Vorschlaege ab", "suggests matching items while typing in an entry (or GTK4_DROPDOWN_ENTRY), ignoring case; anywhere = also inside an item instead of only at its start; empty items removes the suggestions"),
+        ("GTK4_ENTRY_SUGGESTIONS", "was GTK4_ENTRY_COMPLETION zum Text im Feld gerade vorschlaegt, in der Reihenfolge von items", "what GTK4_ENTRY_COMPLETION currently suggests for the text in the entry, in the order of items"),
         ("GTK4_MENUBAR", "eine Menueleiste fuer das Fenster (ein Widget, das man hineinsetzt)", "a menu bar for the window (a widget to place in it)"),
         ("GTK4_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
@@ -3413,6 +3479,8 @@ doku!(
         ("kein Objekt '{}' in der Oberflaeche", "no object '{}' in the UI"),
         ("'{}' ist kein Widget, sondern {}", "'{}' is not a widget but {}"),
         ("'{}' laesst sich nicht als Bild laden ({})", "'{}' cannot be loaded as an image ({})"),
+        ("{} hat kein Eingabefeld (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)", "{} has no entry (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)"),
+        ("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK4_DROPDOWN_ENTRY", "a drop-down is selected with GTK4_SET_SELECTED (index) -- GTK4_DROPDOWN_ENTRY can be typed into"),
         ("der Dialog laeuft schon", "the dialog is already running"),
         ("index {} -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis {}", "index {} -- expected -1 (like closing) or a button from 0 to {}"),
         ("{} ist kein Dialog (GTK4_DIALOG)", "{} is not a dialog (GTK4_DIALOG)"),

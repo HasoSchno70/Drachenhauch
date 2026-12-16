@@ -218,11 +218,14 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_DIALOG_RUN(dialog) AS INTEGER` | shows it and waits (signals keep coming): the index of the button from 0, -1 = closed or Escape; then hidden, can be shown again until `GTK4_FREE` / zeigt und wartet |
 | `GTK4_DIALOG_RESPOND(dialog, index)` | ends it as if button `index` had been pressed (-1 = closed), e.g. from a callback / beendet ihn |
 | `GTK4_DIALOG_RUNNING() AS GTK4WIDGET` | the innermost running dialog (also `GTK4_INPUT$`), otherwise NIL / der laufende Dialog |
+| `GTK4_DROPDOWN_ENTRY(items, text = "")` | a drop-down one can also type into (GtkComboBoxText, deprecated since GTK 4.10 but still there; `changed` also while typing); `GTK4_GET_TEXT$`/`GTK4_SET_TEXT` = the text, `GTK4_GET_SELECTED` = -1 if it is none of the items / Klappliste, in die man auch schreiben kann |
+| `GTK4_ENTRY_COMPLETION(entry, items, anywhere = FALSE)` | suggestions while typing in an entry or `GTK4_DROPDOWN_ENTRY`, ignoring case; `anywhere` = also inside an item (`"burg"` finds `"Hamburg"`); empty `items` removes them / Vorschläge beim Tippen, mit `anywhere` auch mitten im Eintrag |
+| `GTK4_ENTRY_SUGGESTIONS(entry) AS ARRAY OF STRING` | what is suggested for the current text, in the order of `items` / was gerade vorgeschlagen wird |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |
 | `GTK4_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark: every change raises `activate`, `GTK4_GET_CHECKED` reads it / mit Häkchen |
-| `GTK4_SET_TEXT(widget, text)`, `GTK4_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
+| `GTK4_SET_TEXT(widget, text)`, `GTK4_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text, calendar day (drop-down: read only); an entry reports one `changed` as in GTK 3, none for the same text |
 | `GTK4_SET_VALUE(widget, value)`, `GTK4_GET_VALUE(widget)` | slider, spin button, progress |
 | `GTK4_SET_CHECKED(widget, checked)`, `GTK4_GET_CHECKED(widget)` | check box, toggle button, menu item with check mark, radio button, switch, expander, spinner |
 | `GTK4_SET_SELECTED(widget, index)`, `GTK4_GET_SELECTED(widget)` | drop-down item, notebook page, list row, radio group, stack page (from 0, -1 = none) |

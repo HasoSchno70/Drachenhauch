@@ -3188,3 +3188,177 @@ GTK4_DIALOG_RESPOND: index 1 -- erwartet -1 (wie Schliessen) oder einen Knopf vo
 GTK4_DIALOG: ein Eingabefeld ist kein Fenster (GTK4_WINDOW)
 GTK4_DIALOG: buttons: Eintrag 0 ist kein Text
 kritisch FALSE
+
+=== klappliste mit eingabe und vorschlaege beim tippen wie im modul gtk
+' GTK4_DROPDOWN_ENTRY: man waehlt oder schreibt (GtkComboBoxText mit Eingabe,
+' in GTK 4 abgekuendigt, eine GtkDropDown nimmt keinen Text); GTK4_GET_SELECTED
+' ist -1 fuer einen Text, der in keinem Eintrag steht. GTK4_SET_TEXT meldet
+' "changed" einmal wie GTK 3 (GTK 4 selbst loescht und fuegt ein: zweimal).
+' GTK4_ENTRY_COMPLETION schlaegt vor, ohne Gross/klein, am Anfang oder mit
+' anywhere ueberall; GTK4_ENTRY_SUGGESTIONS sagt, was gerade vorgeschlagen
+' wird (dieselbe Vergleichsfunktion, die GTK fuer seine Liste fragt).
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM meldungen AS INTEGER
+FUNCTION geaendert(w AS GTK4WIDGET) AS BOOLEAN
+    meldungen = meldungen + 1
+    RETURN FALSE
+END FUNCTION
+DIM f AS GTK4WIDGET = GTK4_WINDOW("vorschlaege", 300, 200)
+DIM kiste AS GTK4WIDGET = GTK4_BOX(TRUE)
+GTK4_ADD(f, kiste)
+DIM orte AS GTK4WIDGET = GTK4_DROPDOWN_ENTRY(["Heidelberg", "Hamburg", "Bad Homburg"], "Ham")
+DIM feld AS GTK4WIDGET = GTK4_ENTRY()
+GTK4_ADD(kiste, orte)
+GTK4_ADD(kiste, feld)
+GTK4_SHOW(f)
+GTK4_ITERATE()
+GTK4_CONNECT(orte, "changed", geaendert)
+PRINT GTK4_GET_TYPE$(orte); " "; GTK4_GET_TEXT$(orte); " "; GTK4_GET_SELECTED(orte)
+GTK4_SET_SELECTED(orte, 2)
+PRINT "gewaehlt "; GTK4_GET_TEXT$(orte); " "; GTK4_GET_SELECTED(orte); " "; meldungen
+GTK4_SET_TEXT(orte, "Erfurt")
+PRINT "geschrieben "; GTK4_GET_TEXT$(orte); " "; GTK4_GET_SELECTED(orte); " "; meldungen
+GTK4_DROPDOWN_ADD(orte, "Erfurt")
+GTK4_SET_SELECTED(orte, 3)
+PRINT "dazu "; GTK4_GET_TEXT$(orte); " "; GTK4_GET_SELECTED(orte)
+' ein Feld meldet einen gesetzten Text einmal, einen gleichen nicht (wie GTK 3)
+meldungen = 0
+GTK4_CONNECT(feld, "changed", geaendert)
+GTK4_SET_TEXT(feld, "neu")
+GTK4_SET_TEXT(feld, "neu")
+PRINT "feld "; meldungen; " "; GTK4_GET_TEXT$(feld)
+DIM liste AS ARRAY OF STRING = ["Heidelberg", "Hamburg", "Bad Homburg", "Ährenfeld"]
+GTK4_ENTRY_COMPLETION(feld, liste)
+DIM getippt AS STRING
+FOR EACH getippt IN ["", "h", "HAM", "burg", "ähr", "x"]
+    GTK4_SET_TEXT(feld, getippt)
+    PRINT "anfang '"; getippt; "' "; JOIN$(GTK4_ENTRY_SUGGESTIONS(feld), ",")
+NEXT
+GTK4_ENTRY_COMPLETION(feld, liste, TRUE)
+FOR EACH getippt IN ["burg", "BERG", "e"]
+    GTK4_SET_TEXT(feld, getippt)
+    PRINT "ueberall '"; getippt; "' "; JOIN$(GTK4_ENTRY_SUGGESTIONS(feld), ",")
+NEXT
+' gleichgemacht wie in GTK (NFKC): das Nummernzeichen passt zu "no"
+GTK4_ENTRY_COMPLETION(feld, ["№ 5", "Nord", "Süd"])
+GTK4_SET_TEXT(feld, "NO")
+PRINT "nfkc "; JOIN$(GTK4_ENTRY_SUGGESTIONS(feld), ",")
+GTK4_ENTRY_COMPLETION(orte, ["Erfurt", "Erding"])
+PRINT "in der klappliste "; JOIN$(GTK4_ENTRY_SUGGESTIONS(orte), ",")
+DIM leer AS ARRAY OF STRING
+GTK4_ENTRY_COMPLETION(feld, leer)
+PRINT "abgenommen '"; JOIN$(GTK4_ENTRY_SUGGESTIONS(feld), ","); "'"
+DIM fehler AS STRING
+FOR EACH fehler IN ["klappliste", "eintrag", "schreiben"]
+    TRY
+        SELECT CASE fehler
+        CASE "klappliste": GTK4_ENTRY_COMPLETION(GTK4_DROPDOWN(["a"]), ["x"])
+        CASE "eintrag": GTK4_ENTRY_COMPLETION(feld, [1, 2])
+        CASE "schreiben": GTK4_SET_TEXT(GTK4_DROPDOWN(["a"]), "b")
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkComboBoxText Ham -1
+gewaehlt Bad Homburg 2 1
+geschrieben Erfurt -1 2
+dazu Erfurt 3
+feld 1 neu
+anfang '' 
+anfang 'h' Heidelberg,Hamburg
+anfang 'HAM' Hamburg
+anfang 'burg' 
+anfang 'ähr' Ährenfeld
+anfang 'x' 
+ueberall 'burg' Hamburg,Bad Homburg
+ueberall 'BERG' Heidelberg
+ueberall 'e' Heidelberg,Ährenfeld
+nfkc № 5,Nord
+in der klappliste Erfurt
+abgenommen ''
+GTK4_ENTRY_COMPLETION: eine Klappliste hat kein Eingabefeld (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)
+GTK4_ENTRY_COMPLETION: items: Eintrag 0 ist kein Text
+GTK4_SET_TEXT: eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK4_DROPDOWN_ENTRY
+kritisch FALSE
