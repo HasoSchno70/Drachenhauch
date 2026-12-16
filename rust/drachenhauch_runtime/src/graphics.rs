@@ -153,7 +153,7 @@ pub(crate) fn bild_datei_laden(path: &str) -> Result<(Image, Vec<u8>), String> {
     // Die Bytes liest Rust (`std::fs` kann jeden Pfad), nicht raylib: dessen
     // `fopen` scheiterte unter Windows an Umlauten im Pfad und meldete dann
     // "beschaedigt" (Bildzwilling, Befund 6).
-    let bytes = std::fs::read(path).map_err(|e| crate::builtins::datei_fehler("LOADIMAGE", path, &e))?;
+    let bytes = crate::builtins::datei_lesen(path, "LOADIMAGE")?;
     let img = bild_dekodieren(&bytes, "LOADIMAGE", Some(path))?;
     Ok((img, bytes))
 }
