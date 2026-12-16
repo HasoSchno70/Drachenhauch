@@ -1811,3 +1811,812 @@ GTK4_WINDOW_SET_PARENT: ein Fenster kann nicht ueber sich selbst stehen
 GTK4_WINDOW_SET_SIZE: 0 x 100 -- Breite und Hoehe von 1 bis 16384
 GTK4_WINDOW_GET_WIDTH: ein Reiterwerk ist kein Fenster (GTK4_WINDOW)
 kritisch FALSE
+
+=== bild in einer groesse wie im modul gtk
+' GTK4_IMAGE aus einer Datei; -1 = nach dem Seitenverhaeltnis. GTK4_IMAGE_SET
+' tauscht das Bild, GTK4_IMAGE_GET_WIDTH/HEIGHT sagen, wie gross es gezeigt
+' wird; ein Foto kommt so gedreht, wie die Kamera es vermerkt hat (geladen
+' ueber gdk-pixbuf, gezeigt als Textur in einem GtkPicture).
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM flaeche AS GTK4WIDGET = GTK4_CANVAS()
+GTK4_CANVAS_SAVE(flaeche, "bild.png", 200, 100)
+DIM a AS GTK4WIDGET = GTK4_IMAGE("bild.png")
+PRINT GTK4_GET_TYPE$(a); " "; GTK4_IMAGE_GET_WIDTH(a); " x "; GTK4_IMAGE_GET_HEIGHT(a)
+DIM b AS GTK4WIDGET = GTK4_IMAGE("bild.png", 50)
+PRINT "breite 50: "; GTK4_IMAGE_GET_WIDTH(b); " x "; GTK4_IMAGE_GET_HEIGHT(b)
+DIM c AS GTK4WIDGET = GTK4_IMAGE("bild.png", height: 40)
+PRINT "hoehe 40: "; GTK4_IMAGE_GET_WIDTH(c); " x "; GTK4_IMAGE_GET_HEIGHT(c)
+GTK4_IMAGE_SET(c, "bild.png", 30, 30)
+PRINT "gesetzt: "; GTK4_IMAGE_GET_WIDTH(c); " x "; GTK4_IMAGE_GET_HEIGHT(c)
+' 32 x 16, links rot, rechts blau -- und der Vermerk: um 90 Grad rechtsherum
+DIM roh AS BUFFER = BUFFER_FROM_HEX("ffd8ffe000104a46494600010100000100010000ffdb0084000302020302020303030304030304050805050404050a070706080c0a0c0c0b0a0b0b0d0e12100d0e110e0b0b1016101113141515150c0f1718161418121415140103040405040509050509140d0b0d1414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414ffc00011080010002003012200021101031101ffc401a20000010501010101010100000000000000000102030405060708090a0b100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9fa0100030101010101010101010000000000000102030405060708090a0b1100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00f9d68a28afc30ff550f01a28a2bfdc73fc743fffd9")
+DIM exif AS BUFFER = BUFFER_FROM_HEX("ffe10022457869660000" + "4d4d002a00000008" + "0001" + "011200030000000100060000" + "00000000")
+FILE_WRITE_BYTES("dreh.jpg", BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_SLICE(roh, 0, 20), exif), BUFFER_SLICE(roh, 20, BUFFER_LEN(roh))))
+PRINT "gedreht: "; GTK4_IMAGE_GET_WIDTH(GTK4_IMAGE("dreh.jpg")); " x "; GTK4_IMAGE_GET_HEIGHT(GTK4_IMAGE("dreh.jpg"))
+DIM ic AS GTK4WIDGET = GTK4_ICON("document-open", 24)
+PRINT "sinnbild "; GTK4_IMAGE_GET_WIDTH(ic)
+DIM fehler AS STRING
+FOR EACH fehler IN ["groesse", "datei", "kein bild"]
+    TRY
+        SELECT CASE fehler
+        CASE "groesse": GTK4_IMAGE("bild.png", 0)
+        CASE "datei": GTK4_IMAGE_SET(a, "fehlt.png")
+        CASE "kein bild": GTK4_IMAGE_SET(flaeche, "bild.png")
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        IF INSTR(e, "laesst sich nicht als Bild laden") >= 0 THEN e = LEFT$(e, INSTR(e, "(") - 1)
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkPicture 200 x 100
+breite 50: 50 x 25
+hoehe 40: 80 x 40
+gesetzt: 30 x 30
+gedreht: 16 x 32
+sinnbild 24
+GTK4_IMAGE: 0 x -1 -- Breite und Hoehe von 1 bis 16384, -1 = nach dem Seitenverhaeltnis
+GTK4_IMAGE_SET: 'fehlt.png' laesst sich nicht als Bild laden
+GTK4_IMAGE_SET: ein Widget ist kein Bild (GTK4_IMAGE, GTK4_ICON)
+kritisch FALSE
+
+=== bild aus einem image des programms wie im modul gtk
+' GTK4_IMAGE und GTK4_IMAGE_SET nehmen auch ein IMAGE; die Farbe kommt Punkt
+' fuer Punkt an (rot bleibt rot). Braucht eine Laufzeit mit Grafik.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+' ein IMAGE des Programms: rot, 8 x 4 -- als Bild im Fenster und dort gespeichert
+DIM rot AS IMAGE = GENTEX_COLOR(8, 4, RGBA(255, 0, 0, 255))
+DIM d AS GTK4WIDGET = GTK4_IMAGE(rot)
+PRINT "image: "; GTK4_IMAGE_GET_WIDTH(d); " x "; GTK4_IMAGE_GET_HEIGHT(d)
+DIM gr AS GTK4WIDGET = GTK4_IMAGE(rot, 16)
+PRINT "image doppelt: "; GTK4_IMAGE_GET_WIDTH(gr); " x "; GTK4_IMAGE_GET_HEIGHT(gr)
+DIM fe AS GTK4WIDGET = GTK4_WINDOW("bild", 100, 60)
+GTK4_ADD(fe, d)
+GTK4_SHOW(fe)
+DIM steht AS INTEGER = MILLIS() + 5000
+WHILE GTK4_GET_WIDTH(d) < 1 AND MILLIS() < steht
+    GTK4_ITERATE()
+    SLEEP(5)
+WEND
+GTK4_ITERATE()
+GTK4_SNAPSHOT(d, "rot.png")
+DIM geladen AS IMAGE = LOADIMAGE("rot.png")
+PRINT "punkt "; HEX$(GETPIXEL(geladen, GTK4_GET_WIDTH(d) \ 2, GTK4_GET_HEIGHT(d) \ 2) BAND &HFFFFFF); " = "; HEX$(RGBA(255, 0, 0, 255) BAND &HFFFFFF)
+DIM blau AS IMAGE = GENTEX_COLOR(3, 3, RGBA(0, 0, 255, 255))
+GTK4_IMAGE_SET(gr, blau)
+PRINT "gesetzt: "; GTK4_IMAGE_GET_WIDTH(gr); " x "; GTK4_IMAGE_GET_HEIGHT(gr)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+image: 8 x 4
+image doppelt: 16 x 8
+punkt FF0000 = FF0000
+gesetzt: 3 x 3
+kritisch FALSE
+
+=== die zeichenflaeche wie im modul gtk: formen, schrift, ausschnitt, dateien, maus, rad und tasten
+' Gezeichnet wird in eine Datei (GTK4_CANVAS_SAVE) und auf den Schirm
+' (GTK4_SNAPSHOT); die Zeichenfunktion ist in GTK 4 die eine der
+' GtkDrawingArea. Die Ereignisse heissen wie in GTK 3, das Modul haengt sie
+' an Controller; GTK4_EVENT_SEND loest deren Signale aus.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+IMPORT "{sammlung}/../_hilfen/punkte.dh"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Zeichnen", 420, 320)
+DIM c AS GTK4WIDGET = GTK4_CANVAS()
+DIM knopf AS GTK4WIDGET = GTK4_BUTTON("x")
+DIM kiste AS GTK4WIDGET = GTK4_BOX()
+GTK4_ADD(kiste, knopf)
+GTK4_ADD(kiste, c, expand: TRUE)
+GTK4_ADD(f, kiste)
+
+' --- zeichnen
+DIM gross AS FLOAT = 1.0
+DIM rueckt AS FLOAT = 0.0
+DIM mal AS INTEGER
+FUNCTION malen(w AS GTK4WIDGET) AS BOOLEAN
+    mal = mal + 1
+    GTK4_DRAW_SCALE(gross, rueckt, rueckt)
+    GTK4_DRAW_RECT(0, 0, 40, 40, "#ff0000")
+    GTK4_DRAW_RECT(50, 0, 40, 40, "#00ff00", 20)
+    GTK4_DRAW_RECT(102, 2, 36, 36, "#0000ff", line: 4)
+    GTK4_DRAW_LINE(0, 50, 140, 50, "#102030", 4)
+    GTK4_DRAW_LINE(0, 60, 140, 60, "#102030", 4, 20)
+    GTK4_DRAW_CURVE(0, 70, 0, 110, 140, 110, 140, 70, "#405060", 4)
+    GTK4_DRAW_CIRCLE(20, 130, 20, "#ff00ff")
+    GTK4_DRAW_CIRCLE(70, 130, 18, "#ff00ff", 4)
+    GTK4_DRAW_POLYGON([100.0, 150, 120, 110, 140, 150], "#00ffff")
+    GTK4_DRAW_TEXT("Ein langer Name, der nicht passt", 0, 160, "#000000", "Sans 12px", 60)
+    GTK4_DRAW_TEXT("MMM", 140, 180, "#000000", "Sans 12px", align: "right")
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(c, "draw", malen)
+SUB zeigen(von AS STRING, g AS INTEGER, v AS INTEGER)
+    PRINT von; ": ";
+    DIM orte AS ARRAY OF INTEGER = [20, 20, 70, 20, 52, 2, 120, 20, 102, 20, 70, 50, 10, 60, 30, 60, 70, 100, 70, 75, 20, 130, 70, 130, 70, 112, 120, 140, 102, 112, 21, 60]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(orte) - 1 STEP 2
+        PRINT punkt$(orte[i] * g + v, orte[i + 1] * g + v); " ";
+    NEXT
+    PRINT ""
+END SUB
+GTK4_SHOW(f)
+' bis das Fenster steht (unter Wayland kommt es spaeter als unter X)
+DIM steht AS INTEGER = MILLIS() + 5000
+' (und aktiv ist: erst dann hat ein Widget darin den Fokus, "has-focus")
+WHILE (GTK4_GET_WIDTH(c) < 1 OR NOT GTK4_GET_PROPERTY_BOOL(f, "is-active")) AND MILLIS() < steht
+    GTK4_ITERATE()
+    SLEEP(5)
+WEND
+GTK4_ITERATE()
+GTK4_CANVAS_SAVE(c, "a ä.png", 160, 200)
+punkteLaden("a ä.png")
+PRINT pkBreit; " x "; pkHoch
+zeigen("datei", 1, 0)
+PRINT "schrift "; punkteVoll(0, 160, 60, 16) > 60; " dahinter "; punkteVoll(61, 160, 90, 16); " darunter "; punkteVoll(0, 178, 60, 20); " rechts "; punkteVoll(100, 180, 40, 16) > 40; " "; punkteVoll(141, 180, 19, 16)
+GTK4_CANVAS_SAVE(c, "b.png", 160, 200, 2)
+punkteLaden("b.png")
+PRINT pkBreit; " x "; pkHoch
+zeigen("doppelt so fein", 2, 0)
+gross = 2.0
+rueckt = 10.0
+GTK4_CANVAS_SAVE(c, "c.png", 320, 400)
+punkteLaden("c.png")
+zeigen("ausschnitt", 2, 10)
+gross = 1.0
+rueckt = 0.0
+GTK4_SNAPSHOT(c, "d.png")
+punkteLaden("d.png")
+PRINT "schirm "; punkt$(20, 20); " "; punkt$(70, 130) = punkt$(150, 20); " "; pkBreit = GTK4_GET_WIDTH(c)
+GTK4_CANVAS_SAVE(c, "e.pdf", 160, 200)
+GTK4_CANVAS_SAVE(c, "e.svg", 160, 200)
+PRINT LEFT$(BUFFER_TO_STRING(BUFFER_SLICE(FILE_READ_BYTES("e.pdf"), 0, 5)), 5); " "; INSTR(READALL$("e.svg"), "<svg") >= 0
+mal = 0
+GTK4_REDRAW(c)
+DIM bis AS INTEGER = MILLIS() + 3000
+WHILE mal = 0 AND MILLIS() < bis
+    GTK4_ITERATE()
+    SLEEP(5)
+WEND
+PRINT "neu gezeichnet "; mal > 0
+PRINT "breite "; GTK4_DRAW_TEXT_WIDTH(""); " "; GTK4_DRAW_TEXT_WIDTH("MMM", "Sans 24px") > GTK4_DRAW_TEXT_WIDTH("MMM", "Sans 12px")
+
+' --- gedreht: ein Balken von 0,0 nach rechts, um 90 Grad um 50,50 -> er zeigt
+' nach unten; Text um seine Mitte, zurueckgedreht faellt das Folgende gerade
+DIM dreh AS INTEGER = 0
+FUNCTION drehMalen(w AS GTK4WIDGET) AS BOOLEAN
+    GTK4_DRAW_RECT(0, 0, 100, 100, "#ffffff")
+    GTK4_DRAW_ROTATE(dreh, 50, 50)
+    GTK4_DRAW_RECT(50, 46, 40, 8, "#ff0000")
+    GTK4_DRAW_ROTATE(-dreh, 50, 50)
+    GTK4_DRAW_RECT(0, 0, 6, 6, "#0000ff")
+    ' Text: gedreht um 90 Grad steht "IIIIIIII" senkrecht
+    GTK4_DRAW_ROTATE(dreh, 150, 50)
+    GTK4_DRAW_TEXT("IIIIIIIIIIII", 110, 42, "#000000", "Sans Bold 14px", 80, "center")
+    GTK4_DRAW_ROTATE(-dreh, 150, 50)
+    RETURN FALSE
+END FUNCTION
+DIM c3 AS GTK4WIDGET = GTK4_CANVAS()
+GTK4_CONNECT(c3, "draw", drehMalen)
+FOR dreh = 0 TO 90 STEP 90
+    GTK4_CANVAS_SAVE(c3, "g.png", 200, 100)
+    punkteLaden("g.png")
+    PRINT "gedreht "; dreh; ": rechts "; punkt$(80, 50); " unten "; punkt$(50, 80); " ecke "; punkt$(2, 2); " text breit "; punkteVoll(110, 42, 25, 16) > 10; " text hoch "; punkteVoll(142, 10, 16, 25) > 10
+NEXT
+
+' --- Maus, Rad, Tasten
+FUNCTION maus(w AS GTK4WIDGET) AS BOOLEAN
+    ' Den Fokus hat ein Widget nur im aktiven Fenster -- und ob ein neues
+    ' Fenster aktiv wird, entscheidet unter WSLg der Desktop von Windows.
+    PRINT "maus "; GTK4_EVENT_GET_X(); " "; GTK4_EVENT_GET_Y(); " knopf "; GTK4_EVENT_GET_BUTTON(); " klicks "; GTK4_EVENT_GET_CLICKS(); " strg "; GTK4_EVENT_HAS("ctrl"); " fokus "; GTK4_GET_PROPERTY_BOOL(c, "has-focus") OR NOT GTK4_GET_PROPERTY_BOOL(f, "is-active")
+    RETURN TRUE
+END FUNCTION
+FUNCTION rad(w AS GTK4WIDGET) AS BOOLEAN
+    PRINT "rad "; GTK4_EVENT_GET_SCROLL(); " strg "; GTK4_EVENT_HAS("ctrl")
+    RETURN TRUE
+END FUNCTION
+FUNCTION taste(w AS GTK4WIDGET) AS BOOLEAN
+    PRINT "taste "; GTK4_EVENT_GET_KEY$(); " umschalt "; GTK4_EVENT_HAS("shift"); " "; GTK4_EVENT_GET_X()
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(c, "button-press-event", maus)
+GTK4_CONNECT(c, "button-release-event", maus)
+GTK4_CONNECT(c, "motion-notify-event", maus)
+GTK4_CONNECT(c, "scroll-event", rad)
+GTK4_CONNECT(c, "key-press-event", taste)
+GTK4_CONNECT(knopf, "button-press-event", maus)
+PRINT GTK4_GET_PROPERTY_BOOL(c, "has-focus")
+PRINT GTK4_EVENT_SEND(c, "button-press-event", 12, 34)
+GTK4_EVENT_SEND(c, "button-press-event", 12, 34, 3, 2, "<Control>")
+GTK4_EVENT_SEND(c, "motion-notify-event", 13, 35)
+GTK4_EVENT_SEND(c, "motion-notify-event", 13, 35, 0)
+GTK4_EVENT_SEND(c, "button-release-event", 13.5, 35)
+GTK4_EVENT_SEND(c, "scroll-event", 5, 5, -1, keys: "<Control>")
+GTK4_EVENT_SEND(c, "scroll-event", 5, 5)
+PRINT GTK4_EVENT_SEND(c, "key-press-event", keys: "<Shift>Delete")
+' ein Knopf hat kein eigenes Fenster: gezaehlt wird trotzdem ab ihm
+GTK4_EVENT_SEND(knopf, "button-press-event", 7, 8)
+GTK4_SET_CURSOR(c, "grab")
+PRINT "zeiger '"; GTK4_GET_CURSOR$(c); "'"
+GTK4_SET_CURSOR(c, "")
+PRINT "zeiger '"; GTK4_GET_CURSOR$(c); "'"
+
+' --- was nicht geht
+FUNCTION satz$(tun AS FUNCREF) AS STRING
+    TRY
+        tun()
+    CATCH e
+        RETURN e
+    END TRY
+    RETURN "ging"
+END FUNCTION
+SUB draussen()
+    GTK4_DRAW_LINE(0, 0, 1, 1, "#000")
+END SUB
+SUB keinEreignis()
+    PRINT GTK4_EVENT_GET_X()
+END SUB
+SUB endung()
+    GTK4_CANVAS_SAVE(c, "x.bmp", 10, 10)
+END SUB
+SUB keineFlaeche()
+    GTK4_CANVAS_SAVE(knopf, "x.png", 10, 10)
+END SUB
+SUB keinOrdner()
+    GTK4_CANVAS_SAVE(c, "gibtesnicht/x.pdf", 10, 10)
+END SUB
+SUB zuGross()
+    GTK4_CANVAS_SAVE(c, "x.png", 10, 9000, 2)
+END SUB
+SUB keineTaste()
+    GTK4_EVENT_SEND(c, "key-press-event")
+END SUB
+SUB keinSignal()
+    GTK4_EVENT_SEND(c, "clicked")
+END SUB
+SUB keinZeiger()
+    GTK4_SET_CURSOR(c, "hand")
+END SUB
+SUB knopfZeichnen()
+    GTK4_CONNECT(knopf, "draw", malen)
+END SUB
+DIM schlecht AS INTEGER
+FUNCTION schlechtMalen(w AS GTK4WIDGET) AS BOOLEAN
+    TRY
+        SELECT CASE schlecht
+            CASE 0: GTK4_DRAW_LINE(0, 0, 1, 1, "gibtesnicht")
+            CASE 1: GTK4_DRAW_POLYGON([1.0, 2, 3, 4], "#000")
+            CASE 2: GTK4_DRAW_TEXT("x", 0, 0, "#000", align: "mitte")
+            CASE 3: GTK4_DRAW_SCALE(0)
+            CASE 4: GTK4_DRAW_ROTATE(1e308 * 10)
+        END SELECT
+    CATCH e
+        PRINT e
+    END TRY
+    RETURN FALSE
+END FUNCTION
+DIM c2 AS GTK4WIDGET = GTK4_CANVAS()
+GTK4_CONNECT(c2, "draw", schlechtMalen)
+FOR schlecht = 0 TO 4
+    GTK4_CANVAS_SAVE(c2, "f.png", 10, 10)
+NEXT
+PRINT satz$(draussen)
+PRINT satz$(keinEreignis)
+PRINT satz$(endung)
+PRINT satz$(keineFlaeche)
+PRINT LEFT$(satz$(keinOrdner), 64)
+PRINT satz$(zuGross)
+PRINT satz$(keineTaste)
+PRINT satz$(keinSignal)
+PRINT satz$(keinZeiger)
+PRINT satz$(knopfZeichnen)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+160 x 200
+datei: ff0000 00ff00 - - 0000ff 102030 102030 - 405060 - ff00ff - ff00ff 00ffff - - 
+schrift TRUE dahinter 0 darunter 0 rechts TRUE 0
+320 x 400
+doppelt so fein: ff0000 00ff00 - - 0000ff 102030 102030 - 405060 - ff00ff - ff00ff 00ffff - - 
+ausschnitt: ff0000 00ff00 - - 0000ff 102030 102030 - 405060 - ff00ff - ff00ff 00ffff - - 
+schirm ff0000 TRUE TRUE
+%PDF- TRUE
+neu gezeichnet TRUE
+breite 0.0 TRUE
+gedreht 0: rechts ff0000 unten ffffff ecke 0000ff text breit TRUE text hoch FALSE
+gedreht 90: rechts ffffff unten ff0000 ecke 0000ff text breit FALSE text hoch TRUE
+FALSE
+maus 12.0 34.0 knopf 1 klicks 1 strg FALSE fokus TRUE
+TRUE
+maus 12.0 34.0 knopf 3 klicks 2 strg TRUE fokus TRUE
+maus 13.0 35.0 knopf 1 klicks 0 strg FALSE fokus TRUE
+maus 13.0 35.0 knopf 0 klicks 0 strg FALSE fokus TRUE
+maus 13.5 35.0 knopf 1 klicks 1 strg FALSE fokus TRUE
+rad -1.0 strg TRUE
+rad 1.0 strg FALSE
+taste Delete umschalt TRUE -1.0
+FALSE
+maus 7.0 8.0 knopf 1 klicks 1 strg FALSE fokus TRUE
+zeiger 'grab'
+zeiger ''
+GTK4_DRAW_LINE: 'gibtesnicht' ist keine Farbe (etwa "#b3541e" oder "rgba(0,0,0,0.5)")
+GTK4_DRAW_POLYGON: points braucht mindestens drei Punkte, je x und y, nicht 4 Zahlen
+GTK4_DRAW_TEXT: align 'mitte' -- erwartet left, center oder right
+GTK4_DRAW_SCALE: scale muss zwischen 0.001 und 1000 liegen, nicht 0
+GTK4_DRAW_ROTATE: degrees muss eine endliche Zahl sein, nicht inf
+GTK4_DRAW_LINE: gezeichnet wird in der Funktion an "draw" -- GTK4_CONNECT(canvas, "draw", funktion)
+GTK4_EVENT_GET_X: kein Ereignis -- das gibt es nur in einer Funktion an "button-press-event", "motion-notify-event", "scroll-event", "key-press-event" ...
+GTK4_CANVAS_SAVE: 'x.bmp': erwartet eine Datei .png, .pdf oder .svg
+GTK4_CANVAS_SAVE: ein Knopf ist keine Zeichenflaeche (GTK4_CANVAS)
+GTK4_CANVAS_SAVE: 'gibtesnicht/x.pdf' laesst sich nicht schreibe
+GTK4_CANVAS_SAVE: height mal scale muss zwischen 1 und 16384 liegen, nicht 18000
+GTK4_EVENT_SEND: keys '' nennt keine Taste (etwa "Delete" oder "<Control>z")
+GTK4_EVENT_SEND: 'clicked' laesst sich nicht senden (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)
+GTK4_SET_CURSOR: einen Mauszeiger 'hand' gibt es nicht (etwa "pointer", "grab", "crosshair")
+GTK4_CONNECT: GtkButton hat kein Signal 'draw' -- in GTK 4 zeichnet nur eine GTK4_CANVAS
+kritisch FALSE
+
+=== die zeichenflaeche wie im modul gtk: bilder fuellen, rund, durchscheinend, scharf beim zoomen, gedreht
+' GTK4_DRAW_IMAGE: die Quellen malt das Modul selbst (GTK4_CANVAS_SAVE), dazu
+' ein JPEG mit dem Vermerk, wie es gedreht gehoert (EXIF, wie vom Telefon).
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+IMPORT "{sammlung}/../_hilfen/punkte.dh"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+
+' --- die Quellen: 80 x 40, links ein gruener Streifen, dann rot, rechts blau;
+' 400 x 400 ein Schachbrett aus Feldern zu 8 Punkten; 64 x 64 Streifen, je
+' einen Punkt breit
+DIM welche AS INTEGER
+FUNCTION quelle(w AS GTK4WIDGET) AS BOOLEAN
+    IF welche = 0 THEN
+        GTK4_DRAW_RECT(0, 0, 40, 40, "#ff0000")
+        GTK4_DRAW_RECT(40, 0, 40, 40, "#0000ff")
+        GTK4_DRAW_RECT(0, 0, 10, 40, "#00ff00")
+    ELSEIF welche = 2 THEN
+        GTK4_DRAW_RECT(0, 0, 64, 64, "#ffffff")
+        DIM s AS INTEGER
+        FOR s = 0 TO 62 STEP 2
+            GTK4_DRAW_RECT(s, 0, 1, 64, "#000000")
+        NEXT
+    ELSE
+        GTK4_DRAW_RECT(0, 0, 400, 400, "#ffffff")
+        DIM i, j AS INTEGER
+        FOR j = 0 TO 49
+            FOR i = 0 TO 49
+                IF (i + j) MOD 2 = 0 THEN GTK4_DRAW_RECT(i * 8, j * 8, 8, 8, "#000000")
+            NEXT
+        NEXT
+    END IF
+    RETURN FALSE
+END FUNCTION
+DIM q AS GTK4WIDGET = GTK4_CANVAS()
+GTK4_CONNECT(q, "draw", quelle)
+GTK4_CANVAS_SAVE(q, "quelle.png", 80, 40)
+welche = 1
+GTK4_CANVAS_SAVE(q, "schach.png", 400, 400)
+welche = 2
+GTK4_CANVAS_SAVE(q, "streifen.png", 64, 64)
+' 32 x 16, links rot, rechts blau -- und der Vermerk: um 90 Grad rechtsherum
+DIM roh AS BUFFER = BUFFER_FROM_HEX("ffd8ffe000104a46494600010100000100010000ffdb0084000302020302020303030304030304050805050404050a070706080c0a0c0c0b0a0b0b0d0e12100d0e110e0b0b1016101113141515150c0f1718161418121415140103040405040509050509140d0b0d1414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414ffc00011080010002003012200021101031101ffc401a20000010501010101010100000000000000000102030405060708090a0b100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9fa0100030101010101010101010000000000000102030405060708090a0b1100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00f9d68a28afc30ff550f01a28a2bfdc73fc743fffd9")
+DIM exif AS BUFFER = BUFFER_FROM_HEX("ffe10022457869660000" + "4d4d002a00000008" + "0001" + "011200030000000100060000" + "00000000")
+FILE_WRITE_BYTES("dreh.jpg", BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_SLICE(roh, 0, 20), exif), BUFFER_SLICE(roh, 20, BUFFER_LEN(roh))))
+FILE_WRITE("kein.png", "nur Text")
+
+' --- zeichnen
+DIM was AS INTEGER
+DIM fehler AS STRING
+FUNCTION malen(w AS GTK4WIDGET) AS BOOLEAN
+    TRY
+        SELECT CASE was
+            CASE 0: GTK4_DRAW_IMAGE("quelle.png", 0, 0, 40, 40)
+            CASE 1: GTK4_DRAW_IMAGE("quelle.png", 0, 0, 40, 40, 20)
+            CASE 2: GTK4_DRAW_IMAGE("quelle.png", 0, 0, 40, 40, opacity: 0.5)
+            CASE 3: GTK4_DRAW_IMAGE("quelle.png", 10, 0, 20, 40)
+            CASE 4: GTK4_DRAW_IMAGE("quelle.png", 0, 10, 80, 20)
+            CASE 5
+                GTK4_DRAW_SCALE(40)
+                GTK4_DRAW_IMAGE("schach.png", 0, 0, 10, 10)
+            CASE 6: GTK4_DRAW_IMAGE("dreh.jpg", 0, 0, 8, 16)
+            CASE 7: GTK4_DRAW_IMAGE("gibtesnicht.png", 0, 0, 10, 10)
+            CASE 8: GTK4_DRAW_IMAGE("kein.png", 0, 0, 10, 10)
+            CASE 9: GTK4_DRAW_IMAGE("quelle.png", 0, 0, 10, 10, opacity: 2)
+            CASE 10: GTK4_DRAW_IMAGE("schach.png", 0, 0, 50, 50)
+            CASE 11: GTK4_DRAW_IMAGE("streifen.png", 0, 0, 40, 40)
+        END SELECT
+    CATCH e
+        fehler = e
+    END TRY
+    RETURN FALSE
+END FUNCTION
+DIM c AS GTK4WIDGET = GTK4_CANVAS()
+GTK4_CONNECT(c, "draw", malen)
+SUB bild(n AS INTEGER, b AS INTEGER, h AS INTEGER)
+    was = n
+    fehler = ""
+    GTK4_CANVAS_SAVE(c, "z.png", b, h)
+    punkteLaden("z.png")
+END SUB
+FUNCTION deck(x AS INTEGER, y AS INTEGER) AS INTEGER
+    RETURN BUFFER_GET(pkDaten, y * (pkBreit * pkJe + 1) + 1 + x * pkJe + 3)
+END FUNCTION
+' wie ein JPEG es ungefaehr zeigt
+FUNCTION ton$(x AS INTEGER, y AS INTEGER) AS STRING
+    DIM p AS STRING = punkt$(x, y)
+    IF p = "-" THEN RETURN p
+    DIM r AS INTEGER = VAL("&H" + LEFT$(p, 2))
+    DIM b AS INTEGER = VAL("&H" + RIGHT$(p, 2))
+    RETURN IIF(r > 200 AND b < 60, "rot", IIF(b > 200 AND r < 60, "blau", p))
+END FUNCTION
+
+bild(0, 50, 50)
+PRINT "gefuellt: "; punkt$(2, 20); " "; punkt$(18, 20); " "; punkt$(22, 20); " "; punkt$(38, 20); " "; punkt$(45, 20); " "; punkt$(20, 45)
+bild(1, 50, 50)
+PRINT "rund: "; punkt$(1, 1); " "; punkt$(38, 38); " "; punkt$(2, 20); " "; punkt$(38, 20)
+bild(2, 50, 50)
+PRINT "halb: "; punkt$(10, 20); " "; deck(10, 20)
+bild(3, 50, 50)
+PRINT "hoch: "; punkt$(9, 20); " "; punkt$(12, 20); " "; punkt$(27, 20); " "; punkt$(31, 20)
+bild(4, 90, 50)
+PRINT "breit: "; punkt$(4, 20); " "; punkt$(30, 20); " "; punkt$(60, 20); " "; punkt$(40, 9); " "; punkt$(40, 31)
+bild(5, 400, 400)
+DIM scharf AS INTEGER = 0
+DIM i AS INTEGER
+FOR i = 0 TO 48
+    IF punkt$(i * 8 + 4, 4) = IIF(i MOD 2 = 0, "000000", "ffffff") THEN scharf = scharf + 1
+NEXT
+PRINT "scharf: "; scharf; " von 49"
+' verkleinert werden die Streifen grau, nicht zu Luecken und Balken
+bild(11, 40, 40)
+DIM grau AS INTEGER = 0
+FOR i = 0 TO 39
+    IF punkt$(i, 20) <> "000000" AND punkt$(i, 20) <> "ffffff" THEN grau = grau + 1
+NEXT
+PRINT "weich: "; grau > 30
+bild(6, 20, 20)
+PRINT "gedreht: "; ton$(4, 3); " "; ton$(4, 12); " "; punkt$(12, 8)
+GTK4_CANVAS_SAVE(c, "z.pdf", 20, 20)
+PRINT "pdf: "; LEFT$(BUFFER_TO_STRING(BUFFER_SLICE(FILE_READ_BYTES("z.pdf"), 0, 5)), 5); " "; fehler = ""
+' fuer den Druck feiner als fuer den Schirm
+was = 10
+GTK4_CANVAS_SAVE(c, "s.pdf", 50, 50)
+DIM pdf AS STRING = BUFFER_TO_HEX$(FILE_READ_BYTES("s.pdf"))
+DIM w AS INTEGER = INSTR(pdf, BUFFER_TO_HEX$(BUFFER_FROM_STRING("/Width ")))
+DIM breite AS STRING = ""
+IF w >= 0 THEN breite = BUFFER_TO_STRING(BUFFER_FROM_HEX(MID$(pdf, w + 14, 8)))
+PRINT "pdf: Bild "; VAL(breite); " breit"
+FOR i = 7 TO 9
+    bild(i, 20, 20)
+    PRINT fehler
+NEXT
+TRY
+    GTK4_DRAW_IMAGE("quelle.png", 0, 0, 10, 10)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+gefuellt: ff0000 ff0000 0000ff 0000ff - -
+rund: - - ff0000 0000ff
+halb: ff0000 128
+hoch: - ff0000 0000ff -
+breit: 00ff00 ff0000 0000ff - -
+scharf: 49 von 49
+weich: TRUE
+gedreht: rot blau -
+pdf: %PDF- TRUE
+pdf: Bild 256 breit
+GTK4_DRAW_IMAGE: ein Bild 'gibtesnicht.png' gibt es nicht
+GTK4_DRAW_IMAGE: 'kein.png' laesst sich nicht als Bild laden (unbekanntes Format)
+GTK4_DRAW_IMAGE: opacity muss zwischen 0 und 1 liegen, nicht 2
+GTK4_DRAW_IMAGE: gezeichnet wird in der Funktion an "draw" -- GTK4_CONNECT(canvas, "draw", funktion)
+kritisch FALSE

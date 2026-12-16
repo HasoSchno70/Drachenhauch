@@ -176,7 +176,28 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_SPINNER(on = FALSE)` | busy spinner, `GTK4_SET_CHECKED` starts and stops it / Ladekringel |
 | `GTK4_STACK()`, `GTK4_STACK_ADD(stack, child, name, title = "") AS INTEGER` | one page visible at a time; switch with `GTK4_SET_TEXT` (name) or `GTK4_SET_SELECTED` (position) / Stapel |
 | `GTK4_STACK_SWITCHER(stack)` | a row of buttons for the pages of a stack / Umschalter |
-| `GTK4_IMAGE(path)` | image from a file / Bild |
+| `GTK4_IMAGE(path, width = -1, height = -1)` | image from a file or from an IMAGE of the program; -1 = by the aspect ratio; a photo comes turned as the camera noted / Bild |
+| `GTK4_IMAGE_SET(image, path, width = -1, height = -1)` | shows another picture (file or IMAGE) / Bild tauschen |
+| `GTK4_IMAGE_GET_WIDTH(image)`, `GTK4_IMAGE_GET_HEIGHT(image)` | the size shown (for `GTK4_ICON` its pixel size) |
+| `GTK4_SNAPSHOT(widget, path)` | what a widget currently shows, as a PNG / was ein Widget gerade zeigt, als PNG |
+| `GTK4_CANVAS() AS GTK4WIDGET` | an area the program draws itself, in a function on `draw`; reports mouse, wheel and keys / eine Fläche, die das Programm selbst zeichnet; in GTK 4 eine Zeichenfunktion je Fläche, eine zweite ersetzt die erste |
+| `GTK4_REDRAW(widget)` | draw it again soon / bald neu zeichnen |
+| `GTK4_CANVAS_SAVE(canvas, path, width, height, scale = 1)` | lets the `draw` function draw into a file: `.png`, `.pdf` or `.svg` / zeichnet in eine Datei |
+| `GTK4_SET_CURSOR(widget, name)`, `GTK4_GET_CURSOR$(widget)` | mouse pointer: `"pointer"`, `"grab"`, `"crosshair"` ..., `""` = the usual one / der Mauszeiger darüber |
+| `GTK4_DRAW_SCALE(scale, x = 0, y = 0)` | only in `draw`, like all of these: from here the origin is at `x`, `y` and everything `scale` times as large / ab hier verschoben und vergrößert |
+| `GTK4_DRAW_ROTATE(degrees, x = 0, y = 0)` | from here everything is turned `degrees` clockwise around `x`, `y` -- text along a circle; `-degrees` turns back / ab hier um `x`, `y` gedreht, im Uhrzeigersinn |
+| `GTK4_DRAW_LINE(x1, y1, x2, y2, color, width = 1, dash = 0)` | line, dashed with `dash` / Linie, mit `dash` gestrichelt |
+| `GTK4_DRAW_CURVE(x1, y1, x2, y2, x3, y3, x4, y4, color, width = 1, dash = 0)` | Bezier curve from 1 to 4 / Bezierkurve |
+| `GTK4_DRAW_RECT(x, y, width, height, color, radius = 0, line = 0)` | filled; `line` > 0 = only the outline, that wide / gefüllt, mit `line` nur der Rand |
+| `GTK4_DRAW_CIRCLE(x, y, r, color, line = 0)`, `GTK4_DRAW_POLYGON(points, color, line = 0)` | circle, polygon from `[x, y, x, y ...]` / Kreis, Vieleck |
+| `GTK4_DRAW_TEXT(text, x, y, color, font = "", width = 0, align = "left", lines = 1)` | `x`, `y` = top left, font such as `"Sans Bold 12px"`; with `width` aligned in it, ending in an ellipsis after `lines` lines; without, `x` is the edge or centre / Text |
+| `GTK4_DRAW_IMAGE(path, x, y, width, height, radius = 0, opacity = 1)` | a picture file fills the rectangle, centred, what sticks out is cut off; `radius` = half the width makes a circle; loaded as fine as the zoom needs (three times that for PDF/SVG), turned as the camera noted / ein Bild füllt das Rechteck, rund mit `radius` |
+| `GTK4_DRAW_TEXT_WIDTH(text, font = "") AS FLOAT` | also outside `draw` / wie breit er wird, auch außerhalb |
+| `GTK4_EVENT_GET_X()`, `GTK4_EVENT_GET_Y()` | where in the widget, in a function on `button-press-event`, `button-release-event`, `motion-notify-event`, `scroll-event`, `key-press-event` ... (in GTK 4 hängt das Modul sie an Controller) / wo im Widget, in einer Funktion an einem Ereignis |
+| `GTK4_EVENT_GET_BUTTON()`, `GTK4_EVENT_GET_CLICKS()` | 1 left, 2 middle, 3 right (moving: the one held); 2 = double click / Knopf und Klicks |
+| `GTK4_EVENT_GET_SCROLL()` | wheel: 1 = one step down, -1 up, touchpads also fractions / Mausrad |
+| `GTK4_EVENT_GET_KEY$()`, `GTK4_EVENT_HAS(key)` | the key (`"Delete"`, `"Left"`, `"a"`); whether `"ctrl"`, `"shift"`, `"alt"` is held / die Taste; was gehalten wird |
+| `GTK4_EVENT_SEND(widget, signal, x = 0, y = 0, button = 1, clicks = 1, keys = "") AS BOOLEAN` | the same event as if from mouse or keyboard, for tests; `scroll-event`: button 1 = down, -1 = up / dasselbe, als käme es von Maus oder Tastatur |
 | `GTK4_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |

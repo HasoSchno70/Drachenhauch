@@ -63,6 +63,8 @@ mod kleine;
 mod einfach;
 mod fenster;
 mod reiter;
+mod bilder;
+mod zeichnen;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -72,7 +74,10 @@ type GType = usize;
 
 /// Die Bibliotheken; sie bleiben bis zum Ende des Prozesses geladen (GTK
 /// laesst sich nicht entladen). GDK steckt in GTK 4 mit in der Bibliothek.
-struct Bibs { gtk: Library, gobject: Library, glib: Library, gio: Library }
+struct Bibs {
+    gtk: Library, gobject: Library, glib: Library, gio: Library,
+    pixbuf: Library, cairo: Library, pango: Library, pangocairo: Library,
+}
 
 macro_rules! tafel {
     (pflicht { $($lib:ident $name:ident : $t:ty;)* } frei { $($flib:ident $fname:ident : $ft:ty;)* }) => {
@@ -322,6 +327,115 @@ pflicht {
     gtk gtk_progress_bar_set_show_text: FPsetb;
     gtk gtk_picture_new_for_paintable: FPP;
     gtk gdk_texture_new_from_file: unsafe extern "C" fn(P, *mut P) -> P;
+    // Bilder (gdk-pixbuf; GDK selbst liest kein EXIF)
+    pixbuf gdk_pixbuf_new_from_file: unsafe extern "C" fn(*const c_char, *mut P) -> P;
+    pixbuf gdk_pixbuf_new_from_file_at_scale: unsafe extern "C" fn(*const c_char, c_int, c_int, GBool, *mut P) -> P;
+    pixbuf gdk_pixbuf_get_file_info: unsafe extern "C" fn(*const c_char, *mut c_int, *mut c_int) -> P;
+    pixbuf gdk_pixbuf_apply_embedded_orientation: FPP;
+    pixbuf gdk_pixbuf_get_width: FPi;
+    pixbuf gdk_pixbuf_get_height: FPi;
+    pixbuf gdk_pixbuf_scale_simple: unsafe extern "C" fn(P, c_int, c_int, c_int) -> P;
+    pixbuf gdk_pixbuf_new: unsafe extern "C" fn(c_int, GBool, c_int, c_int, c_int) -> P;
+    pixbuf gdk_pixbuf_get_pixels: unsafe extern "C" fn(P) -> *mut u8;
+    pixbuf gdk_pixbuf_get_rowstride: FPi;
+    gtk gdk_texture_new_for_pixbuf: FPP;
+    gtk gdk_paintable_get_intrinsic_width: FPi;
+    gtk gdk_paintable_get_intrinsic_height: FPi;
+    gtk gdk_cairo_set_source_pixbuf: unsafe extern "C" fn(P, P, f64, f64);
+    gtk gdk_rgba_parse: unsafe extern "C" fn(P, *const c_char) -> GBool;
+    gtk gtk_picture_set_paintable: FPPv;
+    gtk gtk_picture_get_paintable: FPP;
+    gtk gtk_image_set_from_paintable: FPPv;
+    gtk gtk_image_get_paintable: FPP;
+    gtk gtk_image_get_pixel_size: FPi;
+    gtk gtk_image_get_storage_type: FPi;
+    // die Zeichenflaeche und ihre Ereignisse
+    gtk gtk_drawing_area_new: F0;
+    gtk gtk_drawing_area_get_type: FT;
+    gtk gtk_drawing_area_set_draw_func: unsafe extern "C" fn(P, P, P, P);
+    gtk gtk_widget_queue_draw: FP;
+    gtk gtk_widget_set_cursor_from_name: FPs;
+    gtk gtk_widget_get_cursor: FPP;
+    gtk gdk_cursor_get_name: FPg;
+    gtk gtk_widget_set_focusable: FPsetb;
+    gtk gtk_widget_grab_focus: FPb;
+    gtk gtk_widget_get_mapped: FPb;
+    gtk gtk_widget_get_native: FPP;
+    gtk gtk_native_get_surface_transform: unsafe extern "C" fn(P, *mut f64, *mut f64);
+    gtk gtk_widget_translate_coordinates: unsafe extern "C" fn(P, P, f64, f64, *mut f64, *mut f64) -> GBool;
+    gtk gtk_gesture_click_new: F0;
+    gtk gtk_gesture_single_set_button: FPseti;
+    gtk gtk_gesture_single_get_current_button: FPi;
+    gtk gtk_gesture_set_state: unsafe extern "C" fn(P, c_int) -> GBool;
+    gtk gtk_event_controller_motion_new: F0;
+    gtk gtk_event_controller_scroll_new: unsafe extern "C" fn(c_int) -> P;
+    gtk gtk_event_controller_key_new: F0;
+    gtk gtk_event_controller_get_widget: FPP;
+    gtk gtk_event_controller_get_current_event: FPP;
+    gtk gtk_event_controller_get_current_event_state: FPi;
+    gtk gdk_event_get_position: unsafe extern "C" fn(P, *mut f64, *mut f64) -> GBool;
+    gtk gdk_keyval_name: unsafe extern "C" fn(c_uint) -> *const c_char;
+    gtk gtk_accelerator_parse: unsafe extern "C" fn(*const c_char, *mut c_uint, *mut c_uint) -> GBool;
+    gtk gtk_widget_paintable_new: FPP;
+    gtk gtk_snapshot_new: F0;
+    gtk gdk_paintable_snapshot: unsafe extern "C" fn(P, P, f64, f64);
+    gtk gtk_snapshot_free_to_node: FPP;
+    gtk gsk_render_node_draw: FPPv;
+    gtk gsk_render_node_unref: FP;
+    // cairo
+    cairo cairo_image_surface_create: unsafe extern "C" fn(c_int, c_int, c_int) -> P;
+    cairo cairo_pdf_surface_create_for_stream: unsafe extern "C" fn(P, P, f64, f64) -> P;
+    cairo cairo_svg_surface_create_for_stream: unsafe extern "C" fn(P, P, f64, f64) -> P;
+    cairo cairo_surface_write_to_png_stream: unsafe extern "C" fn(P, P, P) -> c_int;
+    cairo cairo_status_to_string: unsafe extern "C" fn(c_int) -> *const c_char;
+    cairo cairo_create: FPP;
+    cairo cairo_destroy: FP;
+    cairo cairo_surface_finish: FP;
+    cairo cairo_surface_destroy: FP;
+    cairo cairo_surface_get_device_scale: unsafe extern "C" fn(P, *mut f64, *mut f64);
+    cairo cairo_surface_get_type: FPi;
+    cairo cairo_get_target: FPP;
+    cairo cairo_user_to_device_distance: unsafe extern "C" fn(P, *mut f64, *mut f64);
+    cairo cairo_scale: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_translate: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_rotate: FPsetd;
+    cairo cairo_save: FP;
+    cairo cairo_restore: FP;
+    cairo cairo_clip: FP;
+    cairo cairo_new_path: FP;
+    cairo cairo_close_path: FP;
+    cairo cairo_move_to: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_line_to: unsafe extern "C" fn(P, f64, f64);
+    cairo cairo_curve_to: unsafe extern "C" fn(P, f64, f64, f64, f64, f64, f64);
+    cairo cairo_arc: unsafe extern "C" fn(P, f64, f64, f64, f64, f64);
+    cairo cairo_rectangle: unsafe extern "C" fn(P, f64, f64, f64, f64);
+    cairo cairo_set_source_rgba: unsafe extern "C" fn(P, f64, f64, f64, f64);
+    cairo cairo_set_line_width: FPsetd;
+    cairo cairo_set_dash: unsafe extern "C" fn(P, *const f64, c_int, f64);
+    cairo cairo_set_line_cap: FPseti;
+    cairo cairo_set_line_join: FPseti;
+    cairo cairo_stroke: FP;
+    cairo cairo_fill: FP;
+    cairo cairo_paint: FP;
+    cairo cairo_paint_with_alpha: FPsetd;
+    cairo cairo_get_source: FPP;
+    cairo cairo_pattern_set_filter: FPseti;
+    // pango
+    pango pango_font_map_create_context: FPP;
+    pango pango_layout_new: FPP;
+    pango pango_layout_set_text: unsafe extern "C" fn(P, *const c_char, c_int);
+    pango pango_layout_set_font_description: FPPv;
+    pango pango_font_description_from_string: FS;
+    pango pango_font_description_free: FP;
+    pango pango_layout_set_width: FPseti;
+    pango pango_layout_set_height: FPseti;
+    pango pango_layout_set_wrap: FPseti;
+    pango pango_layout_set_ellipsize: FPseti;
+    pango pango_layout_set_alignment: FPseti;
+    pango pango_layout_get_size: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
+    pangocairo pango_cairo_font_map_get_default: F0;
+    pangocairo pango_cairo_update_layout: FPPv;
+    pangocairo pango_cairo_show_layout: FPPv;
     // allgemein
     gtk gtk_widget_set_visible: FPsetb;
     gtk gtk_widget_get_parent: FPP;
@@ -365,6 +479,7 @@ pflicht {
     gobject g_signal_parse_name: unsafe extern "C" fn(*const c_char, GType, *mut c_uint, *mut u32, GBool) -> GBool;
     gobject g_signal_emit_by_name: unsafe extern "C" fn(P, *const c_char, ...);
     gobject g_object_ref_sink: FPP;
+    gobject g_object_ref: FPP;
     gobject g_object_unref: FP;
     gobject g_object_get_data: unsafe extern "C" fn(P, *const c_char) -> P;
     gobject g_object_set_data: unsafe extern "C" fn(P, *const c_char, P);
@@ -491,14 +606,18 @@ static MELDER: OnceLock<Melder> = OnceLock::new();
 
 /// Je Bibliothek die Namen auf diesem System; unter Windows zuerst der
 /// MSVC-Bau (gvsbuild: `gtk-4-1.dll`), dann MSYS2 (`libgtk-4-1.dll`).
-fn namen() -> [&'static [&'static str]; 4] {
+fn namen() -> [&'static [&'static str]; 8] {
     if cfg!(windows) {
         [&["gtk-4-1.dll", "libgtk-4-1.dll"], &["gobject-2.0-0.dll", "libgobject-2.0-0.dll"],
-         &["glib-2.0-0.dll", "libglib-2.0-0.dll"], &["gio-2.0-0.dll", "libgio-2.0-0.dll"]]
+         &["glib-2.0-0.dll", "libglib-2.0-0.dll"], &["gio-2.0-0.dll", "libgio-2.0-0.dll"],
+         &["gdk_pixbuf-2.0-0.dll", "libgdk_pixbuf-2.0-0.dll"], &["cairo-2.dll", "libcairo-2.dll"],
+         &["pango-1.0-0.dll", "libpango-1.0-0.dll"], &["pangocairo-1.0-0.dll", "libpangocairo-1.0-0.dll"]]
     } else if cfg!(target_os = "macos") {
-        [&["libgtk-4.1.dylib"], &["libgobject-2.0.0.dylib"], &["libglib-2.0.0.dylib"], &["libgio-2.0.0.dylib"]]
+        [&["libgtk-4.1.dylib"], &["libgobject-2.0.0.dylib"], &["libglib-2.0.0.dylib"], &["libgio-2.0.0.dylib"],
+         &["libgdk_pixbuf-2.0.0.dylib"], &["libcairo.2.dylib"], &["libpango-1.0.0.dylib"], &["libpangocairo-1.0.0.dylib"]]
     } else {
-        [&["libgtk-4.so.1"], &["libgobject-2.0.so.0"], &["libglib-2.0.so.0"], &["libgio-2.0.so.0"]]
+        [&["libgtk-4.so.1"], &["libgobject-2.0.so.0"], &["libglib-2.0.so.0"], &["libgio-2.0.so.0"],
+         &["libgdk_pixbuf-2.0.so.0"], &["libcairo.so.2"], &["libpango-1.0.so.0"], &["libpangocairo-1.0.so.0"]]
     }
 }
 
@@ -617,7 +736,10 @@ fn bibs_laden(pfad: &str) -> Result<Bibs, String> {
                     let name = n[k].get(i).or(n[k].first()).copied().unwrap_or("");
                     unsafe { eine_laden(&ort, name) }.map_err(|e| format!("{} ({})", name, e))
                 };
-                return Ok(Bibs { gtk, gobject: rest(1)?, glib: rest(2)?, gio: rest(3)? });
+                return Ok(Bibs {
+                    gtk, gobject: rest(1)?, glib: rest(2)?, gio: rest(3)?,
+                    pixbuf: rest(4)?, cairo: rest(5)?, pango: rest(6)?, pangocairo: rest(7)?,
+                });
             }
         }
         versucht.push(ortname);
@@ -1220,6 +1342,18 @@ unsafe fn uebersetzen<'s>(g: &Gtk, p: P, art: Art, signal: &'s str) -> (P, &'s s
 
 fn verbinden(r: &Ruf, g: &Gtk, p: P, art: Art, signal: &str, wohin: Ziel) -> Result<(), Fehler> {
     unsafe {
+        // Was GTK 4 nicht mehr als Signal hat: Zeichenfunktion und Controller
+        if !matches!(art, Art::Menue | Art::Menuepunkt | Art::Objekt) {
+            if let Some(a) = zeichnen::Art4::von(signal) {
+                zeichnen::ereignis_verbinden(g, p, a, signal, wohin);
+                return Ok(());
+            }
+        }
+        if signal == "draw" {
+            return if zeichnen::draw_verbinden(g, p, wohin) { Ok(()) } else {
+                Err(r.fehler(&format!("{} hat kein Signal 'draw' -- in GTK 4 zeichnet nur eine GTK4_CANVAS", typname(g, typ_von(p)))))
+            };
+        }
         let (ziel, echt) = uebersetzen(g, p, art, signal);
         if verbinden_roh(g, ziel, echt, signal, wohin, p) { Ok(()) } else {
             Err(r.fehler(&format!("{} hat kein Signal '{}'", typname(g, typ_von(p)), signal)))
@@ -1762,28 +1896,6 @@ fn spinbutton(r: &mut Ruf) -> Result<(), Fehler> {
 fn progress(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let p = unsafe { (g.gtk_progress_bar_new)() };
-    neues(r, g, p)
-}
-
-/// Ein Bild in natuerlicher Groesse: in GTK 4 ein `GtkPicture` (ein
-/// `GtkImage` zeigt dort nur Sinnbilder in Sinnbildgroesse).
-fn image(r: &mut Ruf) -> Result<(), Fehler> {
-    let g = gtk(r)?;
-    let pfad = r.text(0)?;
-    let c = c_text(r, pfad)?;
-    let mut fehler: P = std::ptr::null_mut();
-    let bild = unsafe {
-        let datei = (g.g_file_new_for_path)(c.as_ptr());
-        let b = (g.gdk_texture_new_from_file)(datei, &mut fehler);
-        (g.g_object_unref)(datei);
-        b
-    };
-    if bild.is_null() {
-        let e = unsafe { gerror(g, fehler) };
-        return Err(r.fehler(&format!("'{}' laesst sich nicht als Bild laden ({})", pfad, e)));
-    }
-    let p = unsafe { (g.gtk_picture_new_for_paintable)(bild) };
-    unsafe { (g.g_object_unref)(bild) };
     neues(r, g, p)
 }
 
@@ -2881,7 +2993,7 @@ modul!("gtk4",
         befehl!("GTK4_SLIDER", "GTK4_SLIDER(min: FLOAT, max: FLOAT, step: FLOAT = 1, vertical: BOOLEAN = FALSE) AS GTK4WIDGET", slider),
         befehl!("GTK4_SPINBUTTON", "GTK4_SPINBUTTON(min: FLOAT, max: FLOAT, step: FLOAT = 1) AS GTK4WIDGET", spinbutton),
         befehl!("GTK4_PROGRESS", "GTK4_PROGRESS() AS GTK4WIDGET", progress),
-        befehl!("GTK4_IMAGE", "GTK4_IMAGE(path: STRING) AS GTK4WIDGET", image),
+        befehl!("GTK4_IMAGE", "GTK4_IMAGE(path, width: INTEGER = -1, height: INTEGER = -1) AS GTK4WIDGET", bilder::image),
         befehl!("GTK4_SEPARATOR", "GTK4_SEPARATOR(vertical: BOOLEAN = FALSE) AS GTK4WIDGET", separator),
         befehl!("GTK4_TOGGLE_BUTTON", "GTK4_TOGGLE_BUTTON(label: STRING, icon: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", einfach::toggle_button),
         befehl!("GTK4_ICON", "GTK4_ICON(name: STRING, size: INTEGER = 16) AS GTK4WIDGET", einfach::icon),
@@ -2918,6 +3030,33 @@ modul!("gtk4",
         befehl!("GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_SET_REORDERABLE(notebook: GTK4WIDGET, on: BOOLEAN)", reiter::set_reorderable),
         befehl!("GTK4_NOTEBOOK_GET_REORDERABLE", "GTK4_NOTEBOOK_GET_REORDERABLE(notebook: GTK4WIDGET, page: INTEGER) AS BOOLEAN", reiter::get_reorderable),
         befehl!("GTK4_NOTEBOOK_MOVE", "GTK4_NOTEBOOK_MOVE(notebook: GTK4WIDGET, page: INTEGER, to: INTEGER)", reiter::move_page),
+        befehl!("GTK4_SNAPSHOT", "GTK4_SNAPSHOT(widget: GTK4WIDGET, path: STRING)", zeichnen::snapshot),
+        befehl!("GTK4_CANVAS", "GTK4_CANVAS() AS GTK4WIDGET", zeichnen::canvas),
+        befehl!("GTK4_CANVAS_SAVE", "GTK4_CANVAS_SAVE(canvas: GTK4WIDGET, path: STRING, width: FLOAT, height: FLOAT, scale: FLOAT = 1.0)", zeichnen::save),
+        befehl!("GTK4_REDRAW", "GTK4_REDRAW(widget: GTK4WIDGET)", zeichnen::redraw),
+        befehl!("GTK4_SET_CURSOR", "GTK4_SET_CURSOR(widget: GTK4WIDGET, name: STRING)", zeichnen::set_cursor),
+        befehl!("GTK4_GET_CURSOR$", "GTK4_GET_CURSOR$(widget: GTK4WIDGET) AS STRING", zeichnen::get_cursor),
+        befehl!("GTK4_DRAW_SCALE", "GTK4_DRAW_SCALE(scale: FLOAT, x: FLOAT = 0.0, y: FLOAT = 0.0)", zeichnen::scale),
+        befehl!("GTK4_DRAW_ROTATE", "GTK4_DRAW_ROTATE(degrees: FLOAT, x: FLOAT = 0.0, y: FLOAT = 0.0)", zeichnen::rotate),
+        befehl!("GTK4_DRAW_LINE", "GTK4_DRAW_LINE(x1: FLOAT, y1: FLOAT, x2: FLOAT, y2: FLOAT, color: STRING, width: FLOAT = 1.0, dash: FLOAT = 0.0)", zeichnen::line),
+        befehl!("GTK4_DRAW_CURVE", "GTK4_DRAW_CURVE(x1: FLOAT, y1: FLOAT, x2: FLOAT, y2: FLOAT, x3: FLOAT, y3: FLOAT, x4: FLOAT, y4: FLOAT, color: STRING, width: FLOAT = 1.0, dash: FLOAT = 0.0)", zeichnen::curve),
+        befehl!("GTK4_DRAW_RECT", "GTK4_DRAW_RECT(x: FLOAT, y: FLOAT, width: FLOAT, height: FLOAT, color: STRING, radius: FLOAT = 0.0, line: FLOAT = 0.0)", zeichnen::rect),
+        befehl!("GTK4_DRAW_CIRCLE", "GTK4_DRAW_CIRCLE(x: FLOAT, y: FLOAT, r: FLOAT, color: STRING, line: FLOAT = 0.0)", zeichnen::circle),
+        befehl!("GTK4_DRAW_POLYGON", "GTK4_DRAW_POLYGON(points: ARRAY OF FLOAT, color: STRING, line: FLOAT = 0.0)", zeichnen::polygon),
+        befehl!("GTK4_DRAW_TEXT", "GTK4_DRAW_TEXT(text: STRING, x: FLOAT, y: FLOAT, color: STRING, font: STRING = \"\", width: FLOAT = 0.0, align: STRING = \"left\", lines: INTEGER = 1)", zeichnen::text),
+        befehl!("GTK4_DRAW_IMAGE", "GTK4_DRAW_IMAGE(path: STRING, x: FLOAT, y: FLOAT, width: FLOAT, height: FLOAT, radius: FLOAT = 0.0, opacity: FLOAT = 1.0)", zeichnen::image),
+        befehl!("GTK4_DRAW_TEXT_WIDTH", "GTK4_DRAW_TEXT_WIDTH(text: STRING, font: STRING = \"\") AS FLOAT", zeichnen::text_width),
+        befehl!("GTK4_EVENT_GET_X", "GTK4_EVENT_GET_X() AS FLOAT", zeichnen::event_x),
+        befehl!("GTK4_EVENT_GET_Y", "GTK4_EVENT_GET_Y() AS FLOAT", zeichnen::event_y),
+        befehl!("GTK4_EVENT_GET_BUTTON", "GTK4_EVENT_GET_BUTTON() AS INTEGER", zeichnen::event_button),
+        befehl!("GTK4_EVENT_GET_CLICKS", "GTK4_EVENT_GET_CLICKS() AS INTEGER", zeichnen::event_clicks),
+        befehl!("GTK4_EVENT_GET_SCROLL", "GTK4_EVENT_GET_SCROLL() AS FLOAT", zeichnen::event_scroll),
+        befehl!("GTK4_EVENT_GET_KEY$", "GTK4_EVENT_GET_KEY$() AS STRING", zeichnen::event_key),
+        befehl!("GTK4_EVENT_HAS", "GTK4_EVENT_HAS(key: STRING) AS BOOLEAN", zeichnen::event_has),
+        befehl!("GTK4_EVENT_SEND", "GTK4_EVENT_SEND(widget: GTK4WIDGET, signal: STRING, x: FLOAT = 0.0, y: FLOAT = 0.0, button: INTEGER = 1, clicks: INTEGER = 1, keys: STRING = \"\") AS BOOLEAN", zeichnen::event_send),
+        befehl!("GTK4_IMAGE_SET", "GTK4_IMAGE_SET(image: GTK4WIDGET, path, width: INTEGER = -1, height: INTEGER = -1)", bilder::image_set),
+        befehl!("GTK4_IMAGE_GET_WIDTH", "GTK4_IMAGE_GET_WIDTH(image: GTK4WIDGET) AS INTEGER", bilder::get_width),
+        befehl!("GTK4_IMAGE_GET_HEIGHT", "GTK4_IMAGE_GET_HEIGHT(image: GTK4WIDGET) AS INTEGER", bilder::get_height),
         befehl!("GTK4_MENUBAR", "GTK4_MENUBAR(window: GTK4WIDGET) AS GTK4WIDGET", menubar),
         befehl!("GTK4_MENU", "GTK4_MENU(parent: GTK4WIDGET, label: STRING) AS GTK4WIDGET", menu),
         befehl!("GTK4_MENU_ITEM", "GTK4_MENU_ITEM(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTK4WIDGET", menu_item),
@@ -2963,7 +3102,7 @@ ruft_code![
     "GTK4_LISTBOX_CLEAR", "GTK4_HEADERBAR_ADD", "GTK4_MENU_CHECK", "GTK4_SET_SETTING", "GTK4_WINDOW_SET_FULLSCREEN",
     "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
-    "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE",
+    "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND",
 ];
 
 doku!(
@@ -3011,7 +3150,7 @@ doku!(
         ("GTK4_SLIDER", "ein Regler (\"value-changed\")", "a slider (\"value-changed\")"),
         ("GTK4_SPINBUTTON", "ein Drehfeld fuer Zahlen (\"value-changed\")", "a spin button for numbers (\"value-changed\")"),
         ("GTK4_PROGRESS", "ein Fortschrittsbalken (GTK4_SET_VALUE 0..1)", "a progress bar (GTK4_SET_VALUE 0..1)"),
-        ("GTK4_IMAGE", "ein Bild aus einer Datei in natuerlicher Groesse", "an image from a file at its natural size"),
+        ("GTK4_IMAGE", "ein Bild aus einer Datei oder einem IMAGE des Programms; width/height -1 = nach dem Seitenverhaeltnis (beide -1: eigene Groesse)", "an image from a file or from an IMAGE of the program; width/height -1 = by the aspect ratio (both -1: its own size)"),
         ("GTK4_SEPARATOR", "eine Trennlinie", "a separator line"),
         ("GTK4_TOGGLE_BUTTON", "ein Umschaltknopf (\"toggled\"), mit Sinnbild wie GTK4_BUTTON; GTK4_GET_CHECKED/GTK4_SET_CHECKED", "a toggle button (\"toggled\"), with an icon like GTK4_BUTTON; GTK4_GET_CHECKED/GTK4_SET_CHECKED"),
         ("GTK4_ICON", "ein Sinnbild aus dem Thema in size Punkten", "an icon from the theme, size pixels"),
@@ -3048,6 +3187,33 @@ doku!(
         ("GTK4_NOTEBOOK_SET_REORDERABLE", "laesst die Reiter mit der Maus umordnen (alle, auch spaetere); Signal \"page-reordered\"", "lets the user reorder the tabs with the mouse (all, later ones too); signal \"page-reordered\""),
         ("GTK4_NOTEBOOK_GET_REORDERABLE", "laesst sich der Reiter dieser Seite mit der Maus verschieben?", "can the tab of this page be moved with the mouse?"),
         ("GTK4_NOTEBOOK_MOVE", "stellt eine Seite an die Stelle to (-1 = ans Ende)", "moves a page to position to (-1 = to the end)"),
+        ("GTK4_SNAPSHOT", "speichert, was ein Widget gerade zeigt, als PNG", "saves what a widget currently shows as a PNG"),
+        ("GTK4_CANVAS", "eine Flaeche, die das Programm selbst zeichnet: GTK4_CONNECT(canvas, \"draw\", funktion) -- in GTK 4 genau eine, eine zweite ersetzt sie --, darin GTK4_DRAW_...; sie meldet auch Maus, Rad und Tasten", "an area the program draws itself: GTK4_CONNECT(canvas, \"draw\", function) -- in GTK 4 exactly one, a second replaces it --, in it GTK4_DRAW_...; it also reports mouse, wheel and keys"),
+        ("GTK4_CANVAS_SAVE", "laesst die Funktion an \"draw\" in eine Datei zeichnen (.png, .pdf, .svg), width x height gross und scale mal so fein", "lets the \"draw\" function draw into a file (.png, .pdf, .svg), width x height in size, scale times as fine"),
+        ("GTK4_REDRAW", "laesst das Widget neu zeichnen, sobald GTK dazu kommt", "has the widget drawn again as soon as GTK gets to it"),
+        ("GTK4_SET_CURSOR", "der Mauszeiger ueber dem Widget (\"pointer\", \"grab\", \"crosshair\" ...); \"\" = der uebliche", "the mouse pointer over the widget (\"pointer\", \"grab\", \"crosshair\" ...); \"\" = the usual one"),
+        ("GTK4_GET_CURSOR$", "der Name des Mauszeigers ueber dem Widget, \"\" = der uebliche", "the name of the mouse pointer over the widget, \"\" = the usual one"),
+        ("GTK4_DRAW_SCALE", "ab hier liegt der Nullpunkt bei x, y, und alles ist scale mal so gross, bis die Funktion fertig ist", "from here the origin is at x, y and everything is scale times as large, until the function is done"),
+        ("GTK4_DRAW_ROTATE", "ab hier ist alles um degrees Grad im Uhrzeigersinn gedreht, um den Punkt x, y; ein zweites Mal dreht weiter, mit -degrees wieder zurueck", "from here everything is turned degrees clockwise around the point x, y; a second call turns further, -degrees turns back"),
+        ("GTK4_DRAW_LINE", "eine Linie; dash > 0 strichelt sie", "a line; dash > 0 dashes it"),
+        ("GTK4_DRAW_CURVE", "eine Bezierkurve von x1, y1 nach x4, y4; die beiden Punkte dazwischen ziehen an ihr", "a Bezier curve from x1, y1 to x4, y4; the two points between pull at it"),
+        ("GTK4_DRAW_RECT", "ein Rechteck, mit radius rund an den Ecken; line > 0 = nur der Rand, so breit", "a rectangle, rounded with radius; line > 0 = only the outline, that wide"),
+        ("GTK4_DRAW_CIRCLE", "ein Kreis; line > 0 = nur der Rand", "a circle; line > 0 = only the outline"),
+        ("GTK4_DRAW_POLYGON", "ein Vieleck aus points = x, y, x, y ...; line > 0 = nur der Rand", "a polygon from points = x, y, x, y ...; line > 0 = only the outline"),
+        ("GTK4_DRAW_TEXT", "ein Text, x, y = oben links; font wie \"Sans Bold 12px\". Mit width steht er darin links, mittig oder rechts und endet nach lines Zeilen mit drei Punkten; ohne liegt x an seiner Kante oder Mitte", "a text, x, y = top left; font such as \"Sans Bold 12px\". With width it is placed in it left, center or right and ends in an ellipsis after lines lines; without, x is its edge or centre"),
+        ("GTK4_DRAW_IMAGE", "ein Bild aus einer Datei, so vergroessert, dass es das Rechteck fuellt (was uebersteht, faellt weg); radius rundet die Ecken -- die halbe Breite macht einen Kreis --, opacity < 1 laesst den Grund durchscheinen", "a picture from a file, scaled to fill the rectangle (what sticks out is cut off); radius rounds the corners -- half the width makes a circle --, opacity < 1 lets the background show through"),
+        ("GTK4_DRAW_TEXT_WIDTH", "wie breit ein Text in dieser Schrift wird, auch ausserhalb von \"draw\"", "how wide a text gets in that font, also outside \"draw\""),
+        ("GTK4_EVENT_GET_X", "wo im Widget das Ereignis geschah, von links; nur in einer Funktion an \"button-press-event\", \"motion-notify-event\" ...", "where in the widget the event happened, from the left; only in a function on \"button-press-event\", \"motion-notify-event\" ..."),
+        ("GTK4_EVENT_GET_Y", "dasselbe von oben", "the same from the top"),
+        ("GTK4_EVENT_GET_BUTTON", "der Mausknopf: 1 links, 2 Mitte, 3 rechts; beim Bewegen der gehaltene, 0 = keiner", "the mouse button: 1 left, 2 middle, 3 right; while moving the one held, 0 = none"),
+        ("GTK4_EVENT_GET_CLICKS", "1 = ein Klick, 2 = der zweite eines Doppelklicks, 3 = der dritte", "1 = a click, 2 = the second of a double click, 3 = the third"),
+        ("GTK4_EVENT_GET_SCROLL", "wie weit das Rad drehte: 1 = ein Schritt nach unten, -1 nach oben", "how far the wheel turned: 1 = one step down, -1 up"),
+        ("GTK4_EVENT_GET_KEY$", "die Taste mit ihrem GDK-Namen (\"a\", \"Delete\", \"Left\", \"plus\" ...)", "the key by its GDK name (\"a\", \"Delete\", \"Left\", \"plus\" ...)"),
+        ("GTK4_EVENT_HAS", "ob beim Ereignis \"ctrl\", \"shift\" oder \"alt\" gehalten war", "whether \"ctrl\", \"shift\" or \"alt\" was held during the event"),
+        ("GTK4_EVENT_SEND", "schickt dem Widget ein Ereignis, als kaeme es von Maus oder Tastatur; TRUE, wenn es jemand nahm. keys wie \"<Control>z\"; beim Rad ist button 1 = nach unten, -1 = nach oben, beim Bewegen der gehaltene Knopf", "sends the widget an event as if it came from mouse or keyboard; TRUE if something took it. keys such as \"<Control>z\"; for the wheel button 1 = down, -1 = up, for moving it is the button held"),
+        ("GTK4_IMAGE_SET", "zeigt im Bild ein anderes (Datei oder IMAGE), in der Groesse wie bei GTK4_IMAGE", "shows another picture in the image (file or IMAGE), sized as with GTK4_IMAGE"),
+        ("GTK4_IMAGE_GET_WIDTH", "wie breit das gezeigte Bild ist (bei einem Sinnbild seine Punktgroesse)", "how wide the shown picture is (for an icon its pixel size)"),
+        ("GTK4_IMAGE_GET_HEIGHT", "wie hoch das gezeigte Bild ist (bei einem Sinnbild seine Punktgroesse)", "how high the shown picture is (for an icon its pixel size)"),
         ("GTK4_MENUBAR", "eine Menueleiste fuer das Fenster (ein Widget, das man hineinsetzt)", "a menu bar for the window (a widget to place in it)"),
         ("GTK4_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
@@ -3103,6 +3269,33 @@ doku!(
         ("kein Objekt '{}' in der Oberflaeche", "no object '{}' in the UI"),
         ("'{}' ist kein Widget, sondern {}", "'{}' is not a widget but {}"),
         ("'{}' laesst sich nicht als Bild laden ({})", "'{}' cannot be loaded as an image ({})"),
+        ("{} ist nicht zu sehen", "{} is not visible"),
+        ("{} ist keine Zeichenflaeche (GTK4_CANVAS)", "{} is not a drawing area (GTK4_CANVAS)"),
+        ("gezeichnet wird in der Funktion an \"draw\" -- GTK4_CONNECT(canvas, \"draw\", funktion)", "drawing happens in the function on \"draw\" -- GTK4_CONNECT(canvas, \"draw\", function)"),
+        ("{} hat kein Signal 'draw' -- in GTK 4 zeichnet nur eine GTK4_CANVAS", "{} has no signal 'draw' -- in GTK 4 only a GTK4_CANVAS draws"),
+        ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"rgba(0,0,0,0.5)\")", "'{}' is not a colour (such as \"#b3541e\" or \"rgba(0,0,0,0.5)\")"),
+        ("einen Mauszeiger '{}' gibt es nicht (etwa \"pointer\", \"grab\", \"crosshair\")", "there is no mouse pointer '{}' (such as \"pointer\", \"grab\", \"crosshair\")"),
+        ("{} mal scale muss zwischen 1 und 16384 liegen, nicht {}", "{} times scale must be between 1 and 16384, not {}"),
+        ("'{}': erwartet eine Datei .png, .pdf oder .svg", "'{}': expected a .png, .pdf or .svg file"),
+        ("scale muss zwischen 0.001 und 1000 liegen, nicht {}", "scale must be between 0.001 and 1000, not {}"),
+        ("degrees muss eine endliche Zahl sein, nicht {}", "degrees must be a finite number, not {}"),
+        ("points erwartet Zahlen: x, y, x, y ...", "points expects numbers: x, y, x, y ..."),
+        ("points braucht mindestens drei Punkte, je x und y, nicht {} Zahlen", "points needs at least three points, x and y each, not {} numbers"),
+        ("align '{}' -- erwartet left, center oder right", "align '{}' -- expected left, center or right"),
+        ("lines muss zwischen 1 und 1000 liegen, nicht {}", "lines must be between 1 and 1000, not {}"),
+        ("ein Bild '{}' gibt es nicht", "there is no image '{}'"),
+        ("unbekanntes Format", "unknown format"),
+        ("opacity muss zwischen 0 und 1 liegen, nicht {}", "opacity must be between 0 and 1, not {}"),
+        ("kein Ereignis -- das gibt es nur in einer Funktion an \"button-press-event\", \"motion-notify-event\", \"scroll-event\", \"key-press-event\" ...", "no event -- it exists only in a function on \"button-press-event\", \"motion-notify-event\", \"scroll-event\", \"key-press-event\" ..."),
+        ("key '{}' -- erwartet ctrl, shift oder alt", "key '{}' -- expected ctrl, shift or alt"),
+        ("button oder clicks liegt zu weit weg", "button or clicks is out of range"),
+        ("'{}' laesst sich nicht senden (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)", "'{}' cannot be sent (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)"),
+        ("keys '{}' nennt keine Taste (etwa \"Delete\" oder \"<Control>z\")", "keys '{}' names no key (such as \"Delete\" or \"<Control>z\")"),
+        ("'{}' laesst sich nicht schreiben ({})", "'{}' cannot be written ({})"),
+        ("{} x {} -- Breite und Hoehe von 1 bis 16384, -1 = nach dem Seitenverhaeltnis", "{} x {} -- width and height from 1 to 16384, -1 = by the aspect ratio"),
+        ("das IMAGE ist leer", "the IMAGE is empty"),
+        ("GTK hat kein Bild von {} x {} angelegt", "GTK did not create an image of {} x {}"),
+        ("{} ist kein Bild (GTK4_IMAGE, GTK4_ICON)", "{} is not an image (GTK4_IMAGE, GTK4_ICON)"),
         ("das Kuerzel '{}' versteht GTK nicht (etwa \"<Control>s\" oder \"F5\")", "GTK does not understand the shortcut '{}' (such as \"<Control>s\" or \"F5\")"),
         ("das Menue gehoert zu keiner Leiste (GTK4_MENUBAR)", "the menu belongs to no menu bar (GTK4_MENUBAR)"),
         ("eine Menueleiste hat keine Trenner -- \"-\" gehoert in ein Menue", "a menu bar has no separators -- \"-\" belongs in a menu"),
