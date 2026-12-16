@@ -238,6 +238,8 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_TEXT_TAG_APPLY(widget, name, start, end)`, `GTK4_TEXT_TAG_REMOVE(widget, name = "", start = 0, end = -1)`, `GTK4_TEXT_HAS_TAG(widget, name, pos)` | apply, remove (`""` = all), ask / auszeichnen, abnehmen, fragen |
 | `GTK4_TEXT_UNDO`, `GTK4_TEXT_REDO` `(widget) AS BOOLEAN` | undo and redo (the buffer's own in GTK 4; typed letters merge into words, the space belongs to the next one); FALSE when there is nothing / Rückgängig, Wiederholen |
 | `GTK4_TEXT_CAN_UNDO`, `GTK4_TEXT_CAN_REDO`, `GTK4_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
+| `GTK4_TEXT_POS_AT(widget, x = -1, y = -1)` | the character at a point, without `x`, `y` under the mouse event being handled (`button-press-event`); -1 = none there / das Zeichen an einem Punkt, sonst unter dem laufenden Mausereignis |
+| `GTK4_TEXT_GET_MENU(widget)` | the extra menu GTK 4 appends to the text area's own right-click menu, for `GTK4_MENU_ITEM`; valid at any time (GTK 4 has no `populate-popup`) / das Zusatzmenü am Rechtsklick-Menü |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |

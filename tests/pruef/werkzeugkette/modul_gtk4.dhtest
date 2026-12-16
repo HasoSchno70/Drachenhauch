@@ -4252,3 +4252,153 @@ GTK4_TEXT_UNDO: ein Fenster ist kein Textbereich (GTK4_TEXTAREA)
 GTK4_TEXT_TAG_SET: GtkTextTag hat keine Eigenschaft 'dicke'
 GTK4_SET_PROPERTY: die Eigenschaft 'popover' erwartet GtkPopover, nicht GtkListBox
 kritisch FALSE
+
+=== ein rechtsklick im textbereich wie im modul gtk: die stelle und das menue
+' GTK4_TEXT_POS_AT: das Zeichen unter dem laufenden Mausereignis oder an
+' einem genannten Punkt, -1 daneben. "populate-popup" gibt es in GTK 4
+' nicht: GTK4_TEXT_GET_MENU ist das Zusatzmenue, das GTK an sein
+' Rechtsklick-Menue haengt (von Hand mit xdotool nachgesehen), jederzeit
+' gueltig. Es teilt die Aktionsgruppe mit einem Kontextmenue desselben
+' Widgets.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("rechtsklick", 300, 200)
+DIM t AS GTK4WIDGET = GTK4_TEXTAREA()
+GTK4_SET_PROPERTY(t, "monospace", TRUE)
+GTK4_SET_TEXT(t, "abcdefghijkl" + CHR$(10) + "zwei")
+GTK4_ADD(f, t)
+GTK4_SHOW(f)
+DIM n AS INTEGER
+FOR n = 1 TO 20
+    GTK4_ITERATE()
+NEXT
+FUNCTION gedrueckt(w AS GTK4WIDGET) AS BOOLEAN
+    ' derselbe Punkt, einmal aus dem Ereignis und einmal genannt
+    DIM stelle AS INTEGER = GTK4_TEXT_POS_AT(w)
+    PRINT "zeichen "; stelle > 0 AND stelle < 12; " "; stelle = GTK4_TEXT_POS_AT(w, 24, 8)
+    PRINT "daneben "; GTK4_TEXT_POS_AT(w, 290, 8); " "; GTK4_TEXT_POS_AT(w, 24, 190)
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(t, "button-press-event", gedrueckt)
+PRINT "ohne ereignis "; GTK4_TEXT_POS_AT(t)
+GTK4_EVENT_SEND(t, "button-press-event", 24, 8, button: 3)
+' das Zusatzmenue haengt GTK 4 an sein eigenes Rechtsklick-Menue
+DIM m AS GTK4WIDGET = GTK4_TEXT_GET_MENU(t)
+DIM p AS GTK4WIDGET = GTK4_MENU_ITEM(m, "Zweiter", "zwei", "", 0)
+DIM q AS GTK4WIDGET = GTK4_MENU_ITEM(m, "Erster", "eins", "", 0)
+PRINT GTK4_GET_TYPE$(m); " gleich "; GTK4_TEXT_GET_MENU(t) = m
+' teilt die Gruppe mit einem Kontextmenue desselben Widgets
+DIM k AS GTK4WIDGET = GTK4_CONTEXT_MENU(t)
+DIM kp AS GTK4WIDGET = GTK4_MENU_ITEM(k, "Dritter", "drei")
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag; " "; signal
+    IF tag = "drei" THEN GTK4_QUIT()
+    RETURN FALSE
+END FUNCTION
+FUNCTION ausloesen() AS BOOLEAN
+    GTK4_BUTTON_CLICK(q)
+    GTK4_BUTTON_CLICK(kp)
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(10, ausloesen)
+GTK4_MAIN(h)
+DIM fehler AS STRING
+FOR EACH fehler IN ["art", "zu weit"]
+    TRY
+        SELECT CASE fehler
+        CASE "art": GTK4_TEXT_GET_MENU(f)
+        CASE "zu weit": GTK4_MENU_ITEM(m, "x", "", "", -2)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+ohne ereignis -1
+zeichen TRUE TRUE
+daneben -1 -1
+GMenu gleich TRUE
+eins activate
+drei activate
+GTK4_TEXT_GET_MENU: ein Fenster ist kein Textbereich (GTK4_TEXTAREA)
+GTK4_MENU_ITEM: position muss zwischen -1 (ans Ende) und 10000 liegen, nicht -2
+kritisch FALSE

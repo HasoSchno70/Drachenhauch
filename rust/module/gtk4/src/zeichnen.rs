@@ -138,6 +138,11 @@ pub(crate) unsafe fn ereignis_verbinden(g: &Gtk, p: P, art: Art4, signal: &str, 
     if id == 0 { drop(Box::from_raw(v)); }
 }
 
+/// Wo das laufende Mausereignis geschah (im Widget des Controllers).
+pub(crate) fn ereignis_stelle() -> Option<(f64, f64)> {
+    EREIGNIS.with(|e| e.get()).filter(|e| e.x >= 0.0 && e.y >= 0.0).map(|e| (e.x, e.y))
+}
+
 /// Ein gesendetes Ereignis wurde genommen (GTK4_EVENT_SEND liefert TRUE).
 pub(crate) fn genommen() { GENOMMEN.with(|n| n.set(true)) }
 

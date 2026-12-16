@@ -396,6 +396,9 @@ pflicht {
     gtk gtk_text_iter_get_offset: FPi;
     gtk gtk_text_iter_has_tag: unsafe extern "C" fn(P, P) -> GBool;
     gtk gtk_text_view_scroll_mark_onscreen: FPPv;
+    gtk gtk_text_view_window_to_buffer_coords: unsafe extern "C" fn(P, c_int, c_int, c_int, *mut c_int, *mut c_int);
+    gtk gtk_text_view_get_iter_at_location: unsafe extern "C" fn(P, P, c_int, c_int) -> GBool;
+    gtk gtk_text_view_set_extra_menu: FPPv;
     gtk gtk_text_view_scroll_to_mark: unsafe extern "C" fn(P, P, f64, GBool, f64, f64);
     gtk gdk_rgba_to_string: unsafe extern "C" fn(P) -> *mut c_char;
     gtk gtk_scale_new_with_range: unsafe extern "C" fn(c_int, f64, f64, f64) -> P;
@@ -3406,6 +3409,8 @@ modul!("gtk4",
         befehl!("GTK4_TEXT_CAN_UNDO", "GTK4_TEXT_CAN_UNDO(widget: GTK4WIDGET) AS BOOLEAN", puffer::can_undo),
         befehl!("GTK4_TEXT_CAN_REDO", "GTK4_TEXT_CAN_REDO(widget: GTK4WIDGET) AS BOOLEAN", puffer::can_redo),
         befehl!("GTK4_TEXT_UNDO_CLEAR", "GTK4_TEXT_UNDO_CLEAR(widget: GTK4WIDGET)", puffer::undo_clear),
+        befehl!("GTK4_TEXT_POS_AT", "GTK4_TEXT_POS_AT(widget: GTK4WIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", puffer::pos_at),
+        befehl!("GTK4_TEXT_GET_MENU", "GTK4_TEXT_GET_MENU(widget: GTK4WIDGET) AS GTK4WIDGET", puffer::get_menu),
         befehl!("GTK4_MENU_CHECK", "GTK4_MENU_CHECK(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTK4WIDGET", menu_check),
         befehl!("GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_PARENT(window: GTK4WIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
         befehl!("GTK4_WINDOW_GET_PARENT", "GTK4_WINDOW_GET_PARENT(window: GTK4WIDGET) AS GTK4WIDGET", fenster::get_parent),
@@ -3706,6 +3711,8 @@ doku!(
         ("GTK4_TEXT_CAN_UNDO", "gibt es etwas zurueckzunehmen?", "is there anything to undo?"),
         ("GTK4_TEXT_CAN_REDO", "gibt es etwas zu wiederholen?", "is there anything to redo?"),
         ("GTK4_TEXT_UNDO_CLEAR", "vergisst den Verlauf fuer Rueckgaengig", "forgets the undo history"),
+        ("GTK4_TEXT_POS_AT", "das Zeichen an einem Punkt des Textbereichs, ohne x, y unter dem Mausereignis, das gerade laeuft (\"button-press-event\"); -1 = dort steht keins", "the character at a point of the text area, without x, y under the mouse event being handled (\"button-press-event\"); -1 = none there"),
+        ("GTK4_TEXT_GET_MENU", "das Zusatzmenue des Textbereichs, das GTK 4 an sein Rechtsklick-Menue haengt -- fuer GTK4_MENU_ITEM(menu, label, tag); gilt jederzeit (\"populate-popup\" gibt es in GTK 4 nicht), ein zweiter Ruf liefert dasselbe", "the text area's extra menu that GTK 4 appends to its right-click menu -- for GTK4_MENU_ITEM(menu, label, tag); valid at any time (GTK 4 has no \"populate-popup\"), a second call returns the same"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
         ("GTK4_SET_TEXT", "setzt den Text (Feld, Beschriftung, Knopf, Fenstertitel, Menuepunkt, Textbereich ...)", "sets the text (entry, label, button, window title, menu item, text area ...)"),
         ("GTK4_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Menuepunkt, Textbereich ...)", "the text (entry, label, button, drop-down, menu item, text area ...)"),

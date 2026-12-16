@@ -297,3 +297,53 @@ pub(crate) fn undo_clear(r: &mut Ruf) -> Result<(), Fehler> {
     }
     Ok(())
 }
+
+// ------------------------------------------------------------ Rechtsklick
+
+/// Der Punkt aus den Argumenten 1 und 2 (im Textbereich), ohne sie der des
+/// laufenden Mausereignisses.
+pub(crate) fn punkt(r: &Ruf) -> Result<Option<(c_int, c_int)>, Fehler> {
+    let x = if r.anzahl() > 1 { r.ganz(1)? } else { -1 };
+    let y = if r.anzahl() > 2 { r.ganz(2)? } else { -1 };
+    Ok(if x == -1 && y == -1 {
+        crate::zeichnen::ereignis_stelle().map(|(x, y)| (x as c_int, y as c_int))
+    } else {
+        Some((x.clamp(-1, 100_000) as c_int, y.clamp(-1, 100_000) as c_int))
+    })
+}
+
+/// Das Zeichen unter einem Punkt, -1 wenn dort keins steht (hinter dem Ende
+/// einer Zeile, unter dem Text, am Rand).
+pub(crate) fn pos_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (ansicht, _) = textbereich(r, 0)?;
+    let n = match punkt(r)? {
+        None => -1,
+        Some((x, y)) => unsafe {
+            let (mut bx, mut by) = (0, 0);
+            (g.gtk_text_view_window_to_buffer_coords)(ansicht, 1 /* GTK_TEXT_WINDOW_WIDGET */, x, y, &mut bx, &mut by);
+            let mut it = neuer_iter();
+            if (g.gtk_text_view_get_iter_at_location)(ansicht, zeiger(&mut it), bx, by) != 0 { stelle_von(g, zeiger(&mut it)) } else { -1 }
+        },
+    };
+    r.gib_ganz(n);
+    Ok(())
+}
+
+/// Das Zusatzmenue des Textbereichs: GTK 4 haengt es an sein eingebautes
+/// Rechtsklick-Menue (in GTK 3 baute das Programm dort in "populate-popup"
+/// mit). Es gilt jederzeit; ein zweiter Ruf liefert dasselbe.
+pub(crate) fn get_menu(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (ansicht, _) = textbereich(r, 0)?;
+    unsafe {
+        let da = (g.g_object_get_data)(ansicht, c"dh-zusatzmenue".as_ptr());
+        if !da.is_null() { return neues(r, g, da); }
+        let (gruppe, kuerzel) = crate::kontext::widget_gruppe(g, ansicht);
+        let m = menue_neu(g, gruppe, kuerzel);
+        (g.gtk_text_view_set_extra_menu)(ansicht, m);
+        // der Textbereich haelt das Menue; das Handle eine eigene Referenz
+        (g.g_object_set_data_full)(ansicht, c"dh-zusatzmenue".as_ptr(), m, (g.g_object_unref) as *const () as P);
+        neues(r, g, m)
+    }
+}

@@ -144,6 +144,22 @@ pub(crate) fn shortcut_send(r: &mut Ruf) -> Result<(), Fehler> {
 
 // ------------------------------------------------------------ Kontextmenue
 
+/// Die Aktionsgruppe "dh" und die Kuerzel eines Widgets, fuer die Punkte
+/// seiner Menues (Kontextmenue, Zusatzmenue des Textbereichs); einmal je
+/// Widget -- eine zweite Gruppe "dh" verdraengte die erste.
+pub(crate) unsafe fn widget_gruppe(g: &Gtk, p: P) -> (P, P) {
+    let da = (g.g_object_get_data)(p, c"dh-wgruppe".as_ptr());
+    if !da.is_null() { return (da, (g.g_object_get_data)(p, c"dh-wkuerzel".as_ptr())); }
+    let gruppe = (g.g_simple_action_group_new)();
+    (g.gtk_widget_insert_action_group)(p, c"dh".as_ptr(), gruppe);
+    (g.g_object_unref)(gruppe);
+    let kuerzel = (g.gtk_shortcut_controller_new)();
+    (g.gtk_widget_add_controller)(p, kuerzel);
+    (g.g_object_set_data)(p, c"dh-wgruppe".as_ptr(), gruppe);
+    (g.g_object_set_data)(p, c"dh-wkuerzel".as_ptr(), kuerzel);
+    (gruppe, kuerzel)
+}
+
 /// Ist `p` ein Kontextmenue dieses Moduls?
 pub(crate) unsafe fn ist_kontextmenue(g: &Gtk, p: P) -> bool {
     ist(g, p, (g.gtk_popover_menu_get_type)()) && !(g.g_object_get_data)(p, c"dh-abschnitt".as_ptr()).is_null()
@@ -246,11 +262,7 @@ pub(crate) fn context_menu(r: &mut Ruf) -> Result<(), Fehler> {
         if !da.is_null() { return neues(r, g, da); }
         // Gruppe und Kuerzel am Widget; das Menue erbt sie wie ein Menue
         // der Leiste (GTK4_MENU_ITEM, GTK4_MENU, "-").
-        let gruppe = (g.g_simple_action_group_new)();
-        (g.gtk_widget_insert_action_group)(p, c"dh".as_ptr(), gruppe);
-        (g.g_object_unref)(gruppe);
-        let kuerzel = (g.gtk_shortcut_controller_new)();
-        (g.gtk_widget_add_controller)(p, kuerzel);
+        let (gruppe, kuerzel) = widget_gruppe(g, p);
         let modell = (g.g_menu_new)();
         let ab = (g.g_menu_new)();
         (g.g_menu_append_section)(modell, std::ptr::null(), ab);
