@@ -12,6 +12,7 @@ use super::*;
 
 /// `GtkTreeIter`
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub(crate) struct ZeilenIter { pub(crate) stamp: c_int, pub(crate) d: [P; 3] }
 
 impl ZeilenIter {

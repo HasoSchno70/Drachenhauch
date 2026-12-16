@@ -117,6 +117,18 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
 | `GTK_RADIO(label, group = NIL, checked = FALSE)` | radio button; `group` = a button already in the group, without it a new group starts; GTK selects the first of a group, `checked` selects this one. `toggled` comes for the old and the new one / Radioknopf; `group` = ein Knopf der Gruppe, ohne ihn beginnt eine neue; `toggled` kommt beim alten und beim neuen, siehe [unten](#radio-buttons--radioknöpfe) |
+| `GTK_TABLE(columns, multiple = FALSE) AS GTKWIDGET` | a table with column headers, also a tree (GtkTreeView); put it into `GTK_SCROLLED`. Rows carry a fixed number, never their position. Clicking a header sorts naturally (2 before 10, ignoring case). Signals `changed` (selection), `row-activated` (double click, Enter) / Tabelle oder Baum mit Spalten |
+| `GTK_TABLE_ADD(table, cells, parent = -1, id = -1) AS INTEGER` | appends a row below `parent` (-1 = top level); returns its number: `id`, or with -1 the next free one. Numbers become text / hängt eine Zeile an |
+| `GTK_TABLE_SET(table, row, column, text)`, `GTK_TABLE_GET$(table, row, column)` | a cell / eine Zelle |
+| `GTK_TABLE_REMOVE(table, row)`, `GTK_TABLE_CLEAR(table)` | removes a row with everything below it / empties the table (numbers count from 1 again) |
+| `GTK_TABLE_ROWS(table, parent = -1) AS ARRAY OF INTEGER` | the numbers of the rows below `parent`, in the order shown / die Nummern in der Reihenfolge der Anzeige |
+| `GTK_TABLE_PARENT(table, row) AS INTEGER` | the row above, -1 = top level / die Zeile darüber |
+| `GTK_TABLE_EXPAND(table, row = -1, on = TRUE)`, `GTK_TABLE_IS_EXPANDED(table, row)` | expand or collapse a row, -1 = all / auf- und zuklappen |
+| `GTK_TABLE_SELECT(table, row, on = TRUE)`, `GTK_TABLE_SELECTION(table) AS ARRAY OF INTEGER` | add a row to the selection or remove it (with `multiple`); all selected rows. `GTK_SET_SELECTED`/`GTK_GET_SELECTED` take the row number, -1 = none / Auswahl |
+| `GTK_TABLE_SORT(table, column, descending = FALSE)` | sorts like a click on the header; -1 = no longer (the order stays) / sortieren |
+| `GTK_TABLE_EDITABLE(table, column, tag)` | makes a column editable: after an edit the text is in the cell, then signal `edited`, or calls `tag(table)`; `""` = no longer / Spalte bearbeitbar |
+| `GTK_TABLE_EDITED_ROW()`, `GTK_TABLE_EDITED_COLUMN()` | where the last edit was / wo zuletzt bearbeitet wurde |
+| `GTK_TABLE_EDIT_SEND(table, row, column, text)` | edits a cell as typing would, for tests / bearbeitet wie eine Eingabe |
 | `GTK_CALENDAR(date = "")` | calendar, without `date` on today; `GTK_GET_TEXT$`/`GTK_SET_TEXT` read and set the day as `"YYYY-MM-DD"` (while GTK turns the month without a day only `"YYYY-MM"`); signals `day-selected`, `day-selected-double-click`, `month-changed` / Kalender, der Tag als `"JJJJ-MM-TT"` |
 | `GTK_CALENDAR_MARK(calendar, day, on = TRUE)`, `GTK_CALENDAR_IS_MARKED(calendar, day)` | highlight a day of the month shown (`day` 0 = all); marks stay when the month changes -- set them again on `month-changed` / Tag hervorheben, die Marken bleiben beim Blättern stehen |
 | `GTK_DROPDOWN(items)`, `GTK_DROPDOWN_ADD(dropdown, text)`, `GTK_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
@@ -196,6 +208,19 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "", folder = "")` | the same for saving, asks before overwriting |
 | `GTK_FILES_OPEN(parent, title = "", filter = "", folder = "") AS ARRAY OF STRING` | several files at once; an empty array = cancelled / mehrere Dateien auf einmal |
 | `GTK_FOLDER_OPEN$(parent, title = "", folder = "")` | chooses a folder; "" = cancelled / einen Ordner wählen |
+
+### A table / Eine Tabelle
+
+```basic
+DIM t AS GTKWIDGET = GTK_TABLE(["Datei", "Größe"])
+DIM ordner AS INTEGER = GTK_TABLE_ADD(t, ["Bilder"])
+GTK_TABLE_ADD(t, ["Bild10.png", 300], ordner)
+GTK_TABLE_ADD(t, ["Bild2.png", 120], ordner)
+GTK_TABLE_SORT(t, 0)                          ' Bild2 before Bild10
+GTK_TABLE_EXPAND(t, ordner)
+GTK_ADD(rollbar, t)
+' later: GTK_GET_SELECTED(t) is the number GTK_TABLE_ADD returned
+```
 
 ### A dialog of your own / Ein eigener Dialog
 
