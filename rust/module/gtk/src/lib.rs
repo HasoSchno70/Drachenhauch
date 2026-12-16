@@ -64,6 +64,7 @@ mod tabelle;
 mod wahl;
 mod kontext;
 mod reiter;
+mod fenster;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -170,6 +171,21 @@ tafel! {
     gtk gtk_notebook_set_current_page: FPseti;
     // Reiterwerk (reiter.rs)
     gtk gtk_notebook_get_n_pages: FPi;
+    // Fenster (fenster.rs)
+    gtk gtk_window_get_transient_for: FPP;
+    gtk gtk_window_resize: unsafe extern "C" fn(P, c_int, c_int);
+    gtk gtk_window_get_size: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
+    gtk gtk_window_move: unsafe extern "C" fn(P, c_int, c_int);
+    gtk gtk_window_get_position: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
+    gtk gtk_window_maximize: FP;
+    gtk gtk_window_unmaximize: FP;
+    gtk gtk_window_is_maximized: FPb;
+    gtk gtk_window_set_position: FPseti;
+    gtk gtk_window_set_icon_from_file: unsafe extern "C" fn(P, *const c_char, *mut P) -> GBool;
+    gtk gtk_window_set_icon_name: FPs;
+    gtk gtk_window_set_icon: unsafe extern "C" fn(P, P);
+    glib g_strdup: unsafe extern "C" fn(*const c_char) -> *mut c_char;
+    gobject g_object_set_data_full: unsafe extern "C" fn(P, *const c_char, P, P);
     gtk gtk_notebook_get_nth_page: unsafe extern "C" fn(P, c_int) -> P;
     gtk gtk_notebook_remove_page: FPseti;
     gtk gtk_notebook_page_num: unsafe extern "C" fn(P, P) -> c_int;
@@ -2776,6 +2792,18 @@ modul!("gtk",
         befehl!("GTK_MENU_BUTTON", "GTK_MENU_BUTTON(icon: STRING = \"open-menu-symbolic\") AS GTKWIDGET", menu_button),
         befehl!("GTK_PANED", "GTK_PANED(vertical: BOOLEAN = FALSE) AS GTKWIDGET", paned),
         befehl!("GTK_REVEALER", "GTK_REVEALER() AS GTKWIDGET", revealer),
+        befehl!("GTK_WINDOW_SET_PARENT", "GTK_WINDOW_SET_PARENT(window: GTKWIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
+        befehl!("GTK_WINDOW_GET_PARENT", "GTK_WINDOW_GET_PARENT(window: GTKWIDGET) AS GTKWIDGET", fenster::get_parent),
+        befehl!("GTK_WINDOW_SET_SIZE", "GTK_WINDOW_SET_SIZE(window: GTKWIDGET, width: INTEGER, height: INTEGER)", fenster::set_size),
+        befehl!("GTK_WINDOW_GET_WIDTH", "GTK_WINDOW_GET_WIDTH(window: GTKWIDGET) AS INTEGER", fenster::get_width),
+        befehl!("GTK_WINDOW_GET_HEIGHT", "GTK_WINDOW_GET_HEIGHT(window: GTKWIDGET) AS INTEGER", fenster::get_height),
+        befehl!("GTK_WINDOW_SET_POSITION", "GTK_WINDOW_SET_POSITION(window: GTKWIDGET, x: INTEGER, y: INTEGER)", fenster::set_position),
+        befehl!("GTK_WINDOW_GET_X", "GTK_WINDOW_GET_X(window: GTKWIDGET) AS INTEGER", fenster::get_x),
+        befehl!("GTK_WINDOW_GET_Y", "GTK_WINDOW_GET_Y(window: GTKWIDGET) AS INTEGER", fenster::get_y),
+        befehl!("GTK_WINDOW_SET_MAXIMIZED", "GTK_WINDOW_SET_MAXIMIZED(window: GTKWIDGET, on: BOOLEAN)", fenster::set_maximized),
+        befehl!("GTK_WINDOW_GET_MAXIMIZED", "GTK_WINDOW_GET_MAXIMIZED(window: GTKWIDGET) AS BOOLEAN", fenster::get_maximized),
+        befehl!("GTK_WINDOW_SET_ICON", "GTK_WINDOW_SET_ICON(window: GTKWIDGET, icon: STRING)", fenster::set_icon),
+        befehl!("GTK_WINDOW_GET_ICON$", "GTK_WINDOW_GET_ICON$(window: GTKWIDGET) AS STRING", fenster::get_icon),
         befehl!("GTK_WINDOW_SET_FULLSCREEN", "GTK_WINDOW_SET_FULLSCREEN(window: GTKWIDGET, on: BOOLEAN)", window_set_fullscreen),
         befehl!("GTK_SET_SETTING", "GTK_SET_SETTING(name: STRING, value)", set_setting),
         befehl!("GTK_GET_SETTING$", "GTK_GET_SETTING$(name: STRING) AS STRING", get_setting),
@@ -2924,6 +2952,7 @@ ruft_code![
     "GTK_TABLE_CLEAR", "GTK_TABLE_EXPAND", "GTK_TABLE_SELECT", "GTK_TABLE_SORT", "GTK_TABLE_EDIT_SEND",
     "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$", "GTK_SHORTCUT", "GTK_SHORTCUT_SEND", "GTK_MENU_RADIO",
     "GTK_NOTEBOOK_REMOVE", "GTK_NOTEBOOK_SET_CLOSABLE", "GTK_NOTEBOOK_CLOSE_SEND", "GTK_NOTEBOOK_MOVE",
+    "GTK_WINDOW_SET_SIZE", "GTK_WINDOW_SET_POSITION", "GTK_WINDOW_SET_MAXIMIZED", "GTK_WINDOW_SET_PARENT",
 ];
 
 doku!(
@@ -2984,6 +3013,18 @@ doku!(
         ("GTK_MENU_BUTTON", "ein Knopf mit Sinnbild, der ein Menue aufklappt (GTK_MENU(knopf, \"\"))", "a button with an icon that pops up a menu (GTK_MENU(button, \"\"))"),
         ("GTK_PANED", "zwei Flaechen mit verschiebbarem Teiler (zwei GTK_ADD, Eigenschaft \"position\")", "two panes with a movable divider (two GTK_ADD, property \"position\")"),
         ("GTK_REVEALER", "blendet sein Kind ein und aus (Eigenschaft \"reveal-child\", \"transition-type\")", "shows and hides its child with a transition (property \"reveal-child\", \"transition-type\")"),
+        ("GTK_WINDOW_SET_PARENT", "stellt das Fenster ueber parent (immer davor, beim ersten Zeigen mittig darueber, geht mit ihm zu); modal sperrt parent solange; NIL = frei", "puts the window above parent (always in front, centred on it when first shown, closes with it); modal blocks parent meanwhile; NIL = free again"),
+        ("GTK_WINDOW_GET_PARENT", "das Fenster darunter, sonst NIL", "the window below, otherwise NIL"),
+        ("GTK_WINDOW_SET_SIZE", "die Groesse des Fensters (ohne Rand und Schatten der Fensterverwaltung)", "the size of the window (without the border and shadow of the window manager)"),
+        ("GTK_WINDOW_GET_WIDTH", "die Breite, wie GTK_WINDOW_SET_SIZE sie nimmt -- zum Merken bis zum naechsten Start", "the width as GTK_WINDOW_SET_SIZE takes it -- to remember until the next start"),
+        ("GTK_WINDOW_GET_HEIGHT", "die Hoehe, wie GTK_WINDOW_SET_SIZE sie nimmt", "the height as GTK_WINDOW_SET_SIZE takes it"),
+        ("GTK_WINDOW_SET_POSITION", "wohin das Fenster auf dem Schirm kommt (links oben)", "where the window goes on the screen (top left)"),
+        ("GTK_WINDOW_GET_X", "wo das Fenster steht, waagerecht", "where the window is, horizontally"),
+        ("GTK_WINDOW_GET_Y", "wo das Fenster steht, senkrecht", "where the window is, vertically"),
+        ("GTK_WINDOW_SET_MAXIMIZED", "maximiert das Fenster oder stellt es wieder her (die Fensterverwaltung tut es, nicht sofort)", "maximizes or restores the window (the window manager does it, not at once)"),
+        ("GTK_WINDOW_GET_MAXIMIZED", "ist das Fenster maximiert?", "is the window maximized?"),
+        ("GTK_WINDOW_SET_ICON", "das Symbol des Fensters: eine Bilddatei oder der Name eines Sinnbilds (\"text-editor\"); \"\" = keins", "the window icon: an image file or the name of an icon (\"text-editor\"); \"\" = none"),
+        ("GTK_WINDOW_GET_ICON$", "was GTK_WINDOW_SET_ICON gesetzt hat; \"\" = keins", "what GTK_WINDOW_SET_ICON set; \"\" = none"),
         ("GTK_WINDOW_SET_FULLSCREEN", "Vollbild an oder aus", "turns full screen on or off"),
         ("GTK_SET_SETTING", "setzt eine Einstellung von GTK (\"gtk-application-prefer-dark-theme\", \"gtk-theme-name\" ...)", "sets a GTK setting (\"gtk-application-prefer-dark-theme\", \"gtk-theme-name\" ...)"),
         ("GTK_GET_SETTING$", "eine Einstellung von GTK als Text", "a GTK setting as text"),
@@ -3173,6 +3214,10 @@ doku!(
         ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} bekommt keine Mausklicks -- ein Kontextmenue braucht ein Widget, das sie nimmt (Eingabefeld, Textbereich, Tabelle, Liste, Zeichenflaeche, Knopf)", "{} gets no mouse clicks -- a context menu needs a widget that takes them (entry, text area, table, list, canvas, button)"),
         ("{} ist kein Radio-Menuepunkt (GTK_MENU_RADIO)", "{} is not a radio menu item (GTK_MENU_RADIO)"),
+        ("ein Fenster kann nicht ueber sich selbst stehen", "a window cannot stand above itself"),
+        ("{} x {} -- Breite und Hoehe von 1 bis 16384", "{} x {} -- width and height from 1 to 16384"),
+        ("{}, {} liegt zu weit draussen", "{}, {} is too far out"),
+        ("'{}' laesst sich nicht als Symbol laden: {}", "'{}' cannot be loaded as an icon: {}"),
         ("page {} -- erwartet 0 bis {}", "page {} -- expected 0 to {}"),
         ("to {} -- erwartet 0 bis {} (-1 = ans Ende)", "to {} -- expected 0 to {} (-1 = to the end)"),
         ("die Seite {} hat keinen Knopf zum Schliessen -- erst GTK_NOTEBOOK_SET_CLOSABLE", "page {} has no close button -- call GTK_NOTEBOOK_SET_CLOSABLE first"),

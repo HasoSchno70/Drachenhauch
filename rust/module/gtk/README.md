@@ -209,6 +209,11 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_CSS(css, name = "")` | CSS for all windows; with a name it replaces the previous CSS of that name / für alle Fenster, mit Namen ersetzt sie die vorige |
 | `GTK_SET_SETTING(name, value)`, `GTK_GET_SETTING$(name)` | GTK settings (`gtk-application-prefer-dark-theme`, `gtk-theme-name` ...) / Einstellungen von GTK |
 | `GTK_WINDOW_SET_FULLSCREEN(window, on)` | full screen / Vollbild |
+| `GTK_WINDOW_SET_PARENT(window, parent = NIL, modal = FALSE)`, `GTK_WINDOW_GET_PARENT(window)` | keeps the window above `parent` (centred on it when first shown, closes with it); `modal` blocks `parent` meanwhile; NIL = free / über einem anderen Fenster |
+| `GTK_WINDOW_SET_SIZE(window, width, height)`, `GTK_WINDOW_GET_WIDTH(window)`, `GTK_WINDOW_GET_HEIGHT(window)` | the size to remember until the next start (without the window manager's border) / Größe |
+| `GTK_WINDOW_SET_POSITION(window, x, y)`, `GTK_WINDOW_GET_X(window)`, `GTK_WINDOW_GET_Y(window)` | the place on the screen / Lage |
+| `GTK_WINDOW_SET_MAXIMIZED(window, on)`, `GTK_WINDOW_GET_MAXIMIZED(window)` | the window manager does it, not at once / maximieren |
+| `GTK_WINDOW_SET_ICON(window, icon)`, `GTK_WINDOW_GET_ICON$(window)` | an image file or an icon name (`"text-editor"`); `""` = none / Fenstersymbol |
 | `GTK_ADD_CLASS(widget, class)`, `GTK_REMOVE_CLASS(widget, class)` | CSS classes |
 | `GTK_BUILDER(source) AS GTKBUILDER` | a Glade/Cambalache UI from a file or text; `<signal handler="x">` becomes tag `x` / Oberfläche laden |
 | `GTK_BUILDER_GET(builder, id) AS GTKWIDGET` | a widget by id |

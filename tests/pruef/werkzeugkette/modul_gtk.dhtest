@@ -2489,6 +2489,156 @@ GTK_NOTEBOOK_CLOSE_SEND: die Seite 0 hat keinen Knopf zum Schliessen -- erst GTK
 GTK_NOTEBOOK_MOVE: to 5 -- erwartet 0 bis 0 (-1 = ans Ende)
 GTK_NOTEBOOK_COUNT: ein Fenster ist kein Reiterwerk (GTK_NOTEBOOK)
 
+=== fenster: ueber einem anderen, groesse und lage, maximieren, symbol
+' Groesse und Lage sind die zum Merken (gtk_window_get_size/_position).
+' Maximieren erledigt die Fensterverwaltung: der Fall wartet, bis es gilt.
+' Unter X ohne Fensterverwaltung (xvfb der CI) maximiert niemand -- dort
+' prueft der Fall es nicht.
+' Das Symbol kommt aus einer Datei (ein Bild, das GTK_CANVAS_SAVE schreibt)
+' oder ist der Name eines Sinnbilds.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+FUNCTION warten(f AS GTKWIDGET, maximiert AS BOOLEAN) AS BOOLEAN
+    DIM n AS INTEGER
+    FOR n = 1 TO 200
+        GTK_ITERATE()
+        IF GTK_WINDOW_GET_MAXIMIZED(f) = maximiert THEN RETURN TRUE
+        SLEEP(10)
+    NEXT
+    RETURN FALSE
+END FUNCTION
+SUB ruhen()
+    DIM n AS INTEGER
+    FOR n = 1 TO 10
+        GTK_ITERATE()
+        SLEEP(10)
+    NEXT
+END SUB
+DIM f AS GTKWIDGET = GTK_WINDOW("haupt", 300, 200)
+DIM d AS GTKWIDGET = GTK_WINDOW("neben", 200, 100)
+PRINT "eltern vorher "; TYPEOF(GTK_WINDOW_GET_PARENT(d))
+GTK_WINDOW_SET_PARENT(d, f, TRUE)
+PRINT "eltern "; GTK_GET_TEXT$(GTK_WINDOW_GET_PARENT(d)); " modal "; GTK_GET_PROPERTY_BOOL(d, "modal"); " "; GTK_GET_PROPERTY_BOOL(d, "destroy-with-parent")
+PRINT "mittig "; GTK_GET_PROPERTY$(d, "window-position")
+GTK_WINDOW_SET_PARENT(d)
+PRINT "frei "; TYPEOF(GTK_WINDOW_GET_PARENT(d)); " modal "; GTK_GET_PROPERTY_BOOL(d, "modal")
+GTK_WINDOW_SET_SIZE(f, 420, 260)
+GTK_WINDOW_SET_POSITION(f, 150, 120)
+GTK_SHOW(f)
+ruhen()
+PRINT "groesse "; GTK_WINDOW_GET_WIDTH(f); " x "; GTK_WINDOW_GET_HEIGHT(f)
+PRINT "lage "; GTK_WINDOW_GET_X(f); ", "; GTK_WINDOW_GET_Y(f)
+DIM ohne_verwaltung AS BOOLEAN = ENV_GET$("WINDIR") = "" AND ENV_GET$("DISPLAY") <> ""
+GTK_WINDOW_SET_MAXIMIZED(f, TRUE)
+IF warten(f, TRUE) THEN
+    PRINT "maximiert TRUE breiter "; GTK_WINDOW_GET_WIDTH(f) > 420
+    GTK_WINDOW_SET_MAXIMIZED(f, FALSE)
+    PRINT "zurueck "; warten(f, FALSE)
+ELSEIF ohne_verwaltung THEN
+    PRINT "maximiert TRUE breiter TRUE"
+    PRINT "zurueck TRUE"
+ELSE
+    PRINT "nicht maximiert"
+END IF
+' Symbol aus einer Datei und als Name
+DIM bild AS GTKWIDGET = GTK_CANVAS()
+GTK_CANVAS_SAVE(bild, "symbol.png", 32, 32)
+PRINT "symbol vorher '"; GTK_WINDOW_GET_ICON$(f); "'"
+GTK_WINDOW_SET_ICON(f, "symbol.png")
+PRINT "datei '"; GTK_WINDOW_GET_ICON$(f); "'"
+GTK_WINDOW_SET_ICON(f, "text-editor")
+PRINT "name '"; GTK_WINDOW_GET_ICON$(f); "' "; GTK_GET_PROPERTY$(f, "icon-name")
+GTK_WINDOW_SET_ICON(f, "")
+PRINT "keins '"; GTK_WINDOW_GET_ICON$(f); "'"
+WRITEALL("kaputt.png", "kein bild")
+DIM fehler AS STRING
+FOR EACH fehler IN ["kaputt", "selbst", "groesse", "kein fenster"]
+    TRY
+        SELECT CASE fehler
+        CASE "kaputt": GTK_WINDOW_SET_ICON(f, "kaputt.png")
+        CASE "selbst": GTK_WINDOW_SET_PARENT(f, f)
+        CASE "groesse": GTK_WINDOW_SET_SIZE(f, 0, 100)
+        CASE "kein fenster": GTK_WINDOW_GET_X(bild)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        ' der Grund kommt vom System, lokalisiert -- nur der eigene Teil
+        IF INSTR(e, "laesst sich nicht als Symbol laden") >= 0 THEN e = "GTK_WINDOW_SET_ICON: kaputt.png laesst sich nicht laden"
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+eltern vorher NIL
+eltern haupt modal TRUE TRUE
+mittig center-on-parent
+frei NIL modal FALSE
+groesse 420 x 260
+lage 150, 120
+maximiert TRUE breiter TRUE
+zurueck TRUE
+symbol vorher ''
+datei 'symbol.png'
+name 'text-editor' text-editor
+keins ''
+GTK_WINDOW_SET_ICON: kaputt.png laesst sich nicht laden
+GTK_WINDOW_SET_PARENT: ein Fenster kann nicht ueber sich selbst stehen
+GTK_WINDOW_SET_SIZE: 0 x 100 -- Breite und Hoehe von 1 bis 16384
+GTK_WINDOW_GET_X: ein Widget ist kein Fenster (GTK_WINDOW)
+
 === ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
 ' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
 ' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste
