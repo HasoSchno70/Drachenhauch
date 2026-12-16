@@ -13,6 +13,7 @@
 //! Arten setzt `arten_setzen` aus beiden Tafeln.
 
 use super::*;
+use std::mem::ManuallyDrop;
 
 /// `GtkTargetEntry`
 #[repr(C)]
@@ -39,9 +40,11 @@ struct Ablage { ziel: std::rc::Rc<Verbindung> }
 
 thread_local! {
     static QUELLEN: RefCell<HashMap<usize, String>> = RefCell::new(HashMap::new());
-    static ABLAGEN: RefCell<HashMap<usize, Ablage>> = RefCell::new(HashMap::new());
+    // ManuallyDrop: beim Ende des Fadens nicht abraeumen -- eine Funktion
+    // liesse sich dann nicht mehr loslassen (die Laufzeit ist schon fort).
+    static ABLAGEN: RefCell<ManuallyDrop<HashMap<usize, Ablage>>> = RefCell::new(ManuallyDrop::new(HashMap::new()));
     /// Ziele fuer Dateien von aussen, und was zuletzt abgelegt wurde.
-    static DATEI_ABLAGEN: RefCell<HashMap<usize, Ablage>> = RefCell::new(HashMap::new());
+    static DATEI_ABLAGEN: RefCell<ManuallyDrop<HashMap<usize, Ablage>>> = RefCell::new(ManuallyDrop::new(HashMap::new()));
     static DATEIEN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// Was gerade gezogen wird (oder zuletzt wurde), und wo darin der Zeiger
     /// zuletzt ueber einem Ziel stand.
@@ -145,7 +148,7 @@ pub(crate) fn drop_target(r: &mut Ruf) -> Result<(), Fehler> {
 /// Ein Ziel in die Tafel `tafel` (ABLAGEN oder DATEI_ABLAGEN); das Kennwort
 /// "" meldet es dort wieder ab.
 fn ziel_anmelden(g: &Gtk, p: P, ziel: Ziel, signal: &str,
-                 tafel: &'static std::thread::LocalKey<RefCell<HashMap<usize, Ablage>>>) {
+                 tafel: &'static std::thread::LocalKey<RefCell<ManuallyDrop<HashMap<usize, Ablage>>>>) {
     if matches!(&ziel, Ziel::Kennwort(t) if t.is_empty()) {
         let alt = tafel.with(|a| a.borrow_mut().remove(&(p as usize)));
         unsafe { arten_setzen(g, p) };
@@ -259,7 +262,7 @@ unsafe extern "C" fn dateien_jetzt(p: P) -> GBool { ausliefern_aus(&DATEI_ABLAGE
 
 unsafe extern "C" fn ablegen_jetzt(p: P) -> GBool { ausliefern_aus(&ABLAGEN, p) }
 
-unsafe fn ausliefern_aus(tafel: &'static std::thread::LocalKey<RefCell<HashMap<usize, Ablage>>>, p: P) -> GBool {
+unsafe fn ausliefern_aus(tafel: &'static std::thread::LocalKey<RefCell<ManuallyDrop<HashMap<usize, Ablage>>>>, p: P) -> GBool {
     let v = tafel.with(|a| a.borrow().get(&(p as usize)).map(|a| a.ziel.clone()));
     if let Some(v) = v {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ausliefern(&v)));

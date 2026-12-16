@@ -1426,7 +1426,8 @@ GTK_SET_TEXT: eine Klappliste waehlt man mit GTK_SET_SELECTED (Stelle) -- schrei
 ' auch mit Leerzeichen und Umlauten. Ein Widget nimmt beides an: was GTK
 ' annimmt, fragt GTK_DROP_ACCEPTS bei GTK selbst. Die Dateiwahl selbst laesst
 ' sich nicht fernbedienen (unter Windows der Dialog des Systems) -- geprueft
-' werden ihre Argumente.
+' werden ihre Argumente. Am Ende haelt ein Ziel noch eine Funktion: sie wird
+' beim Ende des Fadens nicht losgelassen (sonst Panik auf stderr).
 IMPORT "helfer.dh"
 cargoBauen(GTK_QUELLE, "gtk", CWD$())
 gtkStarten("main.dh")
@@ -1437,6 +1438,7 @@ ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
 ELSE
     PRINT dlAus;
     IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    IF INSTR(dlErr, "panicked") >= 0 THEN PRINT "Panik: "; dlErr
 END IF
 --- datei main.dh
 IMPORT "gtk"
@@ -1515,6 +1517,7 @@ FOR EACH fehler IN ["kein ziel", "kein text", "art", "mehrere", "ordner"]
         PRINT e
     END TRY
 NEXT
+GTK_DROP_TARGET(flaeche, textDa)
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
