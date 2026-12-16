@@ -65,6 +65,8 @@ mod fenster;
 mod reiter;
 mod bilder;
 mod zeichnen;
+mod tabelle;
+mod kalender;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -436,6 +438,66 @@ pflicht {
     pangocairo pango_cairo_font_map_get_default: F0;
     pangocairo pango_cairo_update_layout: FPPv;
     pangocairo pango_cairo_show_layout: FPPv;
+    // Tabelle, Kalender
+    gtk gtk_tree_view_get_type: FT;
+    gtk gtk_tree_store_newv: unsafe extern "C" fn(c_int, *mut GType) -> P;
+    gtk gtk_tree_view_new_with_model: FPP;
+    gtk gtk_cell_renderer_text_new: F0;
+    gtk gtk_tree_view_column_new: F0;
+    gtk gtk_tree_view_column_set_title: FPs;
+    gtk gtk_tree_view_column_pack_start: unsafe extern "C" fn(P, P, GBool);
+    gtk gtk_tree_view_column_add_attribute: unsafe extern "C" fn(P, P, *const c_char, c_int);
+    gtk gtk_tree_view_column_set_resizable: FPsetb;
+    gtk gtk_tree_view_column_set_sort_column_id: FPseti;
+    gtk gtk_tree_sortable_set_sort_func: unsafe extern "C" fn(P, c_int, P, P, P);
+    gtk gtk_tree_sortable_set_sort_column_id: unsafe extern "C" fn(P, c_int, c_int);
+    gtk gtk_tree_view_append_column: unsafe extern "C" fn(P, P) -> c_int;
+    gtk gtk_tree_view_set_show_expanders: FPsetb;
+    gtk gtk_tree_view_get_selection: FPP;
+    gtk gtk_tree_view_expand_all: FP;
+    gtk gtk_tree_view_collapse_all: FP;
+    gtk gtk_tree_view_expand_to_path: FPPv;
+    gtk gtk_tree_view_collapse_row: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_tree_view_row_expanded: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_tree_view_scroll_to_cell: unsafe extern "C" fn(P, P, P, GBool, f32, f32);
+    gtk gtk_tree_selection_set_mode: FPseti;
+    gtk gtk_tree_selection_get_mode: FPi;
+    gtk gtk_tree_selection_selected_foreach: unsafe extern "C" fn(P, P, P);
+    gtk gtk_tree_selection_unselect_all: FP;
+    gtk gtk_tree_selection_select_iter: FPPv;
+    gtk gtk_tree_selection_unselect_iter: FPPv;
+    gtk gtk_tree_store_append: unsafe extern "C" fn(P, P, P);
+    gtk gtk_tree_store_set_value: unsafe extern "C" fn(P, P, c_int, P);
+    gtk gtk_tree_store_remove: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_tree_store_clear: FP;
+    gtk gtk_tree_model_get_value: unsafe extern "C" fn(P, P, c_int, P);
+    gtk gtk_tree_model_iter_children: unsafe extern "C" fn(P, P, P) -> GBool;
+    gtk gtk_tree_model_iter_next: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_tree_model_iter_parent: unsafe extern "C" fn(P, P, P) -> GBool;
+    gtk gtk_tree_model_get_path: unsafe extern "C" fn(P, P) -> P;
+    gtk gtk_tree_model_get_iter_from_string: unsafe extern "C" fn(P, P, *const c_char) -> GBool;
+    gtk gtk_tree_path_free: FP;
+    gtk gtk_tree_path_up: FPb;
+    gtk gtk_tree_path_get_depth: FPi;
+    gtk gtk_tree_path_to_string: unsafe extern "C" fn(P) -> *mut c_char;
+    gtk gtk_calendar_get_type: FT;
+    gtk gtk_calendar_new: F0;
+    gtk gtk_calendar_select_day: FPPv;
+    gtk gtk_calendar_get_date: FPP;
+    gtk gtk_calendar_mark_day: unsafe extern "C" fn(P, c_uint);
+    gtk gtk_calendar_unmark_day: unsafe extern "C" fn(P, c_uint);
+    gtk gtk_calendar_clear_marks: FP;
+    gtk gtk_calendar_get_day_is_marked: unsafe extern "C" fn(P, c_uint) -> GBool;
+    glib g_date_time_new_local: unsafe extern "C" fn(c_int, c_int, c_int, c_int, c_int, f64) -> P;
+    glib g_date_time_get_year: FPi;
+    glib g_date_time_get_month: FPi;
+    glib g_date_time_get_day_of_month: FPi;
+    glib g_date_time_unref: FP;
+    glib g_utf8_casefold: unsafe extern "C" fn(*const c_char, isize) -> *mut c_char;
+    glib g_utf8_collate_key_for_filename: unsafe extern "C" fn(*const c_char, isize) -> *mut c_char;
+    gobject g_signal_lookup: unsafe extern "C" fn(*const c_char, GType) -> c_uint;
+    gobject g_signal_handlers_block_matched: unsafe extern "C" fn(P, c_int, c_uint, u32, P, P, P) -> c_uint;
+    gobject g_signal_handlers_unblock_matched: unsafe extern "C" fn(P, c_int, c_uint, u32, P, P, P) -> c_uint;
     // allgemein
     gtk gtk_widget_set_visible: FPsetb;
     gtk gtk_widget_get_parent: FPP;
@@ -987,7 +1049,7 @@ thread_local! {
 enum Art {
     Fenster, Drehfeld, Feld, Textbereich, Klappliste, Kaestchen, Knopf, Beschriftung,
     Regler, Fortschritt, Kiste, Raster, Reiter, Rollbar, Rahmen, Menueleiste, Menue,
-    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Menueknopf, Widget, Objekt,
+    Menuepunkt, Bild, Trenner, Liste, Kopfleiste, Menueknopf, Kalender, Tabelle, Widget, Objekt,
 }
 
 impl Art {
@@ -1002,6 +1064,7 @@ impl Art {
             Art::Rahmen => "ein Rahmen", Art::Menueleiste => "eine Menueleiste", Art::Menue => "ein Menue",
             Art::Menuepunkt => "ein Menuepunkt", Art::Bild => "ein Bild", Art::Trenner => "ein Trenner",
             Art::Liste => "eine Liste", Art::Kopfleiste => "eine Kopfleiste", Art::Menueknopf => "ein Menueknopf",
+            Art::Kalender => "ein Kalender", Art::Tabelle => "eine Tabelle",
             Art::Widget => "ein Widget", Art::Objekt => "ein Objekt",
         }
     }
@@ -1034,6 +1097,8 @@ unsafe fn art_von(g: &Gtk, p: P) -> Art {
     else if a((g.gtk_list_box_get_type)()) { Art::Liste }
     else if a((g.gtk_header_bar_get_type)()) { Art::Kopfleiste }
     else if a((g.gtk_menu_button_get_type)()) { Art::Menueknopf }
+    else if a((g.gtk_calendar_get_type)()) { Art::Kalender }
+    else if a((g.gtk_tree_view_get_type)()) { Art::Tabelle }
     else if a(t.widget) { Art::Widget }
     else if a(t.menu) { Art::Menue }
     else if a(t.action) { Art::Menuepunkt }
@@ -1336,6 +1401,8 @@ unsafe fn uebersetzen<'s>(g: &Gtk, p: P, art: Art, signal: &'s str) -> (P, &'s s
         (Art::Fenster, "delete-event") => (p, "close-request"),
         // Ein Textbereich aendert sich in seinem Puffer.
         (Art::Textbereich, "changed") => ((g.gtk_text_view_get_buffer)(p), "changed"),
+        // Eine Tabelle aendert sich in ihrer Auswahl.
+        (Art::Tabelle, "changed") => ((g.gtk_tree_view_get_selection)(p), "changed"),
         _ => (p, signal),
     }
 }
@@ -1348,6 +1415,10 @@ fn verbinden(r: &Ruf, g: &Gtk, p: P, art: Art, signal: &str, wohin: Ziel) -> Res
                 zeichnen::ereignis_verbinden(g, p, a, signal, wohin);
                 return Ok(());
             }
+        }
+        if art == Art::Kalender && signal == "month-changed" {
+            kalender::monat_verbinden(g, p, wohin);
+            return Ok(());
         }
         if signal == "draw" {
             return if zeichnen::draw_verbinden(g, p, wohin) { Ok(()) } else {
@@ -2132,6 +2203,7 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Kaestchen => (g.gtk_check_button_set_label)(p, t.as_ptr()),
             Art::Fenster => (g.gtk_window_set_title)(p, t.as_ptr()),
             Art::Kopfleiste => einfach::kopf_setzen(g, p, &t, false),
+            Art::Kalender => kalender::setzen(r, g, p, t.to_str().unwrap_or(""))?,
             Art::Rahmen => (g.gtk_frame_set_label)(p, t.as_ptr()),
             Art::Menuepunkt => punkt_umbenennen(g, p, &t),
             Art::Textbereich => (g.gtk_text_buffer_set_text)((g.gtk_text_view_get_buffer)(p), t.as_ptr(), -1),
@@ -2160,6 +2232,7 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Kaestchen => aus_c((g.gtk_check_button_get_label)(p)),
             Art::Fenster => aus_c((g.gtk_window_get_title)(p)),
             Art::Kopfleiste => einfach::kopf_lesen(g, p, false),
+            Art::Kalender => kalender::lesen(g, p),
             Art::Rahmen => aus_c((g.gtk_frame_get_label)(p)),
             Art::Menuepunkt => punkt_text(g, p),
             Art::Fortschritt => aus_c((g.gtk_progress_bar_get_text)(p)),
@@ -2242,7 +2315,7 @@ fn get_checked(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
-const AUSWAHL: &str = "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Stapel)";
+const AUSWAHL: &str = "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle, Stapel)";
 
 fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
@@ -2250,6 +2323,7 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
     let (p, art) = widget(r, 0)?;
     if kleine::ist_radio(p) { return kleine::auswahl_setzen(r, g, p, i); }
     if kleine::ist_stapel(g, p) { return kleine::stelle_setzen(r, g, p, i); }
+    if art == Art::Tabelle && tabelle::ist_tabelle(p) { return tabelle::auswahl_setzen(r, g, p, i); }
     unsafe {
         match art {
             // -1 = keiner (GTK_INVALID_LIST_POSITION)
@@ -2270,6 +2344,7 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Klappliste => { let i = (g.gtk_drop_down_get_selected)(p); if i == c_uint::MAX { -1 } else { i as i64 } }
             Art::Reiter => (g.gtk_notebook_get_current_page)(p) as i64,
             Art::Liste => einfach::liste_auswahl(g, p),
+            Art::Tabelle if tabelle::ist_tabelle(p) => tabelle::auswahl(g, p).first().copied().unwrap_or(-1),
             _ if kleine::ist_radio(p) => kleine::auswahl(g, p),
             _ if kleine::ist_stapel(g, p) => kleine::stelle_lesen(g, p),
             andere => return Err(falsche_art(r, andere, AUSWAHL)),
@@ -3057,6 +3132,26 @@ modul!("gtk4",
         befehl!("GTK4_IMAGE_SET", "GTK4_IMAGE_SET(image: GTK4WIDGET, path, width: INTEGER = -1, height: INTEGER = -1)", bilder::image_set),
         befehl!("GTK4_IMAGE_GET_WIDTH", "GTK4_IMAGE_GET_WIDTH(image: GTK4WIDGET) AS INTEGER", bilder::get_width),
         befehl!("GTK4_IMAGE_GET_HEIGHT", "GTK4_IMAGE_GET_HEIGHT(image: GTK4WIDGET) AS INTEGER", bilder::get_height),
+        befehl!("GTK4_TABLE", "GTK4_TABLE(columns: ARRAY, multiple: BOOLEAN = FALSE) AS GTK4WIDGET", tabelle::table),
+        befehl!("GTK4_TABLE_ADD", "GTK4_TABLE_ADD(table: GTK4WIDGET, cells: ARRAY, parent: INTEGER = -1, id: INTEGER = -1) AS INTEGER", tabelle::add),
+        befehl!("GTK4_TABLE_SET", "GTK4_TABLE_SET(table: GTK4WIDGET, row: INTEGER, column: INTEGER, text: STRING)", tabelle::set),
+        befehl!("GTK4_TABLE_GET$", "GTK4_TABLE_GET$(table: GTK4WIDGET, row: INTEGER, column: INTEGER) AS STRING", tabelle::get),
+        befehl!("GTK4_TABLE_REMOVE", "GTK4_TABLE_REMOVE(table: GTK4WIDGET, row: INTEGER)", tabelle::remove),
+        befehl!("GTK4_TABLE_CLEAR", "GTK4_TABLE_CLEAR(table: GTK4WIDGET)", tabelle::clear),
+        befehl!("GTK4_TABLE_ROWS", "GTK4_TABLE_ROWS(table: GTK4WIDGET, parent: INTEGER = -1) AS ARRAY OF INTEGER", tabelle::rows),
+        befehl!("GTK4_TABLE_PARENT", "GTK4_TABLE_PARENT(table: GTK4WIDGET, row: INTEGER) AS INTEGER", tabelle::parent),
+        befehl!("GTK4_TABLE_EXPAND", "GTK4_TABLE_EXPAND(table: GTK4WIDGET, row: INTEGER = -1, on: BOOLEAN = TRUE)", tabelle::expand),
+        befehl!("GTK4_TABLE_IS_EXPANDED", "GTK4_TABLE_IS_EXPANDED(table: GTK4WIDGET, row: INTEGER) AS BOOLEAN", tabelle::is_expanded),
+        befehl!("GTK4_TABLE_SELECT", "GTK4_TABLE_SELECT(table: GTK4WIDGET, row: INTEGER, on: BOOLEAN = TRUE)", tabelle::select),
+        befehl!("GTK4_TABLE_SELECTION", "GTK4_TABLE_SELECTION(table: GTK4WIDGET) AS ARRAY OF INTEGER", tabelle::selection),
+        befehl!("GTK4_TABLE_SORT", "GTK4_TABLE_SORT(table: GTK4WIDGET, column: INTEGER, descending: BOOLEAN = FALSE)", tabelle::sort),
+        befehl!("GTK4_TABLE_EDITABLE", "GTK4_TABLE_EDITABLE(table: GTK4WIDGET, column: INTEGER, tag)", tabelle::editable),
+        befehl!("GTK4_TABLE_EDIT_SEND", "GTK4_TABLE_EDIT_SEND(table: GTK4WIDGET, row: INTEGER, column: INTEGER, text: STRING)", tabelle::edit_send),
+        befehl!("GTK4_TABLE_EDITED_ROW", "GTK4_TABLE_EDITED_ROW() AS INTEGER", tabelle::edited_row),
+        befehl!("GTK4_TABLE_EDITED_COLUMN", "GTK4_TABLE_EDITED_COLUMN() AS INTEGER", tabelle::edited_column),
+        befehl!("GTK4_CALENDAR", "GTK4_CALENDAR(date: STRING = \"\") AS GTK4WIDGET", kalender::calendar),
+        befehl!("GTK4_CALENDAR_MARK", "GTK4_CALENDAR_MARK(calendar: GTK4WIDGET, day: INTEGER, on: BOOLEAN = TRUE)", kalender::mark),
+        befehl!("GTK4_CALENDAR_IS_MARKED", "GTK4_CALENDAR_IS_MARKED(calendar: GTK4WIDGET, day: INTEGER) AS BOOLEAN", kalender::is_marked),
         befehl!("GTK4_MENUBAR", "GTK4_MENUBAR(window: GTK4WIDGET) AS GTK4WIDGET", menubar),
         befehl!("GTK4_MENU", "GTK4_MENU(parent: GTK4WIDGET, label: STRING) AS GTK4WIDGET", menu),
         befehl!("GTK4_MENU_ITEM", "GTK4_MENU_ITEM(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTK4WIDGET", menu_item),
@@ -3103,6 +3198,8 @@ ruft_code![
     "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
     "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND",
+    "GTK4_TABLE_ADD", "GTK4_TABLE_SET", "GTK4_TABLE_REMOVE", "GTK4_TABLE_CLEAR", "GTK4_TABLE_EXPAND", "GTK4_TABLE_SELECT",
+    "GTK4_TABLE_SORT", "GTK4_TABLE_EDIT_SEND", "GTK4_CALENDAR",
 ];
 
 doku!(
@@ -3214,6 +3311,26 @@ doku!(
         ("GTK4_IMAGE_SET", "zeigt im Bild ein anderes (Datei oder IMAGE), in der Groesse wie bei GTK4_IMAGE", "shows another picture in the image (file or IMAGE), sized as with GTK4_IMAGE"),
         ("GTK4_IMAGE_GET_WIDTH", "wie breit das gezeigte Bild ist (bei einem Sinnbild seine Punktgroesse)", "how wide the shown picture is (for an icon its pixel size)"),
         ("GTK4_IMAGE_GET_HEIGHT", "wie hoch das gezeigte Bild ist (bei einem Sinnbild seine Punktgroesse)", "how high the shown picture is (for an icon its pixel size)"),
+        ("GTK4_TABLE", "eine Tabelle mit den Spaltenkoepfen columns, auch ein Baum (GtkTreeView); Zeilen tragen eine feste Nummer. Klick auf einen Kopf sortiert, natuerlich (2 vor 10). Signale \"changed\" (Auswahl), \"row-activated\" (Doppelklick, Enter)", "a table with the column headers columns, also a tree (GtkTreeView); rows carry a fixed number. Clicking a header sorts, naturally (2 before 10). Signals \"changed\" (selection), \"row-activated\" (double click, Enter)"),
+        ("GTK4_TABLE_ADD", "haengt eine Zeile an (unter parent, -1 = oben) und liefert ihre Nummer: id oder, bei -1, die naechste freie; Zahlen werden Text", "appends a row (below parent, -1 = top level) and returns its number: id or, with -1, the next free one; numbers become text"),
+        ("GTK4_TABLE_SET", "setzt den Text einer Zelle", "sets the text of a cell"),
+        ("GTK4_TABLE_GET$", "der Text einer Zelle", "the text of a cell"),
+        ("GTK4_TABLE_REMOVE", "entfernt die Zeile samt allem darunter", "removes the row and everything below it"),
+        ("GTK4_TABLE_CLEAR", "leert die Tabelle; Nummern zaehlen wieder ab 1", "empties the table; numbers count from 1 again"),
+        ("GTK4_TABLE_ROWS", "die Nummern der Zeilen unter parent (-1 = oben), wie sie gerade angezeigt sind", "the numbers of the rows below parent (-1 = top level), in the order shown"),
+        ("GTK4_TABLE_PARENT", "die Nummer der Zeile darueber, -1 = oben", "the number of the row above, -1 = top level"),
+        ("GTK4_TABLE_EXPAND", "klappt eine Zeile auf oder zu; -1 = alle", "expands or collapses a row; -1 = all"),
+        ("GTK4_TABLE_IS_EXPANDED", "ist die Zeile aufgeklappt?", "is the row expanded?"),
+        ("GTK4_TABLE_SELECT", "waehlt eine Zeile dazu oder ab (bei multiple); GTK4_SET_SELECTED waehlt sie allein, -1 = keine", "adds a row to the selection or removes it (with multiple); GTK4_SET_SELECTED selects it alone, -1 = none"),
+        ("GTK4_TABLE_SELECTION", "die Nummern aller gewaehlten Zeilen, in der Reihenfolge der Anzeige", "the numbers of all selected rows, in the order shown"),
+        ("GTK4_TABLE_SORT", "sortiert nach einer Spalte wie ein Klick auf ihren Kopf; -1 = nicht mehr (die Reihenfolge bleibt)", "sorts by a column like a click on its header; -1 = no longer (the order stays)"),
+        ("GTK4_TABLE_EDITABLE", "macht eine Spalte bearbeitbar: nach einer Eingabe steht der Text in der Zelle, dann das Signal \"edited\" mit dem Kennwort -- oder ruft die Funktion tag(table); \"\" = nicht mehr", "makes a column editable: after an edit the text is in the cell, then the signal \"edited\" with the tag -- or calls the function tag(table); \"\" = no longer"),
+        ("GTK4_TABLE_EDIT_SEND", "bearbeitet eine Zelle wie eine Eingabe (fuer Tests)", "edits a cell like typing would (for tests)"),
+        ("GTK4_TABLE_EDITED_ROW", "die Zeile der letzten Bearbeitung", "the row of the last edit"),
+        ("GTK4_TABLE_EDITED_COLUMN", "die Spalte der letzten Bearbeitung", "the column of the last edit"),
+        ("GTK4_CALENDAR", "ein Kalender, ohne date auf heute; GTK4_GET_TEXT$/GTK4_SET_TEXT lesen und setzen den Tag als \"JJJJ-MM-TT\" (\"day-selected\", \"month-changed\"; einen Doppelklick meldet GTK 4 nicht)", "a calendar, without date on today; GTK4_GET_TEXT$/GTK4_SET_TEXT read and set the day as \"YYYY-MM-DD\" (\"day-selected\", \"month-changed\"; GTK 4 reports no double click)"),
+        ("GTK4_CALENDAR_MARK", "hebt einen Tag des gezeigten Monats hervor (on = FALSE nimmt es ab, day 0 alle); die Marken bleiben beim Blaettern stehen -- neu setzen in \"month-changed\"", "highlights a day of the month shown (on = FALSE removes it, day 0 all); marks stay when the month changes -- set them again on \"month-changed\""),
+        ("GTK4_CALENDAR_IS_MARKED", "ist der Tag hervorgehoben?", "is the day highlighted?"),
         ("GTK4_MENUBAR", "eine Menueleiste fuer das Fenster (ein Widget, das man hineinsetzt)", "a menu bar for the window (a widget to place in it)"),
         ("GTK4_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
@@ -3269,6 +3386,19 @@ doku!(
         ("kein Objekt '{}' in der Oberflaeche", "no object '{}' in the UI"),
         ("'{}' ist kein Widget, sondern {}", "'{}' is not a widget but {}"),
         ("'{}' laesst sich nicht als Bild laden ({})", "'{}' cannot be loaded as an image ({})"),
+        ("die Zeile {} gibt es nicht", "there is no row {}"),
+        ("column {} -- erwartet 0 bis {}", "column {} -- expected 0 to {}"),
+        ("cells: Eintrag {} ist kein Text und keine Zahl", "cells: item {} is neither text nor a number"),
+        ("columns: mindestens eine Spalte", "columns: at least one column"),
+        ("GTK hat die Tabelle nicht angelegt", "GTK did not create the table"),
+        ("cells: {} Werte, die Tabelle hat {} Spalten", "cells: {} values, the table has {} columns"),
+        ("die Zeile {} gibt es schon", "row {} already exists"),
+        ("die Spalte {} ist nicht bearbeitbar -- erst GTK4_TABLE_EDITABLE", "column {} is not editable -- call GTK4_TABLE_EDITABLE first"),
+        ("{} ist keine Tabelle (GTK4_TABLE)", "{} is not a table (GTK4_TABLE)"),
+        ("{}: Eintrag {} ist kein Text", "{}: item {} is not text"),
+        ("'{}' ist kein Datum (JJJJ-MM-TT)", "'{}' is not a date (YYYY-MM-DD)"),
+        ("day muss zwischen 0 und 31 liegen, nicht {}", "day must be between 0 and 31, not {}"),
+        ("{} ist kein Kalender (GTK4_CALENDAR)", "{} is not a calendar (GTK4_CALENDAR)"),
         ("{} ist nicht zu sehen", "{} is not visible"),
         ("{} ist keine Zeichenflaeche (GTK4_CANVAS)", "{} is not a drawing area (GTK4_CANVAS)"),
         ("gezeichnet wird in der Funktion an \"draw\" -- GTK4_CONNECT(canvas, \"draw\", funktion)", "drawing happens in the function on \"draw\" -- GTK4_CONNECT(canvas, \"draw\", function)"),
@@ -3311,7 +3441,7 @@ doku!(
         ("index {} -- der Stapel hat die Seiten 0 bis {}", "index {} -- the stack has the pages 0 to {}"),
         ("in einen Stapel mit GTK4_STACK_ADD (Name)", "into a stack with GTK4_STACK_ADD (name)"),
         ("{} hat kein Haekchen (GTK4_CHECKBOX, GTK4_TOGGLE_BUTTON, GTK4_MENU_CHECK, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)", "{} has no check mark (GTK4_CHECKBOX, GTK4_TOGGLE_BUTTON, GTK4_MENU_CHECK, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)"),
-        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Stapel)", "{} has no selection (drop-down, notebook, list, radio button, stack)"),
+        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle, Stapel)", "{} has no selection (drop-down, notebook, list, radio button, table, stack)"),
         ("'{}' ist kein Ordner", "'{}' is not a folder"),
         ("'{}' laesst sich nicht als Symbol laden: {}", "'{}' cannot be loaded as an icon: {}"),
         ("size muss zwischen 1 und 512 liegen, nicht {}", "size must be between 1 and 512, not {}"),

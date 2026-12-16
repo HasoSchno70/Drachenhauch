@@ -2620,3 +2620,401 @@ GTK4_DRAW_IMAGE: 'kein.png' laesst sich nicht als Bild laden (unbekanntes Format
 GTK4_DRAW_IMAGE: opacity muss zwischen 0 und 1 liegen, nicht 2
 GTK4_DRAW_IMAGE: gezeichnet wird in der Funktion an "draw" -- GTK4_CONNECT(canvas, "draw", funktion)
 kritisch FALSE
+
+=== der kalender wie im modul gtk: ein tag als jjjj-mm-tt, monatswechsel, hervorgehobene tage
+' GTK 4 haelt den Tag als GDateTime und setzt ihn in einem Zug (einen
+' Zwischenschritt ohne Tag wie im Modul gtk gibt es nicht). "month-changed"
+' meldet das Modul selbst, einmal je Wechsel von Monat oder Jahr;
+' "day-selected" bei jedem gesetzten Tag, wie in GTK 3 (GTK 4 nur, wenn sich
+' die Zahl des Tages aendert). Einen Doppelklick meldet GTK 4 nicht.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM meldungen AS STRING
+FUNCTION gemeldet(w AS GTK4WIDGET) AS BOOLEAN
+    meldungen = meldungen + GTK4_GET_TEXT$(w) + " "
+    RETURN FALSE
+END FUNCTION
+DIM f AS GTK4WIDGET = GTK4_WINDOW("kalender", 300, 200)
+DIM k AS GTK4WIDGET = GTK4_CALENDAR("2026-01-31")
+GTK4_ADD(f, k)
+GTK4_SHOW(f)
+GTK4_ITERATE()
+GTK4_CONNECT(k, "day-selected", gemeldet)
+FUNCTION monat(w AS GTK4WIDGET) AS BOOLEAN
+    meldungen = meldungen + "monat " + GTK4_GET_TEXT$(w) + " "
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(k, "month-changed", monat)
+PRINT GTK4_GET_TYPE$(k); " "; GTK4_GET_TEXT$(k); " "; GTK4_GET_PROPERTY_INT(k, "month")
+GTK4_SET_TEXT(k, "2024-02-29")
+PRINT "schaltjahr "; GTK4_GET_TEXT$(k); " "; GTK4_GET_PROPERTY_INT(k, "month"); " | "; meldungen
+meldungen = ""
+GTK4_SET_TEXT(k, "2024-02-03")
+PRINT "tag "; GTK4_GET_TEXT$(k); " | "; meldungen
+' nur das Jahr wechselt: einmal "month-changed" (notify::year), nicht zweimal
+meldungen = ""
+GTK4_SET_TEXT(k, "2025-02-03")
+PRINT "jahr "; GTK4_GET_TEXT$(k); " | "; meldungen
+meldungen = ""
+GTK4_SET_TEXT(k, "2024-02-03")
+DIM h AS GTK4WIDGET = GTK4_CALENDAR()
+PRINT "heute "; GTK4_GET_TEXT$(h) = DATE$()
+GTK4_CALENDAR_MARK(k, 14)
+GTK4_CALENDAR_MARK(k, 15)
+PRINT "marken "; GTK4_CALENDAR_IS_MARKED(k, 14); " "; GTK4_CALENDAR_IS_MARKED(k, 16)
+GTK4_CALENDAR_MARK(k, 14, FALSE)
+PRINT "ab "; GTK4_CALENDAR_IS_MARKED(k, 14); " "; GTK4_CALENDAR_IS_MARKED(k, 15)
+GTK4_CALENDAR_MARK(k, 0, FALSE)
+PRINT "alle ab "; GTK4_CALENDAR_IS_MARKED(k, 15); " "; GTK4_CALENDAR_IS_MARKED(k, 0)
+DIM fehler AS STRING
+FOR EACH fehler IN ["neu", "setzen", "art", "tag", "doppelklick"]
+    TRY
+        SELECT CASE fehler
+        CASE "neu": GTK4_CALENDAR("2026-02-30")
+        CASE "setzen": GTK4_SET_TEXT(k, "16.12.2026")
+        CASE "art": GTK4_CALENDAR_MARK(f, 1)
+        CASE "tag": GTK4_CALENDAR_IS_MARKED(k, 32)
+        CASE "doppelklick": GTK4_CONNECT(k, "day-selected-double-click", "doppelt")
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkCalendar 2026-01-31 0
+schaltjahr 2024-02-29 1 | 2024-02-29 monat 2024-02-29 
+tag 2024-02-03 | 2024-02-03 
+jahr 2025-02-03 | monat 2025-02-03 2025-02-03 
+heute TRUE
+marken TRUE FALSE
+ab FALSE TRUE
+alle ab FALSE FALSE
+GTK4_CALENDAR: '2026-02-30' ist kein Datum (JJJJ-MM-TT)
+GTK4_SET_TEXT: '16.12.2026' ist kein Datum (JJJJ-MM-TT)
+GTK4_CALENDAR_MARK: ein Fenster ist kein Kalender (GTK4_CALENDAR)
+GTK4_CALENDAR_IS_MARKED: day muss zwischen 0 und 31 liegen, nicht 32
+GTK4_CONNECT: GtkCalendar hat kein Signal 'day-selected-double-click'
+kritisch FALSE
+
+=== tabelle und baum wie im modul gtk: nummern statt stellen, sortieren, auswahl, bearbeiten
+' Zeilen tragen eine feste Nummer; die Stelle wandert beim Sortieren
+' (natuerlich: 2 vor 10, ohne Gross/klein). GtkTreeView gibt es in GTK 4
+' noch (abgekuendigt seit 4.10). "changed" kommt von der Auswahl,
+' GTK4_TABLE_EDIT_SEND geht durch das Signal "edited" des Zeichners. Am Ende
+' haelt die Tabelle noch eine Funktion: beim Ende des Fadens keine Panik.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+    IF INSTR(dlErr, "panicked") >= 0 THEN PRINT "Panik: "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM protokoll AS STRING
+SUB zeigen(titel AS STRING, ids AS ARRAY OF INTEGER)
+    DIM s AS STRING = titel + ":"
+    DIM i AS INTEGER
+    FOR EACH i IN ids
+        s = s + " " + STR$(i)
+    NEXT
+    PRINT s
+END SUB
+SUB warten()
+    DIM n AS INTEGER
+    FOR n = 1 TO 10
+        GTK4_ITERATE()
+        SLEEP(10)
+    NEXT
+END SUB
+DIM f AS GTK4WIDGET = GTK4_WINDOW("tabelle", 400, 300)
+DIM t AS GTK4WIDGET = GTK4_TABLE(["Datei", "Größe"])
+GTK4_ADD(f, t)
+FUNCTION gewechselt(w AS GTK4WIDGET) AS BOOLEAN
+    protokoll = protokoll + "changed " + STR$(GTK4_GET_SELECTED(w)) + " | "
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(t, "changed", gewechselt)
+GTK4_CONNECT(t, "row-activated", "doppelt")
+PRINT GTK4_GET_TYPE$(t); " pfeile "; GTK4_GET_PROPERTY_BOOL(t, "show-expanders")
+DIM a AS INTEGER = GTK4_TABLE_ADD(t, ["bild10.png", 300])
+DIM b AS INTEGER = GTK4_TABLE_ADD(t, ["Bild2.png", 1.5])
+DIM c AS INTEGER = GTK4_TABLE_ADD(t, ["anfang.txt"], id: 70)
+DIM d AS INTEGER = GTK4_TABLE_ADD(t, ["bild1.png", "7"])
+PRINT a; " "; b; " "; c; " "; d; " | "; GTK4_TABLE_GET$(t, b, 1); " '"; GTK4_TABLE_GET$(t, c, 1); "'"
+zeigen("eingefuegt", GTK4_TABLE_ROWS(t))
+GTK4_TABLE_SORT(t, 0)
+zeigen("nach name", GTK4_TABLE_ROWS(t))
+GTK4_TABLE_SORT(t, 0, TRUE)
+zeigen("absteigend", GTK4_TABLE_ROWS(t))
+GTK4_TABLE_SORT(t, 1)
+zeigen("nach groesse", GTK4_TABLE_ROWS(t))
+GTK4_TABLE_SORT(t, -1)
+DIM z AS INTEGER = GTK4_TABLE_ADD(t, ["zuletzt"])
+zeigen("unsortiert", GTK4_TABLE_ROWS(t))
+GTK4_TABLE_SET(t, a, 0, "bild10-neu.png")
+PRINT GTK4_TABLE_GET$(t, a, 0)
+' ein Baum
+DIM unter AS INTEGER = GTK4_TABLE_ADD(t, ["unten.txt", "1"], c)
+DIM tiefer AS INTEGER = GTK4_TABLE_ADD(t, ["ganz unten.txt"], unter)
+PRINT "pfeile "; GTK4_GET_PROPERTY_BOOL(t, "show-expanders"); " eltern "; GTK4_TABLE_PARENT(t, tiefer); " "; GTK4_TABLE_PARENT(t, unter); " "; GTK4_TABLE_PARENT(t, c)
+zeigen("oben", GTK4_TABLE_ROWS(t))
+zeigen("unter 70", GTK4_TABLE_ROWS(t, c))
+GTK4_SHOW(f)
+warten()
+PRINT "auf "; GTK4_TABLE_IS_EXPANDED(t, c)
+GTK4_SET_SELECTED(t, tiefer)
+warten()
+PRINT "gewaehlt "; GTK4_GET_SELECTED(t); " auf "; GTK4_TABLE_IS_EXPANDED(t, c); " "; GTK4_TABLE_IS_EXPANDED(t, unter)
+GTK4_TABLE_EXPAND(t, c, FALSE)
+PRINT "zu "; GTK4_TABLE_IS_EXPANDED(t, c)
+GTK4_TABLE_EXPAND(t, -1, FALSE)
+GTK4_SET_SELECTED(t, unter)
+PRINT "bis zur zeile "; GTK4_TABLE_IS_EXPANDED(t, c); " "; GTK4_TABLE_IS_EXPANDED(t, unter)
+GTK4_TABLE_EXPAND(t)
+PRINT "alle "; GTK4_TABLE_IS_EXPANDED(t, c); " "; GTK4_TABLE_IS_EXPANDED(t, unter)
+GTK4_SET_SELECTED(t, b)
+GTK4_TABLE_SELECT(t, a)
+zeigen("einzeln", GTK4_TABLE_SELECTION(t))
+GTK4_SET_SELECTED(t, -1)
+PRINT "keine "; GTK4_GET_SELECTED(t)
+warten()
+PRINT protokoll
+' bearbeiten
+FUNCTION bearbeitet(w AS GTK4WIDGET) AS BOOLEAN
+    PRINT "edited "; GTK4_TABLE_EDITED_ROW(); " "; GTK4_TABLE_EDITED_COLUMN(); " "; GTK4_TABLE_GET$(w, GTK4_TABLE_EDITED_ROW(), GTK4_TABLE_EDITED_COLUMN())
+    RETURN FALSE
+END FUNCTION
+GTK4_TABLE_EDITABLE(t, 0, bearbeitet)
+GTK4_TABLE_EDIT_SEND(t, tiefer, 0, "umbenannt.txt")
+PRINT "in der zelle "; GTK4_TABLE_GET$(t, tiefer, 0)
+' loeschen samt Unterzeilen, die Nummern sind dann frei
+GTK4_TABLE_REMOVE(t, c)
+zeigen("ohne 70", GTK4_TABLE_ROWS(t))
+PRINT "wieder frei "; GTK4_TABLE_ADD(t, ["wieder"], id: 73)
+' mehrere
+DIM m AS GTK4WIDGET = GTK4_TABLE(["x"], TRUE)
+DIM i AS INTEGER
+FOR i = 1 TO 4
+    GTK4_TABLE_ADD(m, [i])
+NEXT
+GTK4_TABLE_SELECT(m, 3)
+GTK4_TABLE_SELECT(m, 1)
+GTK4_TABLE_SELECT(m, 4)
+GTK4_TABLE_SELECT(m, 3, FALSE)
+zeigen("mehrere", GTK4_TABLE_SELECTION(m))
+PRINT "erste "; GTK4_GET_SELECTED(m)
+protokoll = ""
+GTK4_CONNECT(m, "changed", gewechselt)
+GTK4_SET_SELECTED(m, 2)
+zeigen("allein", GTK4_TABLE_SELECTION(m))
+PRINT protokoll
+GTK4_TABLE_CLEAR(m)
+PRINT "leer "; LEN(GTK4_TABLE_ROWS(m)); " neu "; GTK4_TABLE_ADD(m, ["a"])
+DIM fehler AS STRING
+FOR EACH fehler IN ["keine zeile", "spalte", "zu viele", "doppelt", "keine tabelle", "nicht bearbeitbar", "eltern", "leer"]
+    TRY
+        SELECT CASE fehler
+        CASE "keine zeile": GTK4_TABLE_GET$(t, 70, 0)
+        CASE "spalte": GTK4_TABLE_SET(t, a, 2, "x")
+        CASE "zu viele": GTK4_TABLE_ADD(t, ["a", "b", "c"])
+        CASE "doppelt": GTK4_TABLE_ADD(t, ["a"], id: a)
+        CASE "keine tabelle": GTK4_TABLE_ROWS(f)
+        CASE "nicht bearbeitbar": GTK4_TABLE_EDIT_SEND(t, a, 1, "x")
+        CASE "eltern": GTK4_TABLE_ADD(t, ["a"], 99)
+        CASE "leer": GTK4_TABLE([])
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkTreeView pfeile FALSE
+1 2 70 71 | 1.5 ''
+eingefuegt: 1 2 70 71
+nach name: 70 71 2 1
+absteigend: 1 2 71 70
+nach groesse: 70 2 71 1
+unsortiert: 70 2 71 1 72
+bild10-neu.png
+pfeile TRUE eltern 73 70 -1
+oben: 70 2 71 1 72
+unter 70: 73
+auf FALSE
+gewaehlt 74 auf TRUE TRUE
+zu FALSE
+bis zur zeile TRUE FALSE
+alle TRUE TRUE
+einzeln: 1
+keine -1
+changed 70 | changed 74 | changed -1 | changed 73 | changed 2 | changed 1 | changed -1 | 
+edited 74 0 umbenannt.txt
+in der zelle umbenannt.txt
+ohne 70: 2 71 1 72
+wieder frei 73
+mehrere: 1 4
+erste 1
+allein: 2
+changed 2 | 
+leer 0 neu 1
+GTK4_TABLE_GET$: die Zeile 70 gibt es nicht
+GTK4_TABLE_SET: column 2 -- erwartet 0 bis 1
+GTK4_TABLE_ADD: cells: 3 Werte, die Tabelle hat 2 Spalten
+GTK4_TABLE_ADD: die Zeile 1 gibt es schon
+GTK4_TABLE_ROWS: ein Fenster ist keine Tabelle (GTK4_TABLE)
+GTK4_TABLE_EDIT_SEND: die Spalte 1 ist nicht bearbeitbar -- erst GTK4_TABLE_EDITABLE
+GTK4_TABLE_ADD: die Zeile 99 gibt es nicht
+GTK4_TABLE: columns: mindestens eine Spalte
+kritisch FALSE

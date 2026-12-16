@@ -199,6 +199,20 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_EVENT_GET_KEY$()`, `GTK4_EVENT_HAS(key)` | the key (`"Delete"`, `"Left"`, `"a"`); whether `"ctrl"`, `"shift"`, `"alt"` is held / die Taste; was gehalten wird |
 | `GTK4_EVENT_SEND(widget, signal, x = 0, y = 0, button = 1, clicks = 1, keys = "") AS BOOLEAN` | the same event as if from mouse or keyboard, for tests; `scroll-event`: button 1 = down, -1 = up / dasselbe, als käme es von Maus oder Tastatur |
 | `GTK4_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
+| `GTK4_TABLE(columns, multiple = FALSE) AS GTK4WIDGET` | a table with column headers, also a tree (GtkTreeView, in GTK 4 deprecated since 4.10 but still there); put it into `GTK4_SCROLLED`. Rows carry a fixed number, never their position. Clicking a header sorts naturally (2 before 10, ignoring case). Signals `changed` (selection), `row-activated` (double click, Enter) / Tabelle oder Baum mit Spalten |
+| `GTK4_TABLE_ADD(table, cells, parent = -1, id = -1) AS INTEGER` | appends a row below `parent` (-1 = top level); returns its number: `id`, or with -1 the next free one. Numbers become text / hängt eine Zeile an |
+| `GTK4_TABLE_SET(table, row, column, text)`, `GTK4_TABLE_GET$(table, row, column)` | a cell / eine Zelle |
+| `GTK4_TABLE_REMOVE(table, row)`, `GTK4_TABLE_CLEAR(table)` | removes a row with everything below it / empties the table (numbers count from 1 again) |
+| `GTK4_TABLE_ROWS(table, parent = -1) AS ARRAY OF INTEGER` | the numbers of the rows below `parent`, in the order shown / die Nummern in der Reihenfolge der Anzeige |
+| `GTK4_TABLE_PARENT(table, row) AS INTEGER` | the row above, -1 = top level / die Zeile darüber |
+| `GTK4_TABLE_EXPAND(table, row = -1, on = TRUE)`, `GTK4_TABLE_IS_EXPANDED(table, row)` | expand or collapse a row, -1 = all / auf- und zuklappen |
+| `GTK4_TABLE_SELECT(table, row, on = TRUE)`, `GTK4_TABLE_SELECTION(table) AS ARRAY OF INTEGER` | add a row to the selection or remove it (with `multiple`); all selected rows. `GTK4_SET_SELECTED`/`GTK4_GET_SELECTED` take the row number, -1 = none / Auswahl |
+| `GTK4_TABLE_SORT(table, column, descending = FALSE)` | sorts like a click on the header; -1 = no longer (the order stays) / sortieren |
+| `GTK4_TABLE_EDITABLE(table, column, tag)` | makes a column editable: after an edit the text is in the cell, then signal `edited`, or calls `tag(table)`; `""` = no longer / Spalte bearbeitbar |
+| `GTK4_TABLE_EDITED_ROW()`, `GTK4_TABLE_EDITED_COLUMN()` | where the last edit was / wo zuletzt bearbeitet wurde |
+| `GTK4_TABLE_EDIT_SEND(table, row, column, text)` | edits a cell as typing would, for tests / bearbeitet wie eine Eingabe |
+| `GTK4_CALENDAR(date = "")` | calendar, without `date` on today; `GTK4_GET_TEXT$`/`GTK4_SET_TEXT` read and set the day as `"YYYY-MM-DD"`; signals `day-selected` (on every day set, as in GTK 3), `month-changed` (the module reports it once per change of month or year); GTK 4 reports no double click / Kalender, der Tag als `"JJJJ-MM-TT"` |
+| `GTK4_CALENDAR_MARK(calendar, day, on = TRUE)`, `GTK4_CALENDAR_IS_MARKED(calendar, day)` | highlight a day of the month shown (`day` 0 = all); marks stay when the month changes -- set them again on `month-changed` / Tag hervorheben, die Marken bleiben beim Blättern stehen |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |
