@@ -121,6 +121,9 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_LISTBOX()`, `GTK_LISTBOX_CLEAR(listbox)` | a list of any widgets (`row-selected`, `row-activated`) / Liste |
 | `GTK_PANED(vertical = FALSE)` | two panes with a movable divider (`position`) / zwei Flächen mit Teiler |
 | `GTK_REVEALER()` | shows and hides its child with a transition (`reveal-child`) / blendet ein und aus |
+| `GTK_EXPANDER(label, expanded = FALSE)` | a heading that folds its child open; open = `GTK_SET_CHECKED`, heading = `GTK_SET_TEXT`, signal `notify::expanded` / Aufklapper |
+| `GTK_STACK()`, `GTK_STACK_ADD(stack, child, name, title = "") AS INTEGER` | one page visible at a time; switch with `GTK_SET_TEXT` (name) or `GTK_SET_SELECTED` (position) / Stapel |
+| `GTK_STACK_SWITCHER(stack)` | a row of buttons for the pages of a stack (shows `title`) / Umschalter |
 | `GTK_LABEL(text)` | label / Beschriftung |
 | `GTK_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
@@ -181,6 +184,9 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
 | `GTK_SPINBUTTON(min, max, step = 1)` | spin button / Drehfeld |
 | `GTK_PROGRESS()` | progress bar (value 0..1) / Fortschritt |
+| `GTK_PROGRESS_PULSE(progress, step = 0.1)` | one pulse when nobody knows how long it takes; `GTK_GET_VALUE` is -1 until `GTK_SET_VALUE` / unbestimmter Fortschritt |
+| `GTK_SWITCH(on = FALSE)` | on/off switch (`GTK_SET_CHECKED`, signal `notify::active`) / Schalter |
+| `GTK_SPINNER(on = FALSE)` | busy spinner, `GTK_SET_CHECKED` starts and stops it / Ladekringel |
 | `GTK_IMAGE(path)` | image from a file / Bild |
 | `GTK_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK_DRAG_SOURCE(widget, text)` | can be dragged with the mouse, carrying `text`; a picture of it follows the pointer; `""` = no longer / lässt sich mit der Maus ziehen und nimmt `text` mit |

@@ -65,6 +65,7 @@ mod wahl;
 mod kontext;
 mod reiter;
 mod fenster;
+mod kleine;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -171,6 +172,34 @@ tafel! {
     gtk gtk_notebook_set_current_page: FPseti;
     // Reiterwerk (reiter.rs)
     gtk gtk_notebook_get_n_pages: FPi;
+    // kleine Widgets (kleine.rs)
+    gtk gtk_expander_get_type: FT;
+    gtk gtk_expander_new_with_mnemonic: unsafe extern "C" fn(*const c_char) -> P;
+    gtk gtk_expander_set_expanded: FPsetb;
+    gtk gtk_expander_get_expanded: FPb;
+    gtk gtk_expander_set_label: FPs;
+    gtk gtk_expander_get_label: FPg;
+    gtk gtk_switch_get_type: FT;
+    gtk gtk_widget_set_valign: FPseti;
+    gtk gtk_switch_new: F0;
+    gtk gtk_switch_set_active: FPsetb;
+    gtk gtk_switch_get_active: FPb;
+    gtk gtk_spinner_get_type: FT;
+    gtk gtk_spinner_new: F0;
+    gtk gtk_spinner_start: FP;
+    gtk gtk_spinner_stop: FP;
+    gtk gtk_progress_bar_pulse: FP;
+    gtk gtk_progress_bar_set_pulse_step: unsafe extern "C" fn(P, f64);
+    gtk gtk_stack_get_type: FT;
+    gtk gtk_stack_new: F0;
+    gtk gtk_stack_add_titled: unsafe extern "C" fn(P, P, *const c_char, *const c_char);
+    gtk gtk_stack_set_visible_child: unsafe extern "C" fn(P, P);
+    gtk gtk_stack_get_visible_child: FPP;
+    gtk gtk_stack_get_visible_child_name: FPg;
+    gtk gtk_stack_get_child_by_name: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_stack_set_transition_type: FPseti;
+    gtk gtk_stack_switcher_new: F0;
+    gtk gtk_stack_switcher_set_stack: unsafe extern "C" fn(P, P);
     // Fenster (fenster.rs)
     gtk gtk_window_get_transient_for: FPP;
     gtk gtk_window_resize: unsafe extern "C" fn(P, c_int, c_int);
@@ -1517,6 +1546,7 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Reiter => return Err(r.fehler("in ein Reiterwerk mit GTK_NOTEBOOK_ADD (Beschriftung)")),
             Art::Menue | Art::Menueleiste => return Err(r.fehler("in ein Menue mit GTK_MENU oder GTK_MENU_ITEM")),
             Art::Fenster if ist(g, ep, t.dialog) => dialog::hinein(g, ep, kp, dehnen),
+            _ if kleine::ist_stapel(g, ep) => return Err(r.fehler("in einen Stapel mit GTK_STACK_ADD (Name)")),
             _ if ist(g, ep, t.bin) => {
                 // GTK_BUTTON("") hat eine leere Beschriftung: an ihre Stelle
                 // tritt das Kind.
@@ -2079,6 +2109,8 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Textbereich => puffer::text_setzen(g, (g.gtk_text_view_get_buffer)(p), &t),
             Art::Kopfleiste => (g.gtk_header_bar_set_title)(p, t.as_ptr()),
             Art::Kalender => kalender::setzen(r, g, p, t.to_str().unwrap_or(""))?,
+            _ if kleine::ist_expander(g, p) => (g.gtk_expander_set_label)(p, t.as_ptr()),
+            _ if kleine::ist_stapel(g, p) => kleine::name_setzen(r, g, p, &t)?,
             Art::Fortschritt => {
                 (g.gtk_progress_bar_set_text)(p, t.as_ptr());
                 (g.gtk_progress_bar_set_show_text)(p, 1);
@@ -2108,6 +2140,8 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Fortschritt => aus_c((g.gtk_progress_bar_get_text)(p)),
             Art::Kopfleiste => aus_c((g.gtk_header_bar_get_title)(p)),
             Art::Kalender => kalender::lesen(g, p),
+            _ if kleine::ist_expander(g, p) => aus_c((g.gtk_expander_get_label)(p)),
+            _ if kleine::ist_stapel(g, p) => kleine::name_lesen(g, p),
             Art::Klappliste => aus_c_frei(g, (g.gtk_combo_box_text_get_active_text)(p)),
             Art::Textbereich => {
                 let puffer = (g.gtk_text_view_get_buffer)(p);
@@ -2131,7 +2165,10 @@ fn set_value(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Regler => (g.gtk_range_set_value)(p, x),
             Art::Drehfeld => (g.gtk_spin_button_set_value)(p, x),
-            Art::Fortschritt => (g.gtk_progress_bar_set_fraction)(p, x.clamp(0.0, 1.0)),
+            Art::Fortschritt => {
+                kleine::wert_gesetzt(g, p);
+                (g.gtk_progress_bar_set_fraction)(p, x.clamp(0.0, 1.0))
+            }
             andere => return Err(falsche_art(r, andere, "hat keinen Zahlenwert (Regler, Drehfeld, Fortschritt)")),
         }
     }
@@ -2145,6 +2182,8 @@ fn get_value(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Regler => (g.gtk_range_get_value)(p),
             Art::Drehfeld => (g.gtk_spin_button_get_value)(p),
+            // pulsierend: kein Anteil
+            Art::Fortschritt if kleine::pulsiert(g, p) => -1.0,
             Art::Fortschritt => (g.gtk_progress_bar_get_fraction)(p),
             andere => return Err(falsche_art(r, andere, "hat keinen Zahlenwert (Regler, Drehfeld, Fortschritt)")),
         }
@@ -2157,6 +2196,8 @@ fn get_value(r: &mut Ruf) -> Result<(), Fehler> {
 /// Haekchen ein GtkCheckMenuItem.
 fn ist_haken_punkt(g: &Gtk, p: P) -> bool { unsafe { ist(g, p, typen().checkmenuitem) } }
 
+const HAKEN: &str = "hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK, GTK_SWITCH, GTK_EXPANDER, GTK_SPINNER)";
+
 fn set_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let an = r.schalter(1)?;
@@ -2164,7 +2205,8 @@ fn set_checked(r: &mut Ruf) -> Result<(), Fehler> {
     match art {
         Art::Kaestchen => unsafe { (g.gtk_toggle_button_set_active)(p, an as GBool) },
         Art::Menuepunkt if ist_haken_punkt(g, p) => unsafe { (g.gtk_check_menu_item_set_active)(p, an as GBool) },
-        _ => return Err(falsche_art(r, art, "hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)")),
+        _ if unsafe { kleine::haken_setzen(g, p, an) } => {}
+        _ => return Err(falsche_art(r, art, HAKEN)),
     }
     Ok(())
 }
@@ -2175,7 +2217,10 @@ fn get_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let an = match art {
         Art::Kaestchen => unsafe { (g.gtk_toggle_button_get_active)(p) },
         Art::Menuepunkt if ist_haken_punkt(g, p) => unsafe { (g.gtk_check_menu_item_get_active)(p) },
-        _ => return Err(falsche_art(r, art, "hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)")),
+        _ => match kleine::haken_lesen(r, g, p)? {
+            Some(b) => b as GBool,
+            None => return Err(falsche_art(r, art, HAKEN)),
+        },
     };
     r.gib_bool(an != 0);
     Ok(())
@@ -2186,6 +2231,7 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
     let i = r.ganz(1)?;
     let (p, art) = widget(r, 0)?;
     if art == Art::Tabelle && tabelle::ist_tabelle(p) { return tabelle::auswahl_setzen(r, g, p, i); }
+    if kleine::ist_stapel(g, p) { return kleine::stelle_setzen(r, g, p, i); }
     let i = i.clamp(-1, c_int::MAX as i64) as c_int;
     unsafe {
         match art {
@@ -2210,7 +2256,7 @@ fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
                     None => return Err(r.fehler(&format!("index {} liegt nicht in der Gruppe (0 bis {})", i, punkte.len() as i64 - 1))),
                 }
             }
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)")),
+            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle, Stapel)")),
         }
     }
     Ok(())
@@ -2234,10 +2280,14 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
                 r.gib_ganz(tabelle::auswahl(g, p).first().copied().unwrap_or(-1));
                 return Ok(());
             }
+            _ if kleine::ist_stapel(g, p) => {
+                r.gib_ganz(kleine::stelle_lesen(g, p));
+                return Ok(());
+            }
             Art::Menuepunkt if kontext::ist_radiopunkt(g, p) => {
                 kontext::gruppe(g, p).iter().position(|&k| (g.gtk_check_menu_item_get_active)(k) != 0).map_or(-1, |i| i as c_int)
             }
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)")),
+            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle, Stapel)")),
         }
     };
     r.gib_ganz(i as i64);
@@ -2791,6 +2841,13 @@ modul!("gtk",
         befehl!("GTK_HEADERBAR_ADD", "GTK_HEADERBAR_ADD(headerbar: GTKWIDGET, child: GTKWIDGET, end: BOOLEAN = FALSE)", headerbar_add),
         befehl!("GTK_MENU_BUTTON", "GTK_MENU_BUTTON(icon: STRING = \"open-menu-symbolic\") AS GTKWIDGET", menu_button),
         befehl!("GTK_PANED", "GTK_PANED(vertical: BOOLEAN = FALSE) AS GTKWIDGET", paned),
+        befehl!("GTK_EXPANDER", "GTK_EXPANDER(label: STRING, expanded: BOOLEAN = FALSE) AS GTKWIDGET", kleine::expander),
+        befehl!("GTK_SWITCH", "GTK_SWITCH(on: BOOLEAN = FALSE) AS GTKWIDGET", kleine::switch),
+        befehl!("GTK_SPINNER", "GTK_SPINNER(on: BOOLEAN = FALSE) AS GTKWIDGET", kleine::spinner),
+        befehl!("GTK_PROGRESS_PULSE", "GTK_PROGRESS_PULSE(progress: GTKWIDGET, step: FLOAT = 0.1)", kleine::progress_pulse),
+        befehl!("GTK_STACK", "GTK_STACK() AS GTKWIDGET", kleine::stack),
+        befehl!("GTK_STACK_ADD", "GTK_STACK_ADD(stack: GTKWIDGET, child: GTKWIDGET, name: STRING, title: STRING = \"\") AS INTEGER", kleine::stack_add),
+        befehl!("GTK_STACK_SWITCHER", "GTK_STACK_SWITCHER(stack: GTKWIDGET) AS GTKWIDGET", kleine::stack_switcher),
         befehl!("GTK_REVEALER", "GTK_REVEALER() AS GTKWIDGET", revealer),
         befehl!("GTK_WINDOW_SET_PARENT", "GTK_WINDOW_SET_PARENT(window: GTKWIDGET, parent = NIL, modal: BOOLEAN = FALSE)", fenster::set_parent),
         befehl!("GTK_WINDOW_GET_PARENT", "GTK_WINDOW_GET_PARENT(window: GTKWIDGET) AS GTKWIDGET", fenster::get_parent),
@@ -3012,6 +3069,13 @@ doku!(
         ("GTK_HEADERBAR_ADD", "ein Kind in die Kopfleiste, links oder mit end rechts", "adds a child to the header bar, on the left or with end on the right"),
         ("GTK_MENU_BUTTON", "ein Knopf mit Sinnbild, der ein Menue aufklappt (GTK_MENU(knopf, \"\"))", "a button with an icon that pops up a menu (GTK_MENU(button, \"\"))"),
         ("GTK_PANED", "zwei Flaechen mit verschiebbarem Teiler (zwei GTK_ADD, Eigenschaft \"position\")", "two panes with a movable divider (two GTK_ADD, property \"position\")"),
+        ("GTK_EXPANDER", "ein Behaelter mit Kopfzeile, der sein Kind auf- und zuklappt; offen = GTK_SET_CHECKED/GET_CHECKED, die Kopfzeile GTK_SET_TEXT; Signal \"notify::expanded\"", "a container with a heading that folds its child open and shut; open = GTK_SET_CHECKED/GET_CHECKED, the heading GTK_SET_TEXT; signal \"notify::expanded\""),
+        ("GTK_SWITCH", "ein Schalter an/aus (GTK_SET_CHECKED/GET_CHECKED); Signal \"notify::active\"", "an on/off switch (GTK_SET_CHECKED/GET_CHECKED); signal \"notify::active\""),
+        ("GTK_SPINNER", "ein Ladekringel; GTK_SET_CHECKED laesst ihn drehen oder anhalten", "a busy spinner; GTK_SET_CHECKED starts or stops it"),
+        ("GTK_PROGRESS_PULSE", "laesst einen Fortschrittsbalken einen Schritt pulsieren -- wenn unbekannt ist, wie lange es dauert; GTK_GET_VALUE liefert dann -1, bis GTK_SET_VALUE wieder einen Anteil setzt", "moves a progress bar one pulse step -- when nobody knows how long it takes; GTK_GET_VALUE gives -1 until GTK_SET_VALUE sets a fraction again"),
+        ("GTK_STACK", "ein Stapel: immer nur eine Seite sichtbar, gewechselt mit GTK_SET_TEXT (Name), GTK_SET_SELECTED (Stelle) oder einem GTK_STACK_SWITCHER", "a stack: one page visible at a time, switched with GTK_SET_TEXT (name), GTK_SET_SELECTED (position) or a GTK_STACK_SWITCHER"),
+        ("GTK_STACK_ADD", "legt eine Seite in den Stapel; title steht auf dem Umschalter (sonst der Name); liefert ihre Stelle", "puts a page into the stack; title shows on the switcher (otherwise the name); returns its position"),
+        ("GTK_STACK_SWITCHER", "eine Knopfreihe, die die Seiten eines Stapels umschaltet", "a row of buttons that switches the pages of a stack"),
         ("GTK_REVEALER", "blendet sein Kind ein und aus (Eigenschaft \"reveal-child\", \"transition-type\")", "shows and hides its child with a transition (property \"reveal-child\", \"transition-type\")"),
         ("GTK_WINDOW_SET_PARENT", "stellt das Fenster ueber parent (immer davor, beim ersten Zeigen mittig darueber, geht mit ihm zu); modal sperrt parent solange; NIL = frei", "puts the window above parent (always in front, centred on it when first shown, closes with it); modal blocks parent meanwhile; NIL = free again"),
         ("GTK_WINDOW_GET_PARENT", "das Fenster darunter, sonst NIL", "the window below, otherwise NIL"),
@@ -3199,7 +3263,7 @@ doku!(
         ("'{}' laesst sich nicht senden (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)", "'{}' cannot be sent (button-press-event, button-release-event, motion-notify-event, scroll-event, key-press-event, key-release-event)"),
         ("keys '{}' nennt keine Taste (etwa \"Delete\" oder \"<Control>z\")", "keys '{}' names no key (such as \"Delete\" or \"<Control>z\")"),
         ("'{}' laesst sich nicht schreiben ({})", "'{}' cannot be written ({})"),
-        ("{} hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)", "{} has no check mark (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK)"),
+        ("{} hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK, GTK_SWITCH, GTK_EXPANDER, GTK_SPINNER)", "{} has no check mark (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK, GTK_SWITCH, GTK_EXPANDER, GTK_SPINNER)"),
         ("ein Trenner hat kein Haekchen -- GTK_MENU_ITEM(menu, \"-\")", "a separator has no check mark -- GTK_MENU_ITEM(menu, \"-\")"),
         ("das Rechtsklick-Menue gibt es nur, waehrend das Signal \"populate-popup\" dieses Textbereichs laeuft -- GTK_CONNECT(widget, \"populate-popup\", funktion)", "the right-click menu exists only while the signal \"populate-popup\" of this text area runs -- GTK_CONNECT(widget, \"populate-popup\", function)"),
         ("position muss zwischen -1 (ans Ende) und 10000 liegen, nicht {}", "position must be between -1 (at the end) and 10000, not {}"),
@@ -3210,10 +3274,16 @@ doku!(
         ("size muss zwischen 1 und 512 liegen, nicht {}", "size must be between 1 and 512, not {}"),
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
-        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)", "{} has no selection (drop-down, notebook, list, radio button, table)"),
+        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle, Stapel)", "{} has no selection (drop-down, notebook, list, radio button, table, stack)"),
         ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} bekommt keine Mausklicks -- ein Kontextmenue braucht ein Widget, das sie nimmt (Eingabefeld, Textbereich, Tabelle, Liste, Zeichenflaeche, Knopf)", "{} gets no mouse clicks -- a context menu needs a widget that takes them (entry, text area, table, list, canvas, button)"),
         ("{} ist kein Radio-Menuepunkt (GTK_MENU_RADIO)", "{} is not a radio menu item (GTK_MENU_RADIO)"),
+        ("step {} -- erwartet mehr als 0 bis 1", "step {} -- expected more than 0 up to 1"),
+        ("eine Seite des Stapels braucht einen Namen", "a page of the stack needs a name"),
+        ("der Stapel hat schon eine Seite '{}'", "the stack already has a page '{}'"),
+        ("der Stapel hat keine Seite '{}'", "the stack has no page '{}'"),
+        ("index {} -- der Stapel hat die Seiten 0 bis {}", "index {} -- the stack has the pages 0 to {}"),
+        ("in einen Stapel mit GTK_STACK_ADD (Name)", "into a stack with GTK_STACK_ADD (name)"),
         ("ein Fenster kann nicht ueber sich selbst stehen", "a window cannot stand above itself"),
         ("{} x {} -- Breite und Hoehe von 1 bis 16384", "{} x {} -- width and height from 1 to 16384"),
         ("{}, {} liegt zu weit draussen", "{}, {} is too far out"),

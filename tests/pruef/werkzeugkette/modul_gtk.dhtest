@@ -2639,6 +2639,163 @@ GTK_WINDOW_SET_PARENT: ein Fenster kann nicht ueber sich selbst stehen
 GTK_WINDOW_SET_SIZE: 0 x 100 -- Breite und Hoehe von 1 bis 16384
 GTK_WINDOW_GET_X: ein Widget ist kein Fenster (GTK_WINDOW)
 
+=== kleine widgets: expander, schalter, ladekringel, pulsieren, stapel
+' Expander, Schalter und Ladekringel gehen ueber GTK_SET/GET_CHECKED; der
+' Stapel wechselt ueber Namen (GTK_SET_TEXT) oder Stelle (GTK_SET_SELECTED).
+' Ein pulsierender Balken hat keinen Anteil: GTK_GET_VALUE ist -1.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM gemeldet AS STRING
+FUNCTION gemerkt(w AS GTKWIDGET) AS BOOLEAN
+    gemeldet = gemeldet + GTK_GET_TYPE$(w) + " " + STR$(GTK_GET_CHECKED(w)) + " | "
+    RETURN FALSE
+END FUNCTION
+DIM f AS GTKWIDGET = GTK_WINDOW("klein", 300, 300)
+DIM k AS GTKWIDGET = GTK_BOX(TRUE)
+GTK_ADD(f, k)
+DIM ex AS GTKWIDGET = GTK_EXPANDER("_Mehr")
+GTK_ADD(ex, GTK_LABEL("innen"))
+GTK_ADD(k, ex)
+GTK_CONNECT(ex, "notify::expanded", gemerkt)
+PRINT GTK_GET_TYPE$(ex); " "; GTK_GET_CHECKED(ex); " "; GTK_GET_TEXT$(ex)
+GTK_SET_CHECKED(ex, TRUE)
+GTK_SET_TEXT(ex, "Weniger")
+PRINT "offen "; GTK_GET_CHECKED(ex); " "; GTK_GET_TEXT$(ex); " "; GTK_GET_CHECKED(GTK_EXPANDER("x", TRUE))
+DIM sw AS GTKWIDGET = GTK_SWITCH(TRUE)
+GTK_ADD(k, sw)
+GTK_CONNECT(sw, "notify::active", gemerkt)
+PRINT GTK_GET_TYPE$(sw); " "; GTK_GET_CHECKED(sw)
+GTK_SET_CHECKED(sw, FALSE)
+PRINT "schalter "; GTK_GET_CHECKED(sw)
+DIM sp AS GTKWIDGET = GTK_SPINNER()
+GTK_ADD(k, sp)
+PRINT GTK_GET_TYPE$(sp); " "; GTK_GET_CHECKED(sp)
+GTK_SET_CHECKED(sp, TRUE)
+PRINT "dreht "; GTK_GET_CHECKED(sp); " "; GTK_GET_CHECKED(GTK_SPINNER(TRUE))
+PRINT gemeldet
+DIM pb AS GTKWIDGET = GTK_PROGRESS()
+GTK_ADD(k, pb)
+GTK_SET_VALUE(pb, 0.25)
+PRINT "anteil "; GTK_GET_VALUE(pb)
+GTK_PROGRESS_PULSE(pb)
+GTK_PROGRESS_PULSE(pb, 0.3)
+PRINT "pulsiert "; GTK_GET_VALUE(pb); " schritt "; GTK_GET_PROPERTY_FLOAT(pb, "pulse-step")
+GTK_SET_VALUE(pb, 0.5)
+PRINT "wieder "; GTK_GET_VALUE(pb)
+DIM st AS GTKWIDGET = GTK_STACK()
+DIM um AS GTKWIDGET = GTK_STACK_SWITCHER(st)
+' nicht gestreckt: so breit wie seine Knoepfe (ohne Stapel leer)
+GTK_SET_PROPERTY(um, "halign", "center")
+GTK_ADD(k, um)
+GTK_ADD(k, st)
+PRINT GTK_GET_TYPE$(st); " "; GTK_GET_TYPE$(um); " leer '"; GTK_GET_TEXT$(st); "' "; GTK_GET_SELECTED(st)
+PRINT GTK_STACK_ADD(st, GTK_LABEL("eins"), "a", "Erste"); GTK_STACK_ADD(st, GTK_LABEL("zwei"), "b"); GTK_STACK_ADD(st, GTK_LABEL("drei"), "c")
+PRINT "zuerst "; GTK_GET_TEXT$(st); " "; GTK_GET_SELECTED(st)
+GTK_SET_TEXT(st, "c")
+PRINT "name "; GTK_GET_TEXT$(st); " "; GTK_GET_SELECTED(st)
+GTK_SET_SELECTED(st, 1)
+PRINT "stelle "; GTK_GET_TEXT$(st); " "; GTK_GET_SELECTED(st)
+GTK_SHOW(f)
+GTK_ITERATE()
+PRINT "nach dem zeigen "; GTK_GET_TEXT$(st); " umschalter breit "; GTK_GET_WIDTH(um) > 30
+DIM fehler AS STRING
+FOR EACH fehler IN ["doppelt", "ohne name", "kein name", "stelle", "add", "schritt", "haken", "kein stapel"]
+    TRY
+        SELECT CASE fehler
+        CASE "doppelt": GTK_STACK_ADD(st, GTK_LABEL("x"), "a")
+        CASE "ohne name": GTK_STACK_ADD(st, GTK_LABEL("x"), "")
+        CASE "kein name": GTK_SET_TEXT(st, "z")
+        CASE "stelle": GTK_SET_SELECTED(st, 3)
+        CASE "add": GTK_ADD(st, GTK_LABEL("x"))
+        CASE "schritt": GTK_PROGRESS_PULSE(pb, 0)
+        CASE "haken": GTK_SET_CHECKED(pb, TRUE)
+        CASE "kein stapel": GTK_STACK_SWITCHER(k)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+GtkExpander FALSE _Mehr
+offen TRUE Weniger TRUE
+GtkSwitch TRUE
+schalter FALSE
+GtkSpinner FALSE
+dreht TRUE TRUE
+GtkExpander TRUE | GtkSwitch FALSE | 
+anteil 0.25
+pulsiert -1.0 schritt 0.3
+wieder 0.5
+GtkStack GtkStackSwitcher leer '' -1
+012
+zuerst a 0
+name c 2
+stelle b 1
+nach dem zeigen b umschalter breit TRUE
+GTK_STACK_ADD: der Stapel hat schon eine Seite 'a'
+GTK_STACK_ADD: eine Seite des Stapels braucht einen Namen
+GTK_SET_TEXT: der Stapel hat keine Seite 'z'
+GTK_SET_SELECTED: index 3 -- der Stapel hat die Seiten 0 bis 2
+GTK_ADD: in einen Stapel mit GTK_STACK_ADD (Name)
+GTK_PROGRESS_PULSE: step 0 -- erwartet mehr als 0 bis 1
+GTK_SET_CHECKED: ein Fortschrittsbalken hat kein Haekchen (GTK_CHECKBOX, GTK_TOGGLE_BUTTON, GTK_MENU_CHECK, GTK_SWITCH, GTK_EXPANDER, GTK_SPINNER)
+GTK_STACK_SWITCHER: eine Kiste ist kein Stapel (GTK_STACK)
+
 === ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
 ' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
 ' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste
