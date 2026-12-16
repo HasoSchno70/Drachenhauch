@@ -1564,6 +1564,142 @@ GTK_DROP_ACCEPTS: kind 'bilder' -- erwartet text oder files
 GTK_FILES_OPEN: erwartet STRING (Arg 4), erhalten INTEGER
 GTK_FOLDER_OPEN$: erwartet STRING (Arg 3), erhalten INTEGER
 
+=== eigene dialoge: knoepfe, enter, schliessen, wieder zeigen; der eingabedialog
+' GTK_DIALOG_RUN wartet, waehrend GTK weiterlaeuft: ein Zeitgeber antwortet
+' wie ein Mensch -- er setzt ein Feld und beendet mit GTK_DIALOG_RESPOND
+' (ein Tastendruck kaeme unter Windows im Feld nicht an; dass Enter im
+' Feld den letzten Knopf drueckt, zeigt "activates-default"). Danach ist der Dialog
+' verborgen und laesst sich wieder zeigen. GTK_INPUT$ hat kein Handle: der
+' Zeitgeber findet ihn ueber GTK_DIALOG_RUNNING.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("hauptfenster", 300, 200)
+GTK_SHOW(f)
+DIM d AS GTKWIDGET = GTK_DIALOG(f, "Person", ["_Abbrechen", "_Speichern"], 320)
+DIM name AS GTKWIDGET = GTK_ENTRY("Anna")
+GTK_ADD(d, GTK_LABEL("Name:"))
+GTK_ADD(d, name)
+DIM antwort AS INTEGER
+DIM laeuft AS STRING
+FUNCTION antworten() AS BOOLEAN
+    laeuft = laeuft + STR$(GTK_DIALOG_RUNNING() = d) + " "
+    GTK_SET_TEXT(name, "Berta")
+    GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), antwort)
+    RETURN FALSE
+END FUNCTION
+PRINT GTK_GET_TYPE$(d); " "; GTK_GET_TEXT$(d); " "; GTK_GET_PROPERTY_BOOL(d, "modal"); " "; GTK_WINDOW_COUNT()
+antwort = 0
+GTK_TIMEOUT(50, antworten)
+PRINT "abbrechen "; GTK_DIALOG_RUN(d); " "; GTK_GET_TEXT$(name); " "; GTK_GET_PROPERTY_BOOL(d, "visible")
+antwort = 1
+GTK_TIMEOUT(50, antworten)
+PRINT "nochmal "; GTK_DIALOG_RUN(d)
+PRINT "enter "; GTK_GET_PROPERTY_BOOL(name, "activates-default"); " "; GTK_GET_PROPERTY_BOOL(GTK_ENTRY(""), "activates-default")
+antwort = -1
+GTK_TIMEOUT(50, antworten)
+PRINT "geschlossen "; GTK_DIALOG_RUN(d); " | "; laeuft
+PRINT "danach "; TYPEOF(GTK_DIALOG_RUNNING())
+DIM eingabe AS STRING
+antwort = 1
+FUNCTION eingeben() AS BOOLEAN
+    GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), antwort)
+    RETURN FALSE
+END FUNCTION
+GTK_TIMEOUT(50, eingeben)
+PRINT "eingabe '"; GTK_INPUT$(f, "Wie heisst der Ort?", "Erfurt", "Ort"); "'"
+antwort = 0
+GTK_TIMEOUT(50, eingeben)
+PRINT "abgebrochen '"; GTK_INPUT$(f, "Wie heisst der Ort?", "Erfurt"); "'"
+antwort = -1
+GTK_TIMEOUT(50, eingeben)
+PRINT "zu '"; GTK_INPUT$(f, "Wie heisst der Ort?", "Erfurt"); "'"
+GTK_FREE(d)
+PRINT "fenster "; GTK_WINDOW_COUNT()
+DIM d2 AS GTKWIDGET = GTK_DIALOG(f, "leer", ["OK"])
+DIM fehler AS STRING
+FOR EACH fehler IN ["kein dialog", "zu weit", "kein fenster", "knoepfe"]
+    TRY
+        SELECT CASE fehler
+        CASE "kein dialog": GTK_DIALOG_RUN(f)
+        CASE "zu weit": GTK_DIALOG_RESPOND(d2, 1)
+        CASE "kein fenster": GTK_DIALOG(name, "x", ["OK"])
+        CASE "knoepfe": GTK_DIALOG(f, "x", [1])
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+GtkDialog Person TRUE 1
+abbrechen 0 Berta FALSE
+nochmal 1
+enter TRUE FALSE
+geschlossen -1 | TRUE TRUE TRUE 
+danach NIL
+eingabe 'Erfurt'
+abgebrochen ''
+zu ''
+fenster 1
+GTK_DIALOG_RUN: ein Fenster ist kein Dialog (GTK_DIALOG)
+GTK_DIALOG_RESPOND: index 1 -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis 0
+GTK_DIALOG: ein Eingabefeld ist kein Fenster (GTK_WINDOW)
+GTK_DIALOG: buttons: Eintrag 0 ist kein Text
+
 === ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
 ' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
 ' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste

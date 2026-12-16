@@ -187,10 +187,26 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_BUILDER_GET(builder, id) AS GTKWIDGET` | a widget by id |
 | `GTK_BUILDER_FREE(builder)` | free the UI (its widgets stay) / freigeben |
 | `GTK_MESSAGE$(parent, text, kind = "info")` | `info`, `warning`, `error`, `question`; returns `ok`, `yes`, `no` or "" |
+| `GTK_INPUT$(parent, text, value = "", title = "")` | asks for a line of text, `value` given in advance; "" = cancelled. The buttons speak the language of GTK / fragt nach einer Zeile Text |
+| `GTK_DIALOG(parent, title, buttons, width = -1, height = -1) AS GTKWIDGET` | a dialog of your own, modal above `parent`; `GTK_ADD` puts widgets into it, an entry presses the last button with Enter / ein eigener Dialog |
+| `GTK_DIALOG_RUN(dialog) AS INTEGER` | shows it and waits (signals keep coming): the index of the button from 0, -1 = closed or Escape; then hidden, can be shown again until `GTK_FREE` / zeigt und wartet |
+| `GTK_DIALOG_RESPOND(dialog, index)` | ends it as if button `index` had been pressed (-1 = closed), e.g. from a callback / beendet ihn |
+| `GTK_DIALOG_RUNNING() AS GTKWIDGET` | the innermost running dialog (also `GTK_INPUT$`), otherwise NIL / der laufende Dialog |
 | `GTK_FILE_OPEN$(parent, title = "", filter = "", folder = "")` | the system file chooser; filter `"Text\|*.txt;*.md"`; opens in `folder` if it exists, otherwise the system decides; "" = cancelled |
 | `GTK_FILE_SAVE$(parent, title = "", name = "", filter = "", folder = "")` | the same for saving, asks before overwriting |
 | `GTK_FILES_OPEN(parent, title = "", filter = "", folder = "") AS ARRAY OF STRING` | several files at once; an empty array = cancelled / mehrere Dateien auf einmal |
 | `GTK_FOLDER_OPEN$(parent, title = "", folder = "")` | chooses a folder; "" = cancelled / einen Ordner wählen |
+
+### A dialog of your own / Ein eigener Dialog
+
+```basic
+DIM d AS GTKWIDGET = GTK_DIALOG(fenster, "Person", ["_Abbrechen", "_Speichern"])
+DIM name AS GTKWIDGET = GTK_ENTRY("Anna")
+GTK_ADD(d, GTK_LABEL("Name:"))
+GTK_ADD(d, name)
+IF GTK_DIALOG_RUN(d) = 1 THEN PRINT "gespeichert: "; GTK_GET_TEXT$(name)
+DIM ort AS STRING = GTK_INPUT$(fenster, "Wie heißt der Ort?", "Erfurt")
+```
 
 ### Radio buttons / Radioknöpfe
 

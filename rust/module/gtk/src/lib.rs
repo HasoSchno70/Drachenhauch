@@ -59,6 +59,7 @@ mod zeichnen;
 mod ziehen;
 mod kalender;
 mod vorschlag;
+mod dialog;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -438,6 +439,20 @@ tafel! {
     // Dialoge
     gtk gtk_message_dialog_new: unsafe extern "C" fn(P, c_int, c_int, c_int, *const c_char, ...) -> P;
     gtk gtk_dialog_run: FPi;
+    // eigene Dialoge (dialog.rs)
+    gtk gtk_dialog_new: F0;
+    gtk gtk_dialog_get_content_area: FPP;
+    gtk gtk_dialog_add_button: unsafe extern "C" fn(P, *const c_char, c_int) -> P;
+    gtk gtk_dialog_set_default_response: FPseti;
+    gtk gtk_dialog_response: FPseti;
+    gtk gtk_window_set_transient_for: unsafe extern "C" fn(P, P);
+    gtk gtk_window_set_modal: FPsetb;
+    gtk gtk_window_set_destroy_with_parent: FPsetb;
+    gtk gtk_box_set_spacing: FPseti;
+    gtk gtk_widget_hide: FP;
+    gtk gtk_entry_set_activates_default: FPsetb;
+    gtk gtk_label_set_xalign: unsafe extern "C" fn(P, f32);
+    glib g_dgettext: unsafe extern "C" fn(*const c_char, *const c_char) -> *const c_char;
     gtk gtk_file_chooser_native_new: unsafe extern "C" fn(*const c_char, P, c_int, *const c_char, *const c_char) -> P;
     gtk gtk_native_dialog_run: FPi;
     gtk gtk_file_chooser_set_current_name: FPs;
@@ -1390,6 +1405,7 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Raster => return Err(r.fehler("in ein Raster mit GTK_ATTACH (Spalte, Zeile)")),
             Art::Reiter => return Err(r.fehler("in ein Reiterwerk mit GTK_NOTEBOOK_ADD (Beschriftung)")),
             Art::Menue | Art::Menueleiste => return Err(r.fehler("in ein Menue mit GTK_MENU oder GTK_MENU_ITEM")),
+            Art::Fenster if ist(g, ep, t.dialog) => dialog::hinein(g, ep, kp, dehnen),
             _ if ist(g, ep, t.bin) => {
                 // GTK_BUTTON("") hat eine leere Beschriftung: an ihre Stelle
                 // tritt das Kind.
@@ -2665,6 +2681,11 @@ modul!("gtk",
         befehl!("GTK_BUILDER", "GTK_BUILDER(source: STRING) AS GTKBUILDER", builder),
         befehl!("GTK_BUILDER_GET", "GTK_BUILDER_GET(builder: GTKBUILDER, id: STRING) AS GTKWIDGET", builder_get),
         befehl!("GTK_BUILDER_FREE", "GTK_BUILDER_FREE(builder: GTKBUILDER)", builder_free),
+        befehl!("GTK_DIALOG", "GTK_DIALOG(parent: GTKWIDGET, title: STRING, buttons: ARRAY, width: INTEGER = -1, height: INTEGER = -1) AS GTKWIDGET", dialog::dialog),
+        befehl!("GTK_DIALOG_RUN", "GTK_DIALOG_RUN(dialog: GTKWIDGET) AS INTEGER", dialog::run),
+        befehl!("GTK_DIALOG_RESPOND", "GTK_DIALOG_RESPOND(dialog: GTKWIDGET, index: INTEGER)", dialog::respond),
+        befehl!("GTK_DIALOG_RUNNING", "GTK_DIALOG_RUNNING() AS GTKWIDGET", dialog::running),
+        befehl!("GTK_INPUT$", "GTK_INPUT$(parent: GTKWIDGET, text: STRING, value: STRING = \"\", title: STRING = \"\") AS STRING", dialog::input),
         befehl!("GTK_MESSAGE$", "GTK_MESSAGE$(parent: GTKWIDGET, text: STRING, kind: STRING = \"info\") AS STRING", message),
         befehl!("GTK_FILE_OPEN$", "GTK_FILE_OPEN$(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS STRING", file_open),
         befehl!("GTK_FILES_OPEN", "GTK_FILES_OPEN(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS ARRAY OF STRING", files_open),
@@ -2687,6 +2708,7 @@ ruft_code![
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
     "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT", "GTK_CANVAS_SAVE", "GTK_EVENT_SEND",
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_FILES_OPEN", "GTK_FOLDER_OPEN$", "GTK_DROP_FILES", "GTK_CALENDAR",
+    "GTK_DIALOG_RUN", "GTK_DIALOG_RESPOND", "GTK_INPUT$",
 ];
 
 doku!(
@@ -2826,6 +2848,11 @@ doku!(
         ("GTK_BUILDER", "laedt eine Oberflaeche (Glade/Cambalache) aus Datei oder Text; ihre Signale tragen den Namen des Handlers als Kennwort", "loads a UI (Glade/Cambalache) from a file or text; its signals carry the handler name as tag"),
         ("GTK_BUILDER_GET", "ein Widget der Oberflaeche nach seiner id", "a widget of the UI by its id"),
         ("GTK_BUILDER_FREE", "gibt die Oberflaeche frei (ihre Widgets bleiben)", "frees the UI (its widgets stay)"),
+        ("GTK_DIALOG", "ein eigener Dialog, modal ueber parent, mit den Knoepfen buttons; GTK_ADD legt Widgets hinein (ein Eingabefeld drueckt mit Enter den letzten Knopf)", "a dialog of your own, modal above parent, with the buttons; GTK_ADD puts widgets into it (an entry presses the last button with Enter)"),
+        ("GTK_DIALOG_RUN", "zeigt den Dialog und wartet: die Stelle des gedrueckten Knopfs ab 0, -1 = geschlossen oder ESC; danach ist er verborgen und laesst sich wieder zeigen, bis GTK_FREE", "shows the dialog and waits: the index of the button pressed from 0, -1 = closed or Escape; afterwards it is hidden and can be shown again until GTK_FREE"),
+        ("GTK_DIALOG_RESPOND", "beendet den laufenden Dialog, als waere der Knopf index gedrueckt (-1 = geschlossen) -- aus einem Rueckruf im Dialog", "ends the running dialog as if button index had been pressed (-1 = closed) -- from a callback in the dialog"),
+        ("GTK_DIALOG_RUNNING", "der innerste Dialog, der gerade laeuft (GTK_DIALOG_RUN, GTK_INPUT$), sonst NIL", "the innermost dialog running now (GTK_DIALOG_RUN, GTK_INPUT$), otherwise NIL"),
+        ("GTK_INPUT$", "fragt nach einer Zeile Text, mit value vorgegeben; \"\" = abgebrochen", "asks for a line of text, value given in advance; \"\" = cancelled"),
         ("GTK_MESSAGE$", "ein Meldungsdialog; liefert \"ok\", \"yes\", \"no\" oder \"\"", "a message dialog; returns \"ok\", \"yes\", \"no\" or \"\""),
         ("GTK_FILE_OPEN$", "die Dateiwahl des Systems zum Oeffnen, auf Wunsch in einem Ordner; \"\" = abgebrochen", "the system file chooser for opening, starting in a folder if given; \"\" = cancelled"),
         ("GTK_FILES_OPEN", "die Dateiwahl des Systems fuer mehrere Dateien auf einmal; ein leeres Feld = abgebrochen", "the system file chooser for several files at once; an empty array = cancelled"),
@@ -2890,6 +2917,9 @@ doku!(
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
         ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)", "{} has no selection (drop-down, notebook, list, radio button)"),
+        ("{} ist kein Dialog (GTK_DIALOG)", "{} is not a dialog (GTK_DIALOG)"),
+        ("der Dialog laeuft schon", "the dialog is already running"),
+        ("index {} -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis {}", "index {} -- expected -1 (like closing) or a button from 0 to {}"),
         ("kind '{}' -- erwartet text oder files", "kind '{}' -- expected text or files"),
         ("hier lassen sich keine Dateien ablegen -- erst GTK_DROP_FILES", "no files can be dropped here -- call GTK_DROP_FILES first"),
         ("{} hat kein Eingabefeld (GTK_ENTRY, GTK_DROPDOWN_ENTRY)", "{} has no entry (GTK_ENTRY, GTK_DROPDOWN_ENTRY)"),
