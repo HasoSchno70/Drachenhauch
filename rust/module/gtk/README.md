@@ -191,7 +191,9 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_PROGRESS_PULSE(progress, step = 0.1)` | one pulse when nobody knows how long it takes; `GTK_GET_VALUE` is -1 until `GTK_SET_VALUE` / unbestimmter Fortschritt |
 | `GTK_SWITCH(on = FALSE)` | on/off switch (`GTK_SET_CHECKED`, signal `notify::active`) / Schalter |
 | `GTK_SPINNER(on = FALSE)` | busy spinner, `GTK_SET_CHECKED` starts and stops it / Ladekringel |
-| `GTK_IMAGE(path)` | image from a file / Bild |
+| `GTK_IMAGE(path, width = -1, height = -1)` | image from a file or from an IMAGE of the program; -1 = by the aspect ratio; a photo comes turned as the camera noted / Bild |
+| `GTK_IMAGE_SET(image, path, width = -1, height = -1)` | shows another picture (file or IMAGE) / Bild tauschen |
+| `GTK_IMAGE_GET_WIDTH(image)`, `GTK_IMAGE_GET_HEIGHT(image)` | the size shown (for `GTK_ICON` its pixel size) |
 | `GTK_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK_DRAG_SOURCE(widget, text)` | can be dragged with the mouse, carrying `text`; a picture of it follows the pointer; `""` = no longer / lässt sich mit der Maus ziehen und nimmt `text` mit |
 | `GTK_DROP_TARGET(widget, tag)` | takes what is dragged in this program: signal `drop`, or calls the function `tag(widget)`, once the drag is over (so the widgets may be freed); `""` = no longer. At its edge the scrolled area around it scrolls along / hier lässt sich ablegen: Signal `drop` oder die Funktion, wenn das Ziehen vorbei ist (die Widgets dürfen dann weg); am Rand rollt der Rollbereich mit |

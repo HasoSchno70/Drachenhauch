@@ -67,6 +67,7 @@ mod reiter;
 mod fenster;
 mod kleine;
 mod leisten;
+mod bilder;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -225,6 +226,15 @@ tafel! {
     gtk gtk_statusbar_pop: unsafe extern "C" fn(P, c_uint);
     gtk gtk_statusbar_remove_all: unsafe extern "C" fn(P, c_uint);
     gtk gtk_statusbar_get_message_area: FPP;
+    // Bilder (bilder.rs)
+    pixbuf gdk_pixbuf_new: unsafe extern "C" fn(c_int, GBool, c_int, c_int, c_int) -> P;
+    pixbuf gdk_pixbuf_get_pixels: unsafe extern "C" fn(P) -> *mut u8;
+    pixbuf gdk_pixbuf_get_rowstride: FPi;
+    pixbuf gdk_pixbuf_scale_simple: unsafe extern "C" fn(P, c_int, c_int, c_int) -> P;
+    gtk gtk_image_set_from_pixbuf: unsafe extern "C" fn(P, P);
+    gtk gtk_image_get_pixbuf: FPP;
+    gtk gtk_image_get_storage_type: FPi;
+    gtk gtk_image_get_pixel_size: FPi;
     // Fenster (fenster.rs)
     gtk gtk_window_get_transient_for: FPP;
     gtk gtk_window_resize: unsafe extern "C" fn(P, c_int, c_int);
@@ -1917,21 +1927,6 @@ fn progress(r: &mut Ruf) -> Result<(), Fehler> {
     neues(r, g, p)
 }
 
-fn image(r: &mut Ruf) -> Result<(), Fehler> {
-    let g = gtk(r)?;
-    let pfad = r.text(0)?;
-    let c = c_text(r, pfad)?;
-    let mut fehler: P = std::ptr::null_mut();
-    let bild = unsafe { (g.gdk_pixbuf_new_from_file)(c.as_ptr(), &mut fehler) };
-    if bild.is_null() {
-        let e = unsafe { gerror(g, fehler) };
-        return Err(r.fehler(&format!("'{}' laesst sich nicht als Bild laden ({})", pfad, e)));
-    }
-    let p = unsafe { (g.gtk_image_new_from_pixbuf)(bild) };
-    unsafe { (g.g_object_unref)(bild) };
-    neues(r, g, p)
-}
-
 fn separator(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let senkrecht = if r.anzahl() > 0 { r.schalter(0)? } else { false };
@@ -2983,7 +2978,10 @@ modul!("gtk",
         befehl!("GTK_SLIDER", "GTK_SLIDER(min: FLOAT, max: FLOAT, step: FLOAT = 1, vertical: BOOLEAN = FALSE) AS GTKWIDGET", slider),
         befehl!("GTK_SPINBUTTON", "GTK_SPINBUTTON(min: FLOAT, max: FLOAT, step: FLOAT = 1) AS GTKWIDGET", spinbutton),
         befehl!("GTK_PROGRESS", "GTK_PROGRESS() AS GTKWIDGET", progress),
-        befehl!("GTK_IMAGE", "GTK_IMAGE(path: STRING) AS GTKWIDGET", image),
+        befehl!("GTK_IMAGE", "GTK_IMAGE(path, width: INTEGER = -1, height: INTEGER = -1) AS GTKWIDGET", bilder::image),
+        befehl!("GTK_IMAGE_SET", "GTK_IMAGE_SET(image: GTKWIDGET, path, width: INTEGER = -1, height: INTEGER = -1)", bilder::image_set),
+        befehl!("GTK_IMAGE_GET_WIDTH", "GTK_IMAGE_GET_WIDTH(image: GTKWIDGET) AS INTEGER", bilder::get_width),
+        befehl!("GTK_IMAGE_GET_HEIGHT", "GTK_IMAGE_GET_HEIGHT(image: GTKWIDGET) AS INTEGER", bilder::get_height),
         befehl!("GTK_SEPARATOR", "GTK_SEPARATOR(vertical: BOOLEAN = FALSE) AS GTKWIDGET", separator),
         befehl!("GTK_MENUBAR", "GTK_MENUBAR() AS GTKWIDGET", menubar),
         befehl!("GTK_SHORTCUT", "GTK_SHORTCUT(keys: STRING, tag)", shortcut),
@@ -3218,7 +3216,10 @@ doku!(
         ("GTK_SLIDER", "ein Regler (\"value-changed\")", "a slider (\"value-changed\")"),
         ("GTK_SPINBUTTON", "ein Drehfeld fuer Zahlen (\"value-changed\")", "a spin button for numbers (\"value-changed\")"),
         ("GTK_PROGRESS", "ein Fortschrittsbalken (GTK_SET_VALUE 0..1)", "a progress bar (GTK_SET_VALUE 0..1)"),
-        ("GTK_IMAGE", "ein Bild aus einer Datei", "an image from a file"),
+        ("GTK_IMAGE", "ein Bild aus einer Datei oder einem IMAGE des Programms; width/height -1 = nach dem Seitenverhaeltnis (beide -1: eigene Groesse)", "an image from a file or from an IMAGE of the program; width/height -1 = by the aspect ratio (both -1: its own size)"),
+        ("GTK_IMAGE_SET", "zeigt im Bild ein anderes (Datei oder IMAGE), in der Groesse wie bei GTK_IMAGE", "shows another picture in the image (file or IMAGE), sized as with GTK_IMAGE"),
+        ("GTK_IMAGE_GET_WIDTH", "wie breit das gezeigte Bild ist (bei einem Sinnbild seine Punktgroesse)", "how wide the shown picture is (for an icon its pixel size)"),
+        ("GTK_IMAGE_GET_HEIGHT", "wie hoch das gezeigte Bild ist (bei einem Sinnbild seine Punktgroesse)", "how high the shown picture is (for an icon its pixel size)"),
         ("GTK_SEPARATOR", "eine Trennlinie", "a separator line"),
         ("GTK_MENUBAR", "eine Menueleiste", "a menu bar"),
         ("GTK_CONTEXT_MENU", "das Kontextmenue des Widgets (rechte Maustaste, Menuetaste, Umschalt+F10) -- fuer GTK_MENU_ITEM & Co.; ein zweiter Ruf liefert dasselbe. Ersetzt ein eingebautes Menue; in einer Tabelle waehlt der Klick erst die Zeile darunter", "the widget's context menu (right mouse button, Menu key, Shift+F10) -- for GTK_MENU_ITEM and friends; a second call returns the same one. Replaces a built-in menu; in a table the click first selects the row under it"),
@@ -3330,6 +3331,10 @@ doku!(
         ("{} bekommt keine Mausklicks -- ein Kontextmenue braucht ein Widget, das sie nimmt (Eingabefeld, Textbereich, Tabelle, Liste, Zeichenflaeche, Knopf)", "{} gets no mouse clicks -- a context menu needs a widget that takes them (entry, text area, table, list, canvas, button)"),
         ("{} ist kein Radio-Menuepunkt (GTK_MENU_RADIO)", "{} is not a radio menu item (GTK_MENU_RADIO)"),
         ("ein Trenner hat kein Sinnbild und kein tag -- GTK_TOOLBAR_ADD(toolbar, \"-\")", "a separator has no icon and no tag -- GTK_TOOLBAR_ADD(toolbar, \"-\")"),
+        ("{} x {} -- Breite und Hoehe von 1 bis 16384, -1 = nach dem Seitenverhaeltnis", "{} x {} -- width and height from 1 to 16384, -1 = by the aspect ratio"),
+        ("das IMAGE ist leer", "the IMAGE is empty"),
+        ("GTK hat kein Bild von {} x {} angelegt", "GTK did not create an image of {} x {}"),
+        ("{} ist kein Bild (GTK_IMAGE, GTK_ICON)", "{} is not an image (GTK_IMAGE, GTK_ICON)"),
         ("step {} -- erwartet mehr als 0 bis 1", "step {} -- expected more than 0 up to 1"),
         ("eine Seite des Stapels braucht einen Namen", "a page of the stack needs a name"),
         ("der Stapel hat schon eine Seite '{}'", "the stack already has a page '{}'"),
