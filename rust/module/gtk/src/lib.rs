@@ -470,6 +470,10 @@ tafel! {
     gtk gtk_menu_shell_append: unsafe extern "C" fn(P, P);
     gtk gtk_menu_shell_insert: unsafe extern "C" fn(P, P, c_int);
     gtk gtk_accel_group_new: F0;
+    gtk gtk_accel_group_connect: unsafe extern "C" fn(P, c_uint, c_uint, c_uint, P);
+    gtk gtk_accel_group_disconnect: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_accel_groups_activate: unsafe extern "C" fn(P, c_uint, c_uint) -> GBool;
+    gobject g_cclosure_new: unsafe extern "C" fn(P, P, P) -> P;
     gtk gtk_accelerator_parse: unsafe extern "C" fn(*const c_char, *mut c_uint, *mut c_uint);
     gtk gtk_widget_add_accelerator: unsafe extern "C" fn(P, *const c_char, P, c_uint, c_uint, c_int);
     gtk gtk_widget_is_sensitive: unsafe extern "C" fn(P) -> GBool;
@@ -1873,6 +1877,71 @@ fn menu(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn menu_item(r: &mut Ruf) -> Result<(), Fehler> { menue_punkt(r, false) }
 
+thread_local! {
+    /// Die Kuerzel von GTK_SHORTCUT: Taste und Umschalter -> ihre Closure.
+    static EIGENE_KUERZEL: RefCell<HashMap<(c_uint, c_uint), usize>> = RefCell::new(HashMap::new());
+}
+
+/// Taste und Umschalter aus "<Control>s", "F5" ...
+fn kuerzel_lesen(r: &Ruf, g: &Gtk, text: &str) -> Result<(c_uint, c_uint), Fehler> {
+    let k = c_text(r, text)?;
+    let (mut taste, mut mods) = (0 as c_uint, 0 as c_uint);
+    unsafe { (g.gtk_accelerator_parse)(k.as_ptr(), &mut taste, &mut mods) };
+    if taste == 0 {
+        return Err(r.fehler(&format!("das Kuerzel '{}' versteht GTK nicht (etwa \"<Control>s\" oder \"F5\")", text)));
+    }
+    Ok((taste, mods))
+}
+
+/// Ein Kuerzel kam: die Verbindung liefert aus, eine Funktion bekommt das
+/// Fenster. Das Kuerzel ist damit verbraucht.
+unsafe extern "C" fn kuerzel_kam(_gruppe: P, fenster: P, _taste: c_uint, _mods: c_uint, daten: P) -> GBool {
+    let v = &*(daten as *const Verbindung);
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &v.ziel {
+        Ziel::Kennwort(tag) => kennwort_ausliefern(tag, &v.signal),
+        Ziel::Funktion(f) => funktion_ausliefern(*f, fenster),
+    }));
+    1
+}
+
+unsafe extern "C" fn kuerzel_frei(daten: P, _closure: P) {
+    if !daten.is_null() { drop(Box::from_raw(daten as *mut Verbindung)); }
+}
+
+/// Wie ein Tastendruck im Fenster: die Kuerzel-Gruppen des Fensters, so wie
+/// GTK sie beim Druecken fragt (fuer Tests). TRUE = jemand hat es genommen.
+fn shortcut_send(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (taste, mods) = kuerzel_lesen(r, g, r.text(1)?)?;
+    let (p, art) = widget(r, 0)?;
+    if art != Art::Fenster { return Err(falsche_art(r, art, "ist kein Fenster (GTK_WINDOW)")); }
+    let ja = unsafe { (g.gtk_accel_groups_activate)(p, taste, mods) } != 0;
+    r.gib_bool(ja);
+    Ok(())
+}
+
+/// GTK_SHORTCUT: ein Kuerzel in jedem Fenster des Programms, ohne
+/// Menuepunkt. Ein zweites fuer dieselbe Taste ersetzt das erste, "" nimmt
+/// es weg.
+fn shortcut(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let text = r.text(0)?.to_string();
+    let (taste, mods) = kuerzel_lesen(r, g, &text)?;
+    let ziel = ziel(r, 1)?;
+    let Some(gruppe) = KUERZEL.get().map(|k| *k as P) else { return Ok(()) };
+    unsafe {
+        if let Some(alt) = EIGENE_KUERZEL.with(|k| k.borrow_mut().remove(&(taste, mods))) {
+            (g.gtk_accel_group_disconnect)(gruppe, alt as P);
+        }
+        if matches!(&ziel, Ziel::Kennwort(t) if t.is_empty()) { return Ok(()); }
+        let v = Box::into_raw(Box::new(Verbindung { signal: "shortcut".into(), ziel, objekt: std::ptr::null_mut() }));
+        let c = (g.g_cclosure_new)(kuerzel_kam as *const () as P, v as P, kuerzel_frei as *const () as P);
+        (g.gtk_accel_group_connect)(gruppe, taste, mods, 1 /* VISIBLE */, c);
+        EIGENE_KUERZEL.with(|k| k.borrow_mut().insert((taste, mods), c as usize));
+    }
+    Ok(())
+}
+
 unsafe extern "C" fn kuerzel_erlaubt(punkt: P, _signal: c_uint, _d: P) -> GBool {
     match GTK.get() {
         Some(g) => (g.gtk_widget_is_sensitive)(punkt),
@@ -1911,13 +1980,10 @@ fn menue_punkt(r: &mut Ruf, haken: bool) -> Result<(), Fehler> {
     if text != "-" {
         if !tag.is_empty() { verbinden(r, g, punkt, "activate", Ziel::Kennwort(tag.to_string()))?; }
         if !kuerzel.is_empty() {
-            let k = c_text(r, kuerzel)?;
-            let (mut taste, mut mods) = (0 as c_uint, 0 as c_uint);
-            unsafe { (g.gtk_accelerator_parse)(k.as_ptr(), &mut taste, &mut mods) };
-            if taste == 0 {
-                unsafe { (g.gtk_widget_destroy)(punkt) };
-                return Err(r.fehler(&format!("das Kuerzel '{}' versteht GTK nicht (etwa \"<Control>s\" oder \"F5\")", kuerzel)));
-            }
+            let (taste, mods) = match kuerzel_lesen(r, g, kuerzel) {
+                Ok(k) => k,
+                Err(e) => { unsafe { (g.gtk_widget_destroy)(punkt) }; return Err(e); }
+            };
             if let Some(gruppe) = KUERZEL.get() {
                 unsafe {
                     (g.gtk_widget_add_accelerator)(punkt, c"activate".as_ptr(), *gruppe as P, taste, mods, 1 /* VISIBLE */);
@@ -2742,6 +2808,8 @@ modul!("gtk",
         befehl!("GTK_IMAGE", "GTK_IMAGE(path: STRING) AS GTKWIDGET", image),
         befehl!("GTK_SEPARATOR", "GTK_SEPARATOR(vertical: BOOLEAN = FALSE) AS GTKWIDGET", separator),
         befehl!("GTK_MENUBAR", "GTK_MENUBAR() AS GTKWIDGET", menubar),
+        befehl!("GTK_SHORTCUT", "GTK_SHORTCUT(keys: STRING, tag)", shortcut),
+        befehl!("GTK_SHORTCUT_SEND", "GTK_SHORTCUT_SEND(window: GTKWIDGET, keys: STRING) AS BOOLEAN", shortcut_send),
         befehl!("GTK_MENU", "GTK_MENU(parent: GTKWIDGET, label: STRING) AS GTKWIDGET", menu),
         befehl!("GTK_MENU_ITEM", "GTK_MENU_ITEM(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTKWIDGET", menu_item),
         befehl!("GTK_MENU_CHECK", "GTK_MENU_CHECK(menu: GTKWIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", checked: BOOLEAN = FALSE) AS GTKWIDGET", menu_check),
@@ -2797,7 +2865,7 @@ ruft_code![
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_FILES_OPEN", "GTK_FOLDER_OPEN$", "GTK_DROP_FILES", "GTK_CALENDAR",
     "GTK_DIALOG_RUN", "GTK_DIALOG_RESPOND", "GTK_INPUT$", "GTK_TABLE_ADD", "GTK_TABLE_SET", "GTK_TABLE_REMOVE",
     "GTK_TABLE_CLEAR", "GTK_TABLE_EXPAND", "GTK_TABLE_SELECT", "GTK_TABLE_SORT", "GTK_TABLE_EDIT_SEND",
-    "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$",
+    "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$", "GTK_SHORTCUT", "GTK_SHORTCUT_SEND",
 ];
 
 doku!(
@@ -2932,6 +3000,8 @@ doku!(
         ("GTK_IMAGE", "ein Bild aus einer Datei", "an image from a file"),
         ("GTK_SEPARATOR", "eine Trennlinie", "a separator line"),
         ("GTK_MENUBAR", "eine Menueleiste", "a menu bar"),
+        ("GTK_SHORTCUT_SEND", "drueckt ein Kuerzel im Fenster, wie GTK es beim Tastendruck fragt (fuer Tests; auch die Kuerzel der Menues); TRUE = es hat gegriffen", "presses a shortcut in the window the way GTK asks on a key press (for tests; menu shortcuts too); TRUE = it took effect"),
+        ("GTK_SHORTCUT", "ein Tastenkuerzel in jedem Fenster des Programms, ohne Menuepunkt (\"<Control>k\", \"F5\"): danach das Signal \"shortcut\" mit dem Kennwort -- oder ruft die Funktion tag(fenster). Dieselbe Taste noch einmal ersetzt es, \"\" nimmt es weg", "a keyboard shortcut in every window of the program, without a menu item (\"<Control>k\", \"F5\"): then the signal \"shortcut\" with the tag -- or calls the function tag(window). The same keys again replace it, \"\" removes it"),
         ("GTK_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK_MENU_ITEM", "ein Menuepunkt mit Kennwort und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz ab 0, -1 = ans Ende", "a menu item with tag and shortcut (\"<Control>s\"); \"-\" = separator; position = its place from 0, -1 = at the end"),
         ("GTK_MENU_CHECK", "ein Menuepunkt mit Haekchen; jeder Wechsel meldet \"activate\", der Stand kommt aus GTK_GET_CHECKED", "a menu item with a check mark; every change raises \"activate\", read the state with GTK_GET_CHECKED"),

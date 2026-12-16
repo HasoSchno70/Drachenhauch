@@ -2049,19 +2049,150 @@ GTK_SET_TEXT: 'kaum' ist keine Farbe (etwa "#b3541e" oder "red")
 GTK_COLOR_BUTTON: '#12' ist keine Farbe (etwa "#b3541e" oder "red")
 GTK_COLOR_CHOOSE$: ein Knopf ist kein Fenster (GTK_WINDOW)
 
+=== tastenkuerzel ohne menuepunkt
+' GTK_SHORTCUT gilt in jedem Fenster (dieselbe Gruppe wie die Kuerzel der
+' Menues). GTK_SHORTCUT_SEND fragt die Gruppen des Fensters wie GTK beim
+' Tastendruck; eine echte Taste prueft der Fall darunter (nur Windows).
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("kuerzel", 300, 200)
+DIM zweites AS GTKWIDGET = GTK_WINDOW("zweites", 200, 100)
+GTK_SHOW(f)
+GTK_SHOW(zweites)
+DIM gesehen AS STRING
+FUNCTION suchen(w AS GTKWIDGET) AS BOOLEAN
+    gesehen = gesehen + "suchen in " + GTK_GET_TEXT$(w) + " | "
+    RETURN FALSE
+END FUNCTION
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    gesehen = gesehen + tag + " " + signal + " | "
+    RETURN FALSE
+END FUNCTION
+GTK_SHORTCUT("<Control>f", suchen)
+GTK_SHORTCUT("F5", "neu laden")
+PRINT GTK_SHORTCUT_SEND(f, "<Control>f"); " "; GTK_SHORTCUT_SEND(zweites, "<Primary>F"); " "; GTK_SHORTCUT_SEND(f, "<Control>g")
+PRINT gesehen
+gesehen = ""
+' ein Kennwort kommt ueber den Handler von GTK_MAIN
+FUNCTION druecken() AS BOOLEAN
+    PRINT "F5 "; GTK_SHORTCUT_SEND(f, "F5")
+    GTK_SHORTCUT("F5", "")
+    PRINT "weg "; GTK_SHORTCUT_SEND(f, "F5")
+    GTK_SHORTCUT("<Control>f", "suchen2")
+    PRINT "ersetzt "; GTK_SHORTCUT_SEND(f, "<Control>f")
+    GTK_TIMEOUT(10, "ende")
+    RETURN FALSE
+END FUNCTION
+FUNCTION handler(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "ende" THEN
+        PRINT gesehen
+        GTK_QUIT()
+    ELSE
+        gesehen = gesehen + tag + " " + signal + " | "
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK_TIMEOUT(10, druecken)
+GTK_MAIN(handler)
+' ein Menuepunkt mit Kuerzel antwortet ebenso
+DIM b AS GTKWIDGET = GTK_BOX()
+DIM leiste AS GTKWIDGET = GTK_MENUBAR()
+GTK_ADD(b, leiste)
+GTK_ADD(f, b)
+GTK_MENU_ITEM(GTK_MENU(leiste, "_Datei"), "Sichern", "sichern", "<Control>s")
+GTK_SHOW(f)
+PRINT "menue "; GTK_SHORTCUT_SEND(f, "<Control>s")
+DIM fehler AS STRING
+FOR EACH fehler IN ["taste", "fenster"]
+    TRY
+        SELECT CASE fehler
+        CASE "taste": GTK_SHORTCUT("<Strg>x", "x")
+        CASE "fenster": GTK_SHORTCUT_SEND(b, "F5")
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+TRUE TRUE FALSE
+suchen in kuerzel | suchen in zweites | 
+F5 TRUE
+weg FALSE
+ersetzt TRUE
+neu laden shortcut | suchen2 shortcut | 
+menue TRUE
+GTK_SHORTCUT: das Kuerzel '<Strg>x' versteht GTK nicht (etwa "<Control>s" oder "F5")
+GTK_SHORTCUT_SEND: eine Kiste ist kein Fenster (GTK_WINDOW)
+
 === ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
 ' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
 ' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste
 ' weg) auch die Menueleiste nicht. Das Modul antwortet darum selbst auf
 ' "can-activate-accel": das Kuerzel gilt, solange der Punkt bedienbar ist.
 ' Gesendet wird eine echte Taste (ESC) an das Fenster; die Menueleiste ist
-' die Gegenprobe, dass die Nachricht ueberhaupt ankommt.
+' die Gegenprobe, dass die Nachricht ueberhaupt ankommt. "kuerzel": ein
+' Kuerzel ohne Menuepunkt (GTK_SHORTCUT) nimmt die echte Taste ebenso.
 IMPORT "helfer.dh"
 cargoBauen(GTK_QUELLE, "gtk", CWD$())
 DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
 IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
 DIM modus AS STRING
-FOR EACH modus IN ["leiste", "knopf", "voll"]
+FOR EACH modus IN ["leiste", "knopf", "voll", "kuerzel"]
     DIM aus AS STRING = sende$(skript$(), "main.dh", "esc", modus)
     IF INSTR(aus, "KEIN GTK") >= 0 OR INSTR(aus, "KEIN BILDSCHIRM") >= 0 THEN
         PRINT "UEBERSPRINGEN: GTK 3 fehlt"
@@ -2081,6 +2212,18 @@ CATCH e
     END
 END TRY
 DIM f AS GTKWIDGET = GTK_WINDOW(ARG$(0), 300, 200)
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag
+    GTK_FREE(f)
+    RETURN FALSE
+END FUNCTION
+IF ARG$(1) = "kuerzel" THEN
+    GTK_SHORTCUT("Escape", "ohne menue")
+    GTK_SHOW(f)
+    GTK_TIMEOUT(6000, "frist")
+    GTK_MAIN(h)
+    END
+END IF
 DIM menue AS GTKWIDGET
 IF ARG$(1) = "leiste" THEN
     DIM b AS GTKWIDGET = GTK_BOX()
@@ -2102,11 +2245,6 @@ GTK_SET_PROPERTY(aus, "sensitive", FALSE)
 GTK_SHOW(f)
 IF ARG$(1) = "voll" THEN GTK_WINDOW_SET_FULLSCREEN(f, TRUE)
 GTK_TIMEOUT(6000, "frist")
-FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
-    PRINT tag
-    GTK_FREE(f)
-    RETURN FALSE
-END FUNCTION
 GTK_MAIN(h)
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
@@ -2121,6 +2259,7 @@ END FUNCTION
 leiste: gesendet esc
 knopf: gesendet esc
 voll: gesendet esc
+kuerzel: gesendet ohne menue
 
 === das menue hinter einem menueknopf zeigt seine punkte
 ' GTK_SHOW(Fenster) erreicht es nicht -- es ist kein Kind des Fensters. Die
