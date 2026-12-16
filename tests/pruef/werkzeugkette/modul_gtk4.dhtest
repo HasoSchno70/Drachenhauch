@@ -1127,3 +1127,224 @@ END FUNCTION
 darf warten TRUE
 da TRUE schnell TRUE
 ruhig TRUE
+
+=== radioknoepfe und kleine widgets wie im modul gtk
+' Radio (die Gruppe fuehrt das Modul; ein freigegebener Knopf verlaesst sie),
+' Expander, Schalter, Ladekringel, Pulsieren, Stapel mit Umschalter -- dieselben
+' Befehle wie im Modul gtk, mit GTK4_.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM gemeldet AS STRING
+FUNCTION gemerkt(w AS GTK4WIDGET) AS BOOLEAN
+    gemeldet = gemeldet + GTK4_GET_TEXT$(w) + "=" + STR$(GTK4_GET_CHECKED(w)) + " "
+    RETURN FALSE
+END FUNCTION
+DIM f AS GTK4WIDGET = GTK4_WINDOW("klein", 300, 400)
+DIM k AS GTK4WIDGET = GTK4_BOX(TRUE)
+GTK4_ADD(f, k)
+' --- Radioknoepfe: die Gruppe fuehrt das Modul
+DIM gross AS GTK4WIDGET = GTK4_RADIO("Gross")
+DIM mittel AS GTK4WIDGET = GTK4_RADIO("Mittel", gross)
+DIM klein AS GTK4WIDGET = GTK4_RADIO("Klein", mittel, TRUE)
+DIM r AS GTK4WIDGET
+FOR EACH r IN [gross, mittel, klein]
+    GTK4_ADD(k, r)
+    GTK4_CONNECT(r, "toggled", gemerkt)
+NEXT
+PRINT GTK4_GET_TYPE$(gross); " gewaehlt "; GTK4_GET_SELECTED(mittel); " "; GTK4_GET_CHECKED(klein); " "; GTK4_GET_CHECKED(gross)
+GTK4_SET_SELECTED(gross, 1)
+PRINT "jetzt "; GTK4_GET_SELECTED(klein); " "; GTK4_GET_CHECKED(mittel)
+PRINT gemeldet
+gemeldet = ""
+GTK4_BUTTON_CLICK(gross)
+PRINT "geklickt "; GTK4_GET_SELECTED(mittel); " | "; gemeldet
+DIM allein AS GTK4WIDGET = GTK4_RADIO("Allein")
+PRINT "eigene gruppe "; GTK4_GET_SELECTED(allein); " "; GTK4_GET_SELECTED(gross)
+' ein freigegebener Knopf verlaesst seine Gruppe
+GTK4_FREE(mittel)
+GTK4_ITERATE()
+TRY
+    GTK4_SET_SELECTED(gross, 2)
+    PRINT "noch drei"
+CATCH e
+    PRINT "nach dem freigeben: "; e
+END TRY
+' --- Expander, Schalter, Ladekringel
+DIM ex AS GTK4WIDGET = GTK4_EXPANDER("_Mehr")
+GTK4_ADD(ex, GTK4_LABEL("innen"))
+GTK4_ADD(k, ex)
+PRINT GTK4_GET_TYPE$(ex); " "; GTK4_GET_CHECKED(ex); " "; GTK4_GET_TEXT$(ex)
+GTK4_SET_CHECKED(ex, TRUE)
+GTK4_SET_TEXT(ex, "Weniger")
+PRINT "offen "; GTK4_GET_CHECKED(ex); " "; GTK4_GET_TEXT$(ex); " "; GTK4_GET_CHECKED(GTK4_EXPANDER("x", TRUE))
+DIM sw AS GTK4WIDGET = GTK4_SWITCH(TRUE)
+GTK4_ADD(k, sw)
+PRINT GTK4_GET_TYPE$(sw); " "; GTK4_GET_CHECKED(sw)
+GTK4_SET_CHECKED(sw, FALSE)
+PRINT "schalter "; GTK4_GET_CHECKED(sw)
+DIM sp AS GTK4WIDGET = GTK4_SPINNER()
+GTK4_ADD(k, sp)
+PRINT GTK4_GET_TYPE$(sp); " "; GTK4_GET_CHECKED(sp)
+GTK4_SET_CHECKED(sp, TRUE)
+PRINT "dreht "; GTK4_GET_CHECKED(sp); " "; GTK4_GET_CHECKED(GTK4_SPINNER(TRUE))
+' --- Pulsieren
+DIM pb AS GTK4WIDGET = GTK4_PROGRESS()
+GTK4_ADD(k, pb)
+GTK4_SET_VALUE(pb, 0.25)
+PRINT "anteil "; GTK4_GET_VALUE(pb)
+GTK4_PROGRESS_PULSE(pb)
+GTK4_PROGRESS_PULSE(pb, 0.3)
+PRINT "pulsiert "; GTK4_GET_VALUE(pb); " schritt "; GTK4_GET_PROPERTY_FLOAT(pb, "pulse-step")
+GTK4_SET_VALUE(pb, 0.5)
+PRINT "wieder "; GTK4_GET_VALUE(pb)
+' --- Stapel
+DIM st AS GTK4WIDGET = GTK4_STACK()
+DIM um AS GTK4WIDGET = GTK4_STACK_SWITCHER(st)
+GTK4_SET_PROPERTY(um, "halign", "center")
+GTK4_ADD(k, um)
+GTK4_ADD(k, st)
+PRINT GTK4_GET_TYPE$(st); " "; GTK4_GET_TYPE$(um); " leer '"; GTK4_GET_TEXT$(st); "' "; GTK4_GET_SELECTED(st)
+PRINT GTK4_STACK_ADD(st, GTK4_LABEL("eins"), "a", "Erste"); GTK4_STACK_ADD(st, GTK4_LABEL("zwei"), "b"); GTK4_STACK_ADD(st, GTK4_LABEL("drei"), "c")
+PRINT "zuerst "; GTK4_GET_TEXT$(st); " "; GTK4_GET_SELECTED(st)
+GTK4_SET_TEXT(st, "c")
+PRINT "name "; GTK4_GET_TEXT$(st); " "; GTK4_GET_SELECTED(st)
+GTK4_SET_SELECTED(st, 1)
+PRINT "stelle "; GTK4_GET_TEXT$(st); " "; GTK4_GET_SELECTED(st)
+GTK4_SHOW(f)
+DIM n AS INTEGER
+FOR n = 1 TO 20
+    GTK4_ITERATE()
+    SLEEP(10)
+NEXT
+PRINT "nach dem zeigen "; GTK4_GET_TEXT$(st); " umschalter breit "; GTK4_GET_WIDTH(um) > 30
+DIM fehler AS STRING
+FOR EACH fehler IN ["gruppe", "index", "doppelt", "ohne name", "kein name", "stelle", "add", "schritt", "haken", "kein stapel"]
+    TRY
+        SELECT CASE fehler
+        CASE "gruppe": GTK4_RADIO("x", sw)
+        CASE "index": GTK4_SET_SELECTED(gross, 3)
+        CASE "doppelt": GTK4_STACK_ADD(st, GTK4_LABEL("x"), "a")
+        CASE "ohne name": GTK4_STACK_ADD(st, GTK4_LABEL("x"), "")
+        CASE "kein name": GTK4_SET_TEXT(st, "z")
+        CASE "stelle": GTK4_SET_SELECTED(st, 3)
+        CASE "add": GTK4_ADD(st, GTK4_LABEL("x"))
+        CASE "schritt": GTK4_PROGRESS_PULSE(pb, 0)
+        CASE "haken": GTK4_SET_CHECKED(pb, TRUE)
+        CASE "kein stapel": GTK4_STACK_SWITCHER(k)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkCheckButton gewaehlt 2 TRUE FALSE
+jetzt 1 TRUE
+Klein=FALSE Mittel=TRUE 
+geklickt 0 | Mittel=FALSE Gross=TRUE 
+eigene gruppe 0 0
+nach dem freigeben: GTK4_SET_SELECTED: index 2 liegt nicht in der Gruppe (0 bis 1)
+GtkExpander FALSE _Mehr
+offen TRUE Weniger TRUE
+GtkSwitch TRUE
+schalter FALSE
+GtkSpinner FALSE
+dreht TRUE TRUE
+anteil 0.25
+pulsiert -1.0 schritt 0.3
+wieder 0.5
+GtkStack GtkStackSwitcher leer '' -1
+012
+zuerst a 0
+name c 2
+stelle b 1
+nach dem zeigen b umschalter breit TRUE
+GTK4_RADIO: ein Widget ist kein Radioknopf (GTK4_RADIO)
+GTK4_SET_SELECTED: index 3 liegt nicht in der Gruppe (0 bis 1)
+GTK4_STACK_ADD: der Stapel hat schon eine Seite 'a'
+GTK4_STACK_ADD: eine Seite des Stapels braucht einen Namen
+GTK4_SET_TEXT: der Stapel hat keine Seite 'z'
+GTK4_SET_SELECTED: index 3 -- der Stapel hat die Seiten 0 bis 2
+GTK4_ADD: in einen Stapel mit GTK4_STACK_ADD (Name)
+GTK4_PROGRESS_PULSE: step 0 -- erwartet mehr als 0 bis 1
+GTK4_SET_CHECKED: ein Fortschrittsbalken hat kein Haekchen (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)
+GTK4_STACK_SWITCHER: eine Kiste ist kein Stapel (GTK4_STACK)
+kritisch FALSE

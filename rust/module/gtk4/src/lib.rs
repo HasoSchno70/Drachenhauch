@@ -59,6 +59,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 mod wecker;
+mod kleine;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -181,6 +182,40 @@ pflicht {
     gtk gtk_check_button_set_active: FPsetb;
     gtk gtk_check_button_set_label: FPs;
     gtk gtk_check_button_get_label: FPg;
+    // Radioknoepfe und kleine Widgets (kleine.rs)
+    gtk gtk_check_button_set_group: FPPv;
+    gobject g_object_weak_ref: unsafe extern "C" fn(P, P, P);
+    gtk gtk_widget_set_valign: FPseti;
+    gtk gtk_widget_get_first_child: FPP;
+    gtk gtk_widget_get_next_sibling: FPP;
+    gtk gtk_expander_get_type: FT;
+    gtk gtk_expander_new_with_mnemonic: FS;
+    gtk gtk_expander_set_expanded: FPsetb;
+    gtk gtk_expander_get_expanded: FPb;
+    gtk gtk_expander_set_label: FPs;
+    gtk gtk_expander_get_label: FPg;
+    gtk gtk_expander_set_child: FPPv;
+    gtk gtk_expander_get_child: FPP;
+    gtk gtk_switch_get_type: FT;
+    gtk gtk_switch_new: F0;
+    gtk gtk_switch_set_active: FPsetb;
+    gtk gtk_switch_get_active: FPb;
+    gtk gtk_spinner_get_type: FT;
+    gtk gtk_spinner_new: F0;
+    gtk gtk_spinner_set_spinning: FPsetb;
+    gtk gtk_spinner_get_spinning: FPb;
+    gtk gtk_progress_bar_pulse: FP;
+    gtk gtk_progress_bar_set_pulse_step: FPsetd;
+    gtk gtk_stack_get_type: FT;
+    gtk gtk_stack_new: F0;
+    gtk gtk_stack_add_titled: unsafe extern "C" fn(P, P, *const c_char, *const c_char) -> P;
+    gtk gtk_stack_set_visible_child: FPPv;
+    gtk gtk_stack_get_visible_child: FPP;
+    gtk gtk_stack_get_visible_child_name: FPg;
+    gtk gtk_stack_get_child_by_name: unsafe extern "C" fn(P, *const c_char) -> P;
+    gtk gtk_stack_set_transition_type: FPseti;
+    gtk gtk_stack_switcher_new: F0;
+    gtk gtk_stack_switcher_set_stack: FPPv;
     gtk gtk_label_new: FS;
     gtk gtk_label_set_text: FPs;
     gtk gtk_label_get_text: FPg;
@@ -1407,7 +1442,10 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let dehnen = if r.anzahl() > 2 { r.schalter(2)? } else { false };
     let (ep, eart) = widget(r, 0)?;
+    let aufklapper = kleine::ist_expander(g, ep);
     match eart {
+        _ if kleine::ist_stapel(g, ep) => return Err(r.fehler("in einen Stapel mit GTK4_STACK_ADD (Name)")),
+        _ if aufklapper => {}
         Art::Raster => return Err(r.fehler("in ein Raster mit GTK4_ATTACH (Spalte, Zeile)")),
         Art::Reiter => return Err(r.fehler("in ein Reiterwerk mit GTK4_NOTEBOOK_ADD (Beschriftung)")),
         Art::Menue | Art::Menueleiste | Art::Menuepunkt => return Err(r.fehler("in ein Menue mit GTK4_MENU oder GTK4_MENU_ITEM")),
@@ -1418,6 +1456,7 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
     unsafe {
         // Behaelter mit genau einem Kind
         let schon = match eart {
+            _ if aufklapper => (g.gtk_expander_get_child)(ep),
             Art::Fenster => (g.gtk_window_get_child)(ep),
             Art::Rahmen => (g.gtk_frame_get_child)(ep),
             Art::Rollbar => (g.gtk_scrolled_window_get_child)(ep),
@@ -1427,6 +1466,7 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
             return Err(r.fehler(&format!("{} hat schon ein Kind -- erst eine Kiste oder ein Raster hinein", eart.name())));
         }
         match eart {
+            _ if aufklapper => (g.gtk_expander_set_child)(ep, kp),
             Art::Kiste => {
                 (g.gtk_box_append)(ep, kp);
                 // Dehnen in Richtung der Kiste (wie pack_start in GTK 3);
@@ -1814,6 +1854,8 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
                 (g.gtk_progress_bar_set_show_text)(p, 1);
             }
             Art::Klappliste => return Err(r.fehler("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle)")),
+            _ if kleine::ist_expander(g, p) => (g.gtk_expander_set_label)(p, t.as_ptr()),
+            _ if kleine::ist_stapel(g, p) => kleine::name_setzen(r, g, p, &t)?,
             andere => return Err(falsche_art(r, andere, "hat keinen Text")),
         }
     }
@@ -1833,6 +1875,8 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
             Art::Rahmen => aus_c((g.gtk_frame_get_label)(p)),
             Art::Menuepunkt => punkt_text(g, p),
             Art::Fortschritt => aus_c((g.gtk_progress_bar_get_text)(p)),
+            _ if kleine::ist_expander(g, p) => aus_c((g.gtk_expander_get_label)(p)),
+            _ if kleine::ist_stapel(g, p) => kleine::name_lesen(g, p),
             Art::Klappliste => {
                 let o = (g.gtk_drop_down_get_selected_item)(p);
                 if o.is_null() || !ist(g, o, typen().stringobject) { String::new() } else { aus_c((g.gtk_string_object_get_string)(o)) }
@@ -1859,7 +1903,10 @@ fn set_value(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Regler => (g.gtk_range_set_value)(p, x),
             Art::Drehfeld => (g.gtk_spin_button_set_value)(p, x),
-            Art::Fortschritt => (g.gtk_progress_bar_set_fraction)(p, x.clamp(0.0, 1.0)),
+            Art::Fortschritt => {
+                kleine::wert_gesetzt(g, p);
+                (g.gtk_progress_bar_set_fraction)(p, x.clamp(0.0, 1.0))
+            }
             andere => return Err(falsche_art(r, andere, "hat keinen Zahlenwert (Regler, Drehfeld, Fortschritt)")),
         }
     }
@@ -1873,6 +1920,8 @@ fn get_value(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Regler => (g.gtk_range_get_value)(p),
             Art::Drehfeld => (g.gtk_spin_button_get_value)(p),
+            // pulsierend: kein Anteil
+            Art::Fortschritt if kleine::pulsiert(g, p) => -1.0,
             Art::Fortschritt => (g.gtk_progress_bar_get_fraction)(p),
             andere => return Err(falsche_art(r, andere, "hat keinen Zahlenwert (Regler, Drehfeld, Fortschritt)")),
         }
@@ -1881,33 +1930,40 @@ fn get_value(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+const HAKEN: &str = "hat kein Haekchen (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)";
+
 fn set_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let an = r.schalter(1)?;
     let (p, art) = widget(r, 0)?;
-    if art != Art::Kaestchen { return Err(falsche_art(r, art, "ist kein Kaestchen (GTK4_CHECKBOX)")); }
-    unsafe { (g.gtk_check_button_set_active)(p, an as GBool) };
+    if art == Art::Kaestchen { unsafe { (g.gtk_check_button_set_active)(p, an as GBool) } }
+    else if !unsafe { kleine::haken_setzen(g, p, an) } { return Err(falsche_art(r, art, HAKEN)); }
     Ok(())
 }
 
 fn get_checked(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let (p, art) = widget(r, 0)?;
-    if art != Art::Kaestchen { return Err(falsche_art(r, art, "ist kein Kaestchen (GTK4_CHECKBOX)")); }
-    r.gib_bool(unsafe { (g.gtk_check_button_get_active)(p) } != 0);
+    let an = if art == Art::Kaestchen { unsafe { (g.gtk_check_button_get_active)(p) != 0 } }
+             else { unsafe { kleine::haken_lesen(g, p) }.ok_or_else(|| falsche_art(r, art, HAKEN))? };
+    r.gib_bool(an);
     Ok(())
 }
+
+const AUSWAHL: &str = "hat keine Auswahl (Klappliste, Reiterwerk, Radioknopf, Stapel)";
 
 fn set_selected(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let i = r.ganz(1)?;
     let (p, art) = widget(r, 0)?;
+    if kleine::ist_radio(p) { return kleine::auswahl_setzen(r, g, p, i); }
+    if kleine::ist_stapel(g, p) { return kleine::stelle_setzen(r, g, p, i); }
     unsafe {
         match art {
             // -1 = keiner (GTK_INVALID_LIST_POSITION)
             Art::Klappliste => (g.gtk_drop_down_set_selected)(p, if i < 0 { c_uint::MAX } else { i.min(c_uint::MAX as i64 - 1) as c_uint }),
             Art::Reiter => (g.gtk_notebook_set_current_page)(p, i.clamp(-1, c_int::MAX as i64) as c_int),
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk)")),
+            andere => return Err(falsche_art(r, andere, AUSWAHL)),
         }
     }
     Ok(())
@@ -1920,7 +1976,9 @@ fn get_selected(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Klappliste => { let i = (g.gtk_drop_down_get_selected)(p); if i == c_uint::MAX { -1 } else { i as i64 } }
             Art::Reiter => (g.gtk_notebook_get_current_page)(p) as i64,
-            andere => return Err(falsche_art(r, andere, "hat keine Auswahl (Klappliste, Reiterwerk)")),
+            _ if kleine::ist_radio(p) => kleine::auswahl(g, p),
+            _ if kleine::ist_stapel(g, p) => kleine::stelle_lesen(g, p),
+            andere => return Err(falsche_art(r, andere, AUSWAHL)),
         }
     };
     r.gib_ganz(i);
@@ -2597,6 +2655,14 @@ modul!("gtk4",
         befehl!("GTK4_LABEL", "GTK4_LABEL(text: STRING) AS GTK4WIDGET", beschriftung),
         befehl!("GTK4_ENTRY", "GTK4_ENTRY(text: STRING = \"\") AS GTK4WIDGET", feld),
         befehl!("GTK4_CHECKBOX", "GTK4_CHECKBOX(label: STRING, checked: BOOLEAN = FALSE) AS GTK4WIDGET", checkbox),
+        befehl!("GTK4_RADIO", "GTK4_RADIO(label: STRING, group = NIL, checked: BOOLEAN = FALSE) AS GTK4WIDGET", kleine::radio),
+        befehl!("GTK4_EXPANDER", "GTK4_EXPANDER(label: STRING, expanded: BOOLEAN = FALSE) AS GTK4WIDGET", kleine::expander),
+        befehl!("GTK4_SWITCH", "GTK4_SWITCH(on: BOOLEAN = FALSE) AS GTK4WIDGET", kleine::switch),
+        befehl!("GTK4_SPINNER", "GTK4_SPINNER(on: BOOLEAN = FALSE) AS GTK4WIDGET", kleine::spinner),
+        befehl!("GTK4_PROGRESS_PULSE", "GTK4_PROGRESS_PULSE(progress: GTK4WIDGET, step: FLOAT = 0.1)", kleine::progress_pulse),
+        befehl!("GTK4_STACK", "GTK4_STACK() AS GTK4WIDGET", kleine::stack),
+        befehl!("GTK4_STACK_ADD", "GTK4_STACK_ADD(stack: GTK4WIDGET, child: GTK4WIDGET, name: STRING, title: STRING = \"\") AS INTEGER", kleine::stack_add),
+        befehl!("GTK4_STACK_SWITCHER", "GTK4_STACK_SWITCHER(stack: GTK4WIDGET) AS GTK4WIDGET", kleine::stack_switcher),
         befehl!("GTK4_DROPDOWN", "GTK4_DROPDOWN(items: ARRAY) AS GTK4WIDGET", dropdown),
         befehl!("GTK4_DROPDOWN_ADD", "GTK4_DROPDOWN_ADD(dropdown: GTK4WIDGET, text: STRING)", dropdown_add),
         befehl!("GTK4_DROPDOWN_CLEAR", "GTK4_DROPDOWN_CLEAR(dropdown: GTK4WIDGET)", dropdown_clear),
@@ -2647,7 +2713,7 @@ ruft_code![
     "GTK4_BUTTON_CLICK", "GTK4_DROPDOWN_ADD", "GTK4_DROPDOWN_CLEAR", "GTK4_MENU", "GTK4_MENU_ITEM", "GTK4_SET_TEXT",
     "GTK4_SET_VALUE", "GTK4_SET_CHECKED", "GTK4_SET_SELECTED", "GTK4_SET_PROPERTY", "GTK4_CSS", "GTK4_ADD_CLASS",
     "GTK4_REMOVE_CLASS", "GTK4_BUILDER_FREE", "GTK4_MESSAGE", "GTK4_MESSAGE$", "GTK4_FILE_OPEN", "GTK4_FILE_OPEN$",
-    "GTK4_FILE_SAVE", "GTK4_FILE_SAVE$", "GTK4_DIALOG_CANCEL",
+    "GTK4_FILE_SAVE", "GTK4_FILE_SAVE$", "GTK4_DIALOG_CANCEL", "GTK4_RADIO", "GTK4_STACK_ADD",
 ];
 
 doku!(
@@ -2680,6 +2746,14 @@ doku!(
         ("GTK4_LABEL", "eine Beschriftung", "a label"),
         ("GTK4_ENTRY", "ein Eingabefeld (\"changed\", \"activate\")", "a text entry (\"changed\", \"activate\")"),
         ("GTK4_CHECKBOX", "ein Kaestchen (\"toggled\")", "a check box (\"toggled\")"),
+        ("GTK4_RADIO", "ein Radioknopf; ohne group der erste einer neuen Gruppe (gewaehlt), sonst kommt er in die Gruppe des Knopfs group. \"toggled\" kommt beim alten und beim neuen; GTK4_GET_SELECTED/GTK4_SET_SELECTED an irgendeinem Knopf meinen die Gruppe", "a radio button; without group the first of a new group (selected), otherwise it joins the group of the button group. \"toggled\" comes for the old and the new one; GTK4_GET_SELECTED/GTK4_SET_SELECTED on any button mean the group"),
+        ("GTK4_EXPANDER", "ein Behaelter mit Kopfzeile, der sein Kind auf- und zuklappt; offen = GTK4_SET_CHECKED/GET_CHECKED, die Kopfzeile GTK4_SET_TEXT; Signal \"notify::expanded\"", "a container with a heading that folds its child open and shut; open = GTK4_SET_CHECKED/GET_CHECKED, the heading GTK4_SET_TEXT; signal \"notify::expanded\""),
+        ("GTK4_SWITCH", "ein Schalter an/aus (GTK4_SET_CHECKED/GET_CHECKED); Signal \"notify::active\"", "an on/off switch (GTK4_SET_CHECKED/GET_CHECKED); signal \"notify::active\""),
+        ("GTK4_SPINNER", "ein Ladekringel; GTK4_SET_CHECKED laesst ihn drehen oder anhalten", "a busy spinner; GTK4_SET_CHECKED starts or stops it"),
+        ("GTK4_PROGRESS_PULSE", "laesst einen Fortschrittsbalken einen Schritt pulsieren -- wenn unbekannt ist, wie lange es dauert; GTK4_GET_VALUE liefert dann -1, bis GTK4_SET_VALUE wieder einen Anteil setzt", "moves a progress bar one pulse step -- when nobody knows how long it takes; GTK4_GET_VALUE gives -1 until GTK4_SET_VALUE sets a fraction again"),
+        ("GTK4_STACK", "ein Stapel: immer nur eine Seite sichtbar, gewechselt mit GTK4_SET_TEXT (Name), GTK4_SET_SELECTED (Stelle) oder einem GTK4_STACK_SWITCHER", "a stack: one page visible at a time, switched with GTK4_SET_TEXT (name), GTK4_SET_SELECTED (position) or a GTK4_STACK_SWITCHER"),
+        ("GTK4_STACK_ADD", "legt eine Seite in den Stapel; title steht auf dem Umschalter (sonst der Name); liefert ihre Stelle", "puts a page into the stack; title shows on the switcher (otherwise the name); returns its position"),
+        ("GTK4_STACK_SWITCHER", "eine Knopfreihe, die die Seiten eines Stapels umschaltet", "a row of buttons that switches the pages of a stack"),
         ("GTK4_DROPDOWN", "eine Klappliste mit den Eintraegen (\"changed\")", "a drop-down with the items (\"changed\")"),
         ("GTK4_DROPDOWN_ADD", "haengt einen Eintrag an", "appends an item"),
         ("GTK4_DROPDOWN_CLEAR", "leert die Klappliste", "removes all items"),
@@ -2696,8 +2770,8 @@ doku!(
         ("GTK4_GET_TEXT$", "der Text (Feld, Beschriftung, Knopf, Klappliste, Menuepunkt, Textbereich ...)", "the text (entry, label, button, drop-down, menu item, text area ...)"),
         ("GTK4_SET_VALUE", "setzt die Zahl (Regler, Drehfeld, Fortschritt)", "sets the number (slider, spin button, progress)"),
         ("GTK4_GET_VALUE", "die Zahl (Regler, Drehfeld, Fortschritt)", "the number (slider, spin button, progress)"),
-        ("GTK4_SET_CHECKED", "setzt das Haekchen", "sets the check mark"),
-        ("GTK4_GET_CHECKED", "ist das Kaestchen angehakt?", "is the check box checked?"),
+        ("GTK4_SET_CHECKED", "setzt das Haekchen (Kaestchen, Radioknopf, Schalter, Expander offen, Ladekringel dreht)", "sets the check mark (check box, radio button, switch, expander open, spinner spinning)"),
+        ("GTK4_GET_CHECKED", "ist das Kaestchen angehakt? (ebenso Radioknopf, Schalter, Expander, Ladekringel)", "is the check box checked? (likewise radio button, switch, expander, spinner)"),
         ("GTK4_SET_SELECTED", "waehlt Eintrag oder Seite (ab 0, -1 = keiner)", "selects the item or page (from 0, -1 = none)"),
         ("GTK4_GET_SELECTED", "der gewaehlte Eintrag oder die Seite (ab 0, -1 = keiner)", "the selected item or page (from 0, -1 = none)"),
         ("GTK4_SET_PROPERTY", "setzt eine Eigenschaft von GTK (\"sensitive\", \"tooltip-text\", \"halign\", bei Menuepunkten \"enabled\" ...)", "sets a GTK property (\"sensitive\", \"tooltip-text\", \"halign\", \"enabled\" for menu items ...)"),
@@ -2750,4 +2824,17 @@ doku!(
         ("die Klappliste hat keine Textliste (GtkStringList)", "the drop-down has no string list (GtkStringList)"),
         ("timeout_ms darf nicht negativ sein, nicht {}", "timeout_ms must not be negative, not {}"),
         ("CSS: {}", "CSS: {}"),
+        ("GTK hat den Radioknopf nicht angelegt", "GTK did not create the radio button"),
+        ("index {} liegt nicht in der Gruppe (0 bis {})", "index {} is not in the group (0 to {})"),
+        ("step {} -- erwartet mehr als 0 bis 1", "step {} -- expected more than 0 up to 1"),
+        ("eine Seite des Stapels braucht einen Namen", "a page of the stack needs a name"),
+        ("der Stapel hat schon eine Seite '{}'", "the stack already has a page '{}'"),
+        ("der Stapel hat keine Seite '{}'", "the stack has no page '{}'"),
+        ("index {} -- der Stapel hat die Seiten 0 bis {}", "index {} -- the stack has the pages 0 to {}"),
+        ("in einen Stapel mit GTK4_STACK_ADD (Name)", "into a stack with GTK4_STACK_ADD (name)"),
+        ("{} hat kein Haekchen (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)", "{} has no check mark (GTK4_CHECKBOX, GTK4_RADIO, GTK4_SWITCH, GTK4_EXPANDER, GTK4_SPINNER)"),
+        ("{} hat keine Auswahl (Klappliste, Reiterwerk, Radioknopf, Stapel)", "{} has no selection (drop-down, notebook, radio button, stack)"),
+        ("{} ist kein Radioknopf (GTK4_RADIO)", "{} is not a radio button (GTK4_RADIO)"),
+        ("{} ist kein Stapel (GTK4_STACK)", "{} is not a stack (GTK4_STACK)"),
+        ("{} ist kein Fortschrittsbalken (GTK4_PROGRESS)", "{} is not a progress bar (GTK4_PROGRESS)"),
     ]);

@@ -148,11 +148,18 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_LABEL(text)` | label / Beschriftung |
 | `GTK4_ENTRY(text = "")` | text entry / Eingabefeld |
 | `GTK4_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
+| `GTK4_RADIO(label, group = NIL, checked = FALSE)` | radio button; without `group` the first of a new group, otherwise it joins the group of that button; `GTK4_GET_SELECTED`/`GTK4_SET_SELECTED` on any button mean the group / Radioknopf |
+| `GTK4_SWITCH(on = FALSE)` | on/off switch (`GTK4_SET_CHECKED`, signal `notify::active`) / Schalter |
+| `GTK4_EXPANDER(label, expanded = FALSE)` | a heading that folds its child open; open = `GTK4_SET_CHECKED`, heading = `GTK4_SET_TEXT` / Aufklapper |
 | `GTK4_DROPDOWN(items)`, `GTK4_DROPDOWN_ADD(dropdown, text)`, `GTK4_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
 | `GTK4_TEXTAREA()` | multi-line text / Textbereich |
 | `GTK4_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
 | `GTK4_SPINBUTTON(min, max, step = 1)` | spin button / Drehfeld |
 | `GTK4_PROGRESS()` | progress bar (value 0..1) / Fortschritt |
+| `GTK4_PROGRESS_PULSE(progress, step = 0.1)` | one pulse when nobody knows how long it takes; `GTK4_GET_VALUE` is -1 until `GTK4_SET_VALUE` / unbestimmter Fortschritt |
+| `GTK4_SPINNER(on = FALSE)` | busy spinner, `GTK4_SET_CHECKED` starts and stops it / Ladekringel |
+| `GTK4_STACK()`, `GTK4_STACK_ADD(stack, child, name, title = "") AS INTEGER` | one page visible at a time; switch with `GTK4_SET_TEXT` (name) or `GTK4_SET_SELECTED` (position) / Stapel |
+| `GTK4_STACK_SWITCHER(stack)` | a row of buttons for the pages of a stack / Umschalter |
 | `GTK4_IMAGE(path)` | image from a file / Bild |
 | `GTK4_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
