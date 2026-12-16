@@ -239,8 +239,10 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_BUILDER_FREE(builder)` | free the UI (its widgets stay) / freigeben |
 | `GTK4_MESSAGE(parent, text, tag, buttons = "OK")` | message with buttons `"Ja\|Nein"`, answer as `response` / Meldung ohne Warten |
 | `GTK4_MESSAGE$(parent, text, buttons = "OK", timeout_ms = 0)` | the same, waiting; returns the button, "" = cancelled or timed out |
-| `GTK4_FILE_OPEN(parent, tag, title = "", filter = "")`, `GTK4_FILE_OPEN$(parent, title = "", filter = "", timeout_ms = 0)` | the file chooser; filter `"Text\|*.txt;*.md"` |
-| `GTK4_FILE_SAVE(parent, tag, title = "", name = "", filter = "")`, `GTK4_FILE_SAVE$(parent, title = "", name = "", filter = "", timeout_ms = 0)` | the same for saving |
+| `GTK4_FILE_OPEN(parent, tag, title = "", filter = "", folder = "")`, `GTK4_FILE_OPEN$(parent, title = "", filter = "", timeout_ms = 0, folder = "")` | the file chooser; filter `"Text\|*.txt;*.md"`; opens in `folder` if it exists, otherwise the system decides (behind `timeout_ms`, which came first here -- `folder:` by name works in both modules) |
+| `GTK4_FILE_SAVE(parent, tag, title = "", name = "", filter = "", folder = "")`, `GTK4_FILE_SAVE$(parent, title = "", name = "", filter = "", timeout_ms = 0, folder = "")` | the same for saving |
+| `GTK4_FILES_OPEN(parent, title = "", filter = "", folder = "", timeout_ms = 0) AS ARRAY OF STRING` | several files at once, waiting; an empty array = cancelled / mehrere Dateien auf einmal |
+| `GTK4_FOLDER_OPEN$(parent, title = "", folder = "", timeout_ms = 0)` | chooses a folder, waiting; "" = cancelled / einen Ordner wählen |
 | `GTK4_RESULT$(tag)` | the answer of the dialog / die Antwort |
 | `GTK4_DIALOG_CANCEL(tag = "") AS INTEGER` | cancel it ("" = all), returns how many / abbrechen |
 

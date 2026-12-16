@@ -662,6 +662,7 @@ pflicht {
     gio g_action_activate: FPPv;
     gio g_action_get_name: FPg;
     gio g_list_model_get_n_items: unsafe extern "C" fn(P) -> c_uint;
+    gio g_list_model_get_item: unsafe extern "C" fn(P, c_uint) -> P;
     gio g_list_store_new: unsafe extern "C" fn(GType) -> P;
     gio g_list_store_append: FPPv;
     gio g_file_new_for_path: FS;
@@ -684,6 +685,11 @@ frei {
     gtk gtk_file_dialog_open_finish: FFinish;
     gtk gtk_file_dialog_save: FAsync;
     gtk gtk_file_dialog_save_finish: FFinish;
+    gtk gtk_file_dialog_open_multiple: FAsync;
+    gtk gtk_file_dialog_open_multiple_finish: FFinish;
+    gtk gtk_file_dialog_select_folder: FAsync;
+    gtk gtk_file_dialog_select_folder_finish: FFinish;
+    gtk gtk_file_dialog_set_initial_folder: FPPv;
 }
 }
 
@@ -2855,7 +2861,14 @@ fn builder_free(r: &mut Ruf) -> Result<(), Fehler> {
 // ------------------------------------------------------------ Dialoge ohne Warten
 
 /// Was am Rueckruf eines Dialogs haengt.
-enum Frage { Meldung(Vec<String>), Oeffnen, Speichern }
+enum Frage { Meldung(Vec<String>), Datei(Wahl) }
+
+/// Was die Dateiwahl tut (wie im Modul gtk).
+#[derive(Clone, Copy, PartialEq)]
+enum Wahl { Oeffnen, Speichern, Ordner, Mehrere }
+
+/// Mehrere Pfade in einer Antwort: getrennt durch NUL, das in keinem Pfad steht.
+const PFADE_TRENNER: char = '\0';
 
 /// Ein offener Dialog: sein Kennwort, was er fragt, und sein GCancellable
 /// (eine Referenz, die dieser Eintrag haelt).
@@ -2885,8 +2898,27 @@ unsafe extern "C" fn antwort_kam(quelle: P, ergebnis: P, daten: P) {
             }
             None => String::new(),
         },
-        Frage::Oeffnen => datei(g.gtk_file_dialog_open_finish, &mut fehler),
-        Frage::Speichern => datei(g.gtk_file_dialog_save_finish, &mut fehler),
+        Frage::Datei(Wahl::Oeffnen) => datei(g.gtk_file_dialog_open_finish, &mut fehler),
+        Frage::Datei(Wahl::Speichern) => datei(g.gtk_file_dialog_save_finish, &mut fehler),
+        Frage::Datei(Wahl::Ordner) => datei(g.gtk_file_dialog_select_folder_finish, &mut fehler),
+        Frage::Datei(Wahl::Mehrere) => match g.gtk_file_dialog_open_multiple_finish {
+            Some(fin) => {
+                // eine GListModel von GFile
+                let m = fin(quelle, ergebnis, &mut fehler);
+                let mut pfade = Vec::new();
+                if !m.is_null() {
+                    for i in 0..(g.g_list_model_get_n_items)(m) {
+                        let d = (g.g_list_model_get_item)(m, i);
+                        if d.is_null() { continue; }
+                        pfade.push(aus_c_frei(g, (g.g_file_get_path)(d)));
+                        (g.g_object_unref)(d);
+                    }
+                    (g.g_object_unref)(m);
+                }
+                pfade.join(&PFADE_TRENNER.to_string())
+            }
+            None => String::new(),
+        },
     };
     if !fehler.is_null() { (g.g_error_free)(fehler) }
     (g.g_object_unref)(quelle);
@@ -2964,12 +2996,37 @@ unsafe fn filter_liste(r: &Ruf, g: &Gtk, filter: &str) -> Result<P, Fehler> {
     Ok(liste)
 }
 
-unsafe fn datei_zeigen(r: &Ruf, g: &Gtk, eltern: P, speichern: bool, titel: &str, name: &str, filter: &str, tag: &str) -> Result<(), Fehler> {
+/// Wo die Dateiwahl aufgeht (wie im Modul gtk): ein voller Pfad. Ein
+/// Ordner, den es nicht (mehr) gibt, ist nur ein Wunsch -- dann entscheidet
+/// das System.
+fn start_ordner(ordner: &str) -> Option<String> {
+    if ordner.is_empty() { return None; }
+    let voll = std::path::absolute(ordner).ok()?;
+    if !voll.is_dir() { return None; }
+    voll.to_str().map(str::to_string)
+}
+
+#[allow(clippy::too_many_arguments)]
+unsafe fn datei_zeigen(r: &Ruf, g: &Gtk, eltern: P, wahl: Wahl, titel: &str, name: &str, filter: &str, ordner: &str, tag: &str) -> Result<(), Fehler> {
     let neu = ab_4_10(r, g, g.gtk_file_dialog_new)?;
-    let start = ab_4_10(r, g, if speichern { g.gtk_file_dialog_save } else { g.gtk_file_dialog_open })?;
-    let titel = c_text(r, if titel.is_empty() { if speichern { "Speichern" } else { "Öffnen" } } else { titel })?;
+    let start = ab_4_10(r, g, match wahl {
+        Wahl::Oeffnen => g.gtk_file_dialog_open,
+        Wahl::Speichern => g.gtk_file_dialog_save,
+        Wahl::Ordner => g.gtk_file_dialog_select_folder,
+        Wahl::Mehrere => g.gtk_file_dialog_open_multiple,
+    })?;
+    let speichern = wahl == Wahl::Speichern;
+    let titel = c_text(r, if !titel.is_empty() { titel } else {
+        match wahl { Wahl::Speichern => "Speichern", Wahl::Ordner => "Ordner wählen", _ => "Öffnen" }
+    })?;
+    let ordner = match start_ordner(ordner) { Some(o) => Some(c_text(r, &o)?), None => None };
     let liste = filter_liste(r, g, filter)?;
     let d = neu();
+    if let (Some(o), Some(f)) = (&ordner, g.gtk_file_dialog_set_initial_folder) {
+        let datei = (g.g_file_new_for_path)(o.as_ptr());
+        f(d, datei);
+        (g.g_object_unref)(datei);
+    }
     if let Some(f) = g.gtk_file_dialog_set_title { f(d, titel.as_ptr()) }
     if !liste.is_null() {
         if let Some(f) = g.gtk_file_dialog_set_filters { f(d, liste) }
@@ -2979,7 +3036,7 @@ unsafe fn datei_zeigen(r: &Ruf, g: &Gtk, eltern: P, speichern: bool, titel: &str
         let c = c_text(r, name)?;
         if let Some(f) = g.gtk_file_dialog_set_initial_name { f(d, c.as_ptr()) }
     }
-    losschicken(g, start, d, eltern, tag, if speichern { Frage::Speichern } else { Frage::Oeffnen });
+    losschicken(g, start, d, eltern, tag, Frage::Datei(wahl));
     Ok(())
 }
 
@@ -3044,26 +3101,33 @@ fn opt_text<'a>(r: &Ruf<'a>, i: usize) -> Result<&'a str, Fehler> {
 fn file_open(r: &mut Ruf) -> Result<(), Fehler> {
     let _gl = GlWache::neu();
     let g = gtk(r)?;
-    let (tag, titel, filter) = (r.text(1)?, opt_text(r, 2)?, opt_text(r, 3)?);
-    unsafe { datei_zeigen(r, g, eltern(r, g, 0)?, false, titel, "", filter, tag) }
+    let (tag, titel, filter, ordner) = (r.text(1)?, opt_text(r, 2)?, opt_text(r, 3)?, opt_text(r, 4)?);
+    unsafe { datei_zeigen(r, g, eltern(r, g, 0)?, Wahl::Oeffnen, titel, "", filter, ordner, tag) }
 }
 
 fn file_save(r: &mut Ruf) -> Result<(), Fehler> {
     let _gl = GlWache::neu();
     let g = gtk(r)?;
-    let (tag, titel, name, filter) = (r.text(1)?, opt_text(r, 2)?, opt_text(r, 3)?, opt_text(r, 4)?);
-    unsafe { datei_zeigen(r, g, eltern(r, g, 0)?, true, titel, name, filter, tag) }
+    let (tag, titel, name, filter, ordner) = (r.text(1)?, opt_text(r, 2)?, opt_text(r, 3)?, opt_text(r, 4)?, opt_text(r, 5)?);
+    unsafe { datei_zeigen(r, g, eltern(r, g, 0)?, Wahl::Speichern, titel, name, filter, ordner, tag) }
+}
+
+/// Eine Dateiwahl zeigen und warten; die Antwort ("" = abgebrochen,
+/// mehrere Pfade durch PFADE_TRENNER getrennt).
+#[allow(clippy::too_many_arguments)]
+fn datei_warten(r: &Ruf, g: &Gtk, wahl: Wahl, titel: &str, name: &str, filter: &str, ordner: &str, frist: i64) -> Result<String, Fehler> {
+    let tag = warte_tag();
+    unsafe {
+        datei_zeigen(r, g, eltern(r, g, 0)?, wahl, titel, name, filter, ordner, &tag)?;
+        Ok(warten(g, &tag, frist))
+    }
 }
 
 fn file_open_wartend(r: &mut Ruf) -> Result<(), Fehler> {
     let _gl = GlWache::neu();
     let g = gtk(r)?;
-    let (titel, filter, frist) = (opt_text(r, 1)?, opt_text(r, 2)?, frist(r, 3)?);
-    let tag = warte_tag();
-    let a = unsafe {
-        datei_zeigen(r, g, eltern(r, g, 0)?, false, titel, "", filter, &tag)?;
-        warten(g, &tag, frist)
-    };
+    let (titel, filter, frist, ordner) = (opt_text(r, 1)?, opt_text(r, 2)?, frist(r, 3)?, opt_text(r, 4)?);
+    let a = datei_warten(r, g, Wahl::Oeffnen, titel, "", filter, ordner, frist)?;
     r.gib_text(&a);
     Ok(())
 }
@@ -3071,12 +3135,28 @@ fn file_open_wartend(r: &mut Ruf) -> Result<(), Fehler> {
 fn file_save_wartend(r: &mut Ruf) -> Result<(), Fehler> {
     let _gl = GlWache::neu();
     let g = gtk(r)?;
-    let (titel, name, filter, frist) = (opt_text(r, 1)?, opt_text(r, 2)?, opt_text(r, 3)?, frist(r, 4)?);
-    let tag = warte_tag();
-    let a = unsafe {
-        datei_zeigen(r, g, eltern(r, g, 0)?, true, titel, name, filter, &tag)?;
-        warten(g, &tag, frist)
-    };
+    let (titel, name, filter, frist, ordner) = (opt_text(r, 1)?, opt_text(r, 2)?, opt_text(r, 3)?, frist(r, 4)?, opt_text(r, 5)?);
+    let a = datei_warten(r, g, Wahl::Speichern, titel, name, filter, ordner, frist)?;
+    r.gib_text(&a);
+    Ok(())
+}
+
+/// GTK4_FILES_OPEN: wie im Modul gtk (parent, title, filter, folder), die Frist hinten.
+fn files_open(r: &mut Ruf) -> Result<(), Fehler> {
+    let _gl = GlWache::neu();
+    let g = gtk(r)?;
+    let (titel, filter, ordner, frist) = (opt_text(r, 1)?, opt_text(r, 2)?, opt_text(r, 3)?, frist(r, 4)?);
+    let a = datei_warten(r, g, Wahl::Mehrere, titel, "", filter, ordner, frist)?;
+    let werte: Vec<Wert> = a.split(PFADE_TRENNER).filter(|p| !p.is_empty()).map(|p| Wert::Text(p.to_string())).collect();
+    r.gib_feld(typ::STRING, &werte)
+}
+
+/// GTK4_FOLDER_OPEN$: wie im Modul gtk (parent, title, folder), die Frist hinten.
+fn folder_open(r: &mut Ruf) -> Result<(), Fehler> {
+    let _gl = GlWache::neu();
+    let g = gtk(r)?;
+    let (titel, ordner, frist) = (opt_text(r, 1)?, opt_text(r, 2)?, frist(r, 3)?);
+    let a = datei_warten(r, g, Wahl::Ordner, titel, "", "", ordner, frist)?;
     r.gib_text(&a);
     Ok(())
 }
@@ -3261,10 +3341,12 @@ modul!("gtk4",
         befehl!("GTK4_BUILDER_FREE", "GTK4_BUILDER_FREE(builder: GTK4BUILDER)", builder_free),
         befehl!("GTK4_MESSAGE", "GTK4_MESSAGE(parent: GTK4WIDGET, text: STRING, tag: STRING, buttons: STRING = \"OK\")", message),
         befehl!("GTK4_MESSAGE$", "GTK4_MESSAGE$(parent: GTK4WIDGET, text: STRING, buttons: STRING = \"OK\", timeout_ms: INTEGER = 0) AS STRING", message_wartend),
-        befehl!("GTK4_FILE_OPEN", "GTK4_FILE_OPEN(parent: GTK4WIDGET, tag: STRING, title: STRING = \"\", filter: STRING = \"\")", file_open),
-        befehl!("GTK4_FILE_OPEN$", "GTK4_FILE_OPEN$(parent: GTK4WIDGET, title: STRING = \"\", filter: STRING = \"\", timeout_ms: INTEGER = 0) AS STRING", file_open_wartend),
-        befehl!("GTK4_FILE_SAVE", "GTK4_FILE_SAVE(parent: GTK4WIDGET, tag: STRING, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\")", file_save),
-        befehl!("GTK4_FILE_SAVE$", "GTK4_FILE_SAVE$(parent: GTK4WIDGET, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\", timeout_ms: INTEGER = 0) AS STRING", file_save_wartend),
+        befehl!("GTK4_FILE_OPEN", "GTK4_FILE_OPEN(parent: GTK4WIDGET, tag: STRING, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\")", file_open),
+        befehl!("GTK4_FILE_OPEN$", "GTK4_FILE_OPEN$(parent: GTK4WIDGET, title: STRING = \"\", filter: STRING = \"\", timeout_ms: INTEGER = 0, folder: STRING = \"\") AS STRING", file_open_wartend),
+        befehl!("GTK4_FILES_OPEN", "GTK4_FILES_OPEN(parent: GTK4WIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\", timeout_ms: INTEGER = 0) AS ARRAY OF STRING", files_open),
+        befehl!("GTK4_FOLDER_OPEN$", "GTK4_FOLDER_OPEN$(parent: GTK4WIDGET, title: STRING = \"\", folder: STRING = \"\", timeout_ms: INTEGER = 0) AS STRING", folder_open),
+        befehl!("GTK4_FILE_SAVE", "GTK4_FILE_SAVE(parent: GTK4WIDGET, tag: STRING, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\")", file_save),
+        befehl!("GTK4_FILE_SAVE$", "GTK4_FILE_SAVE$(parent: GTK4WIDGET, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\", timeout_ms: INTEGER = 0, folder: STRING = \"\") AS STRING", file_save_wartend),
         befehl!("GTK4_RESULT$", "GTK4_RESULT$(tag: STRING) AS STRING", result),
         befehl!("GTK4_DIALOG_CANCEL", "GTK4_DIALOG_CANCEL(tag: STRING = \"\") AS INTEGER", dialog_cancel),
     ],
@@ -3277,7 +3359,7 @@ ruft_code![
     "GTK4_MAIN", "GTK4_QUIT", "GTK4_ITERATE", "GTK4_SHOW", "GTK4_FREE", "GTK4_NOTEBOOK_ADD", "GTK4_ADD", "GTK4_ATTACH",
     "GTK4_BUTTON_CLICK", "GTK4_DROPDOWN_ADD", "GTK4_DROPDOWN_CLEAR", "GTK4_MENU", "GTK4_MENU_ITEM", "GTK4_SET_TEXT",
     "GTK4_SET_VALUE", "GTK4_SET_CHECKED", "GTK4_SET_SELECTED", "GTK4_SET_PROPERTY", "GTK4_CSS", "GTK4_ADD_CLASS",
-    "GTK4_REMOVE_CLASS", "GTK4_BUILDER_FREE", "GTK4_MESSAGE", "GTK4_MESSAGE$", "GTK4_FILE_OPEN", "GTK4_FILE_OPEN$",
+    "GTK4_REMOVE_CLASS", "GTK4_BUILDER_FREE", "GTK4_MESSAGE", "GTK4_MESSAGE$", "GTK4_FILE_OPEN", "GTK4_FILE_OPEN$", "GTK4_FILES_OPEN", "GTK4_FOLDER_OPEN$",
     "GTK4_FILE_SAVE", "GTK4_FILE_SAVE$", "GTK4_DIALOG_CANCEL", "GTK4_RADIO", "GTK4_STACK_ADD",
     "GTK4_LISTBOX_CLEAR", "GTK4_HEADERBAR_ADD", "GTK4_MENU_CHECK", "GTK4_SET_SETTING", "GTK4_WINDOW_SET_FULLSCREEN",
     "GTK4_WINDOW_SET_PARENT", "GTK4_WINDOW_SET_SIZE", "GTK4_WINDOW_SET_MAXIMIZED", "GTK4_WINDOW_SET_ICON",
@@ -3448,10 +3530,12 @@ doku!(
         ("GTK4_BUILDER_FREE", "gibt die Oberflaeche frei (ihre Widgets bleiben)", "frees the UI (its widgets stay)"),
         ("GTK4_MESSAGE", "eine Meldung mit Knoepfen (\"Ja|Nein\"), die nicht wartet; die Antwort kommt als Signal \"response\" mit dem Kennwort (GTK4_RESULT$); ab GTK 4.10", "a message with buttons (\"Yes|No\") that does not wait; the answer comes as signal \"response\" with the tag (GTK4_RESULT$); GTK 4.10 or later"),
         ("GTK4_MESSAGE$", "dieselbe Meldung, wartend; liefert den Knopf (\"\" = abgebrochen oder Frist um)", "the same message, waiting; returns the button (\"\" = cancelled or timed out)"),
-        ("GTK4_FILE_OPEN", "die Dateiwahl zum Oeffnen, ohne Warten (\"response\", GTK4_RESULT$ = Pfad)", "the file chooser for opening, without waiting (\"response\", GTK4_RESULT$ = path)"),
-        ("GTK4_FILE_OPEN$", "die Dateiwahl zum Oeffnen, wartend; \"\" = abgebrochen", "the file chooser for opening, waiting; \"\" = cancelled"),
-        ("GTK4_FILE_SAVE", "die Dateiwahl zum Speichern, ohne Warten (\"response\", GTK4_RESULT$ = Pfad)", "the file chooser for saving, without waiting (\"response\", GTK4_RESULT$ = path)"),
-        ("GTK4_FILE_SAVE$", "die Dateiwahl zum Speichern, wartend; \"\" = abgebrochen", "the file chooser for saving, waiting; \"\" = cancelled"),
+        ("GTK4_FILE_OPEN", "die Dateiwahl zum Oeffnen, ohne Warten (\"response\", GTK4_RESULT$ = Pfad); folder = wo sie aufgeht", "the file chooser for opening, without waiting (\"response\", GTK4_RESULT$ = path); folder = where it opens"),
+        ("GTK4_FILE_OPEN$", "die Dateiwahl zum Oeffnen, wartend; \"\" = abgebrochen; folder = wo sie aufgeht (ein Ordner, den es nicht gibt, ist nur ein Wunsch)", "the file chooser for opening, waiting; \"\" = cancelled; folder = where it opens (a folder that does not exist is only a wish)"),
+        ("GTK4_FILES_OPEN", "die Dateiwahl fuer mehrere Dateien, wartend: ihre Pfade, ein leeres Feld = abgebrochen", "the file chooser for several files, waiting: their paths, an empty array = cancelled"),
+        ("GTK4_FOLDER_OPEN$", "die Wahl eines Ordners, wartend; \"\" = abgebrochen", "choosing a folder, waiting; \"\" = cancelled"),
+        ("GTK4_FILE_SAVE", "die Dateiwahl zum Speichern, ohne Warten (\"response\", GTK4_RESULT$ = Pfad); folder = wo sie aufgeht", "the file chooser for saving, without waiting (\"response\", GTK4_RESULT$ = path); folder = where it opens"),
+        ("GTK4_FILE_SAVE$", "die Dateiwahl zum Speichern, wartend; \"\" = abgebrochen; folder = wo sie aufgeht", "the file chooser for saving, waiting; \"\" = cancelled; folder = where it opens"),
         ("GTK4_RESULT$", "die Antwort des Dialogs mit dem Kennwort (\"\" = keine oder abgebrochen)", "the answer of the dialog with the tag (\"\" = none or cancelled)"),
         ("GTK4_DIALOG_CANCEL", "bricht den Dialog mit dem Kennwort ab (\"\" = alle); liefert, wie viele", "cancels the dialog with the tag (\"\" = all); returns how many"),
     ],
@@ -3562,3 +3646,17 @@ doku!(
         ("{} ist kein Stapel (GTK4_STACK)", "{} is not a stack (GTK4_STACK)"),
         ("{} ist kein Fortschrittsbalken (GTK4_PROGRESS)", "{} is not a progress bar (GTK4_PROGRESS)"),
     ]);
+
+#[cfg(test)]
+mod tests {
+    use super::start_ordner;
+
+    #[test]
+    fn startordner() {
+        assert_eq!(start_ordner(""), None);
+        assert_eq!(start_ordner("gibt/es/nicht"), None);
+        assert_eq!(start_ordner("Cargo.toml"), None);      // eine Datei ist kein Ordner
+        let voll = std::env::current_dir().unwrap().join("src");
+        assert_eq!(start_ordner("src").as_deref(), voll.to_str());
+    }
+}
