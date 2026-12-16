@@ -11,6 +11,24 @@
 use super::*;
 
 const KNOEPFE: &std::ffi::CStr = c"dh-knoepfe";
+const ANTWORTEN: &std::ffi::CStr = c"dh-antworten";
+
+/// Die Antworten der Wahldialoge von GTK (Farbe, Schrift): Abbrechen, OK.
+pub(crate) static WAHL: [c_int; 2] = [-6 /* CANCEL */, -5 /* OK */];
+
+/// Ein Dialog von GTK selbst antwortet nicht mit 0, 1 ...: welche Antwort
+/// welcher Knopf ist, steht hier (die Tafel lebt so lange wie das Modul).
+pub(crate) unsafe fn antworten_festlegen(g: &Gtk, d: P, antworten: &'static [c_int]) {
+    (g.g_object_set_data)(d, ANTWORTEN.as_ptr(), antworten as *const [c_int] as *const c_int as P);
+    (g.g_object_set_data)(d, KNOEPFE.as_ptr(), antworten.len() as P);
+}
+
+unsafe fn antworten(g: &Gtk, d: P) -> Option<&'static [c_int]> {
+    let a = (g.g_object_get_data)(d, ANTWORTEN.as_ptr()) as *const c_int;
+    if a.is_null() { return None; }
+    let n = (g.g_object_get_data)(d, KNOEPFE.as_ptr()) as usize;
+    Some(std::slice::from_raw_parts(a, n))
+}
 
 thread_local! {
     static LAUFEN: RefCell<Vec<P>> = const { RefCell::new(Vec::new()) };
@@ -35,12 +53,13 @@ unsafe fn anlegen(g: &Gtk, eltern: P, titel: &CStr, knoepfe: &[CString]) -> P {
 }
 
 /// Zeigen, warten, verbergen; die Antwort -1 fuer alles ohne Knopf.
-unsafe fn laufen(g: &Gtk, d: P) -> i64 {
+pub(crate) unsafe fn laufen(g: &Gtk, d: P) -> i64 {
     (g.gtk_widget_show_all)(d);
     LAUFEN.with(|l| l.borrow_mut().push(d));
     let a = (g.gtk_dialog_run)(d);
     LAUFEN.with(|l| { let mut l = l.borrow_mut(); if let Some(i) = l.iter().rposition(|&x| x == d) { l.remove(i); } });
     (g.gtk_widget_hide)(d);
+    if let Some(t) = antworten(g, d) { return t.iter().position(|&x| x == a).map_or(-1, |i| i as i64); }
     if a >= 0 { a as i64 } else { -1 }
 }
 
@@ -92,7 +111,14 @@ pub(crate) fn respond(r: &mut Ruf) -> Result<(), Fehler> {
         return Err(r.fehler(&format!("index {} -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis {}", i, n - 1)));
     }
     // -1 als DELETE_EVENT, damit GTK_DIALOG_RUN dasselbe liefert wie beim Schliessen
-    unsafe { (g.gtk_dialog_response)(d, if i < 0 { -4 } else { i as c_int }) };
+    unsafe {
+        let antwort = match antworten(g, d) {
+            Some(t) if i >= 0 => t[i as usize],
+            _ if i < 0 => -4,
+            _ => i as c_int,
+        };
+        (g.gtk_dialog_response)(d, antwort)
+    };
     Ok(())
 }
 

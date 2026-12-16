@@ -61,6 +61,7 @@ mod kalender;
 mod vorschlag;
 mod dialog;
 mod tabelle;
+mod wahl;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -206,6 +207,18 @@ tafel! {
     gtk gtk_tree_model_iter_next: unsafe extern "C" fn(P, P) -> GBool;
     // Tabellen und Baeume (tabelle.rs)
     gtk gtk_tree_view_get_type: FT;
+    // Farb- und Schriftwahl (wahl.rs)
+    gtk gtk_color_chooser_get_type: FT;
+    gtk gtk_font_chooser_get_type: FT;
+    gtk gtk_color_button_new: F0;
+    gtk gtk_font_button_new_with_font: unsafe extern "C" fn(*const c_char) -> P;
+    gtk gtk_color_chooser_get_rgba: unsafe extern "C" fn(P, P);
+    gtk gtk_color_chooser_set_rgba: unsafe extern "C" fn(P, P);
+    gtk gtk_color_chooser_set_use_alpha: FPsetb;
+    gtk gtk_font_chooser_get_font: unsafe extern "C" fn(P) -> *mut c_char;
+    gtk gtk_font_chooser_set_font: FPs;
+    gtk gtk_color_chooser_dialog_new: unsafe extern "C" fn(*const c_char, P) -> P;
+    gtk gtk_font_chooser_dialog_new: unsafe extern "C" fn(*const c_char, P) -> P;
     gtk gtk_tree_view_new_with_model: FPP;
     gtk gtk_tree_view_append_column: unsafe extern "C" fn(P, P) -> c_int;
     gtk gtk_tree_view_get_selection: FPP;
@@ -1943,6 +1956,7 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Feld | Art::Drehfeld => (g.gtk_entry_set_text)(p, t.as_ptr()),
             Art::Beschriftung => (g.gtk_label_set_text)(p, t.as_ptr()),
+            Art::Knopf if wahl::setzen(r, g, p, t.to_str().unwrap_or(""))? => {}
             Art::Knopf | Art::Kaestchen => (g.gtk_button_set_label)(p, t.as_ptr()),
             Art::Fenster => (g.gtk_window_set_title)(p, t.as_ptr()),
             Art::Rahmen => (g.gtk_frame_set_label)(p, t.as_ptr()),
@@ -1972,6 +1986,7 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
         match art {
             Art::Feld | Art::Drehfeld => aus_c((g.gtk_entry_get_text)(p)),
             Art::Beschriftung => aus_c((g.gtk_label_get_text)(p)),
+            Art::Knopf if wahl::ist_farbwahl(g, p) || wahl::ist_schriftwahl(g, p) => wahl::lesen(g, p).unwrap_or_default(),
             Art::Knopf | Art::Kaestchen => aus_c((g.gtk_button_get_label)(p)),
             Art::Fenster => aus_c((g.gtk_window_get_title)(p)),
             Art::Rahmen => aus_c((g.gtk_frame_get_label)(p)),
@@ -2754,6 +2769,10 @@ modul!("gtk",
         befehl!("GTK_DIALOG_RESPOND", "GTK_DIALOG_RESPOND(dialog: GTKWIDGET, index: INTEGER)", dialog::respond),
         befehl!("GTK_DIALOG_RUNNING", "GTK_DIALOG_RUNNING() AS GTKWIDGET", dialog::running),
         befehl!("GTK_INPUT$", "GTK_INPUT$(parent: GTKWIDGET, text: STRING, value: STRING = \"\", title: STRING = \"\") AS STRING", dialog::input),
+        befehl!("GTK_COLOR_BUTTON", "GTK_COLOR_BUTTON(color: STRING = \"#000000\") AS GTKWIDGET", wahl::color_button),
+        befehl!("GTK_FONT_BUTTON", "GTK_FONT_BUTTON(font: STRING = \"Sans 12\") AS GTKWIDGET", wahl::font_button),
+        befehl!("GTK_COLOR_CHOOSE$", "GTK_COLOR_CHOOSE$(parent: GTKWIDGET, color: STRING = \"\", title: STRING = \"\") AS STRING", wahl::color_choose),
+        befehl!("GTK_FONT_CHOOSE$", "GTK_FONT_CHOOSE$(parent: GTKWIDGET, font: STRING = \"\", title: STRING = \"\") AS STRING", wahl::font_choose),
         befehl!("GTK_MESSAGE$", "GTK_MESSAGE$(parent: GTKWIDGET, text: STRING, kind: STRING = \"info\") AS STRING", message),
         befehl!("GTK_FILE_OPEN$", "GTK_FILE_OPEN$(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS STRING", file_open),
         befehl!("GTK_FILES_OPEN", "GTK_FILES_OPEN(parent: GTKWIDGET, title: STRING = \"\", filter: STRING = \"\", folder: STRING = \"\") AS ARRAY OF STRING", files_open),
@@ -2778,6 +2797,7 @@ ruft_code![
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_FILES_OPEN", "GTK_FOLDER_OPEN$", "GTK_DROP_FILES", "GTK_CALENDAR",
     "GTK_DIALOG_RUN", "GTK_DIALOG_RESPOND", "GTK_INPUT$", "GTK_TABLE_ADD", "GTK_TABLE_SET", "GTK_TABLE_REMOVE",
     "GTK_TABLE_CLEAR", "GTK_TABLE_EXPAND", "GTK_TABLE_SELECT", "GTK_TABLE_SORT", "GTK_TABLE_EDIT_SEND",
+    "GTK_COLOR_CHOOSE$", "GTK_FONT_CHOOSE$",
 ];
 
 doku!(
@@ -2939,6 +2959,10 @@ doku!(
         ("GTK_DIALOG_RESPOND", "beendet den laufenden Dialog, als waere der Knopf index gedrueckt (-1 = geschlossen) -- aus einem Rueckruf im Dialog", "ends the running dialog as if button index had been pressed (-1 = closed) -- from a callback in the dialog"),
         ("GTK_DIALOG_RUNNING", "der innerste Dialog, der gerade laeuft (GTK_DIALOG_RUN, GTK_INPUT$), sonst NIL", "the innermost dialog running now (GTK_DIALOG_RUN, GTK_INPUT$), otherwise NIL"),
         ("GTK_INPUT$", "fragt nach einer Zeile Text, mit value vorgegeben; \"\" = abgebrochen", "asks for a line of text, value given in advance; \"\" = cancelled"),
+        ("GTK_COLOR_BUTTON", "ein Knopf, der eine Farbe zeigt und waehlen laesst; GTK_GET_TEXT$/GTK_SET_TEXT = die Farbe (\"#rrggbb\", mit Deckkraft \"#rrggbbaa\"), Signal \"color-set\"", "a button that shows a colour and lets the user choose one; GTK_GET_TEXT$/GTK_SET_TEXT = the colour (\"#rrggbb\", with opacity \"#rrggbbaa\"), signal \"color-set\""),
+        ("GTK_FONT_BUTTON", "ein Knopf fuer eine Schrift wie \"Sans Bold 12\"; GTK_GET_TEXT$/GTK_SET_TEXT = die Schrift, Signal \"font-set\"", "a button for a font such as \"Sans Bold 12\"; GTK_GET_TEXT$/GTK_SET_TEXT = the font, signal \"font-set\""),
+        ("GTK_COLOR_CHOOSE$", "der Dialog zur Farbwahl, mit color vorgegeben; \"\" = abgebrochen. Laeuft wie GTK_DIALOG_RUN (0 = Abbrechen, 1 = OK)", "the colour chooser dialog, color given in advance; \"\" = cancelled. Runs like GTK_DIALOG_RUN (0 = cancel, 1 = OK)"),
+        ("GTK_FONT_CHOOSE$", "der Dialog zur Schriftwahl, mit font vorgegeben; \"\" = abgebrochen", "the font chooser dialog, font given in advance; \"\" = cancelled"),
         ("GTK_MESSAGE$", "ein Meldungsdialog; liefert \"ok\", \"yes\", \"no\" oder \"\"", "a message dialog; returns \"ok\", \"yes\", \"no\" or \"\""),
         ("GTK_FILE_OPEN$", "die Dateiwahl des Systems zum Oeffnen, auf Wunsch in einem Ordner; \"\" = abgebrochen", "the system file chooser for opening, starting in a folder if given; \"\" = cancelled"),
         ("GTK_FILES_OPEN", "die Dateiwahl des Systems fuer mehrere Dateien auf einmal; ein leeres Feld = abgebrochen", "the system file chooser for several files at once; an empty array = cancelled"),
@@ -3003,6 +3027,7 @@ doku!(
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
         ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf, Tabelle)", "{} has no selection (drop-down, notebook, list, radio button, table)"),
+        ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} ist keine Tabelle (GTK_TABLE)", "{} is not a table (GTK_TABLE)"),
         ("die Zeile {} gibt es nicht", "there is no row {}"),
         ("die Zeile {} gibt es schon", "row {} already exists"),

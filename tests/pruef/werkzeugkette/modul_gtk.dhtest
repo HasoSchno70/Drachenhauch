@@ -1925,6 +1925,130 @@ GTK_TABLE_EDIT_SEND: die Spalte 1 ist nicht bearbeitbar -- erst GTK_TABLE_EDITAB
 GTK_TABLE_ADD: die Zeile 99 gibt es nicht
 GTK_TABLE: columns: mindestens eine Spalte
 
+=== farbwahl und schriftwahl: knopf und dialog
+' Der Knopf traegt seinen Wert in GTK_GET_TEXT$/GTK_SET_TEXT (Farbe als
+' #rrggbb, mit Deckkraft #rrggbbaa; herein alles, was CSS versteht). Der
+' Dialog laeuft wie GTK_DIALOG_RUN: ein Zeitgeber findet ihn ueber
+' GTK_DIALOG_RUNNING und antwortet 1 (OK), 0 (Abbrechen) oder -1 (zu).
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("wahl", 300, 200)
+DIM fk AS GTKWIDGET = GTK_COLOR_BUTTON("#b3541e")
+DIM sk AS GTKWIDGET = GTK_FONT_BUTTON("Serif Bold 14")
+DIM kiste AS GTKWIDGET = GTK_BOX()
+GTK_ADD(kiste, fk)
+GTK_ADD(kiste, sk)
+GTK_ADD(f, kiste)
+GTK_SHOW(f)
+GTK_CONNECT(fk, "color-set", "farbe")
+PRINT GTK_GET_TYPE$(fk); " "; GTK_GET_TEXT$(fk); " | "; GTK_GET_TYPE$(sk); " "; GTK_GET_TEXT$(sk)
+GTK_SET_TEXT(fk, "red")
+PRINT GTK_GET_TEXT$(fk)
+GTK_SET_TEXT(fk, "rgba(0, 0, 255, 0.5)")
+PRINT GTK_GET_TEXT$(fk); " alpha "; GTK_GET_PROPERTY_BOOL(fk, "use-alpha")
+GTK_SET_TEXT(sk, "Sans 9")
+PRINT GTK_GET_TEXT$(sk)
+DIM antwort AS INTEGER
+DIM gesehen AS STRING
+FUNCTION antworten() AS BOOLEAN
+    gesehen = gesehen + GTK_GET_TYPE$(GTK_DIALOG_RUNNING()) + " "
+    GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), antwort)
+    RETURN FALSE
+END FUNCTION
+antwort = 1
+GTK_TIMEOUT(50, antworten)
+PRINT "ok '"; GTK_COLOR_CHOOSE$(f, "#00ff00", "Farbe"); "'"
+antwort = 0
+GTK_TIMEOUT(50, antworten)
+PRINT "abgebrochen '"; GTK_COLOR_CHOOSE$(f, "#00ff00"); "'"
+antwort = -1
+GTK_TIMEOUT(50, antworten)
+PRINT "zu '"; GTK_COLOR_CHOOSE$(f); "'"
+antwort = 1
+GTK_TIMEOUT(50, antworten)
+PRINT "schrift '"; GTK_FONT_CHOOSE$(f, "Monospace 11"); "'"
+PRINT gesehen
+DIM fehler AS STRING
+FOR EACH fehler IN ["farbe", "knopf", "dialog"]
+    TRY
+        SELECT CASE fehler
+        CASE "farbe": GTK_SET_TEXT(fk, "kaum")
+        CASE "knopf": GTK_COLOR_BUTTON("#12")
+        CASE "dialog": GTK_COLOR_CHOOSE$(fk)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+GtkColorButton #b3541e | GtkFontButton Serif Bold 14
+#ff0000
+#0000ff80 alpha TRUE
+Sans 9
+ok '#00ff00'
+abgebrochen ''
+zu ''
+schrift 'Monospace 11'
+GtkColorChooserDialog GtkColorChooserDialog GtkColorChooserDialog GtkFontChooserDialog 
+GTK_SET_TEXT: 'kaum' ist keine Farbe (etwa "#b3541e" oder "red")
+GTK_COLOR_BUTTON: '#12' ist keine Farbe (etwa "#b3541e" oder "red")
+GTK_COLOR_CHOOSE$: ein Knopf ist kein Fenster (GTK_WINDOW)
+
 === ein kuerzel gilt auch im menue eines menueknopfs und im vollbild
 ' GTK laesst ein Kuerzel nur gelten, wenn das Menue bis zu seinem Knopf
 ' gezeichnet ist -- hinter GTK_MENU_BUTTON nie, im Vollbild (Kopfleiste

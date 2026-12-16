@@ -129,6 +129,8 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_TABLE_EDITABLE(table, column, tag)` | makes a column editable: after an edit the text is in the cell, then signal `edited`, or calls `tag(table)`; `""` = no longer / Spalte bearbeitbar |
 | `GTK_TABLE_EDITED_ROW()`, `GTK_TABLE_EDITED_COLUMN()` | where the last edit was / wo zuletzt bearbeitet wurde |
 | `GTK_TABLE_EDIT_SEND(table, row, column, text)` | edits a cell as typing would, for tests / bearbeitet wie eine Eingabe |
+| `GTK_COLOR_BUTTON(color = "#000000") AS GTKWIDGET` | a button showing a colour; `GTK_GET_TEXT$`/`GTK_SET_TEXT` = `"#rrggbb"` (with opacity `"#rrggbbaa"`; anything CSS understands goes in), signal `color-set` / Farbknopf |
+| `GTK_FONT_BUTTON(font = "Sans 12") AS GTKWIDGET` | a button for a font like `"Sans Bold 12"`; `GTK_GET_TEXT$`/`GTK_SET_TEXT`, signal `font-set` / Schriftknopf |
 | `GTK_CALENDAR(date = "")` | calendar, without `date` on today; `GTK_GET_TEXT$`/`GTK_SET_TEXT` read and set the day as `"YYYY-MM-DD"` (while GTK turns the month without a day only `"YYYY-MM"`); signals `day-selected`, `day-selected-double-click`, `month-changed` / Kalender, der Tag als `"JJJJ-MM-TT"` |
 | `GTK_CALENDAR_MARK(calendar, day, on = TRUE)`, `GTK_CALENDAR_IS_MARKED(calendar, day)` | highlight a day of the month shown (`day` 0 = all); marks stay when the month changes -- set them again on `month-changed` / Tag hervorheben, die Marken bleiben beim Blättern stehen |
 | `GTK_DROPDOWN(items)`, `GTK_DROPDOWN_ADD(dropdown, text)`, `GTK_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
@@ -200,6 +202,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_BUILDER_FREE(builder)` | free the UI (its widgets stay) / freigeben |
 | `GTK_MESSAGE$(parent, text, kind = "info")` | `info`, `warning`, `error`, `question`; returns `ok`, `yes`, `no` or "" |
 | `GTK_INPUT$(parent, text, value = "", title = "")` | asks for a line of text, `value` given in advance; "" = cancelled. The buttons speak the language of GTK / fragt nach einer Zeile Text |
+| `GTK_COLOR_CHOOSE$(parent, color = "", title = "")`, `GTK_FONT_CHOOSE$(parent, font = "", title = "")` | the colour or font dialog of GTK, value given in advance; "" = cancelled. Runs like `GTK_DIALOG_RUN` (0 = cancel, 1 = OK) / Farb- oder Schriftwahl als Dialog |
 | `GTK_DIALOG(parent, title, buttons, width = -1, height = -1) AS GTKWIDGET` | a dialog of your own, modal above `parent`; `GTK_ADD` puts widgets into it, an entry presses the last button with Enter / ein eigener Dialog |
 | `GTK_DIALOG_RUN(dialog) AS INTEGER` | shows it and waits (signals keep coming): the index of the button from 0, -1 = closed or Escape; then hidden, can be shown again until `GTK_FREE` / zeigt und wartet |
 | `GTK_DIALOG_RESPOND(dialog, index)` | ends it as if button `index` had been pressed (-1 = closed), e.g. from a callback / beendet ihn |
