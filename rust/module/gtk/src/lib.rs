@@ -58,6 +58,7 @@ mod blattbild;
 mod zeichnen;
 mod ziehen;
 mod kalender;
+mod vorschlag;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -185,6 +186,24 @@ tafel! {
     gtk gtk_calendar_unmark_day: unsafe extern "C" fn(P, c_uint);
     gtk gtk_calendar_clear_marks: FP;
     gtk gtk_calendar_get_day_is_marked: unsafe extern "C" fn(P, c_uint) -> GBool;
+    // Klappliste mit Eingabe, Vorschlaege (vorschlag.rs)
+    gtk gtk_combo_box_text_new_with_entry: F0;
+    gtk gtk_combo_box_get_has_entry: FPb;
+    gtk gtk_entry_completion_new: F0;
+    gtk gtk_entry_completion_set_model: unsafe extern "C" fn(P, P);
+    gtk gtk_entry_completion_get_model: FPP;
+    gtk gtk_entry_completion_set_text_column: FPseti;
+    gtk gtk_entry_completion_set_match_func: unsafe extern "C" fn(P, P, P, P);
+    gtk gtk_entry_set_completion: unsafe extern "C" fn(P, P);
+    gtk gtk_entry_get_completion: FPP;
+    gtk gtk_list_store_newv: unsafe extern "C" fn(c_int, *mut GType) -> P;
+    gtk gtk_list_store_append: unsafe extern "C" fn(P, P);
+    gtk gtk_list_store_set_value: unsafe extern "C" fn(P, P, c_int, P);
+    gtk gtk_tree_model_get_value: unsafe extern "C" fn(P, P, c_int, P);
+    gtk gtk_tree_model_get_iter_first: unsafe extern "C" fn(P, P) -> GBool;
+    gtk gtk_tree_model_iter_next: unsafe extern "C" fn(P, P) -> GBool;
+    glib g_utf8_normalize: unsafe extern "C" fn(*const c_char, isize, c_int) -> *mut c_char;
+    glib g_utf8_casefold: unsafe extern "C" fn(*const c_char, isize) -> *mut c_char;
     gobject g_signal_lookup: unsafe extern "C" fn(*const c_char, GType) -> c_uint;
     gobject g_signal_handlers_block_matched: unsafe extern "C" fn(P, c_int, c_uint, u32, P, P, P) -> c_uint;
     gobject g_signal_handlers_unblock_matched: unsafe extern "C" fn(P, c_int, c_uint, u32, P, P, P) -> c_uint;
@@ -1643,14 +1662,7 @@ fn gruppe(g: &Gtk, p: P) -> Vec<P> {
 
 fn dropdown(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
-    let eintraege = r.feld(0)?;
-    let mut texte = Vec::new();
-    for (i, e) in eintraege.iter().enumerate() {
-        match e {
-            Wert::Text(t) => texte.push(c_text(r, t)?),
-            _ => return Err(r.fehler(&format!("items: Eintrag {} ist kein Text", i))),
-        }
-    }
+    let texte = vorschlag::texte_aus(r, 0, "items")?;
     let p = unsafe { (g.gtk_combo_box_text_new)() };
     if !p.is_null() {
         for t in &texte { unsafe { (g.gtk_combo_box_text_append_text)(p, t.as_ptr()) } }
@@ -1868,7 +1880,10 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
                 (g.gtk_progress_bar_set_text)(p, t.as_ptr());
                 (g.gtk_progress_bar_set_show_text)(p, 1);
             }
-            Art::Klappliste => return Err(r.fehler("eine Klappliste waehlt man mit GTK_SET_SELECTED (Stelle)")),
+            Art::Klappliste => match vorschlag::feld_der_klappliste(g, p) {
+                Some(feld) => (g.gtk_entry_set_text)(feld, t.as_ptr()),
+                None => return Err(r.fehler("eine Klappliste waehlt man mit GTK_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK_DROPDOWN_ENTRY")),
+            },
             andere => return Err(falsche_art(r, andere, "hat keinen Text")),
         }
     }
@@ -2512,6 +2527,9 @@ modul!("gtk",
         befehl!("GTK_CHECKBOX", "GTK_CHECKBOX(label: STRING, checked: BOOLEAN = FALSE) AS GTKWIDGET", checkbox),
         befehl!("GTK_RADIO", "GTK_RADIO(label: STRING, group = NIL, checked: BOOLEAN = FALSE) AS GTKWIDGET", radio),
         befehl!("GTK_DROPDOWN", "GTK_DROPDOWN(items: ARRAY) AS GTKWIDGET", dropdown),
+        befehl!("GTK_DROPDOWN_ENTRY", "GTK_DROPDOWN_ENTRY(items: ARRAY, text: STRING = \"\") AS GTKWIDGET", vorschlag::dropdown_entry),
+        befehl!("GTK_ENTRY_COMPLETION", "GTK_ENTRY_COMPLETION(entry: GTKWIDGET, items: ARRAY, anywhere: BOOLEAN = FALSE)", vorschlag::completion),
+        befehl!("GTK_ENTRY_SUGGESTIONS", "GTK_ENTRY_SUGGESTIONS(entry: GTKWIDGET) AS ARRAY OF STRING", vorschlag::suggestions),
         befehl!("GTK_DROPDOWN_ADD", "GTK_DROPDOWN_ADD(dropdown: GTKWIDGET, text: STRING)", dropdown_add),
         befehl!("GTK_DROPDOWN_CLEAR", "GTK_DROPDOWN_CLEAR(dropdown: GTKWIDGET)", dropdown_clear),
         befehl!("GTK_TEXTAREA", "GTK_TEXTAREA() AS GTKWIDGET", textarea),
@@ -2664,6 +2682,9 @@ doku!(
         ("GTK_CHECKBOX", "ein Kaestchen (\"toggled\")", "a check box (\"toggled\")"),
         ("GTK_RADIO", "ein Radioknopf; group = ein Knopf der Gruppe, ohne ihn beginnt eine neue, deren erster gewaehlt ist. \"toggled\" kommt beim alten und beim neuen; welcher gewaehlt ist, sagt GTK_GET_SELECTED (ab 0, in der Reihenfolge des Anlegens)", "a radio button; group = a button of the group, without it a new group starts whose first is selected. \"toggled\" comes for the old and the new one; GTK_GET_SELECTED tells which is selected (from 0, in the order they were made)"),
         ("GTK_DROPDOWN", "eine Klappliste mit den Eintraegen (\"changed\")", "a drop-down with the items (\"changed\")"),
+        ("GTK_DROPDOWN_ENTRY", "eine Klappliste, in die man auch schreiben kann (\"changed\" auch beim Tippen); GTK_GET_TEXT$/GTK_SET_TEXT = der Text, GTK_GET_SELECTED = -1, wenn er in keinem Eintrag steht", "a drop-down one can also type into (\"changed\" also while typing); GTK_GET_TEXT$/GTK_SET_TEXT = the text, GTK_GET_SELECTED = -1 if it is not one of the items"),
+        ("GTK_ENTRY_COMPLETION", "schlaegt beim Tippen in einem Feld (oder GTK_DROPDOWN_ENTRY) passende Eintraege vor, ohne Gross/klein; anywhere = auch mitten im Eintrag statt nur am Anfang; leeres items nimmt die Vorschlaege ab", "suggests matching items while typing in an entry (or GTK_DROPDOWN_ENTRY), ignoring case; anywhere = also inside an item instead of only at its start; empty items removes the suggestions"),
+        ("GTK_ENTRY_SUGGESTIONS", "was GTK_ENTRY_COMPLETION zum Text im Feld gerade vorschlaegt, in der Reihenfolge von items", "what GTK_ENTRY_COMPLETION currently suggests for the text in the entry, in the order of items"),
         ("GTK_DROPDOWN_ADD", "haengt einen Eintrag an", "appends an item"),
         ("GTK_DROPDOWN_CLEAR", "leert die Klappliste", "removes all items"),
         ("GTK_TEXTAREA", "ein Textbereich mit mehreren Zeilen; nimmt auch die Signale seines Puffers (\"changed\", \"notify::cursor-position\")", "a multi-line text area; also takes the signals of its buffer (\"changed\", \"notify::cursor-position\")"),
@@ -2802,6 +2823,9 @@ doku!(
         ("GTK hat keine Einstellungen (kein Bildschirm)", "GTK has no settings (no display)"),
         ("die Eigenschaft '{}' erwartet {}, nicht {}", "the property '{}' expects {}, not {}"),
         ("{} hat keine Auswahl (Klappliste, Reiterwerk, Liste, Radioknopf)", "{} has no selection (drop-down, notebook, list, radio button)"),
+        ("{} hat kein Eingabefeld (GTK_ENTRY, GTK_DROPDOWN_ENTRY)", "{} has no entry (GTK_ENTRY, GTK_DROPDOWN_ENTRY)"),
+        ("{}: Eintrag {} ist kein Text", "{}: item {} is not text"),
+        ("eine Klappliste waehlt man mit GTK_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK_DROPDOWN_ENTRY", "a drop-down is selected with GTK_SET_SELECTED (index) -- GTK_DROPDOWN_ENTRY can be typed into"),
         ("'{}' ist kein Datum (JJJJ-MM-TT)", "'{}' is not a date (YYYY-MM-DD)"),
         ("{} ist kein Kalender (GTK_CALENDAR)", "{} is not a calendar (GTK_CALENDAR)"),
         ("day muss zwischen 0 und 31 liegen, nicht {}", "day must be between 0 and 31, not {}"),

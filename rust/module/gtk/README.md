@@ -120,6 +120,9 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_CALENDAR(date = "")` | calendar, without `date` on today; `GTK_GET_TEXT$`/`GTK_SET_TEXT` read and set the day as `"YYYY-MM-DD"` (while GTK turns the month without a day only `"YYYY-MM"`); signals `day-selected`, `day-selected-double-click`, `month-changed` / Kalender, der Tag als `"JJJJ-MM-TT"` |
 | `GTK_CALENDAR_MARK(calendar, day, on = TRUE)`, `GTK_CALENDAR_IS_MARKED(calendar, day)` | highlight a day of the month shown (`day` 0 = all); marks stay when the month changes -- set them again on `month-changed` / Tag hervorheben, die Marken bleiben beim Blättern stehen |
 | `GTK_DROPDOWN(items)`, `GTK_DROPDOWN_ADD(dropdown, text)`, `GTK_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
+| `GTK_DROPDOWN_ENTRY(items, text = "")` | a drop-down one can also type into (`changed` also while typing); `GTK_GET_TEXT$`/`GTK_SET_TEXT` = the text, `GTK_GET_SELECTED` = -1 if it is none of the items / Klappliste, in die man auch schreiben kann |
+| `GTK_ENTRY_COMPLETION(entry, items, anywhere = FALSE)` | suggestions while typing in an entry or `GTK_DROPDOWN_ENTRY`, ignoring case; `anywhere` = also inside an item (`"burg"` finds `"Hamburg"`); empty `items` removes them / Vorschläge beim Tippen, mit `anywhere` auch mitten im Eintrag |
+| `GTK_ENTRY_SUGGESTIONS(entry) AS ARRAY OF STRING` | what is suggested for the current text, in the order of `items` / was gerade vorgeschlagen wird |
 | `GTK_TEXTAREA()` | multi-line text; takes its buffer's signals too (`changed`, `notify::cursor-position`) / Textbereich |
 | `GTK_TEXT_GET_CURSOR(widget)`, `GTK_TEXT_SET_CURSOR(widget, pos)` | cursor in characters from 0 like `MID$`, -1 = end; setting scrolls it into view / Schreibmarke |
 | `GTK_TEXT_GET_SELECTION_START`, `GTK_TEXT_GET_SELECTION_END` `(widget)`, `GTK_TEXT_SELECT(widget, start, end)` | the selection / Auswahl |
@@ -166,7 +169,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_MENU(parent, label) AS GTKWIDGET` | a menu in a bar or menu, returns the menu / ein Menü |
 | `GTK_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item, `"<Control>s"`; label `"-"` = separator; `position` = its place from 0; the shortcut works while the item is sensitive, also behind a menu button and in full screen / Menüpunkt, das Kürzel gilt, solange er bedienbar ist |
 | `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
-| `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text, calendar day (drop-down: read only) |
+| `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text, calendar day, drop-down with entry (plain drop-down: read only) |
 | `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |
 | `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, radio button, check menu item (FALSE on the selected radio button changes nothing) |
 | `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row, the button of a radio group -- any of its buttons asks for the whole group, counted in the order they were made (from 0, -1 = none; a radio group always has one) |
