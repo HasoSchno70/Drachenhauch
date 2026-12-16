@@ -213,6 +213,11 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_TABLE_EDIT_SEND(table, row, column, text)` | edits a cell as typing would, for tests / bearbeitet wie eine Eingabe |
 | `GTK4_CALENDAR(date = "")` | calendar, without `date` on today; `GTK4_GET_TEXT$`/`GTK4_SET_TEXT` read and set the day as `"YYYY-MM-DD"`; signals `day-selected` (on every day set, as in GTK 3), `month-changed` (the module reports it once per change of month or year); GTK 4 reports no double click / Kalender, der Tag als `"JJJJ-MM-TT"` |
 | `GTK4_CALENDAR_MARK(calendar, day, on = TRUE)`, `GTK4_CALENDAR_IS_MARKED(calendar, day)` | highlight a day of the month shown (`day` 0 = all); marks stay when the month changes -- set them again on `month-changed` / Tag hervorheben, die Marken bleiben beim Blättern stehen |
+| `GTK4_INPUT$(parent, text, value = "", title = "")` | asks for a line of text, `value` given in advance; "" = cancelled. The buttons speak the language of GTK / fragt nach einer Zeile Text |
+| `GTK4_DIALOG(parent, title, buttons, width = -1, height = -1) AS GTK4WIDGET` | a dialog of your own (GtkDialog, deprecated since GTK 4.10 but still there), modal above `parent`; `GTK4_ADD` puts widgets into it, an entry presses the last button with Enter / ein eigener Dialog |
+| `GTK4_DIALOG_RUN(dialog) AS INTEGER` | shows it and waits (signals keep coming): the index of the button from 0, -1 = closed or Escape; then hidden, can be shown again until `GTK4_FREE` / zeigt und wartet |
+| `GTK4_DIALOG_RESPOND(dialog, index)` | ends it as if button `index` had been pressed (-1 = closed), e.g. from a callback / beendet ihn |
+| `GTK4_DIALOG_RUNNING() AS GTK4WIDGET` | the innermost running dialog (also `GTK4_INPUT$`), otherwise NIL / der laufende Dialog |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |

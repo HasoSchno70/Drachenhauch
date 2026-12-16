@@ -67,6 +67,7 @@ mod bilder;
 mod zeichnen;
 mod tabelle;
 mod kalender;
+mod dialog;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -128,6 +129,17 @@ pflicht {
     gtk gtk_widget_get_type: FT;
     gtk gtk_window_get_type: FT;
     gtk gtk_dialog_get_type: FT;
+    gtk gtk_dialog_new: F0;
+    gtk gtk_window_set_hide_on_close: FPsetb;
+    gtk gtk_dialog_add_button: unsafe extern "C" fn(P, *const c_char, c_int) -> P;
+    gtk gtk_dialog_set_default_response: FPseti;
+    gtk gtk_dialog_get_content_area: FPP;
+    gtk gtk_dialog_response: FPseti;
+    gtk gtk_entry_get_type: FT;
+    gtk gtk_entry_set_activates_default: FPsetb;
+    gtk gtk_box_set_spacing: FPseti;
+    gtk gtk_label_set_xalign: unsafe extern "C" fn(P, f32);
+    glib g_dgettext: unsafe extern "C" fn(*const c_char, *const c_char) -> *const c_char;
     gtk gtk_spin_button_get_type: FT;
     gtk gtk_editable_get_type: FT;
     gtk gtk_text_view_get_type: FT;
@@ -1782,6 +1794,11 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
         Art::Raster => return Err(r.fehler("in ein Raster mit GTK4_ATTACH (Spalte, Zeile)")),
         Art::Reiter => return Err(r.fehler("in ein Reiterwerk mit GTK4_NOTEBOOK_ADD (Beschriftung)")),
         Art::Menue | Art::Menueleiste | Art::Menuepunkt => return Err(r.fehler("in ein Menue mit GTK4_MENU oder GTK4_MENU_ITEM")),
+        Art::Fenster if unsafe { ist(g, ep, typen().dialog) } => {
+            let kp = kind_pruefen(r, g, 1)?;
+            unsafe { dialog::hinein(g, ep, kp, dehnen) };
+            return Ok(());
+        }
         Art::Kiste | Art::Fenster | Art::Rahmen | Art::Rollbar => {}
         andere => return Err(falsche_art(r, andere, "nimmt keine Kinder auf")),
     }
@@ -3152,6 +3169,11 @@ modul!("gtk4",
         befehl!("GTK4_CALENDAR", "GTK4_CALENDAR(date: STRING = \"\") AS GTK4WIDGET", kalender::calendar),
         befehl!("GTK4_CALENDAR_MARK", "GTK4_CALENDAR_MARK(calendar: GTK4WIDGET, day: INTEGER, on: BOOLEAN = TRUE)", kalender::mark),
         befehl!("GTK4_CALENDAR_IS_MARKED", "GTK4_CALENDAR_IS_MARKED(calendar: GTK4WIDGET, day: INTEGER) AS BOOLEAN", kalender::is_marked),
+        befehl!("GTK4_DIALOG", "GTK4_DIALOG(parent: GTK4WIDGET, title: STRING, buttons: ARRAY, width: INTEGER = -1, height: INTEGER = -1) AS GTK4WIDGET", dialog::dialog),
+        befehl!("GTK4_DIALOG_RUN", "GTK4_DIALOG_RUN(dialog: GTK4WIDGET) AS INTEGER", dialog::run),
+        befehl!("GTK4_DIALOG_RESPOND", "GTK4_DIALOG_RESPOND(dialog: GTK4WIDGET, index: INTEGER)", dialog::respond),
+        befehl!("GTK4_DIALOG_RUNNING", "GTK4_DIALOG_RUNNING() AS GTK4WIDGET", dialog::running),
+        befehl!("GTK4_INPUT$", "GTK4_INPUT$(parent: GTK4WIDGET, text: STRING, value: STRING = \"\", title: STRING = \"\") AS STRING", dialog::input),
         befehl!("GTK4_MENUBAR", "GTK4_MENUBAR(window: GTK4WIDGET) AS GTK4WIDGET", menubar),
         befehl!("GTK4_MENU", "GTK4_MENU(parent: GTK4WIDGET, label: STRING) AS GTK4WIDGET", menu),
         befehl!("GTK4_MENU_ITEM", "GTK4_MENU_ITEM(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTK4WIDGET", menu_item),
@@ -3199,7 +3221,7 @@ ruft_code![
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
     "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND",
     "GTK4_TABLE_ADD", "GTK4_TABLE_SET", "GTK4_TABLE_REMOVE", "GTK4_TABLE_CLEAR", "GTK4_TABLE_EXPAND", "GTK4_TABLE_SELECT",
-    "GTK4_TABLE_SORT", "GTK4_TABLE_EDIT_SEND", "GTK4_CALENDAR",
+    "GTK4_TABLE_SORT", "GTK4_TABLE_EDIT_SEND", "GTK4_CALENDAR", "GTK4_DIALOG_RUN", "GTK4_DIALOG_RESPOND", "GTK4_INPUT$",
 ];
 
 doku!(
@@ -3331,6 +3353,11 @@ doku!(
         ("GTK4_CALENDAR", "ein Kalender, ohne date auf heute; GTK4_GET_TEXT$/GTK4_SET_TEXT lesen und setzen den Tag als \"JJJJ-MM-TT\" (\"day-selected\", \"month-changed\"; einen Doppelklick meldet GTK 4 nicht)", "a calendar, without date on today; GTK4_GET_TEXT$/GTK4_SET_TEXT read and set the day as \"YYYY-MM-DD\" (\"day-selected\", \"month-changed\"; GTK 4 reports no double click)"),
         ("GTK4_CALENDAR_MARK", "hebt einen Tag des gezeigten Monats hervor (on = FALSE nimmt es ab, day 0 alle); die Marken bleiben beim Blaettern stehen -- neu setzen in \"month-changed\"", "highlights a day of the month shown (on = FALSE removes it, day 0 all); marks stay when the month changes -- set them again on \"month-changed\""),
         ("GTK4_CALENDAR_IS_MARKED", "ist der Tag hervorgehoben?", "is the day highlighted?"),
+        ("GTK4_DIALOG", "ein eigener Dialog, modal ueber parent, mit den Knoepfen buttons; GTK4_ADD legt Widgets hinein (ein Eingabefeld drueckt mit Enter den letzten Knopf)", "a dialog of your own, modal above parent, with the buttons; GTK4_ADD puts widgets into it (an entry presses the last button with Enter)"),
+        ("GTK4_DIALOG_RUN", "zeigt den Dialog und wartet: die Stelle des gedrueckten Knopfs ab 0, -1 = geschlossen oder ESC; danach ist er verborgen und laesst sich wieder zeigen, bis GTK4_FREE", "shows the dialog and waits: the index of the button pressed from 0, -1 = closed or Escape; afterwards it is hidden and can be shown again until GTK4_FREE"),
+        ("GTK4_DIALOG_RESPOND", "beendet den laufenden Dialog, als waere der Knopf index gedrueckt (-1 = geschlossen) -- aus einem Rueckruf im Dialog", "ends the running dialog as if button index had been pressed (-1 = closed) -- from a callback in the dialog"),
+        ("GTK4_DIALOG_RUNNING", "der innerste Dialog, der gerade laeuft (GTK4_DIALOG_RUN, GTK4_INPUT$), sonst NIL", "the innermost dialog running now (GTK4_DIALOG_RUN, GTK4_INPUT$), otherwise NIL"),
+        ("GTK4_INPUT$", "fragt nach einer Zeile Text, mit value vorgegeben; \"\" = abgebrochen", "asks for a line of text, value given in advance; \"\" = cancelled"),
         ("GTK4_MENUBAR", "eine Menueleiste fuer das Fenster (ein Widget, das man hineinsetzt)", "a menu bar for the window (a widget to place in it)"),
         ("GTK4_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
@@ -3386,11 +3413,15 @@ doku!(
         ("kein Objekt '{}' in der Oberflaeche", "no object '{}' in the UI"),
         ("'{}' ist kein Widget, sondern {}", "'{}' is not a widget but {}"),
         ("'{}' laesst sich nicht als Bild laden ({})", "'{}' cannot be loaded as an image ({})"),
+        ("der Dialog laeuft schon", "the dialog is already running"),
+        ("index {} -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis {}", "index {} -- expected -1 (like closing) or a button from 0 to {}"),
+        ("{} ist kein Dialog (GTK4_DIALOG)", "{} is not a dialog (GTK4_DIALOG)"),
         ("die Zeile {} gibt es nicht", "there is no row {}"),
         ("column {} -- erwartet 0 bis {}", "column {} -- expected 0 to {}"),
         ("cells: Eintrag {} ist kein Text und keine Zahl", "cells: item {} is neither text nor a number"),
         ("columns: mindestens eine Spalte", "columns: at least one column"),
         ("GTK hat die Tabelle nicht angelegt", "GTK did not create the table"),
+        ("GTK hat den Dialog nicht angelegt", "GTK did not create the dialog"),
         ("cells: {} Werte, die Tabelle hat {} Spalten", "cells: {} values, the table has {} columns"),
         ("die Zeile {} gibt es schon", "row {} already exists"),
         ("die Spalte {} ist nicht bearbeitbar -- erst GTK4_TABLE_EDITABLE", "column {} is not editable -- call GTK4_TABLE_EDITABLE first"),

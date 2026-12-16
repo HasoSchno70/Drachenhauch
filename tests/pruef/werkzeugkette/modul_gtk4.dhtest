@@ -3018,3 +3018,173 @@ GTK4_TABLE_EDIT_SEND: die Spalte 1 ist nicht bearbeitbar -- erst GTK4_TABLE_EDIT
 GTK4_TABLE_ADD: die Zeile 99 gibt es nicht
 GTK4_TABLE: columns: mindestens eine Spalte
 kritisch FALSE
+
+=== eigene dialoge wie im modul gtk: knoepfe, enter, schliessen, wieder zeigen; der eingabedialog
+' GTK 4 hat kein gtk_dialog_run: GTK4_DIALOG_RUN dreht selbst die Schleife,
+' bis "response" kommt; ein Zeitgeber antwortet wie ein Mensch (setzt ein
+' Feld, GTK4_DIALOG_RESPOND). Danach ist der Dialog verborgen und laesst sich
+' wieder zeigen -- das Kreuz verbirgt ihn nur (hide-on-close), sonst
+' zerstoerte GTK 4 ihn. GTK4_FREE mitten im Warten beendet es mit -1.
+' GTK4_INPUT$ hat kein Handle: der Zeitgeber findet ihn ueber GTK4_DIALOG_RUNNING.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("hauptfenster", 300, 200)
+GTK4_SHOW(f)
+DIM d AS GTK4WIDGET = GTK4_DIALOG(f, "Person", ["_Abbrechen", "_Speichern"], 320)
+DIM name AS GTK4WIDGET = GTK4_ENTRY("Anna")
+GTK4_ADD(d, GTK4_LABEL("Name:"))
+GTK4_ADD(d, name)
+DIM antwort AS INTEGER
+DIM laeuft AS STRING
+FUNCTION antworten() AS BOOLEAN
+    laeuft = laeuft + STR$(GTK4_DIALOG_RUNNING() = d) + " "
+    GTK4_SET_TEXT(name, "Berta")
+    GTK4_DIALOG_RESPOND(GTK4_DIALOG_RUNNING(), antwort)
+    RETURN FALSE
+END FUNCTION
+PRINT GTK4_GET_TYPE$(d); " "; GTK4_GET_TEXT$(d); " "; GTK4_GET_PROPERTY_BOOL(d, "modal"); " "; GTK4_WINDOW_COUNT(); " kreuz verbirgt "; GTK4_GET_PROPERTY_BOOL(d, "hide-on-close")
+antwort = 0
+GTK4_TIMEOUT(50, antworten)
+PRINT "abbrechen "; GTK4_DIALOG_RUN(d); " "; GTK4_GET_TEXT$(name); " "; GTK4_GET_PROPERTY_BOOL(d, "visible")
+antwort = 1
+GTK4_TIMEOUT(50, antworten)
+PRINT "nochmal "; GTK4_DIALOG_RUN(d)
+PRINT "enter "; GTK4_GET_PROPERTY_BOOL(name, "activates-default"); " "; GTK4_GET_PROPERTY_BOOL(GTK4_ENTRY(""), "activates-default")
+antwort = -1
+GTK4_TIMEOUT(50, antworten)
+PRINT "geschlossen "; GTK4_DIALOG_RUN(d); " | "; laeuft
+PRINT "danach "; TYPEOF(GTK4_DIALOG_RUNNING())
+DIM eingabe AS STRING
+antwort = 1
+FUNCTION eingeben() AS BOOLEAN
+    GTK4_DIALOG_RESPOND(GTK4_DIALOG_RUNNING(), antwort)
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(50, eingeben)
+PRINT "eingabe '"; GTK4_INPUT$(f, "Wie heisst der Ort?", "Erfurt", "Ort"); "'"
+antwort = 0
+GTK4_TIMEOUT(50, eingeben)
+PRINT "abgebrochen '"; GTK4_INPUT$(f, "Wie heisst der Ort?", "Erfurt"); "'"
+antwort = -1
+GTK4_TIMEOUT(50, eingeben)
+PRINT "zu '"; GTK4_INPUT$(f, "Wie heisst der Ort?", "Erfurt"); "'"
+GTK4_FREE(d)
+PRINT "fenster "; GTK4_WINDOW_COUNT()
+' freigegeben, waehrend er wartet: das Warten endet wie beim Schliessen
+DIM d3 AS GTK4WIDGET = GTK4_DIALOG(f, "weg", ["OK"])
+FUNCTION freigeben() AS BOOLEAN
+    GTK4_FREE(d3)
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(50, freigeben)
+PRINT "freigegeben "; GTK4_DIALOG_RUN(d3); " "; TYPEOF(GTK4_DIALOG_RUNNING())
+DIM d2 AS GTK4WIDGET = GTK4_DIALOG(f, "leer", ["OK"])
+DIM fehler AS STRING
+FOR EACH fehler IN ["kein dialog", "zu weit", "kein fenster", "knoepfe"]
+    TRY
+        SELECT CASE fehler
+        CASE "kein dialog": GTK4_DIALOG_RUN(f)
+        CASE "zu weit": GTK4_DIALOG_RESPOND(d2, 1)
+        CASE "kein fenster": GTK4_DIALOG(name, "x", ["OK"])
+        CASE "knoepfe": GTK4_DIALOG(f, "x", [1])
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkDialog Person TRUE 1 kreuz verbirgt TRUE
+abbrechen 0 Berta FALSE
+nochmal 1
+enter TRUE FALSE
+geschlossen -1 | TRUE TRUE TRUE 
+danach NIL
+eingabe 'Erfurt'
+abgebrochen ''
+zu ''
+fenster 1
+freigegeben -1 NIL
+GTK4_DIALOG_RUN: ein Fenster ist kein Dialog (GTK4_DIALOG)
+GTK4_DIALOG_RESPOND: index 1 -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis 0
+GTK4_DIALOG: ein Eingabefeld ist kein Fenster (GTK4_WINDOW)
+GTK4_DIALOG: buttons: Eintrag 0 ist kein Text
+kritisch FALSE
