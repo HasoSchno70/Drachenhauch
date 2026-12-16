@@ -69,6 +69,7 @@ mod tabelle;
 mod kalender;
 mod dialog;
 mod vorschlag;
+mod wahl;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -131,6 +132,17 @@ pflicht {
     gtk gtk_window_get_type: FT;
     gtk gtk_dialog_get_type: FT;
     gtk gtk_dialog_new: F0;
+    gtk gtk_color_chooser_get_type: FT;
+    gtk gtk_font_chooser_get_type: FT;
+    gtk gtk_color_chooser_set_rgba: FPPv;
+    gtk gtk_color_chooser_get_rgba: FPPv;
+    gtk gtk_color_chooser_set_use_alpha: FPsetb;
+    gtk gtk_font_chooser_set_font: FPs;
+    gtk gtk_font_chooser_get_font: unsafe extern "C" fn(P) -> *mut c_char;
+    gtk gtk_color_button_new: F0;
+    gtk gtk_font_button_new_with_font: FS;
+    gtk gtk_color_chooser_dialog_new: unsafe extern "C" fn(*const c_char, P) -> P;
+    gtk gtk_font_chooser_dialog_new: unsafe extern "C" fn(*const c_char, P) -> P;
     gtk gtk_combo_box_get_type: FT;
     gtk gtk_combo_box_text_get_type: FT;
     gtk gtk_combo_box_text_new_with_entry: F0;
@@ -2265,6 +2277,8 @@ fn set_text(r: &mut Ruf) -> Result<(), Fehler> {
     let t = c_text(r, r.text(1)?)?;
     let (p, art) = widget(r, 0)?;
     unsafe {
+        // Farb- und Schriftknopf (in GTK 4 kein GtkButton); ein Wahldialog ist ein Fenster mit Titel.
+        if art != Art::Fenster && wahl::setzen(r, g, p, t.to_str().unwrap_or(""))? { return Ok(()); }
         match art {
             Art::Feld | Art::Drehfeld => editable_setzen(g, p, &t),
             Art::Beschriftung => (g.gtk_label_set_text)(p, t.as_ptr()),
@@ -2299,6 +2313,7 @@ fn get_text(r: &mut Ruf) -> Result<(), Fehler> {
     let (p, art) = widget(r, 0)?;
     let t = unsafe {
         match art {
+            _ if art != Art::Fenster && (wahl::ist_farbwahl(g, p) || wahl::ist_schriftwahl(g, p)) => wahl::lesen(g, p).unwrap_or_default(),
             Art::Feld | Art::Drehfeld => aus_c((g.gtk_editable_get_text)(p)),
             Art::Beschriftung => aus_c((g.gtk_label_get_text)(p)),
             Art::Knopf if !einfach::schild(g, p).is_null() => aus_c((g.gtk_label_get_label)(einfach::schild(g, p))),
@@ -3317,6 +3332,10 @@ modul!("gtk4",
         befehl!("GTK4_DROPDOWN_ENTRY", "GTK4_DROPDOWN_ENTRY(items: ARRAY, text: STRING = \"\") AS GTK4WIDGET", vorschlag::dropdown_entry),
         befehl!("GTK4_ENTRY_COMPLETION", "GTK4_ENTRY_COMPLETION(entry: GTK4WIDGET, items: ARRAY, anywhere: BOOLEAN = FALSE)", vorschlag::completion),
         befehl!("GTK4_ENTRY_SUGGESTIONS", "GTK4_ENTRY_SUGGESTIONS(entry: GTK4WIDGET) AS ARRAY OF STRING", vorschlag::suggestions),
+        befehl!("GTK4_COLOR_BUTTON", "GTK4_COLOR_BUTTON(color: STRING = \"#000000\") AS GTK4WIDGET", wahl::color_button),
+        befehl!("GTK4_FONT_BUTTON", "GTK4_FONT_BUTTON(font: STRING = \"Sans 12\") AS GTK4WIDGET", wahl::font_button),
+        befehl!("GTK4_COLOR_CHOOSE$", "GTK4_COLOR_CHOOSE$(parent: GTK4WIDGET, color: STRING = \"\", title: STRING = \"\") AS STRING", wahl::color_choose),
+        befehl!("GTK4_FONT_CHOOSE$", "GTK4_FONT_CHOOSE$(parent: GTK4WIDGET, font: STRING = \"\", title: STRING = \"\") AS STRING", wahl::font_choose),
         befehl!("GTK4_MENUBAR", "GTK4_MENUBAR(window: GTK4WIDGET) AS GTK4WIDGET", menubar),
         befehl!("GTK4_MENU", "GTK4_MENU(parent: GTK4WIDGET, label: STRING) AS GTK4WIDGET", menu),
         befehl!("GTK4_MENU_ITEM", "GTK4_MENU_ITEM(menu: GTK4WIDGET, label: STRING, tag: STRING = \"\", shortcut: STRING = \"\", position: INTEGER = -1) AS GTK4WIDGET", menu_item),
@@ -3366,7 +3385,7 @@ ruft_code![
     "GTK4_NOTEBOOK_REMOVE", "GTK4_NOTEBOOK_SET_LABEL", "GTK4_NOTEBOOK_SET_CLOSABLE", "GTK4_NOTEBOOK_CLOSE_SEND",
     "GTK4_NOTEBOOK_SET_REORDERABLE", "GTK4_NOTEBOOK_MOVE", "GTK4_SNAPSHOT", "GTK4_CANVAS_SAVE", "GTK4_EVENT_SEND",
     "GTK4_TABLE_ADD", "GTK4_TABLE_SET", "GTK4_TABLE_REMOVE", "GTK4_TABLE_CLEAR", "GTK4_TABLE_EXPAND", "GTK4_TABLE_SELECT",
-    "GTK4_TABLE_SORT", "GTK4_TABLE_EDIT_SEND", "GTK4_CALENDAR", "GTK4_DIALOG_RUN", "GTK4_DIALOG_RESPOND", "GTK4_INPUT$",
+    "GTK4_TABLE_SORT", "GTK4_TABLE_EDIT_SEND", "GTK4_CALENDAR", "GTK4_DIALOG_RUN", "GTK4_DIALOG_RESPOND", "GTK4_INPUT$", "GTK4_COLOR_CHOOSE$", "GTK4_FONT_CHOOSE$",
 ];
 
 doku!(
@@ -3506,6 +3525,10 @@ doku!(
         ("GTK4_DROPDOWN_ENTRY", "eine Klappliste, in die man auch schreiben kann (\"changed\" auch beim Tippen); GTK4_GET_TEXT$/GTK4_SET_TEXT = der Text, GTK4_GET_SELECTED = -1, wenn er in keinem Eintrag steht", "a drop-down one can also type into (\"changed\" also while typing); GTK4_GET_TEXT$/GTK4_SET_TEXT = the text, GTK4_GET_SELECTED = -1 if it is not one of the items"),
         ("GTK4_ENTRY_COMPLETION", "schlaegt beim Tippen in einem Feld (oder GTK4_DROPDOWN_ENTRY) passende Eintraege vor, ohne Gross/klein; anywhere = auch mitten im Eintrag statt nur am Anfang; leeres items nimmt die Vorschlaege ab", "suggests matching items while typing in an entry (or GTK4_DROPDOWN_ENTRY), ignoring case; anywhere = also inside an item instead of only at its start; empty items removes the suggestions"),
         ("GTK4_ENTRY_SUGGESTIONS", "was GTK4_ENTRY_COMPLETION zum Text im Feld gerade vorschlaegt, in der Reihenfolge von items", "what GTK4_ENTRY_COMPLETION currently suggests for the text in the entry, in the order of items"),
+        ("GTK4_COLOR_BUTTON", "ein Knopf, der eine Farbe zeigt und waehlen laesst; GTK4_GET_TEXT$/GTK4_SET_TEXT = die Farbe (\"#rrggbb\", mit Deckkraft \"#rrggbbaa\"), Signal \"color-set\"", "a button that shows a colour and lets the user choose one; GTK4_GET_TEXT$/GTK4_SET_TEXT = the colour (\"#rrggbb\", with opacity \"#rrggbbaa\"), signal \"color-set\""),
+        ("GTK4_FONT_BUTTON", "ein Knopf fuer eine Schrift wie \"Sans Bold 12\"; GTK4_GET_TEXT$/GTK4_SET_TEXT = die Schrift, Signal \"font-set\"", "a button for a font such as \"Sans Bold 12\"; GTK4_GET_TEXT$/GTK4_SET_TEXT = the font, signal \"font-set\""),
+        ("GTK4_COLOR_CHOOSE$", "der Dialog zur Farbwahl, mit color vorgegeben; \"\" = abgebrochen. Laeuft wie GTK4_DIALOG_RUN (0 = Abbrechen, 1 = OK)", "the colour chooser dialog, color given in advance; \"\" = cancelled. Runs like GTK4_DIALOG_RUN (0 = cancel, 1 = OK)"),
+        ("GTK4_FONT_CHOOSE$", "der Dialog zur Schriftwahl, mit font vorgegeben; \"\" = abgebrochen", "the font chooser dialog, font given in advance; \"\" = cancelled"),
         ("GTK4_MENUBAR", "eine Menueleiste fuer das Fenster (ein Widget, das man hineinsetzt)", "a menu bar for the window (a widget to place in it)"),
         ("GTK4_MENU", "ein Menue in einer Leiste oder einem Menue; liefert das Menue", "a menu in a bar or menu; returns the menu"),
         ("GTK4_MENU_ITEM", "ein Menuepunkt mit Kennwort (\"activate\") und Kuerzel (\"<Control>s\"); \"-\" = Trenner; position = der wievielte Platz im Abschnitt ab 0, -1 = ans Ende", "a menu item with tag (\"activate\") and shortcut (\"<Control>s\"); \"-\" = separator; position = its place in the section from 0, -1 = at the end"),
@@ -3563,6 +3586,7 @@ doku!(
         ("kein Objekt '{}' in der Oberflaeche", "no object '{}' in the UI"),
         ("'{}' ist kein Widget, sondern {}", "'{}' is not a widget but {}"),
         ("'{}' laesst sich nicht als Bild laden ({})", "'{}' cannot be loaded as an image ({})"),
+        ("'{}' ist keine Farbe (etwa \"#b3541e\" oder \"red\")", "'{}' is not a colour (such as \"#b3541e\" or \"red\")"),
         ("{} hat kein Eingabefeld (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)", "{} has no entry (GTK4_ENTRY, GTK4_DROPDOWN_ENTRY)"),
         ("eine Klappliste waehlt man mit GTK4_SET_SELECTED (Stelle) -- schreiben laesst sich in GTK4_DROPDOWN_ENTRY", "a drop-down is selected with GTK4_SET_SELECTED (index) -- GTK4_DROPDOWN_ENTRY can be typed into"),
         ("der Dialog laeuft schon", "the dialog is already running"),

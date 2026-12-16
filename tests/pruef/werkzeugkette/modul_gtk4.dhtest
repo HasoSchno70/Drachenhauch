@@ -3500,3 +3500,160 @@ GTK4_FILES_OPEN: erwartet STRING (Arg 4), erhalten INTEGER
 GTK4_FOLDER_OPEN$: erwartet STRING (Arg 3), erhalten INTEGER
 GTK4_FOLDER_OPEN$: timeout_ms darf nicht negativ sein, nicht -1
 kritisch FALSE
+
+=== farbwahl und schriftwahl wie im modul gtk: knopf und dialog
+' Der Knopf traegt seinen Wert in GTK4_GET_TEXT$/GTK4_SET_TEXT (Farbe als
+' #rrggbb, mit Deckkraft #rrggbbaa; herein alles, was CSS versteht; GdkRGBA
+' ist in GTK 4 float). Der Dialog laeuft wie GTK4_DIALOG_RUN: ein Zeitgeber
+' findet ihn ueber GTK4_DIALOG_RUNNING und antwortet 1 (OK), 0 (Abbrechen)
+' oder -1 (zu). GTK 4 laedt die Schriften nach: OK davor laesst die Vorgabe
+' stehen, und danach waehlt es nicht die erste der Liste statt ihrer.
+' GtkColorButton ist in GTK 4 kein GtkButton mehr ("ein Widget").
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("wahl", 300, 200)
+DIM fk AS GTK4WIDGET = GTK4_COLOR_BUTTON("#b3541e")
+DIM sk AS GTK4WIDGET = GTK4_FONT_BUTTON("Serif Bold 14")
+DIM kiste AS GTK4WIDGET = GTK4_BOX()
+GTK4_ADD(kiste, fk)
+GTK4_ADD(kiste, sk)
+GTK4_ADD(f, kiste)
+GTK4_SHOW(f)
+GTK4_CONNECT(fk, "color-set", "farbe")
+PRINT GTK4_GET_TYPE$(fk); " "; GTK4_GET_TEXT$(fk); " | "; GTK4_GET_TYPE$(sk); " "; GTK4_GET_TEXT$(sk)
+GTK4_SET_TEXT(fk, "red")
+PRINT GTK4_GET_TEXT$(fk)
+GTK4_SET_TEXT(fk, "rgba(0, 0, 255, 0.5)")
+PRINT GTK4_GET_TEXT$(fk); " alpha "; GTK4_GET_PROPERTY_BOOL(fk, "use-alpha")
+GTK4_SET_TEXT(sk, "Sans 9")
+PRINT GTK4_GET_TEXT$(sk)
+DIM antwort AS INTEGER
+DIM gesehen AS STRING
+FUNCTION antworten() AS BOOLEAN
+    gesehen = gesehen + GTK4_GET_TYPE$(GTK4_DIALOG_RUNNING()) + " "
+    GTK4_DIALOG_RESPOND(GTK4_DIALOG_RUNNING(), antwort)
+    RETURN FALSE
+END FUNCTION
+antwort = 1
+GTK4_TIMEOUT(50, antworten)
+PRINT "ok '"; GTK4_COLOR_CHOOSE$(f, "#00ff00", "Farbe"); "'"
+antwort = 0
+GTK4_TIMEOUT(50, antworten)
+PRINT "abgebrochen '"; GTK4_COLOR_CHOOSE$(f, "#00ff00"); "'"
+antwort = -1
+GTK4_TIMEOUT(50, antworten)
+PRINT "zu '"; GTK4_COLOR_CHOOSE$(f); "'"
+antwort = 1
+GTK4_TIMEOUT(50, antworten)
+PRINT "schrift '"; GTK4_FONT_CHOOSE$(f, "Monospace 11"); "'"
+' GTK 4 laedt die Schriften nach und waehlte dann die erste: die Vorgabe bleibt
+antwort = 1
+GTK4_TIMEOUT(1500, antworten)
+PRINT "geladen '"; GTK4_FONT_CHOOSE$(f, "DejaVu Sans Mono 11"); "'"
+PRINT gesehen
+DIM fehler AS STRING
+FOR EACH fehler IN ["farbe", "knopf", "dialog"]
+    TRY
+        SELECT CASE fehler
+        CASE "farbe": GTK4_SET_TEXT(fk, "kaum")
+        CASE "knopf": GTK4_COLOR_BUTTON("#12")
+        CASE "dialog": GTK4_COLOR_CHOOSE$(fk)
+        END SELECT
+        PRINT fehler; " ohne Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+GtkColorButton #b3541e | GtkFontButton Serif Bold 14
+#ff0000
+#0000ff80 alpha TRUE
+Sans 9
+ok '#00ff00'
+abgebrochen ''
+zu ''
+schrift 'Monospace 11'
+geladen 'DejaVu Sans Mono 11'
+GtkColorChooserDialog GtkColorChooserDialog GtkColorChooserDialog GtkFontChooserDialog GtkFontChooserDialog 
+GTK4_SET_TEXT: 'kaum' ist keine Farbe (etwa "#b3541e" oder "red")
+GTK4_COLOR_BUTTON: '#12' ist keine Farbe (etwa "#b3541e" oder "red")
+GTK4_COLOR_CHOOSE$: ein Widget ist kein Fenster (GTK4_WINDOW)
+kritisch FALSE

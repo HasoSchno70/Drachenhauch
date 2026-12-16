@@ -221,6 +221,9 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_DROPDOWN_ENTRY(items, text = "")` | a drop-down one can also type into (GtkComboBoxText, deprecated since GTK 4.10 but still there; `changed` also while typing); `GTK4_GET_TEXT$`/`GTK4_SET_TEXT` = the text, `GTK4_GET_SELECTED` = -1 if it is none of the items / Klappliste, in die man auch schreiben kann |
 | `GTK4_ENTRY_COMPLETION(entry, items, anywhere = FALSE)` | suggestions while typing in an entry or `GTK4_DROPDOWN_ENTRY`, ignoring case; `anywhere` = also inside an item (`"burg"` finds `"Hamburg"`); empty `items` removes them / Vorschläge beim Tippen, mit `anywhere` auch mitten im Eintrag |
 | `GTK4_ENTRY_SUGGESTIONS(entry) AS ARRAY OF STRING` | what is suggested for the current text, in the order of `items` / was gerade vorgeschlagen wird |
+| `GTK4_COLOR_BUTTON(color = "#000000") AS GTK4WIDGET` | a button showing a colour; `GTK4_GET_TEXT$`/`GTK4_SET_TEXT` = `"#rrggbb"` (with opacity `"#rrggbbaa"`; anything CSS understands goes in), signal `color-set` / Farbknopf |
+| `GTK4_FONT_BUTTON(font = "Sans 12") AS GTK4WIDGET` | a button for a font like `"Sans Bold 12"`; `GTK4_GET_TEXT$`/`GTK4_SET_TEXT`, signal `font-set` / Schriftknopf |
+| `GTK4_COLOR_CHOOSE$(parent, color = "", title = "")`, `GTK4_FONT_CHOOSE$(parent, font = "", title = "")` | the colour or font dialog of GTK (deprecated since 4.10 but still there), value given in advance; "" = cancelled. Runs like `GTK4_DIALOG_RUN` (0 = cancel, 1 = OK); the font stays as given while GTK 4 is still loading its list / Farb- oder Schriftwahl als Dialog |
 | `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
 | `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |

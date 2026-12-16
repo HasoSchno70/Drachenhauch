@@ -15,6 +15,24 @@
 use super::*;
 
 const KNOEPFE: &CStr = c"dh-knoepfe";
+const ANTWORTEN: &CStr = c"dh-antworten";
+
+/// Die Antworten der Wahldialoge von GTK (Farbe, Schrift): Abbrechen, OK.
+pub(crate) static WAHL: [c_int; 2] = [-6 /* CANCEL */, -5 /* OK */];
+
+/// Ein Dialog von GTK selbst antwortet nicht mit 0, 1 ...: welche Antwort
+/// welcher Knopf ist, steht hier (die Tafel lebt so lange wie das Modul).
+pub(crate) unsafe fn antworten_festlegen(g: &Gtk, d: P, antworten: &'static [c_int]) {
+    (g.g_object_set_data)(d, ANTWORTEN.as_ptr(), antworten as *const [c_int] as *const c_int as P);
+    (g.g_object_set_data)(d, KNOEPFE.as_ptr(), antworten.len() as P);
+}
+
+unsafe fn antworten(g: &Gtk, d: P) -> Option<&'static [c_int]> {
+    let a = (g.g_object_get_data)(d, ANTWORTEN.as_ptr()) as *const c_int;
+    if a.is_null() { return None; }
+    let n = (g.g_object_get_data)(d, KNOEPFE.as_ptr()) as usize;
+    Some(std::slice::from_raw_parts(a, n))
+}
 
 thread_local! {
     static LAUFEN: RefCell<Vec<P>> = const { RefCell::new(Vec::new()) };
@@ -51,12 +69,17 @@ unsafe fn anlegen(g: &Gtk, eltern: P, titel: &CStr, knoepfe: &[CString]) -> P {
     for (i, k) in knoepfe.iter().enumerate() { (g.gtk_dialog_add_button)(d, k.as_ptr(), i as c_int); }
     if !knoepfe.is_empty() { (g.gtk_dialog_set_default_response)(d, knoepfe.len() as c_int - 1) }
     (g.g_object_set_data)(d, KNOEPFE.as_ptr(), knoepfe.len() as P);
+    beobachten(g, d);
+    d
+}
+
+/// Auf die Antwort des Dialogs `d` hoeren (fuer `laufen`).
+pub(crate) unsafe fn beobachten(g: &Gtk, d: P) {
     (g.g_signal_connect_data)(d, c"response".as_ptr(), geantwortet as *const () as P, std::ptr::null_mut(), std::ptr::null_mut(), 0);
     (g.g_signal_connect_data)(d, c"unrealize".as_ptr(), weggeraeumt as *const () as P, std::ptr::null_mut(), std::ptr::null_mut(), 0);
     // Das Kreuz antwortet -1 und verbirgt ihn nur (ohne das zerstoerte
     // GTK 4 ihn, er liesse sich nicht wieder zeigen).
     (g.gtk_window_set_hide_on_close)(d, 1);
-    d
 }
 
 /// Zeigen, warten, verbergen; die Antwort -1 fuer alles ohne Knopf.
@@ -72,8 +95,12 @@ pub(crate) unsafe fn laufen(g: &Gtk, d: P) -> i64 {
     };
     LAUFEN.with(|l| { let mut l = l.borrow_mut(); if let Some(i) = l.iter().rposition(|&x| x == d) { l.remove(i); } });
     (g.gtk_widget_set_visible)(d, 0);
+    let stelle = match antworten(g, d) {
+        Some(t) => t.iter().position(|&x| x == a).map_or(-1, |i| i as i64),
+        None => if a >= 0 { a as i64 } else { -1 },
+    };
     (g.g_object_unref)(d);
-    if a >= 0 { a as i64 } else { -1 }
+    stelle
 }
 
 fn ist_dialog(g: &Gtk, p: P) -> bool { unsafe { ist(g, p, typen().dialog) } }
@@ -127,7 +154,14 @@ pub(crate) fn respond(r: &mut Ruf) -> Result<(), Fehler> {
         return Err(r.fehler(&format!("index {} -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis {}", i, n - 1)));
     }
     // -1 als DELETE_EVENT, damit GTK4_DIALOG_RUN dasselbe liefert wie beim Schliessen
-    unsafe { (g.gtk_dialog_response)(d, if i < 0 { -4 } else { i as c_int }) };
+    unsafe {
+        let antwort = match antworten(g, d) {
+            Some(t) if i >= 0 => t[i as usize],
+            _ if i < 0 => -4,
+            _ => i as c_int,
+        };
+        (g.gtk_dialog_response)(d, antwort)
+    };
     Ok(())
 }
 
