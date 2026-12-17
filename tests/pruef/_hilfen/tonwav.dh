@@ -4,7 +4,8 @@
 ' IMPORT "{sammlung}/_hilfen/tonwav.dh".
 '
 ' tonWav(ziel$, art$, hz, sekunden, lautstaerke, rate)
-'   art$: "sinus", "saege", "stille" oder "zwei" (hz, dann 3 * hz je halb)
+'   art$: "sinus", "saege", "stille", "zwei" (hz, dann 3 * hz je halb) oder
+'         "anfang" (0,1 s Sinus, dann Stille)
 SUB tonWav(twZiel AS STRING, twArt AS STRING, twHz AS FLOAT, twSek AS FLOAT, twAmp AS FLOAT, twRate AS INTEGER)
     DIM twN AS INTEGER : twN = INT(twRate * twSek)
     DIM twB AS BUFFER : twB = BUFFER_NEW(44 + twN * 2)
@@ -31,6 +32,8 @@ SUB tonWav(twZiel AS STRING, twArt AS STRING, twHz AS FLOAT, twSek AS FLOAT, twA
             twW = twAmp * SIN(TAU * twHz * twI / twRate)
         ELSEIF twArt = "saege" THEN
             twW = twAmp * (FRAC(twHz * twI / twRate) * 2.0 - 1.0)
+        ELSEIF twArt = "anfang" THEN
+            twW = IIF(twI < twRate \ 10, twAmp * SIN(TAU * twHz * twI / twRate), 0.0)
         ELSEIF twArt = "zwei" THEN
             IF twI < twN \ 2 THEN
                 twW = twAmp * SIN(TAU * twHz * twI / twRate)
