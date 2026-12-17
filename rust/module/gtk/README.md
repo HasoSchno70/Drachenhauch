@@ -213,7 +213,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_SHORTCUT_SEND(window, keys) AS BOOLEAN` | presses a shortcut the way GTK asks on a key press, for tests (menu shortcuts too); TRUE = it took effect / drückt ein Kürzel |
 | `GTK_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark; every change raises `activate`, read it with `GTK_GET_CHECKED` / mit Häkchen |
 | `GTK_SET_TEXT(widget, text)`, `GTK_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text, calendar day, drop-down with entry (plain drop-down: read only) |
-| `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress |
+| `GTK_SET_VALUE(widget, value)`, `GTK_GET_VALUE(widget)` | slider, spin button, progress; a number typed into a spin button counts even before Enter or a focus change / eine getippte Zahl gilt auch ohne Eingabetaste |
 | `GTK_SET_CHECKED(widget, checked)`, `GTK_GET_CHECKED(widget)` | check box, toggle button, radio button, check menu item (FALSE on the selected radio button changes nothing) |
 | `GTK_SET_SELECTED(widget, index)`, `GTK_GET_SELECTED(widget)` | drop-down item, notebook page, list row, the button of a radio group -- any of its buttons asks for the whole group, counted in the order they were made (from 0, -1 = none; a radio group always has one) |
 | `GTK_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"image"`), a colour as in CSS (`"#b3541e"`) / jede Eigenschaft |

@@ -315,6 +315,9 @@ GTK4_SET_SELECTED(reiter, 1)
 GTK4_SET_TEXT(neu, "_Neu...")
 PRINT GTK4_GET_CHECKED(haken); " "; GTK4_GET_TEXT$(liste); " "; GTK4_GET_VALUE(regler); " "; GTK4_GET_VALUE(dreh); " "; GTK4_GET_VALUE(balken); " "; GTK4_GET_TEXT$(balken); " "; GTK4_GET_SELECTED(reiter); " "; GTK4_GET_TEXT$(neu)
 PRINT "[" + REPLACE$(GTK4_GET_TEXT$(text), CHR$(10), "|") + "]"
+' getippt, ohne Eingabe und ohne Fokuswechsel: der Wert gilt trotzdem
+GTK4_SET_TEXT(dreh, "9")
+PRINT "getippt "; GTK4_GET_VALUE(dreh)
 GTK4_DROPDOWN_CLEAR(liste)
 PRINT "leer "; GTK4_GET_SELECTED(liste); " ["; GTK4_GET_TEXT$(liste); "]"
 ' Eigenschaften
@@ -508,6 +511,7 @@ breit TRUE TRUE
 TRUE 0 rot abc _Merken
 FALSE gelb 42.0 7.0 1.0 fertig 1 _Neu...
 [Zeile 1|Zeile 2]
+getippt 9.0
 leer -1 []
 FALSE Hilfe center 12 2 0.5 FALSE
 GTK4_SET_PROPERTY: GtkEntry hat keine Eigenschaft 'gibtsnicht'

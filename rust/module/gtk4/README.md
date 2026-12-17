@@ -256,7 +256,7 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "", position = -1)` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section; position in the section / Menüpunkt |
 | `GTK4_MENU_CHECK(menu, label, tag = "", shortcut = "", checked = FALSE)` | item with a check mark: every change raises `activate`, `GTK4_GET_CHECKED` reads it / mit Häkchen |
 | `GTK4_SET_TEXT(widget, text)`, `GTK4_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text, calendar day (drop-down: read only); an entry reports one `changed` as in GTK 3, none for the same text |
-| `GTK4_SET_VALUE(widget, value)`, `GTK4_GET_VALUE(widget)` | slider, spin button, progress |
+| `GTK4_SET_VALUE(widget, value)`, `GTK4_GET_VALUE(widget)` | slider, spin button, progress; a number typed into a spin button counts even before Enter or a focus change / eine getippte Zahl gilt auch ohne Eingabetaste |
 | `GTK4_SET_CHECKED(widget, checked)`, `GTK4_GET_CHECKED(widget)` | check box, toggle button, menu item with check mark, radio button, switch, expander, spinner |
 | `GTK4_SET_SELECTED(widget, index)`, `GTK4_GET_SELECTED(widget)` | drop-down item, notebook page, list row, radio group, stack page (from 0, -1 = none) |
 | `GTK4_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"`, a widget handle for a widget property (`"label-widget"`), a colour as in CSS (`"#b3541e"`) / jede Eigenschaft |
