@@ -1506,6 +1506,19 @@ GTK_DROP_FILES(flaeche, "")
 PRINT "nur text "; GTK_DROP_ACCEPTS(flaeche, "files"); " "; GTK_DROP_ACCEPTS(flaeche, "text"); " "; LEN(GTK_DRAG_GET_FILES())
 GTK_DROP_TARGET(flaeche, "")
 PRINT "nichts "; GTK_DROP_ACCEPTS(flaeche, "files"); " "; GTK_DROP_ACCEPTS(flaeche, "text")
+' ein Textbereich hat eine eigene Ablage (Text hineinziehen, verschieben):
+' Dateien und Ziehen im Programm kommen dazu, statt sie zu ersetzen
+DIM tb AS GTKWIDGET = GTK_TEXTAREA()
+DIM feld AS GTKWIDGET = GTK_ENTRY("")
+PRINT "textbereich "; GTK_DROP_ACCEPTS(tb, "plain"); " "; GTK_DROP_ACCEPTS(tb, "files"); " "; GTK_DROP_ACCEPTS(flaeche, "plain")
+GTK_DROP_FILES(tb, dateienDa)
+GTK_DROP_FILES(feld, dateienDa)
+PRINT "mit dateien "; GTK_DROP_ACCEPTS(tb, "plain"); " "; GTK_DROP_ACCEPTS(tb, "files"); " "; GTK_DROP_ACCEPTS(feld, "plain"); " "; GTK_DROP_ACCEPTS(feld, "files")
+GTK_DROP_TARGET(tb, textDa)
+PRINT "mit beidem "; GTK_DROP_ACCEPTS(tb, "plain"); " "; GTK_DROP_ACCEPTS(tb, "files"); " "; GTK_DROP_ACCEPTS(tb, "text")
+GTK_DROP_FILES(tb, "")
+GTK_DROP_TARGET(tb, "")
+PRINT "wieder eigen "; GTK_DROP_ACCEPTS(tb, "plain"); " "; GTK_DROP_ACCEPTS(tb, "files"); " "; GTK_DROP_ACCEPTS(tb, "text")
 DIM fehler AS STRING
 FOR EACH fehler IN ["kein ziel", "kein text", "art", "mehrere", "ordner"]
     TRY
@@ -1565,9 +1578,13 @@ beides TRUE TRUE
 text karte 3 | dateien 0,0 a b.txt=TRUE | 
 nur text FALSE TRUE 1
 nichts FALSE FALSE
+textbereich TRUE FALSE FALSE
+mit dateien TRUE TRUE TRUE TRUE
+mit beidem TRUE TRUE TRUE
+wieder eigen TRUE FALSE FALSE
 GTK_DROP_FILES_SEND: hier lassen sich keine Dateien ablegen -- erst GTK_DROP_FILES
 GTK_DROP_FILES_SEND: files: Eintrag 0 ist kein Text
-GTK_DROP_ACCEPTS: kind 'bilder' -- erwartet text oder files
+GTK_DROP_ACCEPTS: kind 'bilder' -- erwartet text, files oder plain
 GTK_FILES_OPEN: erwartet STRING (Arg 4), erhalten INTEGER
 GTK_FOLDER_OPEN$: erwartet STRING (Arg 3), erhalten INTEGER
 

@@ -10,7 +10,10 @@
 //! Dateien aus dem Dateimanager (`GTK_DROP_FILES`) kommen als "text/uri-list"
 //! und werden immer KOPIERT angenommen -- mit "verschieben" loeschte mancher
 //! Dateimanager das Original. Ein Widget kann beides annehmen; die Liste der
-//! Arten setzt `arten_setzen` aus beiden Tafeln.
+//! Arten setzt `arten_setzen` aus beiden Tafeln. Hat ein Widget schon eine
+//! eigene Ablage (Textbereich, Eingabefeld: Text hineinziehen), kommen die
+//! Arten zu seinen dazu, statt sie zu ersetzen; was zu ihm gehoert, nimmt
+//! das Modul dann ganz selbst an (Zeiger, Ablegen, Empfang).
 
 use super::*;
 use std::mem::ManuallyDrop;
@@ -26,6 +29,8 @@ struct Platz { x: c_int, y: c_int, b: c_int, h: c_int }
 
 const ZIELART: &std::ffi::CStr = c"application/x-dhrt-drag";
 const DATEIART: &std::ffi::CStr = c"text/uri-list";
+/// 2 = das Widget hatte schon eine eigene Ablage, 1 = nicht (beim ersten Mal gemerkt)
+const EIGEN: &std::ffi::CStr = c"dh-ablage-eigen";
 const SAME_APP: c_uint = 1;
 const ACTION_COPY: c_int = 2;
 const BUTTON1: c_uint = 1 << 8;
@@ -64,12 +69,32 @@ fn zielart() -> Zielart { Zielart { name: ZIELART.as_ptr(), flags: SAME_APP, inf
 unsafe fn arten_setzen(g: &Gtk, p: P) {
     let intern = ABLAGEN.with(|a| a.borrow().contains_key(&(p as usize)));
     let dateien = DATEI_ABLAGEN.with(|a| a.borrow().contains_key(&(p as usize)));
+    if eigene_ablage(g, p) {
+        // dazu statt ersetzen: sonst liesse sich im Textbereich kein Text mehr verschieben
+        let liste = (g.gtk_drag_dest_get_target_list)(p);
+        if liste.is_null() { return; }
+        for (art, an, flags, info) in [(ZIELART, intern, SAME_APP, 0), (DATEIART, dateien, 0, 1)] {
+            let atom = (g.gdk_atom_intern)(art.as_ptr(), 0);
+            (g.gtk_target_list_remove)(liste, atom);
+            if an { (g.gtk_target_list_add)(liste, atom, flags, info) }
+        }
+        return;
+    }
     let mut arten = Vec::new();
     if intern { arten.push(zielart()) }
     if dateien { arten.push(Zielart { name: DATEIART.as_ptr(), flags: 0, info: 1 }) }
     if arten.is_empty() { (g.gtk_drag_dest_unset)(p); return; }
     let aktion = if dateien { ACTION_MOVE | ACTION_COPY } else { ACTION_MOVE };
     (g.gtk_drag_dest_set)(p, DEFAULT_MOTION | DEFAULT_HIGHLIGHT, arten.as_ptr() as P, arten.len() as c_int, aktion);
+}
+
+/// Hatte das Widget eine eigene Ablage, bevor das Modul eine setzte?
+unsafe fn eigene_ablage(g: &Gtk, p: P) -> bool {
+    let d = (g.g_object_get_data)(p, EIGEN.as_ptr()) as usize;
+    if d != 0 { return d == 2; }
+    let eigen = !(g.gtk_drag_dest_get_target_list)(p).is_null();
+    (g.g_object_set_data)(p, EIGEN.as_ptr(), (if eigen { 2usize } else { 1 }) as P);
+    eigen
 }
 
 /// Kommt das Gezogene von aussen (Dateien)?
@@ -192,7 +217,11 @@ unsafe extern "C" fn darueber(p: P, ctx: P, x: c_int, y: c_int, zeit: c_uint, _d
         mitrollen(g, p, x, y);
         // GTK hat schon geantwortet (DEFAULT_MOTION), vielleicht mit
         // "verschieben": Dateien werden nur kopiert.
-        if sind_dateien(g, p, ctx).is_some() { (g.gdk_drag_status)(ctx, ACTION_COPY, zeit) }
+        if sind_dateien(g, p, ctx).is_some() {
+            (g.gdk_drag_status)(ctx, ACTION_COPY, zeit);
+            // eine eigene Ablage antwortete sonst danach selbst (mit "verschieben")
+            if eigene_ablage(g, p) { return 1; }
+        }
     }
     0 // das Programm hoert auch noch zu
 }
@@ -228,6 +257,8 @@ unsafe fn spaeter_ablegen(g: &Gtk, p: P) {
 unsafe extern "C" fn empfangen(p: P, ctx: P, x: c_int, y: c_int, auswahl: P, info: c_uint, zeit: c_uint, _d: P) {
     let Some(g) = GTK.get() else { return };
     if info != 1 { return; }
+    // die eigene Ablage (Textbereich) kennt die Liste nicht und finge sie sonst ein zweites Mal ab
+    (g.g_signal_stop_emission_by_name)(p, c"drag-data-received".as_ptr());
     let uris = (g.gtk_selection_data_get_uris)(auswahl);
     let pfade = uris_lesen(g, uris);
     if !uris.is_null() { (g.g_strfreev)(uris) }
@@ -320,7 +351,9 @@ pub(crate) fn drop_accepts(r: &mut Ruf) -> Result<(), Fehler> {
     let art = match r.text(1)? {
         "text" => ZIELART,
         "files" => DATEIART,
-        andere => return Err(r.fehler(&format!("kind '{}' -- erwartet text oder files", andere))),
+        // einfacher Text aus jedem Programm, wie ihn ein Textbereich annimmt
+        "plain" => c"UTF8_STRING",
+        andere => return Err(r.fehler(&format!("kind '{}' -- erwartet text, files oder plain", andere))),
     };
     let ja = unsafe {
         let liste = (g.gtk_drag_dest_get_target_list)(p);
