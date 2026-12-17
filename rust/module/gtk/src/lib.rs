@@ -549,6 +549,8 @@ tafel! {
     gtk gtk_list_box_get_row_at_index: unsafe extern "C" fn(P, c_int) -> P;
     gtk gtk_list_box_select_row: unsafe extern "C" fn(P, P);
     gtk gtk_list_box_unselect_all: FP;
+    gtk gtk_list_box_get_row_at_y: unsafe extern "C" fn(P, c_int) -> P;
+    gtk gtk_list_box_row_is_selected: FPb;
     gtk gtk_container_get_children: FPP;
     gtk gtk_header_bar_new: F0;
     gtk gtk_header_bar_set_title: FPs;

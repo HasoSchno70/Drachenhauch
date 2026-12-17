@@ -4,8 +4,9 @@
 //! Das Kontextmenue kommt mit der rechten Maustaste und mit der Menuetaste
 //! bzw. Umschalt+F10 ("popup-menu"). Es ersetzt ein eingebautes Menue (das
 //! eines Eingabefelds); wer das eingebaute ergaenzen will, nimmt
-//! "populate-popup" und GTK_TEXT_GET_MENU. In einer Tabelle waehlt der
-//! Rechtsklick vorher die Zeile darunter, wenn sie nicht schon gewaehlt ist.
+//! "populate-popup" und GTK_TEXT_GET_MENU. In einer Tabelle und einer Liste
+//! waehlt der Rechtsklick vorher die Zeile darunter, wenn sie nicht schon
+//! gewaehlt ist -- sonst wirkte das Menue auf die, die vorher gewaehlt war.
 //!
 //! Mausklicks bekommt nur ein Widget mit eigenem Eingang (Eingabefeld,
 //! Textbereich, Tabelle, Liste, Zeichenflaeche, Knopf ...); eine Beschriftung,
@@ -37,12 +38,22 @@ unsafe fn tabellenzeile_waehlen(g: &Gtk, p: P, e: &MausKnopf) {
     (g.gtk_tree_path_free)(pfad);
 }
 
+/// Dasselbe in einer Liste (GtkListBox).
+unsafe fn listenzeile_waehlen(g: &Gtk, p: P, ereignis: P) {
+    let Some((_, y)) = crate::zeichnen::stelle(g, ereignis, p) else { return };
+    let zeile = (g.gtk_list_box_get_row_at_y)(p, y as c_int);
+    if zeile.is_null() || (g.gtk_list_box_row_is_selected)(zeile) != 0 { return; }
+    (g.gtk_list_box_unselect_all)(p);
+    (g.gtk_list_box_select_row)(p, zeile);
+}
+
 unsafe extern "C" fn geklickt(p: P, ereignis: P, menue: P) -> GBool {
     let Some(g) = GTK.get() else { return 0 };
     let e = &*(ereignis as *const MausKnopf);
     // nur der einfache Druck der rechten Taste
     if e.kopf.typ != 4 || e.knopf != 3 { return 0; }
     if ist(g, p, typen().tabelle) { tabellenzeile_waehlen(g, p, e) }
+    else if ist(g, p, typen().liste) { listenzeile_waehlen(g, p, ereignis) }
     (g.gtk_widget_grab_focus)(p);
     (g.gtk_menu_popup_at_pointer)(menue, ereignis);
     1
