@@ -530,7 +530,7 @@ fn ereignis(r: &Ruf) -> Result<(&'static Gtk, P, P), Fehler> {
 /// Wo im Widget das Ereignis geschah. GDK nennt die Stelle in dem Fenster,
 /// das es bekam -- bei einem Widget ohne eigenes Fenster ist das das der
 /// Eltern, bei einem Eingabefeld eines darin.
-unsafe fn stelle(g: &Gtk, e: P, p: P) -> Option<(f64, f64)> {
+pub(crate) unsafe fn stelle(g: &Gtk, e: P, p: P) -> Option<(f64, f64)> {
     let (mut x, mut y) = (0.0, 0.0);
     if (g.gdk_event_get_coords)(e, &mut x, &mut y) == 0 { return None; }
     let eigenes = (g.gtk_widget_get_window)(p);

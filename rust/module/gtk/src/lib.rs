@@ -549,6 +549,8 @@ tafel! {
     gtk gtk_list_box_get_row_at_index: unsafe extern "C" fn(P, c_int) -> P;
     gtk gtk_list_box_select_row: unsafe extern "C" fn(P, P);
     gtk gtk_list_box_unselect_all: FP;
+    gtk gtk_list_box_get_row_at_y: unsafe extern "C" fn(P, c_int) -> P;
+    gtk gtk_list_box_row_is_selected: FPb;
     gtk gtk_container_get_children: FPP;
     gtk gtk_header_bar_new: F0;
     gtk gtk_header_bar_set_title: FPs;
@@ -720,6 +722,9 @@ tafel! {
     gtk gtk_drag_get_data: unsafe extern "C" fn(P, P, P, c_uint);
     gtk gtk_drag_dest_get_target_list: FPP;
     gtk gtk_target_list_find: unsafe extern "C" fn(P, P, *mut c_uint) -> GBool;
+    gtk gtk_target_list_add: unsafe extern "C" fn(P, P, c_uint, c_uint);
+    gtk gtk_target_list_remove: unsafe extern "C" fn(P, P);
+    gobject g_signal_stop_emission_by_name: FPs;
     gtk gtk_selection_data_get_uris: unsafe extern "C" fn(P) -> *mut *mut c_char;
     glib g_strfreev: unsafe extern "C" fn(*mut *mut c_char);
     glib g_filename_from_uri: unsafe extern "C" fn(*const c_char, *mut *mut c_char, *mut P) -> *mut c_char;
@@ -3095,7 +3100,7 @@ doku!(
         ("GTK_DRAG_GET_TEXT$", "was gezogen wird oder zuletzt wurde", "what is being dragged, or was last"),
         ("GTK_DROP_FILES", "hier lassen sich Dateien aus dem Dateimanager ablegen (kopiert, nie verschoben): danach das Signal \"drop-files\" mit dem Kennwort -- oder ruft die Funktion tag(widget); die Pfade liefert GTK_DRAG_GET_FILES. \"\" = nicht mehr; geht zusammen mit GTK_DROP_TARGET", "files from the file manager can be dropped here (copied, never moved): then the signal \"drop-files\" with the tag -- or calls the function tag(widget); GTK_DRAG_GET_FILES returns the paths. \"\" = no longer; works together with GTK_DROP_TARGET"),
         ("GTK_DROP_FILES_SEND", "legt Dateien ab, als kaemen sie aus dem Dateimanager (fuer Tests, wie GTK_DROP_SEND)", "drops files as if they came from the file manager (for tests, like GTK_DROP_SEND)"),
-        ("GTK_DROP_ACCEPTS", "nimmt das Widget kind an: \"text\" (aus GTK_DRAG_SOURCE) oder \"files\" (aus dem Dateimanager)? Gefragt wird GTK selbst", "does the widget take kind: \"text\" (from GTK_DRAG_SOURCE) or \"files\" (from the file manager)? GTK itself is asked"),
+        ("GTK_DROP_ACCEPTS", "nimmt das Widget kind an: \"text\" (aus GTK_DRAG_SOURCE), \"files\" (aus dem Dateimanager) oder \"plain\" (einfacher Text aus jedem Programm, wie ihn ein Textbereich annimmt)? Gefragt wird GTK selbst", "does the widget take kind: \"text\" (from GTK_DRAG_SOURCE), \"files\" (from the file manager) or \"plain\" (plain text from any program, as a text area takes it)? GTK itself is asked"),
         ("GTK_DRAG_GET_FILES", "die zuletzt abgelegten Dateien, mit vollem Pfad", "the files dropped last, with full paths"),
         ("GTK_DRAG_GET_X", "wo im Ziel der Zeiger beim Ziehen steht oder abgelegt hat, von links", "where in the target the pointer is while dragging, or dropped, from the left"),
         ("GTK_DRAG_GET_Y", "dasselbe von oben", "the same from the top"),
@@ -3365,7 +3370,7 @@ doku!(
         ("{} ist kein Dialog (GTK_DIALOG)", "{} is not a dialog (GTK_DIALOG)"),
         ("der Dialog laeuft schon", "the dialog is already running"),
         ("index {} -- erwartet -1 (wie Schliessen) oder einen Knopf von 0 bis {}", "index {} -- expected -1 (like closing) or a button from 0 to {}"),
-        ("kind '{}' -- erwartet text oder files", "kind '{}' -- expected text or files"),
+        ("kind '{}' -- erwartet text, files oder plain", "kind '{}' -- expected text, files or plain"),
         ("hier lassen sich keine Dateien ablegen -- erst GTK_DROP_FILES", "no files can be dropped here -- call GTK_DROP_FILES first"),
         ("{} hat kein Eingabefeld (GTK_ENTRY, GTK_DROPDOWN_ENTRY)", "{} has no entry (GTK_ENTRY, GTK_DROPDOWN_ENTRY)"),
         ("{}: Eintrag {} ist kein Text", "{}: item {} is not text"),
