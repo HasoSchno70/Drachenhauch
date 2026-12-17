@@ -272,6 +272,20 @@ Komplette Fenster-Demo mit allen neuen Ops: [examples/122_imgfx.dh](../examples/
 
 Alle Funktionen brauchen die native Grafik-Runtime (`dhrt` mit dem `graphics`-Feature). Die Bild-Pipeline wird durch ein vorangegangenes `LOADIMAGE` oder `SCREEN` initialisiert.
 
+## Ohne OpenGL
+
+Ohne `SCREEN` legt das erste Bild ein verstecktes Fenster an, nur für den
+Grafikkontext. Geht das nicht -- kein passendes OpenGL (virtuelle Maschine,
+Remotedesktop, ein Läufer der CI) oder kein Bildschirm --, rechnet `dhrt` die
+Bilder ohne Grafik im Speicher weiter und sagt es einmal mit einer Warnung.
+So gehen `IMAGE_NEW`, `IMAGE_LOAD`, `IMAGE_FROM_BUFFER`, `IMAGE_LOAD_SVG`, `IMAGE_FROM_SVG`, `IMAGE_SAVE`, `IMAGE_TO_BUFFER`, `IMAGE_FREE`, `IMAGE_WIDTH`, `IMAGE_HEIGHT`, `IMAGE_SCALE`, `IMAGE_CROP`, `IMAGE_COPY`, `IMAGE_GET_PIXEL`, `IMAGE_GET_ALPHA`, dazu `PDF_PREVIEW`, `PDF_IMAGE` und die Bilder
+eigener Module (das Modul `gtk` zeichnet sie). Gerechnet wird mit denselben
+Funktionen wie mit Grafik: eine PDF-Vorschau ist Punkt für Punkt dasselbe
+Bild. Alles andere -- Filter, Zeichnen ins Bild, `SCREEN` -- bleibt ein
+abfangbarer Fehler „Kein Fenster moeglich“. Ein Programm mit einer anderen
+Oberfläche (Modul `gtk`) setzt so seine Berichte auch dort; bis 2026.62 war
+dort jedes Bild ein Fehler.
+
 ## Beispiel
 
 ```basic

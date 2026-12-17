@@ -82,6 +82,28 @@ pub(super) fn easing_name(a: &[Value], i: usize, fn_: &str) -> R<String> {
     Ok(crate::argument::ton_kurve(fn_, &name)?.to_string())
 }
 
+/// IMAGE_SAVE / IMAGE_TO_BUFFER: das Argument "mit Deckkraft-Kanal?" an
+/// Stelle `i` -- `true` heisst OHNE Kanal schreiben.
+#[cfg(feature = "graphics")]
+fn mit_deckkraft_arg(a: &[Value], i: usize, fn_: &str) -> R<bool> {
+    match a.get(i) {
+        None => Ok(false),
+        Some(Value::Bool(b)) => Ok(!*b),
+        Some(_) if i == 1 => Err(format!("{}: zweites Argument ist ein Wahrheitswert (mit Deckkraft-Kanal?)", fn_)),
+        Some(_) => Err(format!("{}: drittes Argument ist ein Wahrheitswert (mit Deckkraft-Kanal?)", fn_)),
+    }
+}
+
+/// IMAGE_SCALE: der Filter im vierten Argument (ohne = raylibs Glaetten).
+#[cfg(feature = "graphics")]
+fn skalier_filter_arg(a: &[Value]) -> R<Option<crate::resample::Filter>> {
+    if a.len() > 4 { return Err(crate::vm::falsche_argumente("IMAGE_SCALE", a.len())); }
+    if a.len() < 4 { return Ok(None); }
+    let name = gs(a, 3, "IMAGE_SCALE")?;
+    crate::resample::Filter::aus_namen(&name).map(Some).ok_or_else(|| format!(
+        "IMAGE_SCALE: unbekannter Filter '{}' -- moeglich sind lanczos, bikubisch, box, hamming, linear", name))
+}
+
 impl<'p> Vm<'p> {
     /// Eine Warnung, die ein `SHADER_SET*` hinterlassen hat, mit Datei und
     /// Zeile ausgeben -- wie die Warnungen vor dem Start (`x.dh:4: Warnung:`).
@@ -91,6 +113,131 @@ impl<'p> Vm<'p> {
         let zeile = self.cur_line;
         let wo = crate::preprocess::lauf_stelle(zeile).unwrap_or_else(|| zeile.to_string());
         eprintln!("{}: {}: {}", wo, crate::meldung::wort("Warnung", "Warning"), crate::meldung::t(&w));
+    }
+
+    /// Fuer ein Bild ohne SCREEN: das versteckte Fenster wecken (nur fuer den
+    /// GL-Kontext). Geht keins auf -- kein passendes OpenGL, kein Bildschirm
+    /// --, rechnet ab jetzt das Bildlager ohne Grafik (bildlager.rs), mit
+    /// einer Warnung. Liefert das Lager, wenn es gilt; sonst `None`, und
+    /// `gfx` steht.
+    #[cfg(feature = "graphics")]
+    pub(super) fn bilder_wecken(&mut self, befehl: &str) -> Option<&mut crate::bildlager::Bildlager> {
+        if self.gfx.is_none() && self.bilder_ohne_gl.is_none() {
+            match crate::graphics::Graphics::new_headless() {
+                Ok(g) => self.gfx = Some(g),
+                Err(_) => {
+                    // Ohne Ort: die Zeile fuehrt die VM nur fuer wenige
+                    // Befehle mit (`braucht_zeile`), `cur_line` stuende hier
+                    // auf einer alten. Der Befehl steht in der Warnung.
+                    eprintln!("{}: {}", crate::meldung::wort("Warnung", "Warning"),
+                              crate::meldung::t(&crate::bildlager::warnung(befehl)));
+                    self.bilder_ohne_gl = Some(crate::bildlager::Bildlager::neu());
+                }
+            }
+        }
+        if self.gfx.is_some() { None } else { self.bilder_ohne_gl.as_mut() }
+    }
+
+    /// Ein Befehl aus `bildlager::BEFEHLE`, gerechnet im Bildlager ohne
+    /// Grafik. Die Argumente liest er wie der Weg mit Grafik in
+    /// `try_graphics` (dieselben Helfer, dieselben Meldungen), gerechnet wird
+    /// mit denselben Funktionen aus graphics.rs.
+    #[cfg(feature = "graphics")]
+    fn bild_ohne_gl(&mut self, name: &str, a: &[Value]) -> R<Value> {
+        use crate::graphics as g;
+        // Argumente zuerst: das Lager leiht sich `self` danach.
+        let r = match name {
+            "image_new" => {
+                let (w, h) = (gi(a,0,"IMAGE_NEW")? as i32, gi(a,1,"IMAGE_NEW")? as i32);
+                let farbe = if a.len() >= 3 { Some(gi(a,2,"IMAGE_NEW")?) } else { None };
+                let l = self.bilder_ohne_gl.as_mut().expect("bild_ohne_gl ohne Lager");
+                Value::Int(l.neu_leer(w, h, farbe)?)
+            }
+            "loadimage" => {
+                let pfad = crate::builtins::resolve_asset_path(gs(a,0,"LOADIMAGE")?);
+                Value::Int(self.bilder_ohne_gl.as_mut().expect("Lager").laden(&pfad)?)
+            }
+            "image_from_buffer" => {
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente("IMAGE_FROM_BUFFER", a.len())); }
+                let bytes = crate::builtins::buf_h(&a[0], "IMAGE_FROM_BUFFER")?.borrow().clone();
+                let img = g::bild_dekodieren(&bytes, "IMAGE_FROM_BUFFER", None)?;
+                Value::Int(self.bilder_ohne_gl.as_mut().expect("Lager").ablegen(img))
+            }
+            "image_load_svg" | "image_from_svg" => {
+                let n = if name == "image_load_svg" { "IMAGE_LOAD_SVG" } else { "IMAGE_FROM_SVG" };
+                let (daten, ordner) = if name == "image_load_svg" { svg_datei(gs(a,0,n)?, n)? } else {
+                    let daten = gs(a,0,n)?.as_bytes().to_vec();
+                    if !crate::svg::ist_svg(&daten, None) {
+                        return Err(format!("{}: der Text ist kein SVG (er muss mit <svg oder <?xml beginnen)", n));
+                    }
+                    (daten, None)
+                };
+                let (w, h) = (if a.len() > 1 { gi(a,1,n)? } else { -1 }, if a.len() > 2 { gi(a,2,n)? } else { -1 });
+                let l = self.bilder_ohne_gl.as_mut().expect("Lager");
+                Value::Int(l.svg(&daten, ordner.as_deref(), w, h, n)?)
+            }
+            "image_save" => {
+                let ohne_alpha = mit_deckkraft_arg(a, 2, "IMAGE_SAVE")?;
+                let (idx, pfad) = (gi(a,0,"IMAGE_SAVE")?, gs(a,1,"IMAGE_SAVE")?);
+                let l = self.bilder_ohne_gl.as_mut().expect("Lager");
+                g::bild_speichern(l.bild(idx, "IMAGE_SAVE")?, pfad, ohne_alpha)?;
+                Value::Nil
+            }
+            "image_to_buffer" => {
+                if a.is_empty() || a.len() > 2 { return Err(crate::vm::falsche_argumente("IMAGE_TO_BUFFER", a.len())); }
+                let ohne_alpha = mit_deckkraft_arg(a, 1, "IMAGE_TO_BUFFER")?;
+                let idx = gi(a,0,"IMAGE_TO_BUFFER")?;
+                let l = self.bilder_ohne_gl.as_mut().expect("Lager");
+                crate::builtins::neuer_buffer(g::bild_als_png(l.kopie(idx, "IMAGE_TO_BUFFER")?, ohne_alpha)?)
+            }
+            "image_free" => {
+                let idx = gi(a,0,"IMAGE_FREE")?;
+                self.bilder_ohne_gl.as_mut().expect("Lager").freigeben(idx)?;
+                Value::Nil
+            }
+            "imagewidth" | "imageheight" => {
+                // dieselben Befehlsnamen in der Meldung wie Graphics::image_width/height
+                let n = if name == "imagewidth" { "IMAGE_WIDTH" } else { "IMAGEHEIGHT" };
+                let idx = gi(a,0,&name.to_uppercase())?;
+                let img = self.bilder_ohne_gl.as_mut().expect("Lager").bild(idx, n)?;
+                Value::Int(if name == "imagewidth" { img.width } else { img.height } as i64)
+            }
+            "image_scale" => {
+                let (b, h) = (gi(a,1,"IMAGE_SCALE")? as i32, gi(a,2,"IMAGE_SCALE")? as i32);
+                let filter = skalier_filter_arg(a)?;
+                g::skalier_mass_pruefen(b, h)?;
+                let idx = gi(a,0,"IMAGE_SCALE")?;
+                let l = self.bilder_ohne_gl.as_mut().expect("Lager");
+                let img = g::bild_skaliert(l.kopie(idx, "IMAGE_SCALE")?, b, h, filter)?;
+                Value::Int(l.ablegen(img))
+            }
+            "image_crop" => {
+                let n = "IMAGE_CROP";
+                let (idx, x, y, w, h) = (gi(a,0,n)?, gi(a,1,n)? as i32, gi(a,2,n)? as i32, gi(a,3,n)? as i32, gi(a,4,n)? as i32);
+                if w <= 0 || h <= 0 { return Err("IMAGE_CROP: w und h muessen > 0 sein".into()); }
+                let l = self.bilder_ohne_gl.as_mut().expect("Lager");
+                let img = g::bild_zugeschnitten(l.kopie(idx, n)?, x, y, w, h)?;
+                Value::Int(l.ablegen(img))
+            }
+            "image_copy" => {
+                let idx = gi(a,0,"IMAGE_COPY")?;
+                let l = self.bilder_ohne_gl.as_mut().expect("Lager");
+                let img = l.kopie(idx, "IMAGE_COPY")?;
+                Value::Int(l.ablegen(img))
+            }
+            "getpixel" | "getalpha" => {
+                let n = name.to_uppercase();
+                let (idx, x, y) = (gi(a,0,&n)?, gi(a,1,&n)? as i32, gi(a,2,&n)? as i32);
+                // wie in der Grafik: ein ungueltiges Handle liefert -1 (alte Zusage)
+                let l = self.bilder_ohne_gl.as_mut().expect("Lager");
+                Value::Int(match l.bild(idx, &n) {
+                    Ok(img) => g::bild_punkt(img, x, y, name == "getalpha"),
+                    Err(_) => -1,
+                })
+            }
+            _ => return Err(crate::bildlager::nicht_ohne_gl(name)),
+        };
+        Ok(r)
     }
 
     #[cfg(feature = "graphics")]
@@ -201,9 +348,22 @@ impl<'p> Vm<'p> {
         macro_rules! g {
             () => {{
                 if self.gfx.is_none() {
-                    // Scheitert das Fenster, ist es ein Fehler DIESES Befehls.
-                    self.gfx = Some(crate::graphics::Graphics::new_headless()
-                        .map_err(|e| format!("{}: {}", name.to_uppercase(), e))?);
+                    if crate::bildlager::BEFEHLE.contains(&name) {
+                        // Ein Bild: Fenster wecken -- oder, geht keins (kein
+                        // OpenGL), im Bildlager rechnen (bildlager.rs). Das
+                        // `return` verlaesst try_graphics.
+                        if self.bilder_wecken(name).is_some() {
+                            return self.bild_ohne_gl(name, a).map(Some);
+                        }
+                    } else if self.bilder_ohne_gl.is_some() {
+                        // Rechnet das Lager, kann kein Fenster aufgehen --
+                        // kein zweiter Versuch, eine Meldung, die das sagt.
+                        return Err(crate::bildlager::nicht_ohne_gl(name));
+                    } else {
+                        // Scheitert das Fenster, ist es ein Fehler DIESES Befehls.
+                        self.gfx = Some(crate::graphics::Graphics::new_headless()
+                            .map_err(|e| format!("{}: {}", name.to_uppercase(), e))?);
+                    }
                 }
                 self.gfx.as_mut().unwrap()
             }};
@@ -1970,14 +2130,9 @@ impl<'p> Vm<'p> {
             // --- Modul: imgfx (immutable, liefern neues IMAGE-Handle) ---
             "image_scale" => {
                 let (b, h) = (gi(a,1,"IMAGE_SCALE")? as i32, gi(a,2,"IMAGE_SCALE")? as i32);
-                if a.len() > 4 { return Err(crate::vm::falsche_argumente("IMAGE_SCALE", a.len())); }
-                if a.len() == 4 {
-                    let name = gs(a, 3, "IMAGE_SCALE")?;
-                    let f = crate::resample::Filter::aus_namen(&name).ok_or_else(|| format!(
-                        "IMAGE_SCALE: unbekannter Filter '{}' -- moeglich sind lanczos, bikubisch, box, hamming, linear", name))?;
-                    Value::Int(g!().image_scale_filter(gi(a,0,"IMAGE_SCALE")?, b, h, f)?)
-                } else {
-                    Value::Int(g!().image_scale(gi(a,0,"IMAGE_SCALE")?, b, h)?)
+                match skalier_filter_arg(a)? {
+                    Some(f) => Value::Int(g!().image_scale_filter(gi(a,0,"IMAGE_SCALE")?, b, h, f)?),
+                    None => Value::Int(g!().image_scale(gi(a,0,"IMAGE_SCALE")?, b, h)?),
                 }
             }
             "image_enhance" => {
@@ -2039,11 +2194,7 @@ impl<'p> Vm<'p> {
             "getalpha" => Value::Int(g!().get_alpha(gi(a,0,"GETALPHA")?,
                 gi(a,1,"GETALPHA")? as i32, gi(a,2,"GETALPHA")? as i32)),
             "image_save" => {
-                let ohne_alpha = match a.get(2) {
-                    None => false,
-                    Some(Value::Bool(b)) => !*b,
-                    Some(_) => return Err("IMAGE_SAVE: drittes Argument ist ein Wahrheitswert (mit Deckkraft-Kanal?)".into()),
-                };
+                let ohne_alpha = mit_deckkraft_arg(a, 2, "IMAGE_SAVE")?;
                 g!().image_save(gi(a,0,"IMAGE_SAVE")?, gs(a,1,"IMAGE_SAVE")?, ohne_alpha)?; Value::Nil
             }
             "image_free" => { g!().image_free(gi(a,0,"IMAGE_FREE")?)?; Value::Nil }
@@ -2065,11 +2216,7 @@ impl<'p> Vm<'p> {
                 if a.is_empty() || a.len() > 2 {
                     return Err(crate::vm::falsche_argumente("IMAGE_TO_BUFFER", a.len()));
                 }
-                let ohne_alpha = match a.get(1) {
-                    None => false,
-                    Some(Value::Bool(b)) => !*b,
-                    Some(_) => return Err("IMAGE_TO_BUFFER: zweites Argument ist ein Wahrheitswert (mit Deckkraft-Kanal?)".into()),
-                };
+                let ohne_alpha = mit_deckkraft_arg(a, 1, "IMAGE_TO_BUFFER")?;
                 crate::builtins::neuer_buffer(g!().image_to_buffer(gi(a,0,"IMAGE_TO_BUFFER")?, ohne_alpha)?)
             }
             "image_save_gif" => {

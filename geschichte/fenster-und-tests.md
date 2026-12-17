@@ -145,3 +145,49 @@ Stamm ist nur noch fuers Auge und auf 24 Zeichen gekuerzt (MAX_PATH). Fall
 `tests/pruef/werkzeugkette/dhrt_test_format.dhtest`, mit eigenem Temp-Ordner,
 der das Aufraeumen mitprueft. Gegenproben: Nummer immer 0 -> der Fall faellt
 (3 von 3); Wurzel nicht geloescht -> er faellt an der Zeile des Temp-Ordners.
+
+## Bilder ohne OpenGL: das Bildlager (2026-12-16)
+Gefunden am Installer von Ahnenglut (GTK-Oberflaeche ueber das Modul `gtk`,
+Berichte als PDF, Seiten ueber `PDF_PREVIEW` als Bilder): auf dem
+Windows-Laeufer von GitHub ohne OpenGL 3.3 scheiterte schon
+`IMAGE_FREE(IMAGE_NEW(1, 1))` mit „Kein Fenster moeglich“ -- das erste Bild
+legt ohne SCREEN ein verstecktes Fenster an, nur fuer den GL-Kontext. Der
+dort gesetzte Umweg `DHRT_NO_GRAPHICS=1` half nicht: den Schalter liest nur
+`dhrt test` (Faelle ohne Grafik-Feature ueberspringen), die Laufzeit nicht.
+
+Jetzt waehlt das erste Bild ohne SCREEN zwischen Grafik und Bildlager
+(`Vm::bilder_wecken`, `bildlager.rs`): geht kein Fenster auf, rechnet das
+Lager IMAGE_NEW, LOADIMAGE, IMAGE_FROM_BUFFER, die SVG-Befehle, IMAGE_SAVE,
+IMAGE_TO_BUFFER, IMAGE_FREE, Breite/Hoehe, IMAGE_SCALE, IMAGE_CROP,
+IMAGE_COPY, GETPIXEL/GETALPHA, dazu PDF_PREVIEW, PDF_IMAGE und die Bilder
+eigener Module -- mit einer Warnung. Was eine Textur braucht, bleibt ein
+Fehler „Kein Fenster moeglich“, SCREEN ebenso. Die Rechnungen sind freie
+Funktionen in `graphics.rs` geworden (`bild_leer`, `bild_speichern`,
+`bild_skaliert`, `pdf_vorschau_bild` ...), die beide Wege nehmen. PDF_PREVIEW
+weckt die Bilder selbst; Programme brauchen das `IMAGE_NEW(1, 1)` davor
+nicht mehr (es war seit #713 schon ueberfluessig, wo es ein Fenster gab).
+
+Funde unterwegs:
+- raylibs `MeasureTextEx` misst eine Schrift mit `texture.id == 0` als leer;
+  ohne GL hat jede Schrift die 0, und die Vorschau blieb ohne Text. Die
+  Schriften der Vorschau tragen ohne Fenster die Kennung `OHNE_TEXTUR`
+  (sola-raylib gibt ohne Fenster nur die Zeichendaten frei). Die
+  Pixelschrift erkennt raylib an derselben Textur-ID und vergroessert sie
+  Punkt fuer Punkt; mit Kennung haette es geglaettet -- darum setzt
+  `text_bild_ohne_textur` sie von Hand wie raylib mit Fenster.
+- Die Warnung beim Wechsel ins Lager sagte zuerst „Kein Fenster moeglich“.
+  Daran erkennt `dhrt test` eine Maschine ohne Bildschirm und uebergeht
+  einen FALLENDEN Fall -- jeder falsch gerechnete Bild-Fall waere nur
+  „uebersprungen“ gewesen, auch in den eigenen Pruefungen. Jetzt sagt die
+  Warnung „kein Fenster“, nur der Fehler eines nicht gerechneten Befehls
+  behaelt die Worte.
+- Die Zeile fuehrt die VM nur fuer wenige Befehle mit (`braucht_zeile`);
+  die Warnung nennt darum den Befehl, keinen Ort.
+
+Pruefung in `tests/pruef/laufzeit/kein_fenster.dhtest` (mit
+`DHRT_NO_WINDOW`): die Grundbefehle im Lager samt Handle-Regeln, und die
+PDF-Vorschau einmal mit, einmal ohne Grafik als dasselbe PNG (Text in
+Serif, gedrehter Text, Kreis, Bild). Sechs Gegenproben, je genau ein Fall
+fiel: Einstieg ins Lager aus, PDF_PREVIEW nur mit Fenster, Schrift ohne
+Kennung, Pixelschrift geglaettet, LOADIMAGE ohne Pfad-Cache, kein eigener
+Fehler im Lager.

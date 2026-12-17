@@ -751,8 +751,12 @@ impl<'p> Vm<'p> {
                 let h = if a.len() > 5 { a_num(a, 5, "PDF_IMAGE")? } else { 0.0 };
                 #[cfg(feature = "graphics")]
                 {
-                    let g = self.gfx.as_ref().ok_or("PDF_IMAGE: kein Bild geladen -- ein Bild kommt aus LOADIMAGE, IMAGE_NEW oder RENDERTARGET_IMAGE")?;
-                    let (px, pw, ph) = g.image_rgba(bild, "PDF_IMAGE")?;
+                    // Ohne OpenGL liegen die Bilder im Bildlager (bildlager.rs).
+                    let (px, pw, ph) = match (self.gfx.as_ref(), self.bilder_ohne_gl.as_mut()) {
+                        (Some(g), _) => g.image_rgba(bild, "PDF_IMAGE")?,
+                        (None, Some(l)) => crate::graphics::bild_rgba(l.kopie(bild, "PDF_IMAGE")?, "PDF_IMAGE")?,
+                        (None, None) => return Err("PDF_IMAGE: kein Bild geladen -- ein Bild kommt aus LOADIMAGE, IMAGE_NEW oder RENDERTARGET_IMAGE".into()),
+                    };
                     self.pdf_d(i, name)?.bild(x, y, b, h, px, pw, ph).map_err(|e| format!("PDF_IMAGE: {}", e))?;
                     Value::Nil
                 }
@@ -806,11 +810,14 @@ impl<'p> Vm<'p> {
                 {
                     // Ohne SCREEN ein verstecktes Fenster, wie bei LOADIMAGE:
                     // ein Programm mit einer anderen Oberflaeche (gtk) hat keins.
-                    if self.gfx.is_none() {
-                        self.gfx = Some(crate::graphics::Graphics::new_headless().map_err(|e| format!("PDF_PREVIEW: {}", e))?);
+                    // Geht auch das nicht (kein OpenGL), rechnet das Bildlager
+                    // die Seite ohne Grafik.
+                    if let Some(lager) = self.bilder_wecken("PDF_PREVIEW") {
+                        Value::Int(lager.pdf_vorschau(&ops, b_mm, h_mm, breite, &schriften))
+                    } else {
+                        let g = self.gfx.as_mut().expect("bilder_wecken legt es an");
+                        Value::Int(g.pdf_vorschau(&ops, b_mm, h_mm, breite, &schriften)?)
                     }
-                    let g = self.gfx.as_mut().unwrap();
-                    Value::Int(g.pdf_vorschau(&ops, b_mm, h_mm, breite, &schriften)?)
                 }
                 #[cfg(not(feature = "graphics"))]
                 { let _ = (ops, b_mm, h_mm, breite, schriften); return Err(crate::bau::fehlt_meldung("pdf_preview", "graphics")); }

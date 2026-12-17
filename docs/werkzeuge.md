@@ -361,8 +361,13 @@ statt eines Absturzes ausgibt; `DHRT_NO_WINDOW=1` täuscht genau diesen
 Fehler vor, zum Prüfen auf einem Rechner mit Bildschirm). Ebenso einer ohne
 Tonausgabe (Grund „keine Tonausgabe“) und, mit `DHRT_NO_GRAPHICS=1`, einer,
 dem im Bau ohne raylib ein Befehl der Grafik, der Dialoge oder des Videos
-fehlt (Grund „ohne grafik gebaut“). Fehlt ein anderes Feature (seriell, netz
-…), ist der Fall auch dort falsch. Die Warnung beim IMPORT eines Moduls hält
+fehlt (Grund „ohne grafik gebaut“). `DHRT_NO_GRAPHICS` wirkt nur hier, in
+`dhrt test`; die Laufzeit selbst liest den Schalter nicht. Fehlt ein anderes Feature (seriell, netz
+…), ist der Fall auch dort falsch. Bilder ohne `SCREEN` rechnet `dhrt` auf
+einer Maschine ohne Fenster im Speicher weiter (imgfx, „Ohne OpenGL“) --
+`DHRT_NO_WINDOW` prüft auch diesen Weg. Die Warnung dazu sagt mit Absicht
+nicht „Kein Fenster moeglich“: sonst gälte jeder falsch gerechnete Fall mit
+Bildern als nicht prüfbar. Die Warnung beim IMPORT eines Moduls hält
 keinen Fall an: Stimmt seine Ausgabe, ist er grün; nur ein sonst falscher
 Fall mit der Warnung eines Grafik-Moduls gilt als übersprungen (ein Kind,
 das `gui` importiert, gibt die Warnung in die verglichene Ausgabe). **Das gilt auch, wenn der Fall selbst mit 0 endet** und

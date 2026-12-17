@@ -199,7 +199,10 @@ PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' für einen eigenen 
   `serif`) erscheinen ganz; bis 2026.62 fehlten dort Buchstaben
   („Hof mann“). Gedrehter Text bleibt in der
   Pixelschrift. Höhe nach Seitenverhältnis. Ein Programm ohne `SCREEN` (mit
-  dem Modul `gtk` zum Beispiel) bekommt die Vorschau auch.
+  dem Modul `gtk` zum Beispiel) bekommt die Vorschau auch, ohne vorher ein
+  Bild anzulegen -- und auf einem Rechner ohne OpenGL rechnet `dhrt` sie ohne
+  Grafik, Punkt für Punkt dasselbe Bild (imgfx, „Ohne OpenGL“; bis 2026.62
+  war sie dort ein Fehler).
 
 Bewusst nicht: fremde PDFs drucken (das Modul druckt, was es gesetzt hat)
 und ein nachgebauter Druckdialog — `PRINTERS()` plus eine Klappliste im
