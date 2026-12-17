@@ -74,6 +74,7 @@ mod kontext;
 mod puffer;
 mod blattbild;
 mod ziehen;
+mod portal;
 
 type P = *mut c_void;
 type GBool = c_int;
@@ -753,6 +754,8 @@ pflicht {
     glib g_main_context_pending: unsafe extern "C" fn(P) -> GBool;
     glib g_main_context_iteration: unsafe extern "C" fn(P, GBool) -> GBool;
     glib g_timeout_add: unsafe extern "C" fn(c_uint, P, P) -> c_uint;
+    gtk gtk_window_get_toplevels: F0;
+    gtk gtk_widget_get_visible: FPb;
     // fuer den Wecker (wecker.rs)
     glib g_main_context_default: F0;
     glib g_main_context_acquire: FPb;
@@ -802,6 +805,13 @@ pflicht {
 }
 frei {
     gtk gtk_viewport_scroll_to: unsafe extern "C" fn(P, P, P);
+    // Mithoeren auf dem Session-Bus (portal.rs)
+    gio g_bus_get_sync: unsafe extern "C" fn(c_int, P, *mut P) -> P;
+    gio g_dbus_connection_add_filter: unsafe extern "C" fn(P, P, P, P) -> c_uint;
+    gio g_dbus_message_get_message_type: unsafe extern "C" fn(P) -> c_int;
+    gio g_dbus_message_get_interface: unsafe extern "C" fn(P) -> *const c_char;
+    gio g_dbus_message_get_serial: unsafe extern "C" fn(P) -> u32;
+    gio g_dbus_message_get_reply_serial: unsafe extern "C" fn(P) -> u32;
     // ab GTK 4.10
     gtk gtk_alert_dialog_new: unsafe extern "C" fn(*const c_char, ...) -> P;
     gtk gtk_alert_dialog_set_buttons: unsafe extern "C" fn(P, *const *const c_char);
@@ -3141,6 +3151,7 @@ unsafe extern "C" fn antwort_kam(quelle: P, ergebnis: P, daten: P) {
         let mut o = o.borrow_mut();
         if o.get(&f.tag) == Some(&f.abbruch) { o.remove(&f.tag); true } else { false }
     });
+    portal::fertig(f.abbruch as P);
     (g.g_object_unref)(f.abbruch as P);
     if !aktuell { return; }
     ANTWORTEN.with(|a| a.borrow_mut().insert(f.tag.clone(), antwort));
@@ -3161,11 +3172,14 @@ unsafe fn eltern(r: &Ruf, g: &Gtk, i: usize) -> Result<P, Fehler> {
 unsafe fn losschicken(g: &Gtk, start: FAsync, d: P, eltern: P, tag: &str, frage: Frage) {
     ANTWORTEN.with(|a| a.borrow_mut().remove(tag));
     // Ein offener Dialog mit demselben Kennwort wird abgebrochen.
-    if let Some(alt) = OFFEN.with(|o| o.borrow().get(tag).copied()) { (g.g_cancellable_cancel)(alt as P) }
+    if let Some(alt) = OFFEN.with(|o| o.borrow().get(tag).copied()) { portal::abbrechen(g, alt as P) }
     let c = (g.g_cancellable_new)();
+    let datei = matches!(frage, Frage::Datei(_));
     let f = Box::into_raw(Box::new(Offen { tag: tag.into(), frage, abbruch: c as usize }));
     OFFEN.with(|o| o.borrow_mut().insert(tag.into(), c as usize));
+    let vorher = if datei { portal::vor_start(g) } else { None };
     start(d, eltern, c, antwort_kam as *const () as P, f as P);
+    portal::nach_start(g, c, vorher);
 }
 
 /// Die Knoepfe "Ja|Nein" ("" = "OK").
@@ -3266,7 +3280,7 @@ unsafe fn warten(g: &Gtk, tag: &str, frist: i64) -> String {
         // Ereignis zu schlafen), sondern kurz schlafen.
         if frist > 0 && !abgebrochen && start.elapsed().as_millis() as i64 >= frist {
             abgebrochen = true;
-            if let Some(c) = OFFEN.with(|o| o.borrow().get(tag).copied()) { (g.g_cancellable_cancel)(c as P) }
+            if let Some(c) = OFFEN.with(|o| o.borrow().get(tag).copied()) { portal::abbrechen(g, c as P) }
         }
         if (g.g_main_context_iteration)(std::ptr::null_mut(), (frist <= 0) as GBool) == 0 {
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -3381,7 +3395,7 @@ fn dialog_cancel(r: &mut Ruf) -> Result<(), Fehler> {
     let offen: Vec<usize> = OFFEN.with(|o| o.borrow().iter()
         .filter(|(k, _)| if tag.is_empty() { !k.starts_with(WARTEN) } else { k.as_str() == tag })
         .map(|(_, c)| *c).collect());
-    for c in &offen { unsafe { (g.g_cancellable_cancel)(*c as P) } }
+    for c in &offen { unsafe { portal::abbrechen(g, *c as P) } }
     r.gib_ganz(offen.len() as i64);
     Ok(())
 }
@@ -3837,7 +3851,7 @@ doku!(
         ("GTK4_FILE_SAVE", "die Dateiwahl zum Speichern, ohne Warten (\"response\", GTK4_RESULT$ = Pfad); folder = wo sie aufgeht", "the file chooser for saving, without waiting (\"response\", GTK4_RESULT$ = path); folder = where it opens"),
         ("GTK4_FILE_SAVE$", "die Dateiwahl zum Speichern, wartend; \"\" = abgebrochen; folder = wo sie aufgeht", "the file chooser for saving, waiting; \"\" = cancelled; folder = where it opens"),
         ("GTK4_RESULT$", "die Antwort des Dialogs mit dem Kennwort (\"\" = keine oder abgebrochen)", "the answer of the dialog with the tag (\"\" = none or cancelled)"),
-        ("GTK4_DIALOG_CANCEL", "bricht den Dialog mit dem Kennwort ab (\"\" = alle); liefert, wie viele", "cancels the dialog with the tag (\"\" = all); returns how many"),
+        ("GTK4_DIALOG_CANCEL", "bricht den Dialog mit dem Kennwort ab (\"\" = alle); liefert, wie viele. Eine Dateiwahl ueber das Desktop-Portal (Linux) wird abgebrochen, sobald das Portal geantwortet hat (meist nach Millisekunden) -- frueher stuerzte GTK dabei ab", "cancels the dialog with the tag (\"\" = all); returns how many. A file dialog that goes through the desktop portal (Linux) is cancelled once the portal has answered (usually within milliseconds) -- GTK used to crash when it was cancelled earlier"),
     ],
     meldungen: [
         ("GTK 4 ist nicht bereit -- erst GTK4_INIT() rufen", "GTK 4 is not ready -- call GTK4_INIT() first"),

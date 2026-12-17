@@ -3368,7 +3368,8 @@ kritisch FALSE
 ' aufgeht (folder; bei den schon veroeffentlichten Formen hinter timeout_ms).
 ' Sie selbst laesst sich nicht fernbedienen -- geprueft werden ihre Argumente
 ' und dass die Frist abbricht (ein leeres Feld, ein leerer Text). Wohin
-' folder fuehrt, prueft der Rust-Test startordner.
+' folder fuehrt, prueft der Rust-Test startordner. Abgebrochen wird gleich
+' nach dem Start: ueber das Portal stuerzte GTK dabei ab (portal.rs).
 IMPORT "helfer.dh"
 cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
 gtk4Starten(["run", "main.dh"])
@@ -3402,19 +3403,27 @@ PRINT "mehrere "; LEN(pfade); " "; TYPEOF(pfade)
 PRINT "ordner ["; GTK4_FOLDER_OPEN$(f, "Ordner", "ordner ä", 300); "]"
 PRINT "oeffnen ["; GTK4_FILE_OPEN$(f, "Probe", "Texte|*.txt", 300, "ordner ä"); "]"
 PRINT "speichern ["; GTK4_FILE_SAVE$(f, "", "neu.txt", "", 300, folder: "gibt es nicht"); "]"
-' ohne Warten, mit Ordner: abbrechen wie ESC
+' ohne Warten, mit Ordner: abbrechen wie ESC -- gleich nach dem Start
+' (GTK stuerzte ab, wenn das Portal das Elternfenster noch nicht hatte)
+DIM t0 AS INTEGER = MILLIS()
 GTK4_FILE_OPEN(f, "wahl", "", "", "ordner ä")
 GTK4_FILE_SAVE(f, "sichern", "", "x.txt", "", "ordner ä")
-' erst erscheinen lassen: ein Abbruch sofort nach dem Start stuerzt in GTK ab
-DIM n AS INTEGER
-FOR n = 1 TO 30
-    GTK4_ITERATE()
-NEXT
 PRINT "offen "; GTK4_DIALOG_CANCEL()
-FOR n = 1 TO 50
+' dasselbe Kennwort noch einmal: der erste wird abgebrochen
+GTK4_FILE_OPEN(f, "wahl", "", "", "")
+GTK4_FILE_OPEN(f, "wahl", "", "", "")
+PRINT "nochmal "; GTK4_DIALOG_CANCEL("wahl")
+' bis alle geantwortet haben (der Abbruch kann auf das Portal warten)
+DIM offen AS INTEGER = 1
+WHILE offen > 0 AND MILLIS() - t0 < 8000
     GTK4_ITERATE()
-NEXT
+    SLEEP(5)
+    offen = GTK4_DIALOG_CANCEL()
+WEND
+PRINT "offen danach "; offen; " "; MILLIS() - t0 < 5000
 PRINT "antworten ["; GTK4_RESULT$("wahl"); "] ["; GTK4_RESULT$("sichern"); "]"
+' eine Frist, die ablaeuft, bevor das Portal geantwortet hat
+PRINT "kurz ["; GTK4_FILE_OPEN$(f, "", "", 1); "] "; LEN(GTK4_FILES_OPEN(f, "", "", "", 1))
 DIM fehler AS STRING
 FOR EACH fehler IN ["mehrere", "ordner", "frist"]
     TRY
@@ -3495,7 +3504,10 @@ ordner []
 oeffnen []
 speichern []
 offen 2
+nochmal 1
+offen danach 0 TRUE
 antworten [] []
+kurz [] 0
 GTK4_FILES_OPEN: erwartet STRING (Arg 4), erhalten INTEGER
 GTK4_FOLDER_OPEN$: erwartet STRING (Arg 3), erhalten INTEGER
 GTK4_FOLDER_OPEN$: timeout_ms darf nicht negativ sein, nicht -1

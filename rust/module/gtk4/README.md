@@ -274,7 +274,7 @@ zweimal `GTK4_BUILDER_GET` liefert dasselbe.
 | `GTK4_FILES_OPEN(parent, title = "", filter = "", folder = "", timeout_ms = 0) AS ARRAY OF STRING` | several files at once, waiting; an empty array = cancelled / mehrere Dateien auf einmal |
 | `GTK4_FOLDER_OPEN$(parent, title = "", folder = "", timeout_ms = 0)` | chooses a folder, waiting; "" = cancelled / einen Ordner wählen |
 | `GTK4_RESULT$(tag)` | the answer of the dialog / die Antwort |
-| `GTK4_DIALOG_CANCEL(tag = "") AS INTEGER` | cancel it ("" = all), returns how many / abbrechen |
+| `GTK4_DIALOG_CANCEL(tag = "") AS INTEGER` | cancel it ("" = all), returns how many; a file dialog that goes through the desktop portal (Linux) is cancelled once the portal has answered, usually within milliseconds -- GTK crashed when it was cancelled earlier / abbrechen; eine Dateiwahl ueber das Portal erst, wenn es geantwortet hat |
 
 Errors name the command (`GTK4_SET_PROPERTY: GtkEntry hat keine
 Eigenschaft 'x'`); a freed handle says so like every built-in one. A widget
