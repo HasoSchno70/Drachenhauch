@@ -378,6 +378,7 @@ tafel! {
     gtk gtk_entry_get_text: FPg;
     gtk gtk_spin_button_new_with_range: unsafe extern "C" fn(f64, f64, f64) -> P;
     gtk gtk_spin_button_get_value: FPd;
+    gtk gtk_spin_button_update: FP;
     gtk gtk_spin_button_set_value: FPsetd;
     gtk gtk_label_new: unsafe extern "C" fn(*const c_char) -> P;
     gtk gtk_label_set_text: FPs;
@@ -2208,7 +2209,12 @@ fn get_value(r: &mut Ruf) -> Result<(), Fehler> {
     let x = unsafe {
         match art {
             Art::Regler => (g.gtk_range_get_value)(p),
-            Art::Drehfeld => (g.gtk_spin_button_get_value)(p),
+            // was getippt, aber noch nicht mit Eingabe oder Fokuswechsel
+            // uebernommen ist, gilt schon (ein Knopf ohne Fokus nimmt ihn nicht)
+            Art::Drehfeld => {
+                (g.gtk_spin_button_update)(p);
+                (g.gtk_spin_button_get_value)(p)
+            }
             // pulsierend: kein Anteil
             Art::Fortschritt if kleine::pulsiert(g, p) => -1.0,
             Art::Fortschritt => (g.gtk_progress_bar_get_fraction)(p),

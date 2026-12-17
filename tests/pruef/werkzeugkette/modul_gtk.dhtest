@@ -199,6 +199,9 @@ GTK_SET_TEXT(text, "Zeile 1" + CHR$(10) + "Zeile 2")
 GTK_SET_SELECTED(reiter, 1)
 PRINT GTK_GET_CHECKED(haken); " "; GTK_GET_TEXT$(liste); " "; GTK_GET_VALUE(regler); " "; GTK_GET_VALUE(dreh); " "; GTK_GET_VALUE(balken); " "; GTK_GET_TEXT$(balken); " "; GTK_GET_SELECTED(reiter)
 PRINT "[" + REPLACE$(GTK_GET_TEXT$(text), CHR$(10), "|") + "]"
+' getippt, ohne Eingabe und ohne Fokuswechsel: der Wert gilt trotzdem
+GTK_SET_TEXT(dreh, "9")
+PRINT "getippt "; GTK_GET_VALUE(dreh)
 ' Eigenschaften: Schalter, Text, Aufzaehlung (nach Namen), Zahl
 GTK_SET_PROPERTY(feld, "sensitive", FALSE)
 GTK_SET_PROPERTY(feld, "tooltip-text", "Hilfe")
@@ -334,6 +337,7 @@ breit TRUE TRUE
 TRUE 0 rot abc
 FALSE gelb 42.0 7.0 1.0 fertig 1
 [Zeile 1|Zeile 2]
+getippt 9.0
 FALSE Hilfe center 12 2 0.5
 GTK_SET_PROPERTY: GtkEntry hat keine Eigenschaft 'gibtsnicht'
 GTK_SET_PROPERTY: 'schief' ist kein Wert von GtkAlign (Eigenschaft 'halign')
