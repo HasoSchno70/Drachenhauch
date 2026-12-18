@@ -403,6 +403,11 @@ Verzeichnis der Pakete, dieses Handbuch und die `paket.json` der Beispiele:
 dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
 ```
 
+Braucht ein Modul mehr als seine Bibliothek, legt ein Skript `beilagen.sh`
+neben seiner `Cargo.toml` das dazu: der Bau ruft es auf jedem System mit dem
+Ordner, in dem die Bibliothek liegt (`rust/module/narrator` baut so sein
+Sprechprogramm).
+
 Braucht ein neuer Stand eine neuere Laufzeit (etwa Schnittstelle 4), sagt
 es das Feld `"dhrt"` seiner `paket.json`; `dhrt paket hole` weist eine zu
 alte Laufzeit mit dieser Fassung ab.
@@ -661,6 +666,17 @@ C-Bibliotheken mitbaut (LAME mit `cc`, libopus mit cmake) und dessen
 Lizenzdatei ins Paket gehört, weil LAME unter der LGPL steht. Das Handbuch
 dazu ist [MP3 und Opus schreiben: das Modul audioenc](modul-audioenc.md); das
 Release `modul-audioenc` trägt es als `drachenhauch-modul-audioenc.zip`.
+
+## Das Modul narrator
+
+Mit einer Stimme, die fast wie ein Mensch klingt, liest
+[`rust/module/narrator`](../rust/module/narrator/README.md) vor: es ahmt eine
+kurze Aufnahme nach (`NARRATOR_SET_VOICE`, `NARRATOR_SPEAK`,
+`NARRATOR_TAKE`) -- ein Beispiel für ein Modul, das die schwere Arbeit einem
+eigenen Programm überlässt. Das liegt als Beilage daneben, und stürzt es ab,
+merkt das Programm des Nutzers davon nichts. Das Handbuch dazu ist
+[Vorlesen fast wie ein Mensch: das Modul narrator](modul-narrator.md); das
+Release `modul-narrator` trägt es als `drachenhauch-modul-narrator.zip`.
 
 ## Sicherheit
 

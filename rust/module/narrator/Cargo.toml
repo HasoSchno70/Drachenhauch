@@ -1,0 +1,32 @@
+[package]
+name = "narrator"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "A natural voice for Drachenhauch that reads long texts aloud, after a short recording, on this computer: Qwen3-TTS without Python (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich. Das Modell
+# rechnet nicht hier, sondern in einem eigenen Programm (engine/).
+[workspace]
+exclude = ["engine"]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+# Das Modell holen (NARRATOR_DOWNLOAD_START), mit demselben TLS wie dhrt
+ureq = "3"
+sha2 = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

@@ -1,0 +1,23 @@
+[package]
+name = "narrator_engine"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Speaks for the Drachenhauch module narrator: Qwen3-TTS through qwentts.cpp and ggml, in a process of its own."
+publish = false
+
+[workspace]
+
+# Ohne `qwen` baut es ohne cmake, git und Vulkan und spricht nur mit der
+# eingebauten Pruefstimme (Modell "test") -- so laufen die Pruefsammlungen.
+[features]
+default = ["qwen"]
+qwen = ["dep:cmake"]
+
+[build-dependencies]
+cmake = { version = "0.1", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
