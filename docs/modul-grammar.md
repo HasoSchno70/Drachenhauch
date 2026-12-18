@@ -161,9 +161,30 @@ Nebensatz in einem („als er aufbrach“). Das Wahrscheinlichste steht vorn.
 Leer ist sie, wenn das Wort unbekannt ist oder sich nicht so beugen lässt:
 aus „gehen“ wird nichts, was an der Stelle von „Haus“ stehen könnte. Vor dem
 Muster darf stehen, was im Satz davorsteht („vor dem Haus“); ein Artikel oder
-Verhältniswort klärt den Fall. Den Artikel selbst ändert der Befehl nicht: ob
-„das alte Hütte“ stimmt, sagt `GRAMMAR_CHECK`, und der Vorschlag heißt „die
-alte Hütte“.
+Verhältniswort klärt den Fall. Den Artikel selbst ändert der Befehl nicht.
+
+Soll er mit, samt den Eigenschaftswörtern davor, nimmt man
+`GRAMMAR_INFLECT_GROUP`. Das Muster endet mit dem alten Hauptwort, und heraus
+kommt die ganze Gruppe im selben Fall:
+
+```basic
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Bahn", "und der Zug"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Hütte", "Das alte Haus"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Weg", "auf der Straße"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Bahn", "im Zug"), ", ")
+```
+
+```text
+die Bahn
+Die alte Hütte
+dem Weg
+in der Bahn
+```
+
+`GRAMMAR_CHECK` hülfe hier nicht immer: „das alte Hütte“ meldet es, „der
+Bahn“ nicht, denn das gibt es auch, nur in einem anderen Fall. Lässt das
+Muster den Fall offen („das Haus“), kommen mehrere Gruppen. Leer ist die
+Liste, wenn das Muster nicht mit Artikel und Hauptwort endet.
 
 ## Befehle
 
@@ -187,6 +208,7 @@ alte Hütte“.
 | `GRAMMAR_KNOWS(word)` | kennt das Wörterbuch das Wort? |
 | `GRAMMAR_BASE_FORMS(word)` | die Grundformen eines Worts („ging“: „gehen“), leer, wenn es unbekannt ist |
 | `GRAMMAR_INFLECT(base, like)` | beugt die Grundform `base` so, wie `like` gebeugt ist |
+| `GRAMMAR_INFLECT_GROUP(base, like)` | das Hauptwort `base` samt Artikel und Eigenschaftswörtern in dem Fall, in dem `like` endet |
 
 ## Grenzen
 

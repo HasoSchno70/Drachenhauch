@@ -161,8 +161,30 @@ list is empty when the word is unknown or cannot be inflected that way:
 nothing made from “gehen” could take the place of “Haus”. The pattern may
 begin with the words before it in the sentence (“vor dem Haus”); an article
 or a preposition settles the case. The command does not change the article
-itself: whether “das alte Hütte” is right is for `GRAMMAR_CHECK` to say, and
-its suggestion is “die alte Hütte”.
+itself.
+
+To take it along, together with the adjectives before the noun, use
+`GRAMMAR_INFLECT_GROUP`. The pattern ends with the old noun, and the result is
+the whole group in the same case:
+
+```basic
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Bahn", "und der Zug"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Hütte", "Das alte Haus"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Weg", "auf der Straße"), ", ")
+PRINT JOIN$(GRAMMAR_INFLECT_GROUP("Bahn", "im Zug"), ", ")
+```
+
+```text
+die Bahn
+Die alte Hütte
+dem Weg
+in der Bahn
+```
+
+`GRAMMAR_CHECK` would not always help here: it reports “das alte Hütte” but
+not “der Bahn”, because that exists too, only in another case. If the pattern
+leaves the case open (“das Haus”), there are several groups. The list is empty
+when the pattern does not end with an article and a noun.
 
 ## Commands
 
@@ -186,6 +208,7 @@ its suggestion is “die alte Hütte”.
 | `GRAMMAR_KNOWS(word)` | does the dictionary know the word? |
 | `GRAMMAR_BASE_FORMS(word)` | the base forms of a word (“ging”: “gehen”), empty if it is unknown |
 | `GRAMMAR_INFLECT(base, like)` | inflects the base form `base` the way `like` is inflected |
+| `GRAMMAR_INFLECT_GROUP(base, like)` | the noun `base` with article and adjectives in the case `like` ends in |
 
 ## Limits
 
