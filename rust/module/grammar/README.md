@@ -33,6 +33,7 @@ NEXT
 | `GRAMMAR_SET_IGNORE`, `GRAMMAR_GET_IGNORE$` | characters to pass over / Zeichen übergehen (Markdown) |
 | `GRAMMAR_KNOWS(word)` | is it in the dictionary? / steht es im Wörterbuch? |
 | `GRAMMAR_BASE_FORMS(word)`, `GRAMMAR_INFLECT(base, like)` | "ging" -> "gehen", "laufen" like "ging" -> "lief" / Grundform und Beugung |
+| `GRAMMAR_INFLECT_GROUP(base, like)` | "Bahn" like "und der Zug" -> "die Bahn" / samt Artikel und Eigenschaftswörtern |
 
 Manual / Handbuch: [docs/modul-grammar.md](../../../docs/modul-grammar.md),
 [docs/en/modul-grammar.md](../../../docs/en/modul-grammar.md).

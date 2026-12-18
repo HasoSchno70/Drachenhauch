@@ -62,6 +62,13 @@ pub const MENGEN: &[&str] = &["reihe", "menge", "anzahl", "hälfte", "dutzend", 
 /// Nach einer Zahl Teil einer Massangabe: "das neun Meter hohe Tor"
 pub const MASSE: &[&str] = &["meter", "kilometer", "zentimeter", "millimeter", "jahr", "jahre", "jahren", "monat", "monate", "monaten", "woche", "wochen", "tag", "tage", "tagen", "stunde", "stunden", "minute", "minuten", "sekunden", "prozent", "grad", "euro", "cent", "mark", "gramm", "kilo", "kilogramm", "tonnen", "liter", "fuß", "schritt", "schritte", "mann", "mal", "uhr", "pfund", "zoll", "meilen", "stockwerke", "etagen", "stufen", "seiten", "zeilen"];
 
+/// Verben, bei denen neben "das" noch ein zweites "wen?" oder "wer?" steht
+const ZWEIMAL_WEN: &[&str] = &["nenn", "nannt", "genannt", "find", "fand", "gefunden", "heiß", "hieß", "geheiß", "schimpf", "geschimpf", "tauf", "getauf", "kost", "gekost", "lehr", "gelehr", "frag", "gefrag", "abfrag", "abgefrag"];
+/// Mit einer Nennform dahinter tut es ein anderer: "Er ließ das gute Freunde machen"
+const MIT_NENNFORM: &[&str] = &["lass", "ließ", "läss", "seh", "sieh", "sah", "hör", "fühl", "spür", "hilf", "half", "helf"];
+/// So lange oder so oft: "das lange Zeit", "das viele Male"
+const ZEIT_WIE_LANGE: &[&str] = &["zeit", "zeiten", "jahr", "jahre", "monat", "monate", "woche", "wochen", "tag", "tage", "nacht", "nächte", "stunde", "stunden", "minute", "minuten", "sekunde", "sekunden", "weile", "mal", "male", "abende", "sommer", "winter", "strecke", "strecken"];
+
 /// Damit faengt ein Nebensatz an, auch wenn das Komma fehlt
 pub const NEBENSATZ: &[&str] = &["dass", "weil", "wenn", "ob", "nachdem", "bevor", "obwohl", "während", "damit", "sobald", "falls", "ehe", "bis", "da", "denn", "aber", "wo", "warum", "was", "wer", "indem", "sodass", "solange"];
 
@@ -378,7 +385,9 @@ impl<'a> Satz<'a> {
             return;
         }
         let grund = format!("„{}“ passt nicht zusammen", self.wortlaut(g.ab, g.bis));
-        let neu = self.gruppe_richtig(g.ab, g.ab, g.bis, ALLES);
+        // "Sie trug das rote Mantel": wer es tut, steht schon davor
+        let faelle = if self.k(g.ab) == "das" && g.mit_eig && g.ab > 0 && self.w(g.ab - 1).pers != 0 && self.das_gehoert_dazu(g, 0) { AKK | DAT } else { ALLES };
+        let neu = self.gruppe_richtig(g.ab, g.ab, g.bis, faelle);
         self.fund(g.ab, g.bis, "agreement", grund, neu);
     }
 
@@ -415,7 +424,7 @@ impl<'a> Satz<'a> {
             }
         }
         // "sagt, dass dies Erpressung sei", "Dabei hatte das schlimme Folgen"
-        if a == "dies" || a == "das" && rest != 0 && i > 0 && g.mit_eig && self.w(i - 1).pers != 0 {
+        if a == "dies" || a == "das" && rest != 0 && i > 0 && g.mit_eig && self.w(i - 1).pers != 0 && !self.das_gehoert_dazu(g, rest) {
             return true;
         }
         // "auf ein Uhr"
@@ -470,6 +479,54 @@ impl<'a> Satz<'a> {
             return true;
         }
         false
+    }
+
+    /// "Sie sah das alte Huette": wer es tut, steht schon vor dem Verb, und
+    /// zweimal "wen?" vertraegt es nicht -- dann ist "das" der Artikel.
+    /// `rest` = was Eigenschaftswort und Hauptwort ohne ihn sein koennen
+    fn das_gehoert_dazu(&self, g: &Gruppe, rest: Lage) -> bool {
+        // "Sie gab das armen Leuten", "Er las das erhobenen Hauptes"
+        if rest & (DAT | GEN) != 0 || g.ab < 2 {
+            return false;
+        }
+        let v = g.ab - 1;
+        let beginnt = |j: usize| j == 0 || !self.s[j - 1].wort || matches!(self.k(j - 1), "und" | "oder" | "aber" | "denn" | "doch");
+        // "Den Kindern machte das grosse Freude", "Diese Woche brachte das ..."
+        let wer = matches!(self.k(v - 1), "ich" | "du" | "er" | "sie" | "wir" | "man") && beginnt(v - 1)
+            || !self.zeitwort(v - 1) && (0..v - 1).any(|j| beginnt(j) && self.gruppe(j, None, false).is_some_and(|x| x.bis == v - 1 && x.lage & NOM != 0 && x.lage & DAT == 0));
+        if !wer {
+            return false;
+        }
+        // "Sie tat das letzte Woche", "Er machte das lange Jahre"
+        let n = self.k(g.bis);
+        if self.zeitwort(g.bis) || ZEIT_WIE_LANGE.iter().any(|z| n.ends_with(z)) || (g.ab + 1..g.bis).any(|j| ["letzt", "nächst", "vorig", "vergangen", "kommend", "ganz", "halb"].iter().any(|z| self.k(j).starts_with(z))) {
+            return false;
+        }
+        // "Das machst du große Klasse"
+        if matches!(n, "klasse" | "spitze" | "sahne") {
+            return false;
+        }
+        // "das alte Männer verachtende Buch"
+        if self.s.get(g.bis + 1).is_some_and(|x| x.wort && !x.gross()) && self.w(g.bis + 1).eigenschaft() {
+            return false;
+        }
+        // "Sie sind das", "Er nannte das schlechte Arbeit", "Er hat das alte
+        // Bekannte gefragt"
+        let mut ende = g.bis + 1;
+        while !self.grenze(ende) {
+            ende += 1;
+        }
+        let allein = |j: usize| {
+            let k = self.k(j);
+            self.klein(j) && (SEIN.contains(&k) || GLEICHSETZT.contains(&k) && (j > v || !k.starts_with('w')) || ZWEIMAL_WEN.iter().any(|z| k.starts_with(z)))
+        };
+        let danach = g.bis + 1..ende;
+        if GLEICHSETZT.contains(&self.k(v)) && danach.is_empty() || (v..ende).any(allein) {
+            return false;
+        }
+        // "Er ließ das gute Freunde machen", "Er hat das gute Freunde tun lassen"
+        let mut laesst = (v..ende).filter(|&j| self.klein(j) && MIT_NENNFORM.iter().any(|z| self.k(j).starts_with(z)));
+        !laesst.any(|l| danach.clone().any(|j| j != l && self.w(j).ist(art::INF)))
     }
 
     /// `i` ist die Praeposition. Gibt das Ende der Gruppe zurueck.

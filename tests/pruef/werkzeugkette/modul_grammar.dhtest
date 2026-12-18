@@ -212,6 +212,11 @@ FOR EACH w IN ["laufen/ging", "aufbrechen/ging", "zugreifen/ging", "gehen/aufzub
     DIM z AS ARRAY OF STRING = SPLIT$(w, "/")
     PRINT z[0]; " wie "; z[1]; ": "; JOIN$(GRAMMAR_INFLECT(z[0], z[1]), ", ")
 NEXT
+' samt Artikel: "der Bahn" gibt es auch, aber in einem anderen Fall
+FOR EACH w IN ["Bahn/und der Zug", "Hütte/Das alte Haus", "Weg/auf der Straße", "Bahn/im Zug", "Bahn/Zug"]
+    DIM g AS ARRAY OF STRING = SPLIT$(w, "/")
+    PRINT g[1]; " -> "; JOIN$(GRAMMAR_INFLECT_GROUP(g[0], g[1]), ", "); "."
+NEXT
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
@@ -234,3 +239,8 @@ gehen wie Haus:
 Xyrlo wie ging: 
 laufen wie : 
  wie ging: 
+und der Zug -> die Bahn.
+Das alte Haus -> Die alte Hütte.
+auf der Straße -> dem Weg.
+im Zug -> in der Bahn.
+Zug -> .

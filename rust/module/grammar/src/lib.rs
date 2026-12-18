@@ -237,12 +237,57 @@ fn inflect(r: &mut Ruf) -> Result<(), Fehler> {
     r.gib_feld(typ::STRING, &w)
 }
 
+fn inflect_group(r: &mut Ruf) -> Result<(), Fehler> {
+    let w: Vec<Wert> = gruppe_in_der_form(r.text(0)?, r.text(1)?).into_iter().map(Wert::Text).collect();
+    r.gib_feld(typ::STRING, &w)
+}
+
 /// `grund` wie das letzte Wort von `wie`; was davor steht, sagt, welcher Fall
 /// gemeint ist: "Sie sah die Maedchen", "mit dem alten Haus"
 fn in_der_form(grund: &str, wie: &str) -> Vec<String> {
     let w: Vec<&str> = wie.split_whitespace().collect();
     let Some((wort, davor)) = w.split_last() else { return vec![] };
     beugung().beugen(grund, wort, umgebung(davor), lexikon())
+}
+
+/// Wie `in_der_form`, samt Artikel und Eigenschaftswoertern davor: "Bahn" wie
+/// "und der Zug" ist "die Bahn". "der Bahn" gibt es auch, aber in einem
+/// anderen Fall -- den merkt sich nur, wer das alte Hauptwort noch kennt.
+fn gruppe_in_der_form(grund: &str, wie: &str) -> Vec<String> {
+    let lex = lexikon();
+    let wie = wie.trim_end();
+    // "welcher" fuehrt das Woerterbuch als Fuerwort; es beugt sich wie "dieser"
+    for (welch, dies) in [("welche", "diese"), ("Welche", "Diese")] {
+        if let Some((vorn, hinten)) = wie.rsplit_once(welch) {
+            let l = gruppe_in_der_form(grund, &format!("{vorn}{dies}{hinten}"));
+            return l.into_iter().map(|g| if g.starts_with(dies) { g.replacen(dies, welch, 1) } else { g }).collect();
+        }
+    }
+    let saetze = satz::zerlegen(wie, lex);
+    let Some(s) = saetze.last() else { return vec![] };
+    let alt = regeln::Satz { text: wie, lex, s, funde: vec![] };
+    let Some((ab, faelle)) = alt.gruppe_am_ende() else { return vec![] };
+    let bis = s.len() - 1;
+    let mut aus: Vec<String> = vec![];
+    for f in in_der_form(grund, wie) {
+        let text = format!("{}{f}", &wie[..s[bis].von]);
+        let saetze = satz::zerlegen(&text, lex);
+        let Some(s) = saetze.last().filter(|x| x.len() == bis + 1) else { continue };
+        let neu = regeln::Satz { text: &text, lex, s, funde: vec![] };
+        let l = if neu.gruppe_ab(ab).or_else(|| neu.gruppe(ab, None, true)).is_some_and(|g| g.lage & faelle != 0) {
+            vec![neu.wortlaut(ab, bis).to_string()]
+        } else {
+            let l = neu.gruppe_richtig(ab, ab, bis, faelle);
+            if l.is_empty() { neu.gruppe_gebeugt(ab, bis, faelle) } else { l }
+        };
+        // nur was davor steht, zieht mit: das Hauptwort ist schon gebeugt
+        for g in l {
+            if g.split_whitespace().last() == Some(f.as_str()) && !aus.contains(&g) {
+                aus.push(g);
+            }
+        }
+    }
+    aus
 }
 
 /// Faelle, die Verhaeltniswort, Artikel und Eigenschaftswoerter vor einem
@@ -294,6 +339,7 @@ modul!("grammar",
         befehl!("GRAMMAR_KNOWS", "GRAMMAR_KNOWS(word: STRING) AS BOOLEAN", knows),
         befehl!("GRAMMAR_BASE_FORMS", "GRAMMAR_BASE_FORMS(word: STRING) AS ARRAY OF STRING", base_forms),
         befehl!("GRAMMAR_INFLECT", "GRAMMAR_INFLECT(base: STRING, like: STRING) AS ARRAY OF STRING", inflect),
+        befehl!("GRAMMAR_INFLECT_GROUP", "GRAMMAR_INFLECT_GROUP(base: STRING, like: STRING) AS ARRAY OF STRING", inflect_group),
     ],
     arten: [art!("GRAMMAR", "GRAMMAR_FREE", Pruefer)],
     abi: 2);
@@ -318,6 +364,7 @@ doku!(
         ("GRAMMAR_KNOWS", "kennt das Wörterbuch dieses Wort?", "does the dictionary know this word?"),
         ("GRAMMAR_BASE_FORMS", "die Grundformen eines Worts: zu ging gehen, zu Häuser Haus", "the base forms of a word: gehen for ging, Haus for Häuser"),
         ("GRAMMAR_INFLECT", "die Grundform base in der Form, die like hat: laufen wie ging ist lief; like darf mit den Wörtern davor beginnen", "the base form base in the form that like has: laufen like ging is lief; like may start with the words before it"),
+        ("GRAMMAR_INFLECT_GROUP", "das Hauptwort base samt Artikel und Eigenschaftswörtern in dem Fall, in dem like endet: Bahn wie der alte Zug ist die alte Bahn; leer, wenn like nicht so endet", "the noun base with article and adjectives in the case like ends in: Bahn like der alte Zug is die alte Bahn; empty if like does not end that way"),
     ],
     meldungen: [
         ("die Sprache '{}' gibt es nicht, nur de", "there is no language '{}', only de"),
@@ -442,6 +489,48 @@ mod tests {
         .iter()
         .filter(|(g, w, soll)| wie(g, w) != *soll)
         .map(|(g, w, _)| format!("{g} wie {w}: {}", wie(g, w)))
+        .collect();
+        assert!(nicht.is_empty(), "\n{}", nicht.join("\n"));
+    }
+
+    #[test]
+    fn gruppe_beugen() {
+        let nicht: Vec<String> = [
+            ("Bahn", "der Zug", "die Bahn"),
+            ("Bahn", "Der Zug", "Die Bahn"),
+            ("Bahn", "fahren, und der Zug", "die Bahn"),
+            ("Bahn", "Er sah den alten Zug", "die alte Bahn"),
+            ("Bahn", "mit dem Zug", "der Bahn"),
+            ("Bahn", "ein schneller Zug", "eine schnelle Bahn"),
+            ("Bahn", "des Zuges", "der Bahn"),
+            ("Bahn", "ein langer, leerer Zug", "eine lange, leere Bahn"),
+            ("Zug", "in der langen leeren Bahn", "dem langen leeren Zug"),
+            ("Kahn", "eine lange, leere Bahn", "ein langer, leerer Kahn|einen langen, leeren Kahn"),
+            ("Bahn", "die Züge", "die Bahnen"),
+            ("Weg", "auf der Straße", "dem Weg"),
+            ("Wald", "Er lief in die Stadt", "den Wald"),
+            ("Gegend", "Dunkler Wald", "Dunkle Gegend"),
+            ("Wald", "Er mag dunkle Gegend", "dunklen Wald|dunkler Wald"),
+            ("Straße", "Welcher Weg", "Welche Straße"),
+            ("Straße", "dieser Weg", "diese Straße"),
+            ("Straße", "manchem Weg", "mancher Straße"),
+            ("Bahn", "er nahm Zug", ""),
+            ("Wald", "Er rief, und das Haus", "der Wald|den Wald"),
+            ("Wald", "Er sah Wiesen und das Haus", "den Wald|der Wald"),
+            ("Hütte", "Das alte Haus", "Die alte Hütte"),
+            ("Gebäude", "das alte Haus", "das alte Gebäude"),
+            ("Bahn", "Zug", ""),
+            ("Bahn", "im Zug", "in der Bahn"),
+            ("Gebäude", "im alten Haus", "im alten Gebäude"),
+            ("Straße", "vom nassen Weg", "von der nassen Straße"),
+            ("Zug", "zur Bahn", "zum Zug"),
+            ("Bahn", "der Zug fuhr", ""),
+            ("laufen", "der Zug", ""),
+            ("Bahn", "", ""),
+        ]
+        .iter()
+        .filter(|(g, w, soll)| gruppe_in_der_form(g, w).join("|") != *soll)
+        .map(|(g, w, _)| format!("{g} wie {w}: {}", gruppe_in_der_form(g, w).join("|")))
         .collect();
         assert!(nicht.is_empty(), "\n{}", nicht.join("\n"));
     }

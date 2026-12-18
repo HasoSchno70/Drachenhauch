@@ -93,15 +93,7 @@ impl Satz<'_> {
         let mut gut: Vec<(u32, String)> = vec![];
         let mut probe = |wechsel: &[(usize, &str)]| {
             if let Some(rang) = self.waere(g_ab, bis, faelle, wechsel) {
-                let mut t = String::new();
-                let mut stelle = self.s[ab].von;
-                for (j, n) in wechsel {
-                    t.push_str(&self.text[stelle..self.s[*j].von]);
-                    t.push_str(&if *j == bis { n.to_string() } else { wie(self.z(*j), n) });
-                    stelle = self.s[*j].bis;
-                }
-                t.push_str(&self.text[stelle..self.s[bis].bis]);
-                gut.push((rang, t));
+                gut.push((rang, self.eingesetzt(ab, bis, wechsel)));
             }
         };
         for (j, l) in &formen {
@@ -130,6 +122,70 @@ impl Satz<'_> {
             gut.retain(|x| x.0 < 30);
         }
         gut.into_iter().map(|x| x.1).collect()
+    }
+
+    /// Der Text `ab..=bis` mit diesen Woertern darin
+    fn eingesetzt(&self, ab: usize, bis: usize, wechsel: &[(usize, &str)]) -> String {
+        let mut t = String::new();
+        let mut stelle = self.s[ab].von;
+        for (j, n) in wechsel {
+            t.push_str(&self.text[stelle..self.s[*j].von]);
+            t.push_str(&if *j == bis { n.to_string() } else { wie(self.z(*j), n) });
+            stelle = self.s[*j].bis;
+        }
+        t.push_str(&self.text[stelle..self.s[bis].bis]);
+        t
+    }
+
+    /// Wie `gruppe_richtig` bei mehreren Eigenschaftswoertern, die alle gleich
+    /// enden: "ein langer, leerer Bahn" -> "eine lange, leere Bahn"
+    pub fn gruppe_gebeugt(&self, ab: usize, bis: usize, faelle: Lage) -> Vec<String> {
+        let mut gut: Vec<(u32, String)> = vec![];
+        for a in artikel(self.k(ab)) {
+            for e in ["e", "en", "er", "es", "em"] {
+                let mut neu = vec![(ab, a.clone())];
+                for j in (ab + 1..bis).filter(|&j| self.s[j].wort && self.w(j).eigenschaft()) {
+                    let k = self.k(j);
+                    let stamm = ["en", "em", "er", "es", "e"].iter().find_map(|x| k.strip_suffix(x)).unwrap_or(k);
+                    neu.push((j, format!("{stamm}{e}")));
+                }
+                let wechsel: Vec<(usize, &str)> = neu.iter().map(|(j, n)| (*j, n.as_str())).collect();
+                if let Some(rang) = self.waere(ab, bis, faelle, &wechsel) {
+                    gut.push((rang, self.eingesetzt(ab, bis, &wechsel)));
+                }
+            }
+        }
+        gut.sort_by_key(|x| x.0);
+        gut.into_iter().map(|x| x.1).collect()
+    }
+
+    /// Die Gruppe, die mit dem letzten Wort endet: wo sie anfaengt und in
+    /// welchen Faellen sie steht, jeder mit allen Geschlechtern
+    pub fn gruppe_am_ende(&self) -> Option<(usize, Lage)> {
+        let bis = self.s.len().checked_sub(1)?;
+        let endet = |g: &Gruppe| g.bis == bis;
+        let ohne = || (0..bis).find_map(|j| Some((j, self.gruppe(j, None, true).filter(endet)?)));
+        let (ab, g) = (0..bis).rev().find_map(|j| Some((j, self.gruppe_ab(j).filter(endet)?))).or_else(ohne)?;
+        let davor = if ab == 0 { 0 } else { verhaelt(self.k(ab - 1)) };
+        let lage = if g.lage & davor != 0 { g.lage & davor } else { g.lage };
+        let mut faelle = 0;
+        for f in [NOM, AKK, DAT, GEN] {
+            for zahl in [PLU, !PLU] {
+                if lage & f & zahl != 0 {
+                    faelle |= f & zahl;
+                }
+            }
+        }
+        (faelle != 0).then_some((ab, faelle))
+    }
+
+    /// Die Gruppe, die hier anfaengt, auch mit "im" und "zur" oder ohne
+    /// Artikel ("dunkler Wald")
+    pub fn gruppe_ab(&self, i: usize) -> Option<Gruppe> {
+        match verschmolzen(self.k(i)) {
+            0 => self.gruppe(i, None, false),
+            fest => self.gruppe(i + 1, Some(fest), false),
+        }
     }
 
     /// Stimmt die Gruppe mit diesen Woertern? Dann, wie nah das liegt.
@@ -175,11 +231,13 @@ impl Satz<'_> {
         // "des Nachbar": der Artikel sagt den Fall schon
         let sagt = self.s[g_ab].w.begl;
         let eindeutig = [DAT, GEN].iter().any(|f| sagt != 0 && sagt & !f == 0 && l & f != 0);
-        // am Satzanfang steht eher, wer es tut
-        let folge = if self.s[g_ab].anfang { [NOM, AKK, DAT, GEN] } else { [AKK, DAT, NOM, GEN] };
+        // am Satzanfang steht eher, wer es tut, auch hinter "und": "Er lief, und der Wald ..."
+        let nach_und = g_ab > 0 && matches!(self.k(g_ab - 1), "und" | "oder" | "aber" | "denn" | "doch") && (self.s[g_ab - 1].anfang || g_ab > 1 && self.s[g_ab - 2].t == ",");
+        let vorn = self.s[g_ab].anfang || nach_und;
+        let folge = if vorn { [NOM, AKK, DAT, GEN] } else { [AKK, DAT, NOM, GEN] };
         let fall = folge.iter().position(|f| l & f != 0).unwrap() as u32;
         // "dem Mädchen" liegt naeher als "den Mädchen"
-        let viele = if l & !PLU == 0 && self.s[bis].w.haupt & !PLU != 0 { if self.s[g_ab].anfang && l & NOM != 0 { 1 } else { 5 } } else { 0 };
+        let viele = if l & !PLU == 0 && self.s[bis].w.haupt & !PLU != 0 { if vorn && l & NOM != 0 { 1 } else { 5 } } else { 0 };
         // "wegen des schlechten Wetter": "des" sagt es
         if eindeutig && (faelle & !NOM & ALLES == !NOM & ALLES || sagt & !GEN == 0 && faelle & GEN != 0) {
             return Some(viele);
