@@ -178,7 +178,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_EVENT_GET_BUTTON()`, `GTK_EVENT_GET_CLICKS()` | 1 left, 2 middle, 3 right (moving: the one held); 2 = double click / Knopf und Klicks |
 | `GTK_EVENT_GET_SCROLL()` | wheel: 1 = one step down, -1 up, touchpads also fractions / Mausrad |
 | `GTK_EVENT_GET_KEY$()`, `GTK_EVENT_HAS(key)` | the key (`"Delete"`, `"Left"`, `"a"`); whether `"ctrl"`, `"shift"`, `"alt"` is held / die Taste; was gehalten wird |
-| `GTK_EVENT_SEND(widget, signal, x = 0, y = 0, button = 1, clicks = 1, keys = "") AS BOOLEAN` | the same event as if from mouse or keyboard, for tests; `scroll-event`: button 1 = down, -1 = up / dasselbe, als käme es von Maus oder Tastatur |
+| `GTK_EVENT_SEND(widget, signal, x = 0, y = 0, button = 1, clicks = 1, keys = "") AS BOOLEAN` | the same event as if from mouse or keyboard, for tests; keys reach GTK's own bindings too (Enter in an entry, arrows); `scroll-event`: button 1 = down, -1 = up / dasselbe, als käme es von Maus oder Tastatur, Tasten auch an GTKs eigene Belegungen |
 | `GTK_TEXT_UNDO`, `GTK_TEXT_REDO` `(widget) AS BOOLEAN` | undo and redo; FALSE when there is nothing / Rückgängig, Wiederholen |
 | `GTK_TEXT_CAN_UNDO`, `GTK_TEXT_CAN_REDO`, `GTK_TEXT_UNDO_CLEAR` `(widget)` | ask, forget the history / fragen, vergessen |
 | `GTK_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |

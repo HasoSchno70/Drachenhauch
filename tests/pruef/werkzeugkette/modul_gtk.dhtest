@@ -3864,6 +3864,24 @@ GTK_EVENT_SEND(c, "scroll-event", 5, 5)
 PRINT GTK_EVENT_SEND(c, "key-press-event", keys: "<Shift>Delete")
 ' ein Knopf hat kein eigenes Fenster: gezaehlt wird trotzdem ab ihm
 GTK_EVENT_SEND(knopf, "button-press-event", 7, 8)
+' gesendete Tasten nehmen auch GTKs eigene Belegungen: Enter loest im
+' Eingabefeld "activate" aus, Pos1 und Pfeil setzen die Schreibmarke
+FUNCTION enterImFeld(w AS GTKWIDGET) AS BOOLEAN
+    PRINT "enter im feld "; GTK_GET_TEXT$(w)
+    RETURN FALSE
+END FUNCTION
+DIM f2 AS GTKWIDGET = GTK_WINDOW("Tasten", 200, 60)
+DIM feld2 AS GTKWIDGET = GTK_ENTRY()
+GTK_ADD(f2, feld2)
+GTK_SHOW(f2)
+GTK_SET_TEXT(feld2, "abc")
+GTK_CONNECT(feld2, "activate", enterImFeld)
+GTK_SET_PROPERTY(feld2, "has-focus", TRUE)
+PRINT "enter "; GTK_EVENT_SEND(feld2, "key-press-event", keys: "Return")
+GTK_EVENT_SEND(feld2, "key-press-event", keys: "Home")
+GTK_EVENT_SEND(feld2, "key-press-event", keys: "Right")
+PRINT "marke "; GTK_GET_PROPERTY_INT(feld2, "cursor-position")
+GTK_FREE(f2)
 GTK_SET_CURSOR(c, "grab")
 GTK_SET_CURSOR(c, "")
 
@@ -3987,6 +4005,9 @@ rad 1.0 strg FALSE
 taste Delete umschalt TRUE -1.0
 FALSE
 maus 7.0 8.0 knopf 1 klicks 1 strg FALSE fokus TRUE
+enter im feld abc
+enter TRUE
+marke 1
 GTK_DRAW_LINE: 'gibtesnicht' ist keine Farbe (etwa "#b3541e" oder "rgba(0,0,0,0.5)")
 GTK_DRAW_POLYGON: points braucht mindestens drei Punkte, je x und y, nicht 4 Zahlen
 GTK_DRAW_TEXT: align 'mitte' -- erwartet left, center oder right
