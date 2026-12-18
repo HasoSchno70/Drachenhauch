@@ -215,8 +215,9 @@ END SUB
 wavSchreiben("stimme.wav", 24000, 6000)
 lauf(["Ein Satz, der wartet. [slow]", "Der wirft es um. [crash]", "Noch einer, der wartet. [slow]"])
 lauf(["Daran bleibt es haengen. [hang]", "Und der hier geht wieder."])
-' Geht gar nichts mehr, hoert es auf zu versuchen
-lauf(["Einer. [crash]", "Zwei. [crash]", "Drei. [crash]", "Vier."])
+' Geht gar nichts mehr, hoert es auf zu versuchen. Der vierte haengt, statt zu
+' gelingen: bis Windows einen Absturz abgewickelt hat, waere er sonst fertig
+lauf(["Einer. [crash]", "Zwei. [crash]", "Drei. [crash]", "Vier. [hang]"])
 --- datei wav.dh
 ' Ein Ton als WAV, 16 Bit, mono
 SUB wavSchreiben(pfad AS STRING, rate AS INTEGER, ms AS INTEGER)
