@@ -49,6 +49,14 @@ mod qwen {
         }
     }
 
+    /// Der Ordner mit clangs Laufzeit (libclang_rt.osx.a) unter macOS.
+    fn clang_laufzeit() -> PathBuf {
+        let aus = Command::new("xcrun").args(["clang", "--print-resource-dir"]).output().expect("xcrun clang laesst sich nicht rufen");
+        let ordner = Path::new(String::from_utf8_lossy(&aus.stdout).trim()).join("lib/darwin");
+        assert!(ordner.join("libclang_rt.osx.a").exists(), "libclang_rt.osx.a fehlt unter {}", ordner.display());
+        ordner
+    }
+
     pub fn bauen() {
         let aus = PathBuf::from(std::env::var("OUT_DIR").unwrap());
         let system = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
@@ -90,6 +98,10 @@ mod qwen {
             "macos" => {
                 println!("cargo:rustc-link-lib=c++");
                 for f in ["Foundation", "Metal", "MetalKit", "Accelerate"] { println!("cargo:rustc-link-lib=framework={f}"); }
+                // `@available` in ggml-metal ruft __isPlatformVersionAtLeast aus clangs
+                // eigener Laufzeit; rustc bindet mit -nodefaultlibs und laesst sie weg.
+                println!("cargo:rustc-link-search=native={}", clang_laufzeit().display());
+                println!("cargo:rustc-link-lib=static=clang_rt.osx");
             }
             _ => println!("cargo:rustc-link-lib=stdc++"),
         }

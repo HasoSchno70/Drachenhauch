@@ -23,6 +23,10 @@ case "$(uname -s)" in
             sudo apt-get install -y -q libvulkan-dev glslc spirv-headers cmake
         fi
         ;;
+    Darwin)
+        # dieselbe Untergrenze wie fuer ggml (engine/build.rs)
+        export MACOSX_DEPLOYMENT_TARGET=13.3
+        ;;
     MINGW* | MSYS*)
         if [ -z "${VULKAN_SDK:-}" ]; then
             hier="$(mktemp -d)"

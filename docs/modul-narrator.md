@@ -97,7 +97,7 @@ Gemessen an 48 Stücken Prosa, zusammen knapp fünf Minuten Ton:
 
 Das Modul nimmt so viele Texte zugleich, wie in den Speicher passen, der
 gerade frei ist, höchstens `batch`. Es läuft unter Windows und Linux auf
-jeder Karte mit Vulkan, auf dem Mac mit Metal; ausprobiert ist es mit einer
+jeder Karte mit Vulkan, auf dem Mac mit Metal (ab macOS 13.3); ausprobiert ist es mit einer
 Karte von NVIDIA unter Windows. Ohne Grafikkarte rechnet der
 Prozessor, viel langsamer, als man zuhört. Ein Spiel im Hintergrund bremst:
 reicht der Speicher nicht, sagt es das.

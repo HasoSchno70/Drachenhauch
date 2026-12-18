@@ -97,7 +97,7 @@ Measured with 48 pieces of prose, just under five minutes of sound in all:
 
 The module takes as many texts at once as fit into the memory that is free
 at the moment, `batch` at most. It runs on Windows and Linux on any card with
-Vulkan, on the Mac with Metal; tried out so far with an NVIDIA card on
+Vulkan, on the Mac with Metal (macOS 13.3 or later); tried out so far with an NVIDIA card on
 Windows. Without a graphics card the processor does the
 work, much slower than you listen. A game in the background slows it down: if
 there is not enough memory, it says so.
