@@ -454,3 +454,9 @@ Sie lachte und winkte mit der Hand, das Hanne schnell kommen sollte. | das | mix
 Er nickte mit dem Kopf, das sie gehen durfte. | das | mixup | dass
 Er hob die Hand, das alle still wurden. | das | mixup | dass
 Die Frau, das Peter kennt, wohnt nebenan. | das | relative | die
+Sie sah das alte Hütte. | das alte Hütte | agreement | die alte Hütte
+Er baute das neue Brücke. | das neue Brücke | agreement | die neue Brücke
+Der Mann öffnete das schwere Tür. | das schwere Tür | agreement | die schwere Tür
+Er hat das alte Hütte gekauft. | das alte Hütte | agreement | die alte Hütte
+Sie trug das rote Mantel. | das rote Mantel | agreement | den roten Mantel
+Er zog das schwere Koffer hinter sich her. | das schwere Koffer | agreement | den schweren Koffer
