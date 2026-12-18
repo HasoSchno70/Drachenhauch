@@ -31,7 +31,10 @@ struct MausWeg { kopf: Kopf, x: f64, y: f64, achsen: P, zustand: c_uint, wink: i
 #[repr(C)]
 struct MausRad { kopf: Kopf, x: f64, y: f64, zustand: c_uint, richtung: c_int, geraet: P, xr: f64, yr: f64 }
 #[repr(C)]
-struct Taste { kopf: Kopf, zustand: c_uint, wert: c_uint }
+struct Taste { kopf: Kopf, zustand: c_uint, wert: c_uint, laenge: c_int, text: P, code: u16, gruppe: u8 }
+/// `GdkKeymapKey`: wo eine Taste auf der Tastatur liegt.
+#[repr(C)]
+struct TastenLage { code: c_uint, gruppe: c_int, ebene: c_int }
 
 const MAUS_UND_TASTEN: c_int = 1 << 2 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 21 | 1 << 23;
 const PANGO: f64 = 1024.0;
@@ -672,6 +675,18 @@ pub(crate) fn event_send(r: &mut Ruf) -> Result<(), Fehler> {
             8 | 9 => {
                 let t = &mut *(e as *mut Taste);
                 (t.zustand, t.wert) = (zustand, wert);
+                // GTKs Tastenbelegungen (Enter im Eingabefeld, Pfeile, Strg+A)
+                // suchen nach dem Code der Taste, nicht nach ihrem Wert: ohne
+                // ihn nimmt niemand die Taste als die, die sie ist
+                let karte = (g.gdk_keymap_get_for_display)((g.gdk_display_get_default)());
+                let (mut lagen, mut n) = (std::ptr::null_mut(), 0 as c_int);
+                if !karte.is_null() && (g.gdk_keymap_get_entries_for_keyval)(karte, wert, &mut lagen, &mut n) != 0 && !lagen.is_null() {
+                    let alle = std::slice::from_raw_parts(lagen as *const TastenLage, n.max(0) as usize);
+                    if let Some(l) = alle.iter().min_by_key(|l| (l.ebene, l.gruppe)) {
+                        (t.code, t.gruppe) = (l.code as u16, l.gruppe as u8);
+                    }
+                    (g.g_free)(lagen);
+                }
             }
             _ => {
                 let m = &mut *(e as *mut MausRad);

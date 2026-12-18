@@ -498,6 +498,8 @@ tafel! {
     gdk gdk_display_get_default_seat: FPP;
     gdk gdk_seat_get_pointer: FPP;
     gdk gdk_seat_get_keyboard: FPP;
+    gdk gdk_keymap_get_for_display: FPP;
+    gdk gdk_keymap_get_entries_for_keyval: unsafe extern "C" fn(P, c_uint, *mut P, *mut c_int) -> GBool;
     gdk gdk_cursor_new_from_name: unsafe extern "C" fn(P, *const c_char) -> P;
     gdk gdk_window_set_cursor: unsafe extern "C" fn(P, P);
     gdk gdk_window_get_position: unsafe extern "C" fn(P, *mut c_int, *mut c_int);
