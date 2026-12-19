@@ -716,3 +716,38 @@ neuere an -- die Bestaetigung kam sonst gar nicht an). Eigene Falle: `VAL("172.2
 ist 172.23 -- ein Port ist nur ein Argument aus Ziffern; mit `127.0.0.1` fiel
 es nicht auf, weil die Vorgabe dieselbe Adresse war. Nicht geprueft: zwei
 echte Rechner hinter Routern/Firewalls.
+
+## Circuit Runner gegen das MS-Regelwerk (2026-12-19)
+
+Durchsicht des Spiels `spiele/circuitrunner/` auf Fehler, Aufbau und Optik.
+Gemessen wurde vorher und nachher mit denselben Probenleveln, dazu ein
+Dauerlauf ueber alle 149 Level von CCLP1 (je 300 Schritte, hoechstens 4,2 ms je
+Schritt bei 234 Monstern).
+
+**Regeln, die nicht stimmten:** duenne Waende waren Vollwaende, Fallen hielten
+den Spieler nicht, Eisecken liessen sich durch ihre Wand betreten, auf Eis
+prallte nichts ab, Figuren liefen vom Kloner weg (und Bloecke wurden gar nicht
+geklont), ein Panzer auf dem gruenen Knopf schaltete in JEDEM Schritt, Monster
+gingen ueber Kies und blieben auf Bomben stehen, Teleporter fragten nicht nach
+dem Ausgang, nur 320 Bloecke wurden geladen (ein Level hat 913), die Uhr lief
+schon im Intro. Die Regeln stehen jetzt an EINER Stelle (`massiv`,
+`nur_spieler`, `kanten`, `gleitrichtung`); `Kiste` und `Monster` erben von
+`Figur`.
+
+**Loesungen (F5/F6)** kamen aus `AUTOMATION_RECORD`: dort kostet eine gehaltene
+Taste ein Ereignis je Bild, und bei 16384 ist still Schluss. Jetzt ein Zeichen
+je Spielschritt -- das Spiel rechnet den Rest nach, weil ein Schritt nur von
+Level, Saat und Richtung abhaengt.
+
+**Funde beim Pruefen:**
+- `PLAYSOUND` bricht ab, wenn zu viele Klaenge zugleich laufen; ein voller Level
+  schafft das. `klang()` spielt jeden Effekt hoechstens einmal je Bild.
+- Ein frischer Klon zog im selben Schritt noch einmal (`geboren`).
+- `AUTOMATION_PLAY` mit einer Tastennummer ausserhalb von raylibs Tafel stuerzt
+  die Laufzeit ab (Zugriffsverletzung) statt einen Fehler zu melden. Wer eine
+  Aufnahme von Hand schreibt, braucht raylibs Nummern (262 = rechts), nicht
+  `KEY_RIGHT` (1073741903). In der Laufzeit offen.
+- Ein zweites `FLIP` hinter `ein_bild()` im Testhelfer zeigte nach jedem Bild ein
+  ungezeichnetes: Flackern und ein wandernder schwarzer Balken auf dem Schirm
+  des Nutzers, am Ergebnis der Faelle nicht zu sehen. Die Faelle laufen seither
+  im Fenster mit `DHRT_OFFSCREEN=1` (im Vollbild wirkt das nicht).

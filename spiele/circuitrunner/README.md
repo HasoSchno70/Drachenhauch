@@ -15,7 +15,7 @@ Stiefel und schiebbare Blöcke.
 ## Spielen
 
 ```
-dhrt run circuitrunner\circuitrunner.dh        # oder F5 in der IDE
+dhrt run spiele/circuitrunner/circuitrunner.dh  # oder F5 in der IDE
 ```
 
 Läuft im **randlosen Vollbild**. Im Menü mit den Pfeiltasten ein **Level-Set**
@@ -28,6 +28,7 @@ wählen, mit LEER/ENTER starten.
 | R | Level neu starten |
 | N | Level überspringen (Entwicklung) |
 | P | Passwort eingeben → Level anspringen (Menü/Intro) |
+| C | beim höchsten erreichten Level weitermachen (Menü) |
 | M | Musik an/aus |
 | T | Feind-Tempo umschalten (Menü): *ruhig* oder *original* |
 | F1 / F2 | Musik leiser / lauter |
@@ -53,18 +54,18 @@ den Ausgang, landet die Runde als `loesung_<set>_<level>.txt` neben dem Spiel.
 **F6** spielt sie wieder ab — die Figur läuft die Lösung von selbst. Jede echte
 Taste bricht die Wiedergabe ab und du übernimmst.
 
-Aufgezeichnet wird die **Eingabe**, nicht der Ablauf. Damit dieselben Tasten
-auch dasselbe Ergebnis liefern, startet F5 und F6 den Level neu, nageln den
-Zufall auf denselben Startwert (Zufalls-Laufbänder und Blobs würfeln!) und
-rechnen für die Dauer der Aufnahme/Wiedergabe in **Bildern statt Sekunden** —
-sonst fiele ein Zug je nach Bildrate mal in den einen, mal in den nächsten
-Spielschritt. Eine Aufnahme gilt darum immer nur für **das Level, in dem sie
-entstand**; stirbst du, wird sie verworfen.
+Aufgezeichnet wird je Spielschritt ein Zeichen: die Richtung, die du wolltest
+(`O`, `L`, `U`, `R`, `.` = keine). Den Rest rechnet das Spiel nach — F5 und F6
+starten den Level neu, setzen den Zufall auf denselben Startwert
+(Zufalls-Laufbänder und Blobs würfeln!) und zählen die Zeit in Spielschritten.
+Eine Aufnahme gilt immer nur für **das Level und das Feind-Tempo, in dem sie
+entstand**. Stirbst du, wird sie verworfen; eine frühere Lösung bleibt dann
+stehen. **R** beginnt eine laufende Aufnahme von vorn.
 
 **Fortschritt & Bestzeiten** werden in `circuitrunner.save` (neben dem Spiel)
 gesichert: pro Level die schnellste Lösungszeit (im HUD, Intro und Sieg-Overlay
 angezeigt, „NEUER REKORD!" bei Verbesserung), pro Set das höchste erreichte
-Level. Mit **P** ein 4-Buchstaben-Passwort eines Levels eintippen, um direkt
+Level, dazu Lautstärke, Musikschalter und Feind-Tempo. Mit **P** ein 4-Buchstaben-Passwort eines Levels eintippen, um direkt
 dorthin zu springen (Fansite-Sets bringen Passwörter mit; Demo-Set nicht).
 
 ## Eigene & heruntergeladene Level
@@ -79,7 +80,7 @@ Level Packs* CCLP1–5 von [bitbusters.club](https://bitbusters.club/)) und wand
 es um:
 
 ```
-dhrt run circuitrunner\convert_dat.dh -- pfad\zu\CCLP1.dat [ausgabe.json]
+dhrt run spiele/circuitrunner/convert_dat.dh -- pfad\zu\CCLP1.dat [ausgabe.json]
 ```
 
 Das schreibt `levels/CCLP1.json` (bzw. nach `levels/_downloaded/`, wenn dort
@@ -97,7 +98,7 @@ eine einfache Vorlage für eigene Sets. Jedes Level wird beim Bau **validiert**
 so können keine unlösbaren Level entstehen:
 
 ```
-dhrt run circuitrunner\make_demo_levels.dh     # -> levels/circuit_runner.json
+dhrt run spiele/circuitrunner/make_demo_levels.dh  # -> levels/circuit_runner.json
 ```
 
 ## Grafik (128×128, supersampled)
@@ -145,7 +146,7 @@ aufgezeichnete Lösungen (F5/F6) dieselbe Würfelfolge sehen.
 ```jsonc
 { "name": "Circuit Runner", "ruleset": "ms|lynx",
   "levels": [ {
-    "title": "...", "number": 1, "time": 0, "chips": 11,
+    "title": "...", "number": 1, "time": 0, "chips": 11,   // so viele verlangt der Sockel
     "hint": "...", "password": "ABCD",
     "width": 32, "height": 32,
     "upper": "<2048 Hex-Zeichen>",   // Ober-Layer: 1024 Tile-Codes
@@ -171,9 +172,24 @@ roter Knopf · Fallen.
 
 **9 Monstertypen** mit eigener KI: Käfer (linke Wand), Paramecium (rechte Wand),
 Gleiter, Feuerball, Ball (Bounce), Tank, Walker (Zufall bei Block), Blob
-(Zufall), Teeth (Verfolger). Monster ziehen mit Spielertempo und in der
-MS-Bewegungsreihenfolge der Levelliste (CCLP1-treues Timing); Teeth & Blob
-bewegen sich halb so schnell wie die übrigen Monster.
+(Zufall), Teeth (Verfolger). Sie ziehen in der Bewegungsreihenfolge der
+Levelliste; Teeth & Blob halb so schnell wie die übrigen.
+
+Im Einzelnen gilt das **MS-Regelwerk**:
+
+- Dünne Wände und Eisecken sperren nur ihre Kanten, nicht die ganze Kachel.
+- Eine Falle hält Spieler, Block und Monster fest, bis jemand ihren braunen
+  Knopf drückt oder auf ihm steht.
+- Einen Knopf drückt, wer ihn betritt — Spieler, Block oder Monster. Stehen
+  bleiben wirkt nicht noch einmal.
+- Was auf einem Kloner steht, bleibt dort; der rote Knopf schickt eine Kopie
+  los, auch von Blöcken.
+- Monster gehen nicht auf Kies, Dreck, Türen, Chips, Stiefel, den Dieb und den
+  Ausgang. Käfer und Walker meiden Feuer, der Feuerball übersteht es, der
+  Gleiter überfliegt Wasser; die anderen gehen darin unter.
+- Auf Eis prallt man an einer Wand ab und rutscht zurück.
+- Ein Teleporter führt zum vorigen in Lesereihenfolge, von dem aus es
+  weitergeht — auch für Blöcke und Monster.
 
 **Animierte Kacheln** (HD-Tileset, 4 Frames je ~130 ms, Sheet-Zeilen 8–13):
 Wasser-Wellen, Feuer-Flackern, scrollende Force-Rollbänder, pulsierender Ausgang,
@@ -194,7 +210,9 @@ Zelle 160), dann `anim_base()` in der Engine erweitern.
 | `download_sfx.dh`, `download_music.dh` | Soundeffekte und Musik neu laden |
 | `levels/*.json` | Level-Sets (im Menü wählbar) |
 
-Tests: `tests/pruef/werkzeuge/werkzeug_circuitrunner.dhtest` -- die Engine selbst
+Tests: `tests/pruef/werkzeuge/circuitrunner_regeln.dhtest` (die Regeln oben, je
+Fall eine, und die Aufnahme) und
+`tests/pruef/werkzeuge/werkzeug_circuitrunner.dhtest` -- die Engine selbst
 (Monster-Reihenfolge/-Tempo, Bestzeiten, Passwort, Hinweissteine) und die
 Werkzeuge (Konverter-Rundweg, Demo-Schema und -Datei, Downloads gegen einen
 Gegenserver).
@@ -217,15 +235,14 @@ Aktualisieren: `dhrt run spiele/circuitrunner/download_sfx.dh`.
 ([archive.org](https://archive.org/details/JuhaniJunkalafiveactionchiptunes),
 CC0 1.0) als OGG in `assets/music/`: Titel-Loop in den Menüs, drei Level-Loops
 die **pro Level rotieren** (`level1..3`, `cur_level MOD 3`) für Abwechslung, und
-ein Ending-Track, wenn alle Level geschafft sind. Mit **M** an/aus, Lautstärke
-`MUS_VOL` in der `.dh`. Fehlt der Ordner, läuft das Spiel still weiter.
+ein Ending-Track, wenn alle Level geschafft sind. Mit **M** an/aus. Fehlt der Ordner, läuft das Spiel still weiter.
 Aktualisieren: `dhrt run spiele/circuitrunner/download_music.dh`.
 
 **Lautstärke:** im HUD (rechtes Panel) gibt es während des Spiels zwei Slider
 „Musik" und „Effekte" — getrennt regelbar über die Audio-Busse
 (`AUDIO_BUS_VOLUME`), live ohne Neustart, per **Maus** oder Tastatur (**F1/F2**
 Musik, **F3/F4** Effekte, je ±10 %). Mit **M** lässt sich die Musik ganz
-stummschalten.
+stummschalten. Beides bleibt bis zum nächsten Start gespeichert.
 
 ## Lizenz / Hinweis
 

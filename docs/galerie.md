@@ -8,7 +8,7 @@ diesem bei.
 
 | Programm | Was es ist |
 |---|---|
-| [Circuit Runner](../spiele/circuitrunner/) | ein Puzzle-Platformer mit Leveleditor und Aufnahmen gelöster Level; liegt diesem Repository bei |
+| [Circuit Runner](../spiele/circuitrunner/) | ein Kachel-Knobelspiel im Geist von Chip’s Challenge, liest dessen Level und zeichnet Lösungen auf; liegt diesem Repository bei |
 | [Nachtflug](https://github.com/HasoSchno70/Nachtflug) | eine Trance-Demo: Musik, Klänge und Bilder aus einem Programm, [im Browser](https://hasoschno70.github.io/Nachtflug/) |
 | [Lichterglanz](https://github.com/HasoSchno70/Lichterglanz) | eine Weihnachtsdemo, Musik und Bild aus einem Programm, [im Browser](https://hasoschno70.github.io/Lichterglanz/) |
 

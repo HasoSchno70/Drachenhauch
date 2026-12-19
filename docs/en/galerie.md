@@ -7,7 +7,7 @@ one is a public repository of its own or ships with this one.
 
 | Program | What it is |
 |---|---|
-| [Circuit Runner](../../spiele/circuitrunner/) | a puzzle platformer with a level editor and recordings of solved levels; ships with this repository |
+| [Circuit Runner](../../spiele/circuitrunner/) | a tile puzzle in the spirit of Chip’s Challenge that reads its levels and records solutions; ships with this repository |
 | [Nachtflug](https://github.com/HasoSchno70/Nachtflug) | a trance demo: music, sounds and pictures from one program, [in the browser](https://hasoschno70.github.io/Nachtflug/) |
 | [Lichterglanz](https://github.com/HasoSchno70/Lichterglanz) | a Christmas demo, music and pictures from one program, [in the browser](https://hasoschno70.github.io/Lichterglanz/) |
 
