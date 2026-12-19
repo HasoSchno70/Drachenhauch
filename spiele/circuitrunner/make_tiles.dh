@@ -275,15 +275,18 @@ FUNCTION t_wall() AS IMAGE
     zGV(5, 5, S - 6, 30, mischen(WALL, WALL_T, 0.5), WALL)
     zFrame(3, 3, S - 4, S - 4, WALL_T, 1.5)
     zLinie(pt$(3, S - 5) + pt$(S - 4, S - 5), WALL_D, 2)
-    ' Mittelfuge (Kreuz)
-    zRect(S \ 2 - 1, 8, S \ 2 + 1, S - 9, WALL_D)
-    zRect(8, S \ 2 - 1, S - 9, S \ 2 + 1, WALL_D)
+    ' Eingelassene Platte mit Lichtkante unten, darin ein schmaler Leuchtstreifen
+    zRRect(15, 15, S - 16, S - 16, 5, WALL_B)
+    zRRect(16, 17, S - 16, S - 15, 5, mischen(WALL, WALL_T, 0.35))
+    zRRect(16, 16, S - 17, S - 17, 5, mischen(WALL, WALL_B, 0.35))
+    zRRect(25, 30, 39, 34, 2, WALL_D)
+    zRRect(26, 31, 38, 33, 1, mischen(NEON_B, NEON, 0.25))
     ' Nieten mit Glanz
-    DIM nx AS ARRAY OF INTEGER : nx = [12, S - 12, 12, S - 12]
-    DIM ny AS ARRAY OF INTEGER : ny = [12, 12, S - 12, S - 12]
+    DIM nx AS ARRAY OF INTEGER : nx = [10, S - 11, 10, S - 11]
+    DIM ny AS ARRAY OF INTEGER : ny = [10, 10, S - 12, S - 12]
     DIM i AS INTEGER
     FOR i = 0 TO 3
-        zDisc(nx[i], ny[i], 3.2, WALL_D) : zDisc(nx[i], ny[i], 2.4, STEEL) : zDisc(nx[i] - 0.7, ny[i] - 0.7, 1.0, WALL_T)
+        zDisc(nx[i], ny[i], 2.6, WALL_D) : zDisc(nx[i], ny[i], 1.9, STEEL) : zDisc(nx[i] - 0.6, ny[i] - 0.6, 0.8, WALL_T)
     NEXT
     RETURN fertig(FALSE)
 END FUNCTION
@@ -669,6 +672,18 @@ FUNCTION t_trap() AS IMAGE
     RETURN fertig(FALSE)
 END FUNCTION
 
+FUNCTION t_passonce() AS IMAGE
+    ' Versenkte Wand: man sieht ihre Oberkante im Boden und die Pfeile, dass
+    ' sie hinter einem hochfaehrt.
+    neuAuf(t_floor())
+    zRRect(8, 8, S - 9, S - 9, 5, OL)
+    zRRect(10, 11, S - 11, S - 10, 4, WALL_B)
+    zRRect(12, 13, S - 13, S - 12, 3, WALL_D)
+    zLinie("22 30 32 22 42 30", WALL_T, 3)
+    zLinie("22 42 32 34 42 42", WALL, 3)
+    RETURN fertig(FALSE)
+END FUNCTION
+
 FUNCTION t_hint() AS IMAGE
     neuAuf(t_floor())
     zRRect(8, 8, S - 9, S - 9, 6, farbe(40, 48, 66, 255))
@@ -682,12 +697,14 @@ END FUNCTION
 FUNCTION t_thief(frame AS INTEGER) AS IMAGE
     neuAuf(t_floor())
     DIM pu AS FLOAT : pu = puls(frame)
-    zDisc(32, 26, 14, farbe(44, 50, 70, 255))
-    zDisc(32, 22, 11, farbe(60, 68, 92, 255))
+    zDisc(32, 25, 16, farbe(150, 70, 140, 255))
+    zDisc(32, 26, 14, farbe(74, 62, 98, 255))
+    zDisc(32, 22, 11, farbe(104, 92, 138, 255))
     zRRect(18, 24, 46, 32, 3, BLACK)
     DIM auge AS INTEGER : auge = mischen(NEON_D, NEON, pu)
     zDisc(25, 28, 2.4 + pu * 0.9, auge) : zDisc(39, 28, 2.4 + pu * 0.9, auge)
-    zPoly("18 40 46 40 52 58 12 58", farbe(54, 60, 82, 255))
+    zPoly("17 38 47 38 55 60 9 60", farbe(150, 70, 140, 255))
+    zPoly("18 40 46 40 52 58 12 58", farbe(88, 76, 116, 255))
     zDisc(32, 48, 3 + pu * 1.6, mischen(MAG_B, MAG, pu))
     RETURN fertig(TRUE)
 END FUNCTION
@@ -1125,6 +1142,12 @@ SUB vierRichtungen(basis AS INTEGER, bild AS IMAGE)
     setzen(basis, bild) : setzen(basis + 1, r90) : setzen(basis + 2, r180) : setzen(basis + 3, r270)
 END SUB
 
+' Um 180 Grad: fuer eine Figur, die nach unten schauend gezeichnet ist --
+' vierRichtungen erwartet den Blick nach Norden.
+FUNCTION umgedreht(bild AS IMAGE) AS IMAGE
+    RETURN IMAGE_ROTATE_CCW(IMAGE_ROTATE_CCW(bild))
+END FUNCTION
+
 FUNCTION namen() AS ARRAY OF STRING
     DIM n[256] AS STRING
     DIM i AS INTEGER
@@ -1192,7 +1215,7 @@ setzen(&H1E, t_blue_wall()) : setzen(&H1F, t_blue_wall())
 setzen(&H23, t_button(satz("green", 1), satz("green", 0))) : setzen(&H24, t_button(satz("red", 1), satz("red", 0)))
 setzen(&H27, t_button(DIRT, DIRT_T)) : setzen(&H28, t_button(satz("blue", 1), satz("blue", 0)))
 setzen(&H2B, t_trap())
-setzen(&H2C, t_floor()) : setzen(&H2D, t_gravel()) : setzen(&H2E, t_floor())
+setzen(&H2C, t_floor()) : setzen(&H2D, t_gravel()) : setzen(&H2E, t_passonce())
 setzen(&H2F, t_hint()) : setzen(&H30, t_thin_wall("SE"))
 setzen(&H39, t_exit(0)) : setzen(&H3A, t_exit(0)) : setzen(&H3B, t_exit(0))
 
@@ -1213,7 +1236,7 @@ FOR i = 0 TO 3
     setzen(&H3C + i, ruhe) : setzen(&H6C + i, ruhe) : setzen(&H70 + i, geh)
 NEXT
 vierRichtungen(&H40, b_bug()) : vierRichtungen(&H44, b_fireball()) : vierRichtungen(&H48, b_ball())
-vierRichtungen(&H4C, b_tank()) : vierRichtungen(&H50, b_glider()) : vierRichtungen(&H54, b_teeth())
+vierRichtungen(&H4C, b_tank()) : vierRichtungen(&H50, b_glider()) : vierRichtungen(&H54, umgedreht(b_teeth()))
 vierRichtungen(&H58, b_walker()) : vierRichtungen(&H5C, b_blob()) : vierRichtungen(&H60, b_paramecium())
 
 ' --- Animations-Bilder ab Zeile 8: je animierte Kachel 4 Bilder; die Engine

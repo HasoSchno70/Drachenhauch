@@ -210,7 +210,7 @@ FUNCTION alleLevel() AS ARRAY OF JSON_HANDLE
         "#.....#O#....#", _
         "#.....#X#....#", _
         "###############"], _
-        "Sammle alle Chips. Der Sockel oeffnet sich erst, wenn keiner mehr da ist -- dann fuehrt er zum Ausgang.", ""))
+        "Sammle alle Chips. Der Sockel öffnet sich erst, wenn keiner mehr da ist – dann führt er zum Ausgang.", ""))
 
     ' --- 2: LOCKED -- Schluessel & Tueren
     ARRAY_PUSH(aus, level("LOCKED", [ _
@@ -224,7 +224,7 @@ FUNCTION alleLevel() AS ARRAY OF JSON_HANDLE
         "#.....#O#....#", _
         "#.....#X#....#", _
         "###############"], _
-        "Schluessel oeffnen gleichfarbige Tueren. Hinter den Tueren liegen weitere Chips und der Ausgang.", ""))
+        "Schlüssel öffnen gleichfarbige Türen. Hinter den Türen liegen weitere Chips und der Ausgang.", ""))
 
     ' --- 3: FLOODED -- Wasser + Bloecke + Flossen
     ARRAY_PUSH(aus, level("FLOODED", [ _
@@ -239,7 +239,7 @@ FUNCTION alleLevel() AS ARRAY OF JSON_HANDLE
         "#.....#O#....#", _
         "#.....#X#....#", _
         "###############"], _
-        "Floesse (Bloecke) ins Wasser schieben macht begehbaren Boden. Flossen schuetzen vorm Ertrinken.", ""))
+        "Ein Block, ins Wasser geschoben, wird zu begehbarem Boden. Flossen schützen vor dem Ertrinken.", ""))
 
     ' --- 4: SLIPPERY -- Eis + Force-Boeden + Saugstiefel
     ARRAY_PUSH(aus, level("SLIPPERY", [ _
@@ -254,7 +254,7 @@ FUNCTION alleLevel() AS ARRAY OF JSON_HANDLE
         "#.....#O#....#", _
         "#.....#X#....#", _
         "###############"], _
-        "Eis rutscht bis zur Wand. Force-Boeden schieben in Pfeilrichtung -- Saugstiefel machen dich immun.", ""))
+        "Auf Eis rutschst du, bis es endet – an einer Wand prallst du ab. Laufbänder schieben in Pfeilrichtung; mit Saugstiefeln bleibst du stehen.", ""))
 
     ' --- 5: INFESTED -- Monster + Feuer + Bomben
     ARRAY_PUSH(aus, level("INFESTED", [ _
@@ -262,14 +262,14 @@ FUNCTION alleLevel() AS ARRAY OF JSON_HANDLE
         "#P..f......+..#", _
         "#.^^^^^^^^^^.#", _
         "#.+.......+..#", _
-        "#..a....p...+#", _
+        "#...p.......+#", _
         "#.+.........+#", _
-        "#.*..+..+..*.#", _
+        "#.*..+..+a.*.#", _
         "#.....+......#", _
         "#.....#O#....#", _
         "#.....#X#....#", _
         "###############"], _
-        "Feuer-Stiefel schuetzen vor Flammen. Beruehre keine Roboter und keine Bomben.", "3,4;8,4"))
+        "Feuerstiefel schützen vor Flammen. Berühre keine Roboter und keine Bomben.", "9,6;4,4"))
 
     DIM i AS INTEGER
     FOR i = 0 TO LEN(aus) - 1

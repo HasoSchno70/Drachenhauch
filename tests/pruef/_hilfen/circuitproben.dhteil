@@ -1,0 +1,91 @@
+' Probenlevel fuer circuitrunner_regeln.dhtest. Dieser Teil laeuft IN der
+' Engine (er kennt js, load_level, world_tick ...) und ist kein eigenes
+' Programm -- darum nicht .dh, sonst pruefte ihn `dhrt --check` allein.
+IMPORT "circuitlevel.dh"
+
+' "x,y=Code x,y=Code ..." (Code hexadezimal) in ein leeres 32x32-Gitter
+FUNCTION prGitter(prText AS STRING) AS ARRAY OF INTEGER
+    DIM prG AS ARRAY OF INTEGER : prG = prLeer()
+    DIM prS AS STRING
+    FOR EACH prS IN SPLIT$(prText, " ")
+        IF prS <> "" THEN
+            DIM prT AS ARRAY OF STRING : prT = SPLIT$(REPLACE$(prS, "=", ","), ",")
+            prG[INT(VAL(prT[1])) * 32 + INT(VAL(prT[0]))] = BUFFER_GET(BUFFER_FROM_HEX(prT[2]), 0)
+        END IF
+    NEXT
+    RETURN prG
+END FUNCTION
+
+' Level bauen, laden und gleich spielbereit machen. Der Spieler (6F) steht,
+' wo der Plan ihn hinsetzt; alle Figuren ziehen im Spielertempo.
+SUB prLade(prOben AS STRING, prUnten AS STRING = "", prFallen AS STRING = "", prKloner AS STRING = "")
+    DIM prH AS JSON_HANDLE : prH = prSet("Probe")
+    prLevel(prH, "Probe", 1, 0, "", "ABCD", prGitter(prOben), prGitter(prUnten), "")
+    JSON_SET_STRING(prH, "levels.0.traps", prFallen)
+    JSON_SET_STRING(prH, "levels.0.cloners", prKloner)
+    js = prH
+    nlevels = 1
+    cur_level = 0
+    cur_setkey = "probe"
+    load_level(0)
+    mon_takt = TAKT_ORIGINAL
+    state = "play"
+END SUB
+
+' prN Spielschritte, der Spieler will jedes Mal nach prD (-1 = steht)
+SUB prLauf(prD AS INTEGER, prN AS INTEGER)
+    DIM prI AS INTEGER
+    FOR prI = 1 TO prN
+        want_dir = prD
+        world_tick()
+    NEXT
+END SUB
+
+FUNCTION prWo$() AS STRING
+    RETURN STR$(px) + "," + STR$(py)
+END FUNCTION
+
+FUNCTION prMob$(prI AS INTEGER) AS STRING
+    RETURN STR$(mobs[prI].x) + "," + STR$(mobs[prI].y)
+END FUNCTION
+
+FUNCTION prBlock$(prI AS INTEGER) AS STRING
+    RETURN STR$(kisten[prI].x) + "," + STR$(kisten[prI].y)
+END FUNCTION
+
+FUNCTION prBoden$(prX AS INTEGER, prY AS INTEGER) AS STRING
+    RETURN RIGHT$("0" + HEX$(terr[prY * 32 + prX]), 2)
+END FUNCTION
+
+' Die Hauptschleife der Engine, prN Bilder lang. FLIP steht in ein_bild -- ein
+' zweites zeigte dazwischen ein ungezeichnetes Bild.
+SUB prBilder(prN AS INTEGER)
+    DIM prI AS INTEGER
+    FOR prI = 1 TO prN
+        ein_bild()
+    NEXT
+END SUB
+
+' Eine Taste prN Bilder halten und loslassen; spielt danach noch ein paar
+' Bilder weiter. (Wiedergabe statt echter Nachrichten: das Fenster braucht
+' keinen Fokus.) prK ist raylibs Tastennummer, nicht KEY_*: 262 rechts, 264
+' unten, 290 F1, 294 F5, 295 F6, 32 LEER, 77 M.
+SUB prTaste(prK AS INTEGER, prN AS INTEGER)
+    DIM prZ AS ARRAY OF STRING : prZ = ["c " + STR$(prN + 2), "e 0 7 5 5 0 0"]
+    DIM prI AS INTEGER
+    FOR prI = 1 TO prN
+        ARRAY_PUSH(prZ, "e " + STR$(prI) + " 2 " + STR$(prK) + " 0 0 0")
+    NEXT
+    ARRAY_PUSH(prZ, "e " + STR$(prN + 1) + " 1 " + STR$(prK) + " 0 0 0")
+    WRITEALL("taste.txt", JOIN$(prZ, CHR$(10)) + CHR$(10))
+    AUTOMATION_PLAY("taste.txt")
+    prBilder(prN + 4)
+END SUB
+
+' Proben, die Dateien schreiben oder das Spiel selbst laufen lassen: in den
+' Fallordner wechseln (Musik laedt ihre Dateien erst beim Spielen).
+SUB prImFall()
+    music_ok = FALSE
+    STOPMUSIC()
+    CHDIR(GETENV$("DHRT_START_DIR"))
+END SUB
