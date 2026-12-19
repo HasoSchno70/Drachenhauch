@@ -124,6 +124,12 @@ and also written by hand — handy for test sequences you do not want to
 event per frame**, so very long recordings fill up at some point (raylib then
 silently stops recording).
 
+The numbers in it are **raylib's** numbers, not the constants `KEY_*`: the right
+arrow is 262, not `KEY_RIGHT` (1073741903), and `M` is 77. A number that does
+not exist (keys 0 to 511, mouse buttons 0 to 7, gamepads 0 to 3) is rejected by
+`AUTOMATION_PLAY` on loading, naming the event; for a mixed-up special key the
+message gives the right number as well.
+
 **Limit of the testing:** playback is tested automatically
 ([tests/pruef/fenster/automation.dhtest](../../tests/pruef/fenster/automation.dhtest) writes
 recording files itself and checks that `KEYPRESSED`/`MOUSEX`/`MOUSE_HIT`

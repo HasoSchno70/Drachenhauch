@@ -1216,6 +1216,15 @@ ATLAS_DRAW: Sprite '{}' nicht im Atlas	ATLAS_DRAW: sprite '{}' is not in the atl
 AUTOMATION_RECORD: Dateiname fehlt	AUTOMATION_RECORD: file name is missing
 AUTOMATION_STOP: '{}' nicht schreibbar	AUTOMATION_STOP: '{}' is not writable
 AUTOMATION_PLAY: laeuft noch eine Aufnahme (erst AUTOMATION_STOP)	AUTOMATION_PLAY: a recording is still running (call AUTOMATION_STOP first)
+AUTOMATION_PLAY: '{}', Ereignis {}: {}	AUTOMATION_PLAY: '{}', event {}: {}
+{} {} gibt es nicht (erlaubt 0 bis {})	{} {} does not exist (allowed: 0 to {})
+Taste {} gibt es nicht -- eine Aufnahme zaehlt wie raylib, dort ist es die {}	key {} does not exist -- a recording counts like raylib, where it is {}
+Taste	key
+Maustaste	mouse button
+Gamepad-Knopf	gamepad button
+Gamepad-Achse	gamepad axis
+Gamepad	gamepad
+Beruehrung	touch
 MOUSE_CURSOR: unbekannte Form '{}' -- erwartet {} oder auto	MOUSE_CURSOR: unknown shape '{}' -- expected {} or auto
 {}: das Bild ist {}x{} gross -- ein Zeiger darf hoechstens 256x256 sein (ueblich sind 32x32)	{}: the image is {}x{} -- a pointer may be at most 256x256 (32x32 is usual)
 {}: der Brennpunkt {},{} liegt nicht im Bild ({}x{})	{}: the hot spot {},{} is not inside the image ({}x{})

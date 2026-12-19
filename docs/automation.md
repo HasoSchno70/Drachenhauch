@@ -124,6 +124,12 @@ erst „einspielen" will. Die Liste fasst maximal 16384 Ereignisse; eine
 gehaltene Taste kostet **ein Ereignis pro Frame**, sehr lange Aufnahmen laufen
 also irgendwann voll (raylib hört dann still auf mitzuschreiben).
 
+Die Nummern darin sind **raylibs** Nummern, nicht die Konstanten `KEY_*`: Pfeil
+rechts ist 262, nicht `KEY_RIGHT` (1073741903), und `M` ist 77. Eine Nummer, die
+es nicht gibt (Tasten 0 bis 511, Maustasten 0 bis 7, Gamepads 0 bis 3), lehnt
+`AUTOMATION_PLAY` beim Laden ab und nennt das Ereignis; bei einer verwechselten
+Sondertaste steht die richtige Nummer gleich dabei.
+
 **Grenze der Prüfung:** die Wiedergabe ist automatisiert getestet
 ([tests/pruef/fenster/automation.dhtest](../tests/pruef/fenster/automation.dhtest) schreibt
 Aufnahmedateien selbst und prüft, dass `KEYPRESSED`/`MOUSEX`/`MOUSE_HIT` genau
