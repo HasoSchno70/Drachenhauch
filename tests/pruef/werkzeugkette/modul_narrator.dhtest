@@ -1,0 +1,325 @@
+' Das Modul narrator (rust/module/narrator): lange Texte mit einer Stimme
+' vorlesen, die eine Aufnahme nachahmt. Gebaut wird es mit cargo; das
+' Sprechprogramm (engine/) ohne Modell, nur mit der Pruefstimme "test": ein
+' Ton, 60 ms je Zeichen. Worte in eckigen Klammern spielen nach, was einem
+' echten Modell zustoesst -- Absturz, Haenger, zu wenig Speicher. Ob das
+' Modell schoen spricht, prueft hier niemand. Das Release baut das Modul
+' fuer alle Systeme (modul-release.yml, Tag modul-narrator-<n>).
+--- langsam
+
+=== sprechen, abstuerzen, haengen, abbrechen, fehler
+IMPORT "helfer.dh"
+narratorBauen(CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "narrator"
+IMPORT "wav.dh"
+
+DIM n AS NARRATOR
+
+SUB warten(nr AS INTEGER)
+    DIM ab AS INTEGER = MILLIS()
+    WHILE NOT NARRATOR_DONE(n, nr) AND MILLIS() - ab < 60000
+        SLEEP(10)
+    WEND
+END SUB
+
+' Wie lang der Ton ist, und wie laut an der lautesten Stelle
+FUNCTION sagt$(nr AS INTEGER) AS STRING
+    warten(nr)
+    TRY
+        DIM b AS BUFFER = NARRATOR_TAKE(n, nr)
+        DIM i AS INTEGER
+        DIM spitze AS INTEGER = 0
+        FOR i = 0 TO BUFFER_LEN(b) - 2 STEP 2
+            spitze = MAX(spitze, ABS(BUFFER_GET_I16(b, i)))
+        NEXT
+        RETURN STR$((BUFFER_LEN(b) + 2400) \ 4800) + " Zehntel, Spitze " + STR$(spitze \ 1000)
+    CATCH e
+        RETURN e
+    END TRY
+END FUNCTION
+
+SUB versuch(was AS STRING, f AS FUNCREF)
+    TRY
+        f()
+        PRINT was; ": geht"
+    CATCH e
+        ' den Teil des Betriebssystems nicht: er ist uebersetzt
+        IF INSTR(e, "lesen (") > 0 THEN e = LEFT$(e, INSTR(e, " ("))
+        PRINT was; ": "; e
+    END TRY
+END SUB
+
+wavSchreiben("stimme.wav", 24000, 6000)
+wavSchreiben("andere.wav", 16000, 2000)
+wavSchreiben("kurz.wav", 24000, 300)
+
+n = NARRATOR_OPEN("test", 4)
+PRINT TYPEOF(n); " "; NARRATOR_SAMPLE_RATE(); " "; NARRATOR_PENDING_COUNT(n)
+versuch("ohne Stimme", FUNCTION() NARRATOR_SPEAK(n, "Hallo"))
+NARRATOR_SET_VOICE(n, "stimme.wav", "So klinge ich.")
+
+' Auftraege kommen in jeder Reihenfolge zurueck, und jeder nur einmal
+DIM a AS INTEGER = NARRATOR_SPEAK(n, "Hanne drehte den Umschlag um.")
+DIM b AS INTEGER = NARRATOR_SPEAK(n, "Niemand sagte etwas, lange Zeit nicht.")
+PRINT a; " "; b
+PRINT sagt$(b)
+PRINT sagt$(a)
+PRINT NARRATOR_STATE$(n); " "; NARRATOR_DEVICE$(n); " "; NARRATOR_PENDING_COUNT(n); " "; NARRATOR_ERROR$(n); "|"
+versuch("noch einmal", FUNCTION() NARRATOR_TAKE(n, a))
+versuch("nie da", FUNCTION() NARRATOR_DONE(n, 99))
+
+' Verhaspelt: der zweite Versuch gilt. Nur Zeichen: Stille
+PRINT "verhaspelt: "; sagt$(NARRATOR_SPEAK(n, "Er hoerte gar nicht mehr auf. [long]"))
+PRINT "nur Zeichen: "; sagt$(NARRATOR_SPEAK(n, "* * *"))
+PRINT "misslingt: "; sagt$(NARRATOR_SPEAK(n, "Das hier nicht. [fail]"))
+PRINT "danach: "; sagt$(NARRATOR_SPEAK(n, "Das hier schon wieder."))
+PRINT "Neustarts "; NARRATOR_RESTART_COUNT(n)
+
+' Passt nur allein in den Speicher: 4, 2, 1
+PRINT "zu viel: "; sagt$(NARRATOR_SPEAK(n, "Ein Satz fuer sich allein. [full]"))
+PRINT "Neustarts "; NARRATOR_RESTART_COUNT(n)
+
+' Eine andere Stimme gilt fuer das, was danach kommt
+NARRATOR_SET_VOICE(n, "andere.wav", "Und ich so.", "Klingon")
+PRINT sagt$(NARRATOR_SPEAK(n, "Heghlu'meH QaQ jajvam."))
+NARRATOR_SET_VOICE(n, "andere.wav", "Und ich so.", "English")
+PRINT sagt$(NARRATOR_SPEAK(n, "It was a dark and stormy night."))
+
+' Abbrechen: was laeuft, hoert auf, und es geht sofort weiter
+DIM ab AS INTEGER = MILLIS()
+DIM z AS INTEGER = NARRATOR_SPEAK(n, "Das dauert. [slow]")
+SLEEP(400)
+NARRATOR_CANCEL(n)
+PRINT "offen "; NARRATOR_PENDING_COUNT(n)
+versuch("abgebrochen", FUNCTION() NARRATOR_DONE(n, z))
+PRINT sagt$(NARRATOR_SPEAK(n, "Und jetzt etwas anderes.")); " "; MILLIS() - ab < 4000
+
+' Ereignisse: sie wecken ein Programm, das auf Eingaben wartet
+DIM arten AS ARRAY OF STRING
+WHILE MODULE_EVENT_NEXT("narrator")
+    IF ARRAY_INDEXOF(arten, MODULE_EVENT_KIND$()) < 0 THEN ARRAY_PUSH(arten, MODULE_EVENT_KIND$())
+WEND
+PRINT JOIN$(arten, " ")
+
+' Was nicht geht
+versuch("batch", FUNCTION() NARRATOR_OPEN("test", 9))
+versuch("kein Modell", FUNCTION() NARRATOR_OPEN("gibt/es/nicht"))
+versuch("kurze Aufnahme", FUNCTION() NARRATOR_SET_VOICE(n, "kurz.wav", "a"))
+versuch("keine Aufnahme", FUNCTION() NARRATOR_SET_VOICE(n, "fehlt.wav", "a"))
+versuch("keine WAV", FUNCTION() NARRATOR_SET_VOICE(n, "main.dh", "a"))
+versuch("leer", FUNCTION() NARRATOR_SPEAK(n, "  "))
+NARRATOR_FREE(n)
+NARRATOR_FREE(n)
+versuch("freigegeben", FUNCTION() NARRATOR_SPEAK(n, "Hallo"))
+--- datei wav.dh
+' Ein Ton als WAV, 16 Bit, mono
+SUB wavSchreiben(pfad AS STRING, rate AS INTEGER, ms AS INTEGER)
+    DIM n AS INTEGER = rate * ms \ 1000
+    DIM w AS BUFFER = BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_FROM_STRING("RIFF____WAVEfmt "), BUFFER_NEW(20)), BUFFER_CONCAT(BUFFER_FROM_STRING("data____"), BUFFER_NEW(n * 2)))
+    BUFFER_SET_U32(w, 4, 36 + n * 2)
+    BUFFER_SET_U32(w, 16, 16)
+    BUFFER_SET_U16(w, 20, 1)
+    BUFFER_SET_U16(w, 22, 1)
+    BUFFER_SET_U32(w, 24, rate)
+    BUFFER_SET_U32(w, 28, rate * 2)
+    BUFFER_SET_U16(w, 32, 2)
+    BUFFER_SET_U16(w, 34, 16)
+    BUFFER_SET_U32(w, 40, n * 2)
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        BUFFER_SET_I16(w, 44 + i * 2, INT(SIN(2 * PI * 220 * i / rate) * 8000))
+    NEXT
+    FILE_WRITE_BYTES(pfad, w)
+END SUB
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+SUB narratorBauen(ziel AS STRING)
+    cargoBauen("{sammlung}/../../../rust/module/narrator/Cargo.toml", "narrator", ziel)
+    cargoProgrammBauen("{sammlung}/../../../rust/module/narrator/engine/Cargo.toml", "narrator_engine", ziel)
+END SUB
+--- erwartet
+0
+NARRATOR 24000 0
+ohne Stimme: NARRATOR_SPEAK: noch keine Stimme -- erst NARRATOR_SET_VOICE
+1 2
+23 Zehntel, Spitze 4
+17 Zehntel, Spitze 4
+ready test 0 |
+noch einmal: NARRATOR_TAKE: den Auftrag 1 gibt es nicht (mehr)
+nie da: NARRATOR_DONE: den Auftrag 99 gibt es nicht (mehr)
+verhaspelt: 22 Zehntel, Spitze 4
+nur Zeichen: 0 Zehntel, Spitze 0
+misslingt: NARRATOR_TAKE: der Auftrag 5 misslang: Pruefstimme: fail
+danach: 13 Zehntel, Spitze 4
+Neustarts 0
+zu viel: 20 Zehntel, Spitze 4
+Neustarts 2
+NARRATOR_TAKE: der Auftrag 8 misslang: die Sprache 'klingon' kennt das Modell nicht, nur german, english
+19 Zehntel, Spitze 4
+offen 0
+abgebrochen: NARRATOR_DONE: den Auftrag 10 gibt es nicht (mehr)
+14 Zehntel, Spitze 4 TRUE
+ready done
+batch: NARRATOR_OPEN: batch muss zwischen 1 und 8 liegen, nicht 9
+kein Modell: NARRATOR_OPEN: in 'gibt/es/nicht' liegt kein Modell -- NARRATOR_DOWNLOAD_START holt eins
+kurze Aufnahme: NARRATOR_SET_VOICE: 'kurz.wav' dauert 0.3 Sekunden -- erwartet 1 bis 60, gut sind 5 bis 15
+keine Aufnahme: NARRATOR_SET_VOICE: 'fehlt.wav' laesst sich nicht lesen
+keine WAV: NARRATOR_SET_VOICE: 'main.dh': keine WAV-Datei
+leer: NARRATOR_SPEAK: text ist leer
+freigegeben: NARRATOR_SPEAK: das NARRATOR-Handle 0 wurde mit NARRATOR_FREE freigegeben
+
+=== ein haenger und ein absturz treffen das programm nicht
+IMPORT "helfer.dh"
+narratorBauen(CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "narrator"
+IMPORT "wav.dh"
+
+' Ein Text, der das Sprechprogramm umwirft, trifft nur sich selbst: es
+' startet neu, erst mit halbem Stapel, dann mit einem Text nach dem anderen.
+SUB lauf(texte AS ARRAY OF STRING)
+    DIM n AS NARRATOR = NARRATOR_OPEN("test", 4)
+    NARRATOR_SET_VOICE(n, "stimme.wav", "So klinge ich.")
+    DIM s AS STRING
+    DIM nummern AS ARRAY OF INTEGER
+    FOR EACH s IN texte
+        ARRAY_PUSH(nummern, NARRATOR_SPEAK(n, s))
+    NEXT
+    DIM ab AS INTEGER = MILLIS()
+    WHILE (NARRATOR_PENDING_COUNT(n) > 0 OR NARRATOR_STATE$(n) = "loading") AND MILLIS() - ab < 60000
+        SLEEP(10)
+    WEND
+    PRINT NARRATOR_STATE$(n); ", Neustarts "; NARRATOR_RESTART_COUNT(n); " "; NARRATOR_ERROR$(n)
+    DIM i AS INTEGER
+    FOR EACH i IN nummern
+        TRY
+            NARRATOR_TAKE(n, i)
+            PRINT i; ": geht"
+        CATCH e
+            PRINT e
+        END TRY
+    NEXT
+    NARRATOR_FREE(n)
+END SUB
+
+wavSchreiben("stimme.wav", 24000, 6000)
+lauf(["Ein Satz, der wartet. [slow]", "Der wirft es um. [crash]", "Noch einer, der wartet. [slow]"])
+lauf(["Daran bleibt es haengen. [hang]", "Und der hier geht wieder."])
+' Geht gar nichts mehr, hoert es auf zu versuchen. Der vierte haengt, statt zu
+' gelingen: bis Windows einen Absturz abgewickelt hat, waere er sonst fertig
+lauf(["Einer. [crash]", "Zwei. [crash]", "Drei. [crash]", "Vier. [hang]"])
+--- datei wav.dh
+' Ein Ton als WAV, 16 Bit, mono
+SUB wavSchreiben(pfad AS STRING, rate AS INTEGER, ms AS INTEGER)
+    DIM n AS INTEGER = rate * ms \ 1000
+    DIM w AS BUFFER = BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_FROM_STRING("RIFF____WAVEfmt "), BUFFER_NEW(20)), BUFFER_CONCAT(BUFFER_FROM_STRING("data____"), BUFFER_NEW(n * 2)))
+    BUFFER_SET_U32(w, 4, 36 + n * 2)
+    BUFFER_SET_U32(w, 16, 16)
+    BUFFER_SET_U16(w, 20, 1)
+    BUFFER_SET_U16(w, 22, 1)
+    BUFFER_SET_U32(w, 24, rate)
+    BUFFER_SET_U32(w, 28, rate * 2)
+    BUFFER_SET_U16(w, 32, 2)
+    BUFFER_SET_U16(w, 34, 16)
+    BUFFER_SET_U32(w, 40, n * 2)
+    FILE_WRITE_BYTES(pfad, w)
+END SUB
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+SUB narratorBauen(ziel AS STRING)
+    cargoBauen("{sammlung}/../../../rust/module/narrator/Cargo.toml", "narrator", ziel)
+    cargoProgrammBauen("{sammlung}/../../../rust/module/narrator/engine/Cargo.toml", "narrator_engine", ziel)
+END SUB
+--- umgebung
+NARRATOR_TIMEOUT_MS=1500
+--- erwartet
+0
+ready, Neustarts 4 
+1: geht
+NARRATOR_TAKE: der Auftrag 2 misslang: das Sprechprogramm ist abgestuerzt: Pruefstimme: crash
+3: geht
+ready, Neustarts 4 
+NARRATOR_TAKE: der Auftrag 1 misslang: die Grafikkarte antwortet nicht mehr
+2: geht
+failed, Neustarts 4 5-mal gescheitert, zuletzt: das Sprechprogramm ist abgestuerzt: Pruefstimme: crash
+NARRATOR_TAKE: der Auftrag 1 misslang: das Sprechprogramm ist abgestuerzt: Pruefstimme: crash
+NARRATOR_TAKE: der Auftrag 2 misslang: 5-mal gescheitert, zuletzt: das Sprechprogramm ist abgestuerzt: Pruefstimme: crash
+NARRATOR_TAKE: der Auftrag 3 misslang: 5-mal gescheitert, zuletzt: das Sprechprogramm ist abgestuerzt: Pruefstimme: crash
+NARRATOR_TAKE: der Auftrag 4 misslang: 5-mal gescheitert, zuletzt: das Sprechprogramm ist abgestuerzt: Pruefstimme: crash
+
+=== ein modell laden
+IMPORT "helfer.dh"
+narratorBauen(CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "narrator"
+IMPORT "httpd"
+PRINT NARRATOR_MODEL_SIZE(); " "; NARRATOR_DOWNLOAD_STATE$(); "|"; NARRATOR_MODEL_EXISTS("modell")
+
+' Ein eigener Server mit einer Liste, wie ein Verein sie hinstellen koennte
+DIM talker AS BUFFER = BUFFER_FROM_STRING(REPEAT$("t", 50000))
+DIM tok AS BUFFER = BUFFER_FROM_STRING(REPEAT$("k", 30000))
+DIM liste AS STRING = "a-tokenizer.gguf 30000 " + SHA256$(tok) + CHR$(10) + "a-talker.gguf 50000 " + SHA256$(talker)
+DIM h AS HTTPD = HTTPD_START(0)
+DIM ort AS STRING = "http://127.0.0.1:" + STR$(HTTPD_PORT(h))
+
+FUNCTION holen$(ordner AS STRING, woher AS STRING) AS STRING
+    NARRATOR_DOWNLOAD_START(ordner, woher)
+    DIM ab AS INTEGER = MILLIS()
+    WHILE NARRATOR_DOWNLOAD_STATE$() = "running" AND MILLIS() - ab < 60000
+        WHILE HTTPD_ACCEPT(h)
+            SELECT CASE HTTPD_PATH$(h)
+                CASE "/da/narrator.txt"
+                    HTTPD_SEND(h, 200, "text/plain", liste)
+                CASE "/krumm/narrator.txt"
+                    HTTPD_SEND(h, 200, "text/plain", "a-talker.gguf 5 " + REPEAT$("0", 64))
+                CASE "/da/a-tokenizer.gguf"
+                    HTTPD_SEND(h, 200, "application/octet-stream", tok)
+                CASE "/da/a-talker.gguf"
+                    HTTPD_SEND(h, 200, "application/octet-stream", talker)
+                CASE "/krumm/a-talker.gguf"
+                    HTTPD_SEND(h, 200, "application/octet-stream", "hallo")
+                CASE ELSE
+                    HTTPD_SEND(h, 404, "text/plain", "nichts")
+            END SELECT
+        WEND
+        SLEEP(5)
+    WEND
+    RETURN NARRATOR_DOWNLOAD_STATE$() + " " + STR$(NARRATOR_DOWNLOAD_PROGRESS()) + " " + NARRATOR_DOWNLOAD_ERROR$() + " " + STR$(NARRATOR_MODEL_EXISTS(ordner))
+END FUNCTION
+PRINT holen$("modell", ort + "/da")
+PRINT FILESIZE("modell/a-talker.gguf"); " "; FILESIZE("modell/a-tokenizer.gguf"); " "; LEN(DIR_LIST("modell"))
+PRINT holen$("modell2", ort + "/krumm/")
+PRINT LEN(DIR_LIST("modell2"))
+PRINT holen$("modell2", ort + "/nirgends")
+NARRATOR_DOWNLOAD_CANCEL()
+PRINT NARRATOR_DOWNLOAD_STATE$()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+SUB narratorBauen(ziel AS STRING)
+    cargoBauen("{sammlung}/../../../rust/module/narrator/Cargo.toml", "narrator", ziel)
+END SUB
+--- erwartet
+0
+2370598880 |FALSE
+done 1.0  TRUE
+50000 30000 2
+failed 1.0 a-talker.gguf kam falsch an (Pruefsumme) FALSE
+0
+failed 0.0 der Server antwortet mit 404 FALSE
+failed

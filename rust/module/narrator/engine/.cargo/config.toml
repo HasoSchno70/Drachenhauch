@@ -1,0 +1,4 @@
+# Ohne msvcp140.dll und vcruntime140.dll: das Programm laeuft auch auf einem
+# Windows, auf dem die Laufzeit von Visual C++ fehlt.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -23,8 +23,18 @@ END FUNCTION
 ' Ein Modul-Projekt (Cargo.toml unter `manifestWeg`) bauen und seine
 ' Bibliothek nach `ziel` legen.
 SUB cargoBauen(manifestWeg AS STRING, name AS STRING, ziel AS STRING)
+    cargoRufen(manifestWeg, name, ["--lib"], bibliothek$(name), ziel)
+END SUB
+
+' Ein Programm, das ein Modul neben sich braucht, ohne seine Features bauen
+' (bei narrator: ohne Modell, nur mit der Pruefstimme) und nach `ziel` legen.
+SUB cargoProgrammBauen(manifestWeg AS STRING, name AS STRING, ziel AS STRING)
+    cargoRufen(manifestWeg, name, ["--no-default-features", "--bin", name], name + IIF(dlPfadTrenner$() = ";", ".exe", ""), ziel)
+END SUB
+
+SUB cargoRufen(manifestWeg AS STRING, name AS STRING, worte AS ARRAY OF STRING, ergebnis AS STRING, ziel AS STRING)
     DIM bau AS STRING : bau = PATHJOIN(CWD$(), "_cargo_" + name)
-    DIM p AS INTEGER : p = PROCESS_START("cargo", "build", "--quiet", "--lib", "--manifest-path", REALPATH$(manifestWeg), "--target-dir", bau)
+    DIM p AS INTEGER : p = PROCESS_START("cargo", "build", "--quiet", "--manifest-path", REALPATH$(manifestWeg), "--target-dir", bau, worte)
     DIM aus AS STRING
     DIM leer AS INTEGER : leer = 0
     DIM t0 AS INTEGER : t0 = MILLIS()
@@ -38,12 +48,12 @@ SUB cargoBauen(manifestWeg AS STRING, name AS STRING, ziel AS STRING)
         END IF
         SLEEP(50)
     WEND
-    DIM datei AS STRING : datei = PATHJOIN(bau, "debug", bibliothek$(name))
+    DIM datei AS STRING : datei = PATHJOIN(bau, "debug", ergebnis)
     IF PROCESS_CODE(p) <> 0 OR NOT FILEEXISTS(datei) THEN
         PRINT "cargo: "; PROCESS_CODE(p); " "; aus
         EXIT(1)
     END IF
-    COPYFILE(datei, PATHJOIN(ziel, bibliothek$(name)))
+    COPYFILE(datei, PATHJOIN(ziel, ergebnis))
 END SUB
 
 SUB modulBauen(ziel AS STRING, manifestWeg AS STRING)

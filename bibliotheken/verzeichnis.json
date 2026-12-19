@@ -141,6 +141,14 @@
       "description": "saves sound as MP3 or Opus, piece by piece, with title, album and track, or converts WAV -- for audio books from SPEAK_SOUND (a module of its own in Rust, contains LAME under the LGPL)",
       "stichworte": ["audioenc", "mp3", "opus", "ogg", "wav", "audio", "ton", "sound", "hörbuch", "audiobook", "podcast", "speak", "vorlesen", "kodieren", "encode", "umwandeln", "convert", "id3", "tags", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "narrator",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-narrator/drachenhauch-modul-narrator.zip",
+      "beschreibung": "liest lange Texte mit einer Stimme vor, die fast wie ein Mensch klingt – nach einer kurzen Aufnahme, auf diesem Rechner, ohne Python; für Hörbücher (eigenes Modul in Rust, mit Qwen3-TTS und einer Grafikkarte)",
+      "description": "reads long texts aloud in a voice that sounds almost human -- after a short recording, on this computer, without Python; for audio books (a module of its own in Rust, with Qwen3-TTS and a graphics card)",
+      "stichworte": ["narrator", "tts", "vorlesen", "speak", "speech", "stimme", "voice", "hörbuch", "audiobook", "sprache", "sprechen", "qwen", "ki", "ai", "klonen", "clone", "audio", "vulkan", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

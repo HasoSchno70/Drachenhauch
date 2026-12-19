@@ -401,6 +401,10 @@ this manual and the `paket.json` of the examples point to it:
 dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
 ```
 
+If a module needs more than its library, a script `beilagen.sh` next to its
+`Cargo.toml` adds it: the build calls it on every system with the folder the
+library is in (`rust/module/narrator` builds its speaking program this way).
+
 If a new state needs a newer runtime (interface 4, say), the field
 `"dhrt"` of its `paket.json` says so; `dhrt paket hole` turns a runtime
 that is too old away with that version.
@@ -657,6 +661,17 @@ piece with tags (`AUDIOENC_OPEN`, `AUDIOENC_WRITE`) or a WAV file at once
 package, because LAME is under the LGPL. Its manual is
 [Writing MP3 and Opus: the audioenc module](modul-audioenc.md); the release
 `modul-audioenc` carries it as `drachenhauch-modul-audioenc.zip`.
+
+## The module narrator
+
+[`rust/module/narrator`](../../rust/module/narrator/README.md) reads aloud in
+a voice that sounds almost human: it imitates a short recording
+(`NARRATOR_SET_VOICE`, `NARRATOR_SPEAK`, `NARRATOR_TAKE`) -- an example of a
+module that leaves the heavy work to a program of its own. That lies next to
+it as a supplement, and if it crashes, the user's program does not notice.
+The manual is [Reading aloud almost like a human: the narrator
+module](modul-narrator.md); the release `modul-narrator` carries it as
+`drachenhauch-modul-narrator.zip`.
 
 ## Security
 

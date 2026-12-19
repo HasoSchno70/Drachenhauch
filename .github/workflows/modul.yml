@@ -14,6 +14,11 @@
 #
 # Ergebnis: das Artefakt `modul-<name>` (oder `artefakt`) mit `<zip>`.
 # Die Unterordner heissen wie `nachgeladen::plattform()` sie sucht.
+#
+# Braucht das Modul mehr als seine Bibliothek -- ein Hilfsprogramm, Daten --,
+# legt ein `beilagen.sh` neben seiner Cargo.toml das in einen Ordner neben
+# der Bibliothek: gerufen mit `aus/<system>`, auf jedem der vier Laeufer. Den
+# Ordner nennt die paket.json unter "beilagen".
 
 name: Modul bauen
 
@@ -97,6 +102,13 @@ jobs:
           cp "$PFAD/target/release/$datei" "aus/$PLATTFORM/"
           ls -l "aus/$PLATTFORM"
 
+      - name: Beilagen
+        shell: bash
+        run: |
+          if [ ! -f "$PFAD/beilagen.sh" ]; then echo "keine"; exit 0; fi
+          bash "$PFAD/beilagen.sh" "aus/$PLATTFORM"
+          find "aus/$PLATTFORM" -type f
+
       - uses: actions/upload-artifact@v7
         with:
           name: teil-${{ inputs.name }}-${{ matrix.plattform }}
@@ -132,9 +144,11 @@ jobs:
           # Drachenhauch-Dateien dazu: IMPORT "<name>/<datei>.dh".
           find "$PFAD" -maxdepth 1 -name '*.dh' -exec cp {} "paket/$MODUL/" ';'
           # Je System genau eine Bibliothek -- sonst fehlte dort das Modul.
+          # Beilagen liegen in einem Ordner daneben.
           for p in windows-x86_64 linux-x86_64 linux-aarch64 macos-aarch64; do
-            n=$(ls "paket/$MODUL/$p" 2>/dev/null | wc -l)
+            n=$(find "paket/$MODUL/$p" -maxdepth 1 -type f 2>/dev/null | wc -l)
             if [ "$n" != "1" ]; then echo "::error::$p: $n Dateien statt einer"; exit 1; fi
+            if [ -f "$PFAD/beilagen.sh" ] && [ -z "$(find "paket/$MODUL/$p" -mindepth 2 -type f)" ]; then echo "::error::$p: die Beilagen fehlen"; exit 1; fi
           done
           (cd paket && zip -r "$GITHUB_WORKSPACE/$ZIPDATEI" "$MODUL")
           unzip -l "$ZIPDATEI"
