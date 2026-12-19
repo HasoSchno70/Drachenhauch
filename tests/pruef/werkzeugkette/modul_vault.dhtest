@@ -1,0 +1,130 @@
+' Das Modul vault (rust/module/vault): verschluesselte Dateien hinter einem
+' Passwort, als eigenes Modul, gebaut mit cargo und geladen per IMPORT "vault".
+' Ob das Format stimmt, pruefen die Rust-Tests des Moduls (eine Datei aus
+' libsodium, jedes Byte einmal veraendert); hier geht es um die Befehle.
+--- langsam
+
+=== schreiben, lesen, passwort, fremde und veraenderte dateien
+IMPORT "helfer.dh"
+cargoBauen(VAULT_QUELLE, "vault", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "vault"
+SUB versuch(was AS STRING, f AS FUNCREF)
+    TRY
+        PRINT was; ": "; f()
+    CATCH e
+        ' was das System dazu sagt, ist je Sprache anders
+        PRINT was; ": "; IIF(INSTR(e, " (") > 0, LEFT$(e, MAX(0, INSTR(e, " ("))), e)
+    END TRY
+END SUB
+DIM v AS VAULT = VAULT_NEW("Maus und Käse", 8, 1)
+DIM text AS STRING = "Kontostand: 12,34 €" + CHR$(10) + "🐉"
+VAULT_WRITE(v, "a.tg", text)
+VAULT_WRITE(v, "leer.tg", "")
+PRINT VAULT_READ$(v, "a.tg") = text; " ["; VAULT_READ$(v, "leer.tg"); "]"
+PRINT BUFFER_INDEXOF(FILE_READ_BYTES("a.tg"), BUFFER_FROM_STRING("Kontostand")); " "; LEN(DIR_LIST(".", "a.tg*"))
+DIM w AS VAULT = VAULT_OPEN("a.tg", "Maus und Käse")
+PRINT VAULT_READ$(w, "leer.tg") = ""; " "; VAULT_MATCHES(w, "leer.tg"); " "; VAULT_IS_FILE("a.tg"); " "; VAULT_IS_FILE("main.dh"); " "; VAULT_IS_FILE("fehlt")
+versuch("falsch", FUNCTION() VAULT_MATCHES(VAULT_OPEN("a.tg", "maus und käse"), "a.tg"))
+versuch("kein Tresor", FUNCTION() VAULT_MATCHES(VAULT_OPEN("main.dh", "x"), "a.tg"))
+versuch("fehlt", FUNCTION() LEFT$(VAULT_READ$(v, "fehlt.tg"), 1))
+' ein neues Passwort: die alte Datei behaelt ihres
+VAULT_SET_PASSWORD(v, "Katze und Hund")
+VAULT_WRITE(v, "neu.tg", "neu")
+PRINT VAULT_CHECK_PASSWORD(v, "Maus und Käse"); " "; VAULT_CHECK_PASSWORD(v, "Katze und Hund"); " "; VAULT_READ$(v, "a.tg") = text
+versuch("neue Datei, altes Passwort", FUNCTION() VAULT_MATCHES(VAULT_OPEN("neu.tg", "Maus und Käse"), "a.tg"))
+versuch("alte Datei, altes Passwort", FUNCTION() VAULT_READ$(VAULT_OPEN("a.tg", "Maus und Käse"), "neu.tg"))
+DIM x AS VAULT = VAULT_NEW("Katze und Hund", 8, 1)
+PRINT VAULT_MATCHES(x, "a.tg")
+versuch("fremd", FUNCTION() VAULT_READ$(x, "a.tg"))
+' ein Byte anders
+DIM b AS BUFFER = FILE_READ_BYTES("neu.tg")
+BUFFER_SET(b, BUFFER_LEN(b) - 1, BUFFER_GET(b, BUFFER_LEN(b) - 1) BXOR 1)
+FILE_WRITE_BYTES("neu.tg", b)
+versuch("veraendert", FUNCTION() VAULT_READ$(v, "neu.tg"))
+' ganze Dateien, Byte fuer Byte
+DIM roh AS BUFFER = RANDOM_BYTES(300000)
+FILE_WRITE_BYTES("roh.bin", roh)
+VAULT_ENCRYPT_FILE(v, "roh.bin", "roh.tg")
+VAULT_DECRYPT_FILE(v, "roh.tg", "zurueck.bin")
+PRINT SHA256_FILE$("zurueck.bin") = SHA256_FILE$("roh.bin"); " "; SHA256_FILE$("roh.tg") <> SHA256_FILE$("roh.bin")
+VAULT_FREE(v)
+versuch("freigegeben", FUNCTION() VAULT_READ$(v, "a.tg"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST VAULT_QUELLE = "{sammlung}/../../../rust/module/vault/Cargo.toml"
+--- erwartet
+0
+TRUE []
+-1 1
+TRUE TRUE TRUE FALSE FALSE
+falsch: VAULT_OPEN: falsches Passwort
+kein Tresor: VAULT_OPEN: das ist keine Tresor-Datei
+fehlt: VAULT_READ$: 'fehlt.tg' laesst sich nicht lesen
+FALSE TRUE TRUE
+neue Datei, altes Passwort: VAULT_OPEN: falsches Passwort
+alte Datei, altes Passwort: neu
+FALSE
+fremd: VAULT_READ$: die Datei gehoert zu einem anderen Tresor
+veraendert: VAULT_READ$: die Datei ist beschaedigt oder veraendert
+TRUE TRUE
+freigegeben: VAULT_READ$: das VAULT-Handle 0 wurde mit VAULT_FREE freigegeben
+
+=== passwoerter erzeugen und kopieren
+IMPORT "helfer.dh"
+cargoBauen(VAULT_QUELLE, "vault", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "vault"
+DIM p AS STRING = VAULT_GENERATE$()
+PRINT LEN(p); " "; p <> VAULT_GENERATE$(); " "; LEN(VAULT_GENERATE$(40, FALSE))
+DIM i AS INTEGER
+DIM verwechselbar AS INTEGER = 0
+DIM sonder AS INTEGER = 0
+FOR i = 1 TO 50
+    DIM z AS STRING
+    DIM q AS STRING = VAULT_GENERATE$(30, FALSE)
+    DIM k AS INTEGER
+    FOR k = 0 TO 29
+        z = MID$(q, k, 1)
+        IF INSTR("O0Il1", z) >= 0 THEN verwechselbar = verwechselbar + 1
+        IF INSTR("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", UPPER$(z)) < 0 THEN sonder = sonder + 1
+    NEXT
+NEXT
+PRINT verwechselbar; " "; sonder
+TRY
+    VAULT_GENERATE$(3)
+CATCH e
+    PRINT e
+END TRY
+' die Zwischenablage der Pruefung ist privat; nach der Frist ist sie leer
+VAULT_COPY("geheim", 1)
+PRINT CLIPBOARD_GET()
+VAULT_COPY_CLEAR()
+PRINT "["; CLIPBOARD_GET(); "]"
+VAULT_COPY("geheim", 0)
+CLIPBOARD_SET("etwas anderes")
+VAULT_COPY_CLEAR()
+PRINT CLIPBOARD_GET()
+PRINT VAULT_IDLE_SECONDS() >= 0 OR INSTR(LOWER$(ENV_GET$("OS", "")), "windows") < 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST VAULT_QUELLE = "{sammlung}/../../../rust/module/vault/Cargo.toml"
+--- erwartet
+0
+20 TRUE 40
+0 0
+VAULT_GENERATE$: length muss zwischen 8 und 128 liegen, nicht 3
+geheim
+[]
+etwas anderes
+TRUE

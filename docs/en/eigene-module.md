@@ -673,6 +673,15 @@ The manual is [Reading aloud almost like a human: the narrator
 module](modul-narrator.md); the release `modul-narrator` carries it as
 `drachenhauch-modul-narrator.zip`.
 
+## The module vault
+
+[`rust/module/vault`](../../rust/module/vault/README.md) encrypts texts and
+files behind a password (`VAULT_NEW`, `VAULT_WRITE`, `VAULT_READ$`) -- an
+example of a module that wraps reviewed crates and wipes its key when the
+handle is freed. Its manual is [Encrypted files: the vault
+module](modul-vault.md); the release `modul-vault` carries it as
+`drachenhauch-modul-vault.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the
