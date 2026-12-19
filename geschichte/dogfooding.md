@@ -746,7 +746,8 @@ Level, Saat und Richtung abhaengt.
 - `AUTOMATION_PLAY` mit einer Tastennummer ausserhalb von raylibs Tafel stuerzt
   die Laufzeit ab (Zugriffsverletzung) statt einen Fehler zu melden. Wer eine
   Aufnahme von Hand schreibt, braucht raylibs Nummern (262 = rechts), nicht
-  `KEY_RIGHT` (1073741903). In der Laufzeit offen.
+  `KEY_RIGHT` (1073741903). Seither prueft die Laufzeit die Nummern beim Laden
+  (`ereignis_pruefen`, eigener Zweig).
 - Ein zweites `FLIP` hinter `ein_bild()` im Testhelfer zeigte nach jedem Bild ein
   ungezeichnetes: Flackern und ein wandernder schwarzer Balken auf dem Schirm
   des Nutzers, am Ergebnis der Faelle nicht zu sehen. Die Faelle laufen seither
