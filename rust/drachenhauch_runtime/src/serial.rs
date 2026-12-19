@@ -21,6 +21,10 @@ pub struct Port {
     /// `net::NetSock::pending` -- siehe `crate::net::decode_utf8_streaming`
     /// fuer die Begruendung).
     pending: Vec<u8>,
+    /// Was SERIAL_SET_DTR/_RTS zuletzt gesetzt haben (die Ausgangsleitungen
+    /// lassen sich nicht zuruecklesen) -- SERIAL_GET_DTR/_RTS liefern es.
+    dtr: bool,
+    rts: bool,
 }
 
 pub fn ports() -> String {
@@ -36,12 +40,44 @@ pub fn port_liste() -> Vec<String> {
 }
 
 pub fn open(port: &str, baud: i64) -> Result<Port, String> {
-    let conn = serialport::new(port, baud as u32)
-        .timeout(Duration::from_secs(1))
-        .open()
-        .map_err(|e| format!("SERIAL_OPEN: {}", e))?;
-    Ok(Port { conn, pending: Vec::new() })
+    let conn = oeffnen(port, baud, Duration::from_secs(1)).map_err(|e| format!("SERIAL_OPEN: {}", e))?;
+    Ok(Port { conn, pending: Vec::new(), dtr: true, rts: true })
 }
+
+/// Einen Port oeffnen, mit DTR und RTS an -- wie pyserial, der serielle
+/// Monitor der Arduino IDE und Linux/macOS beim Oeffnen von selbst. Die Crate
+/// schaltet DTR unter Windows sonst AUS, und Boards mit eigenem USB (UNO R4,
+/// Leonardo, Micro, ESP32-S3, Pico) schicken dem Rechner dann nichts: ihre
+/// USB-Schnittstelle wartet auf DTR. Bis 2026.60 kamen so unter Windows
+/// keine Antworten an, waehrend das Senden ging (Fund beim Leuchtfeld).
+/// RTS gehoert dazu: an ESP32-Boards mit Reset-Schaltung haelt DTR ohne RTS
+/// IO0 unten, und der naechste Reset startete im Lademodus. Auch FIRMATA_OPEN
+/// oeffnet hierueber.
+pub fn oeffnen(port: &str, baud: i64, frist: Duration) -> serialport::Result<Box<dyn SerialPort>> {
+    let mut conn = serialport::new(port, baud as u32)
+        .timeout(frist)
+        .dtr_on_open(true)
+        .open()?;
+    let _ = conn.write_request_to_send(true);
+    Ok(conn)
+}
+
+/// SERIAL_SET_DTR / SERIAL_SET_RTS: die Steuerleitungen von Hand, etwa um
+/// ein Board zurueckzusetzen (DTR kurz aus und wieder an).
+pub fn set_dtr(p: &mut Port, an: bool) -> Result<(), String> {
+    p.conn.write_data_terminal_ready(an).map_err(|e| format!("SERIAL_SET_DTR: {}", e))?;
+    p.dtr = an;
+    Ok(())
+}
+
+pub fn set_rts(p: &mut Port, an: bool) -> Result<(), String> {
+    p.conn.write_request_to_send(an).map_err(|e| format!("SERIAL_SET_RTS: {}", e))?;
+    p.rts = an;
+    Ok(())
+}
+
+pub fn dtr(p: &Port) -> bool { p.dtr }
+pub fn rts(p: &Port) -> bool { p.rts }
 
 // Senden ueber eine Verbindung, die abriss (Kabel gezogen), ist kein
 // Fehler: 0 Bytes gingen hinaus -- wie NET_SEND (Regel 13; bis 2026.54 ein

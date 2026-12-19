@@ -343,12 +343,12 @@ pub fn open(ziel: &str, baud: i64) -> Result<Board, String> {
 
 #[cfg(feature = "serial")]
 fn seriell_oeffnen(port: &str, baud: i64) -> Result<Leitung, String> {
-    let conn = serialport::new(port, baud as u32)
-        // Kurzer Timeout: FIRMATA_UPDATE() wird pro Frame gepollt (wie
-        // INPUT_UPDATE/TIMER_UPDATE), darf also nicht spuerbar blockieren --
-        // anders als serial.rs (1s-Timeout, konsolenartige Nutzung).
-        .timeout(Duration::from_millis(1))
-        .open()
+    // Kurzer Timeout: FIRMATA_UPDATE() wird pro Frame gepollt (wie
+    // INPUT_UPDATE/TIMER_UPDATE), darf also nicht spuerbar blockieren --
+    // anders als serial.rs (1s-Timeout, konsolenartige Nutzung). DTR und RTS
+    // an wie bei SERIAL_OPEN (`serial::oeffnen`): ohne DTR schickt ein UNO R4
+    // oder Leonardo unter Windows keine Antwort.
+    let conn = crate::serial::oeffnen(port, baud, Duration::from_millis(1))
         .map_err(|e| format!("FIRMATA_OPEN: {}", e))?;
     // Arduino-Autoreset: viele Boards resetten beim Oeffnen des Ports (DTR-
     // Toggle) und brauchen eine kurze Bootzeit, bevor der Firmata-Sketch

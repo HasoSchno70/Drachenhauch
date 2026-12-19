@@ -1,0 +1,82 @@
+' Modul `serial`: die Steuerleitungen DTR und RTS. SERIAL_OPEN schaltet
+' beide an (serial::oeffnen) -- bis 2026.60 blieb DTR unter Windows aus, und
+' ein UNO R4 WiFi schickte keine Antwort. Ob die Leitung wirklich anliegt,
+' sieht nur ein Board; der letzte Fall laeuft darum nur mit einem Port in
+' DH_PRUEF_SERIAL_PORT. Die CI baut ohne Hardware.
+' Format: docs/werkzeuge.md, dhrt test. Seriell: ein Port gehoert nur einem.
+--- seriell
+
+=== die befehle stehen im verzeichnis
+FUNCTION bekannt(name AS STRING) AS BOOLEAN
+    DIM v AS ARRAY OF STRING : v = CODE_COMPLETE(name, 1, LEN(name) + 1)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(v) - 1
+        IF UPPER$(v[i]) = UPPER$(name) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+DIM n AS STRING
+FOR EACH n IN ["SERIAL_SET_DTR", "SERIAL_GET_DTR", "SERIAL_SET_RTS", "SERIAL_GET_RTS"]
+    PRINT n; " "; bekannt(n)
+NEXT
+--- erwartet
+SERIAL_SET_DTR TRUE
+SERIAL_GET_DTR TRUE
+SERIAL_SET_RTS TRUE
+SERIAL_GET_RTS TRUE
+
+=== steuerleitungen an einem handle, das es nicht gibt
+IMPORT "serial" OPTIONAL
+IF NOT MODULE_AVAILABLE("serial") THEN
+    PRINT "UEBERSPRINGEN: ohne seriell gebaut"
+    END
+END IF
+DIM h AS SERIAL_HANDLE
+h = 7
+TRY
+    SERIAL_SET_DTR(h, TRUE)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    SERIAL_SET_RTS(h, FALSE)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT SERIAL_GET_DTR(h)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT SERIAL_GET_RTS(h)
+CATCH e
+    PRINT e
+END TRY
+--- enthaelt
+SERIAL_SET_DTR: ungueltiges
+SERIAL_SET_RTS: ungueltiges
+SERIAL_GET_DTR: ungueltiges
+SERIAL_GET_RTS: ungueltiges
+
+=== an einem echten port: nach dem oeffnen an, von hand aus und wieder an
+' Nur mit Board: DH_PRUEF_SERIAL_PORT=COM6 dhrt test tests/pruef/geraete/serial.dhtest
+IMPORT "serial" OPTIONAL
+DIM port AS STRING = GETENV$("DH_PRUEF_SERIAL_PORT", "")
+IF NOT MODULE_AVAILABLE("serial") OR port = "" THEN
+    PRINT "UEBERSPRINGEN: kein Port in DH_PRUEF_SERIAL_PORT"
+    END
+END IF
+DIM h AS SERIAL_HANDLE
+h = SERIAL_OPEN(port, 115200)
+PRINT "offen "; SERIAL_GET_DTR(h); " "; SERIAL_GET_RTS(h)
+SERIAL_SET_DTR(h, FALSE)
+SERIAL_SET_RTS(h, FALSE)
+PRINT "aus "; SERIAL_GET_DTR(h); " "; SERIAL_GET_RTS(h)
+SERIAL_SET_DTR(h, TRUE)
+PRINT "an "; SERIAL_GET_DTR(h); " "; SERIAL_GET_RTS(h)
+SERIAL_CLOSE(h)
+--- erwartet
+offen TRUE TRUE
+aus FALSE FALSE
+an TRUE FALSE
