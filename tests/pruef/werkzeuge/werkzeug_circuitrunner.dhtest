@@ -8,7 +8,9 @@
 '
 ' Die Engine laedt `assets/...` relativ -- `--- ersetzen` wechselt darum in den
 ' Ordner des Spiels und legt die Sicherung in den Fallordner, sonst schriebe
-' ein Lauf ueber die echte circuitrunner.save. Die Level baut
+' ein Lauf ueber die echte circuitrunner.save. Ein zweites `ersetzen` nimmt
+' das Vollbild weg: mit DHRT_OFFSCREEN laeuft die Probe dann neben dem Schirm,
+' statt ueber ihm zu flackern. Die Level baut
 ' _hilfen/circuitlevel.dh und schreibt sie nach synth.json im Fallordner.
 ' Format: docs/werkzeuge.md, dhrt test.
 
@@ -41,9 +43,14 @@ EXIT(0)
 CONST SAVEPATH = "{fall}/circuitrunner.save"
 CHDIR("{sammlung}/../../../spiele/circuitrunner")
 
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
 --- datei _programm/circuit.dh
 IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
+--- umgebung
+DHRT_OFFSCREEN=1
 --- erwartet
 NMOB=4
 M 8 5
@@ -94,9 +101,14 @@ EXIT(0)
 CONST SAVEPATH = "{fall}/circuitrunner.save"
 CHDIR("{sammlung}/../../../spiele/circuitrunner")
 
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
 --- datei _programm/circuit.dh
 IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
+--- umgebung
+DHRT_OFFSCREEN=1
 --- erwartet
 setkey: test_set_
 erster sieg rund 30 s: TRUE rekord TRUE
@@ -142,9 +154,14 @@ EXIT(0)
 CONST SAVEPATH = "{fall}/circuitrunner.save"
 CHDIR("{sammlung}/../../../spiele/circuitrunner")
 
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
 --- datei _programm/circuit.dh
 IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
+--- umgebung
+DHRT_OFFSCREEN=1
 --- erwartet
 170 uebrig: TRUE rekord TRUE
 150 ist schlechter: TRUE rekord FALSE
@@ -174,9 +191,14 @@ EXIT(0)
 CONST SAVEPATH = "{fall}/circuitrunner.save"
 CHDIR("{sammlung}/../../../spiele/circuitrunner")
 
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
 --- datei _programm/circuit.dh
 IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
+--- umgebung
+DHRT_OFFSCREEN=1
 --- erwartet
 tat: 47
 hinweis da: TRUE
@@ -211,9 +233,14 @@ EXIT(0)
 CONST SAVEPATH = "{fall}/circuitrunner.save"
 CHDIR("{sammlung}/../../../spiele/circuitrunner")
 
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
 --- datei _programm/circuit.dh
 IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
+--- umgebung
+DHRT_OFFSCREEN=1
 --- erwartet
 POS 6 5
 
@@ -251,9 +278,14 @@ EXIT(0)
 CONST SAVEPATH = "{fall}/circuitrunner.save"
 CHDIR("{sammlung}/../../../spiele/circuitrunner")
 
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
 --- datei _programm/circuit.dh
 IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
+--- umgebung
+DHRT_OFFSCREEN=1
 --- erwartet
 vorgabe ruhig
 POS 5 5
@@ -315,11 +347,15 @@ EXIT(0)
 CONST SAVEPATH = "{fall}/circuitrunner.save"
 CHDIR("{sammlung}/../../../spiele/circuitrunner")
 
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
 --- datei _programm/circuit.dh
 IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
 --- umgebung
-DH_OHNE_AUDIO=1
+DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 kachel im blatt 128
 brett TRUE kachel TRUE

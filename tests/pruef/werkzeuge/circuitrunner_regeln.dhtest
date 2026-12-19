@@ -1,0 +1,441 @@
+' Die Regeln der CIRCUIT-RUNNER-Engine (spiele/circuitrunner/circuitrunner.dh)
+' gegen das MS-Regelwerk von Chip's Challenge, dazu die Aufnahme von
+' Loesungen. Aufbau wie werkzeug_circuitrunner.dhtest: der Fall laeuft als
+' Einschub in der Engine, vor der Hauptschleife. Ein Level baut er mit dem
+' Zeichenplan von _hilfen/circuitproben.dh und spielt dann Schritt fuer
+' Schritt. Jeder Fall ist an der Engine vor 2026-12-19 gefallen oder hat
+' seine eigene Gegenprobe.
+' Format: docs/werkzeuge.md, dhrt test.
+
+=== duenne waende und eisecken sperren nur ihre kanten
+' Eine duenne Wand ist kein voller Stein: nur ihre Kante haelt auf, von
+' beiden Seiten. Eisecken haben zwei Kanten und lenken im Bogen um.
+IMPORT "proben.dh"
+prLade("1,1=6F 2,1=06") : prLauf(3, 1) : PRINT "von der seite " + prWo$()
+prLade("2,1=6F 2,2=06") : prLauf(2, 1) : PRINT "gegen die kante " + prWo$()
+prLade("2,2=6F", "2,2=06") : prLauf(0, 1) : PRINT "von innen " + prWo$()
+prLade("1,1=6F 2,1=30") : prLauf(3, 3) : PRINT "eckwand ost " + prWo$()
+prLauf(2, 1) : PRINT "eckwand sued " + prWo$()
+prLade("1,1=6F 2,1=1A") : prLauf(3, 1) : PRINT "eisecke durch ihre wand " + prWo$()
+prLade("5,5=6F 4,5=1A") : prLauf(1, 1) : prLauf(-1, 1) : PRINT "eisecke lenkt um " + prWo$()
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+von der seite 2,1
+gegen die kante 2,1
+von innen 2,2
+eckwand ost 2,1
+eckwand sued 2,1
+eisecke durch ihre wand 1,1
+eisecke lenkt um 4,6
+
+=== blaue und verdeckte waende zeigen sich beim anlaufen
+' Die blaue Scheinwand verschwindet, wenn man durchgeht; die echte und die
+' verdeckte werden zur sichtbaren Wand. Eine Einmal-Wand schliesst sich.
+IMPORT "proben.dh"
+prLade("1,1=6F 2,1=1E") : prLauf(3, 1) : PRINT "schein " + prWo$() + " " + prBoden$(2, 1)
+prLade("1,1=6F 2,1=1F") : prLauf(3, 1) : PRINT "echt " + prWo$() + " " + prBoden$(2, 1)
+prLade("1,1=6F 2,1=2C") : prLauf(3, 1) : PRINT "verdeckt " + prWo$() + " " + prBoden$(2, 1)
+prLade("1,1=6F 2,1=2E") : prLauf(3, 2) : PRINT "einmal " + prWo$() + " " + prBoden$(2, 1)
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+schein 2,1 00
+echt 1,1 01
+verdeckt 1,1 01
+einmal 3,1 01
+
+=== fallen halten bis jemand den braunen knopf drueckt
+' Spieler, Block und Monster gleichermassen. Steht schon jemand auf dem Knopf,
+' ist die Falle offen; ein Druck befreit, wer gerade drinsteckt.
+IMPORT "proben.dh"
+prLade("1,1=6F 2,1=2B 5,5=27", "", "5,5,2,1") : prLauf(3, 4) : PRINT "gefangen " + prWo$()
+knopf_druecken(5, 5) : prLauf(3, 2) : PRINT "befreit " + prWo$()
+prLade("1,1=6F 2,1=2B 5,5=4F 6,5=01", "5,5=27", "5,5,2,1") : prLauf(3, 3) : PRINT "knopf gehalten " + prWo$()
+prLade("1,9=6F 5,5=4F 6,5=2B 9,9=27", "", "9,9,6,5") : prLauf(-1, 4) : PRINT "panzer gefangen " + prMob$(0)
+knopf_druecken(9, 9) : prLauf(-1, 2) : PRINT "panzer befreit " + prMob$(0)
+prLade("1,1=6F 2,1=0A 3,1=2B 9,9=27", "", "9,9,3,1") : prLauf(3, 4) : PRINT "block gefangen " + prBlock$(0) + " spieler " + prWo$()
+' Zwei Knoepfe fuer eine Falle: jeder von beiden oeffnet sie.
+prLade("1,1=6F 2,1=2B 5,5=27 7,7=27", "", "5,5,2,1;7,7,2,1") : prLauf(3, 1)
+knopf_druecken(5, 5) : prLauf(3, 1) : PRINT "erster knopf " + prWo$()
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+gefangen 2,1
+befreit 4,1
+knopf gehalten 4,1
+panzer gefangen 6,5
+panzer befreit 8,5
+block gefangen 3,1 spieler 2,1
+erster knopf 3,1
+
+=== kloner behalten ihr vorbild und klonen auch bloecke
+' Was auf dem Kloner steht, bleibt dort; der rote Knopf schickt eine Kopie
+' los, wenn davor Platz ist. Auch ein Panzer drueckt ihn.
+IMPORT "proben.dh"
+prLade("1,1=6F 2,1=24 12,9=4F", "12,9=31", "", "2,1,12,9") : prLauf(-1, 3)
+PRINT "wartet " + STR$(LEN(mobs)) + " " + prMob$(0)
+prLauf(3, 1) : PRINT "geklont " + STR$(LEN(mobs)) + " " + prMob$(0) + " " + prMob$(1)
+prLade("1,1=6F 2,1=24 12,9=11", "12,9=31", "", "2,1,12,9") : prLauf(3, 1)
+PRINT "block " + STR$(LEN(kisten)) + " " + prBlock$(0) + " " + prBlock$(1)
+prLade("1,1=6F 2,1=24 12,9=4F 13,9=01", "12,9=31", "", "2,1,12,9") : prLauf(3, 1)
+PRINT "kein platz " + STR$(LEN(mobs))
+prLade("1,1=6F 4,5=4F 5,5=24 6,5=01 12,9=4F", "12,9=31", "", "5,5,12,9") : prLauf(-1, 4)
+PRINT "panzer drueckt " + STR$(LEN(mobs))
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+wartet 1 12,9
+geklont 2 12,9 13,9
+block 2 12,9 13,9
+kein platz 1
+panzer drueckt 3
+
+=== ein knopf wirkt beim betreten und nicht beim stehen
+' Bis 2026-12 schaltete ein Panzer, der auf dem gruenen Knopf stehenblieb,
+' die Waende in jedem Schritt um.
+IMPORT "proben.dh"
+prLade("1,1=6F 4,5=4F 5,5=23 6,5=01 9,9=25") : prLauf(-1, 1) : PRINT "betreten " + prBoden$(9, 9)
+prLauf(-1, 1) : PRINT "steht " + prBoden$(9, 9)
+prLauf(-1, 1) : PRINT "steht " + prBoden$(9, 9)
+prLade("1,1=6F 2,1=0A 3,1=23 9,9=25") : prLauf(3, 1) : PRINT "block drauf " + prBoden$(9, 9)
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+betreten 26
+steht 26
+steht 26
+block drauf 26
+
+=== wohin monster gehen und was sie umbringt
+' Kies, Dreck, Tueren und Ausruestung halten Monster auf. Feuer: Kaefer
+' weichen aus, der Feuerball haelt es aus, der Ball verbrennt. Wasser: der
+' Gleiter fliegt darueber, der Ball ertrinkt. Eine Bombe geht mit hoch.
+IMPORT "proben.dh"
+DIM prC AS STRING
+FOR EACH prC IN ["2D", "0B", "16", "22", "02", "68", "21", "15"]
+    prLade("1,1=6F 5,5=4F 6,5=" + prC) : prLauf(-1, 2) : PRINT prC + " " + prMob$(0)
+NEXT
+prLade("1,1=6F 5,5=47 6,5=04") : prLauf(-1, 2) : PRINT "feuerball " + prMob$(0)
+prLade("1,1=6F 5,5=43 5,4=01 6,5=04") : prLauf(-1, 1) : PRINT "kaefer weicht aus " + STR$(LEN(mobs)) + " " + prMob$(0)
+prLade("1,1=6F 5,5=4B 6,5=04") : prLauf(-1, 2) : PRINT "ball verbrannt " + STR$(LEN(mobs))
+prLade("1,1=6F 5,5=53 6,5=03") : prLauf(-1, 2) : PRINT "gleiter " + prMob$(0)
+prLade("1,1=6F 5,5=4B 6,5=03") : prLauf(-1, 2) : PRINT "ball ertrunken " + STR$(LEN(mobs))
+prLade("1,1=6F 5,5=4F 6,5=2A") : prLauf(-1, 2) : PRINT "bombe " + STR$(LEN(mobs)) + " " + prBoden$(6, 5)
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+2D 5,5
+0B 5,5
+16 5,5
+22 5,5
+02 5,5
+68 5,5
+21 5,5
+15 5,5
+feuerball 7,5
+kaefer weicht aus 1 5,6
+ball verbrannt 0
+gleiter 7,5
+ball ertrunken 0
+bombe 0 00
+
+=== auf eis prallt man ab
+' Vor einer Wand geht es auf demselben Weg zurueck; mit Schlittschuhen bleibt
+' man Herr der Lage. Bloecke und Monster rutschen ebenso.
+IMPORT "proben.dh"
+prLade("1,1=6F 2,1=0C 3,1=0C 4,1=01") : prLauf(3, 2) : PRINT "auf dem eis " + prWo$()
+prLauf(-1, 2) : PRINT "zurueck " + prWo$()
+prLade("1,1=6F 2,1=0C 3,1=0C 4,1=01") : has_iceskates = TRUE : prLauf(3, 2) : prLauf(-1, 2) : PRINT "schlittschuhe " + prWo$()
+prLade("1,1=6F 2,1=0A 3,1=0C 4,1=0C") : prLauf(3, 1) : prLauf(-1, 2) : PRINT "block rutscht " + prBlock$(0)
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+auf dem eis 3,1
+zurueck 1,1
+schlittschuhe 3,1
+block rutscht 5,1
+
+=== teleporter in umgekehrter lesereihenfolge
+' Man kommt auf dem vorigen Teleporter heraus, von dem aus es weitergeht, und
+' wird dort hinausgeschoben. Das gilt auch fuer Bloecke und Monster.
+IMPORT "proben.dh"
+prLade("1,1=6F 2,1=29 10,5=29 10,9=29") : prLauf(3, 1) : PRINT "letzter " + prWo$()
+prLauf(-1, 1) : PRINT "hinaus " + prWo$()
+prLade("1,1=6F 2,1=29 10,5=29 10,9=29 11,9=01") : prLauf(3, 1) : PRINT "der hat keinen ausgang " + prWo$()
+prLade("1,1=6F 2,1=0A 3,1=29 10,9=29") : prLauf(3, 1) : prLauf(-1, 1) : PRINT "block " + prBlock$(0)
+prLade("1,1=6F 5,5=4F 6,5=29 10,9=29") : prLauf(-1, 1) : PRINT "panzer " + prMob$(0)
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+letzter 10,9
+hinaus 11,9
+der hat keinen ausgang 10,5
+block 11,9
+panzer 10,9
+
+=== grosse level werden vollstaendig geladen
+' Bis 2026-12 war bei 320 Bloecken Schluss; CCLP1 hat ein Level mit 913. Dazu:
+' die Zahl der Chips sagt der Levelkopf, auch wenn er 0 sagt.
+IMPORT "proben.dh"
+DIM prT AS STRING : prT = "1,1=6F 3,1=02"
+DIM prX AS INTEGER
+DIM prY AS INTEGER
+FOR prY = 2 TO 30
+    FOR prX = 0 TO 31
+        prT = prT + " " + STR$(prX) + "," + STR$(prY) + "=0A"
+    NEXT
+NEXT
+prLade(prT)
+PRINT "bloecke " + STR$(LEN(kisten)) + " chips " + STR$(chips_left)
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+bloecke 928 chips 0
+
+=== eine loesung aufnehmen und abspielen
+' Der ganze Weg ueber die Tasten: F5, nach rechts bis zum Ausgang, dann F6 --
+' die Figur laeuft von selbst. Die Datei haelt je Spielschritt ein Zeichen.
+' Eine gescheiterte Aufnahme laesst die alte Loesung stehen; ohne Loesung
+' tut F6 nichts (bis 2026-12 ein Absturz).
+IMPORT "proben.dh"
+prImFall()
+prLade("1,1=6F 5,1=15 1,4=03")
+prTaste(295, 2) : PRINT "ohne loesung " + state + " " + STR$(demo_mode) + " " + LEFT$(meld_text, 15)
+prTaste(294, 2) : PRINT "aufnahme " + STR$(demo_mode)
+prTaste(262, 60) : PRINT "am ziel " + state + " " + STR$(demo_mode)
+DIM prL AS ARRAY OF STRING : prL = READLINES(demo_file())
+PRINT prL[0] + " | " + REPLACE$(prL[1], ".", "")
+load_level(0) : state = "play"
+prTaste(295, 2) : PRINT "wiedergabe " + STR$(demo_mode)
+prBilder(90) : PRINT "von selbst am ziel " + state + " " + STR$(demo_mode)
+load_level(0) : state = "play"
+prTaste(294, 2) : prTaste(264, 40) : PRINT "ertrunken " + state + " " + STR$(demo_mode)
+PRINT "alte loesung bleibt " + STR$(READLINES(demo_file())[1] = prL[1])
+load_level(0) : state = "play"
+prTaste(295, 2) : prTaste(264, 2) : PRINT "taste uebernimmt " + state + " " + STR$(demo_mode)
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+ohne loesung play 0 Für dieses Leve
+aufnahme 1
+am ziel win 0
+circuitrunner-loesung 1 | RRRR
+wiedergabe 2
+von selbst am ziel win 0
+ertrunken dead 0
+alte loesung bleibt TRUE
+taste uebernimmt play 0
+
+=== uhr passwort und einstellungen
+' Die Uhr laeuft erst nach dem Intro, M ist beim Tippen eines Passworts ein
+' Buchstabe, und Lautstaerke samt Musikschalter stehen in der Sicherung.
+IMPORT "proben.dh"
+prImFall()
+prLade("1,1=6F 5,1=15")
+level_zeigen(0)
+SLEEP(1200)
+prBilder(2) : PRINT "gelesen " + state
+prTaste(32, 2) : PRINT "los " + state + " uhr " + STR$(level_sekunden())
+passwort_fragen() : music_on = TRUE
+prTaste(77, 2) : PRINT "musik im passwort " + STR$(music_on)
+state = "menu"
+prTaste(77, 2) : PRINT "musik im menue " + STR$(music_on)
+music_vol = 0.5 : prTaste(290, 2)
+DIM prSav AS SAVE_HANDLE : prSav = SAVE_LOAD(SAVEPATH)
+PRINT "gesichert " + STR$(SAVE_GET_INT_OR(prSav, "einstellung/musik", -1)) + " " + STR$(SAVE_GET_INT_OR(prSav, "einstellung/musik_an", -1))
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+gelesen intro
+los play uhr 0
+musik im passwort TRUE
+musik im menue FALSE
+gesichert 40 0
+
+=== viele monster auf knoepfen ueberfordern den ton nicht
+' Ein Klang spielt je Bild hoechstens einmal -- sonst brach das Spiel in vollen
+' Leveln mit "PLAYSOUND: zu viele gleichzeitige Klaenge" ab.
+IMPORT "proben.dh"
+prLade("1,1=6F")
+DIM prI AS INTEGER
+FOR prI = 1 TO 2000
+    sfx_door()
+    sfx_chip()
+NEXT
+PRINT "gespielt " + klaenge
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+gespielt |door|chip
+
+=== die roboter in infested bleiben am leben
+' Das fuenfte Demo-Level: beide Gegner ziehen nach 1200 Schritten noch ihre
+' Runden (bis 2026-12 lief der Kaefer nach zwei Sekunden in eine Bombe).
+IMPORT "proben.dh"
+js = JSON_LOAD("levels/circuit_runner.json")
+nlevels = JSON_LEN(js, "levels")
+load_level(4)
+state = "play"
+prLauf(-1, 1200)
+PRINT lvl_title + " " + STR$(LEN(mobs)) + " " + state
+EXIT(0)
+--- programm ../../../spiele/circuitrunner/circuitrunner.dh nach '  HAUPTSCHLEIFE
+--- ersetzen CONST SAVEPATH = "circuitrunner.save"
+CONST SAVEPATH = "{fall}/circuitrunner.save"
+CHDIR("{sammlung}/../../../spiele/circuitrunner")
+
+--- ersetzen CONST FULLSCREEN = TRUE
+CONST FULLSCREEN = FALSE
+
+--- datei _programm/proben.dh
+IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
+
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+INFESTED 2 play
