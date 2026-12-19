@@ -32,6 +32,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 von der seite 2,1
 gegen die kante 2,1
@@ -63,6 +64,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 schein 2,1 00
 echt 1,1 01
@@ -96,6 +98,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 gefangen 2,1
 befreit 4,1
@@ -132,6 +135,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 wartet 1 12,9
 geklont 2 12,9 13,9
@@ -161,6 +165,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 betreten 26
 steht 26
@@ -196,6 +201,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 2D 5,5
 0B 5,5
@@ -234,6 +240,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 auf dem eis 3,1
 zurueck 1,1
@@ -263,6 +270,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 letzter 10,9
 hinaus 11,9
@@ -298,6 +306,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 bloecke 928 chips 0
 
@@ -336,6 +345,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 ohne loesung play 0 Für dieses Leve
 aufnahme 1
@@ -378,6 +388,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 gelesen intro
 los play uhr 0
@@ -410,6 +421,7 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 gespielt |door|chip
 
@@ -437,5 +449,6 @@ IMPORT "{sammlung}/../_hilfen/circuitproben.dhteil"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 INFESTED 2 play

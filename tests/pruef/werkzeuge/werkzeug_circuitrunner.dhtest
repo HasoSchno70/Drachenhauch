@@ -51,6 +51,7 @@ IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 NMOB=4
 M 8 5
@@ -109,6 +110,7 @@ IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 setkey: test_set_
 erster sieg rund 30 s: TRUE rekord TRUE
@@ -162,6 +164,7 @@ IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 170 uebrig: TRUE rekord TRUE
 150 ist schlechter: TRUE rekord FALSE
@@ -199,6 +202,7 @@ IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 tat: 47
 hinweis da: TRUE
@@ -241,6 +245,7 @@ IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 POS 6 5
 
@@ -286,6 +291,7 @@ IMPORT "{sammlung}/../_hilfen/circuitlevel.dh"
 
 --- umgebung
 DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
 --- erwartet
 vorgabe ruhig
 POS 5 5
