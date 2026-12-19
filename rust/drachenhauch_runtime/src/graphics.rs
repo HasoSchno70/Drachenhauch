@@ -8156,7 +8156,14 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         // waehrend einer laufenden Aufnahme -- und eine solche schliesst der
         // Wachtposten oben aus. Jede neue Aufnahme setzt den Zeiger neu.
         let list = Box::new(self.rl.load_automation_event_list(Some(path.into())));
-        self.auto_events = list.events();
+        let ereignisse = list.events();
+        // Erst alle pruefen, dann uebernehmen: eine abgelehnte Datei laesst
+        // eine laufende Wiedergabe in Ruhe.
+        for (i, e) in ereignisse.iter().enumerate() {
+            ereignis_pruefen(e.get_type(), e.params())
+                .map_err(|m| format!("AUTOMATION_PLAY: '{}', Ereignis {}: {}", path, i + 1, m))?;
+        }
+        self.auto_events = ereignisse;
         // Aufsteigend nach Frame -- die Wiedergabe laeuft strikt vorwaerts.
         self.auto_events.sort_by_key(|e| e.frame());
         // Weg E, Stufe 4: Zeilen `n Bild Flaeche Art a b` fuer native Fenster.
@@ -11653,6 +11660,34 @@ mod belegung_tests {
         assert_eq!(belegung_aus(&k)[25], 122);
         let leer: [Option<String>; 26] = std::array::from_fn(|_| None);
         assert_eq!(belegung_aus(&leer)[0], 97);
+    }
+}
+
+/// Passt ein Ereignis einer Aufnahmedatei in raylibs Eingabe-Zustand?
+/// `PlayAutomationEvent` nimmt die Nummern aus der Datei ungeprueft als
+/// Feldindex -- eine falsche schrieb in fremden Speicher (Absturz ohne
+/// Meldung). Art und Grenzen aus rcore.c (`AutomationEventType`, `MAX_*`).
+fn ereignis_pruefen(art: u32, p: [i32; 4]) -> Result<(), String> {
+    let nummer = |was: &str, n: i32, anzahl: i32| {
+        if (0..anzahl).contains(&n) { return Ok(()); }
+        Err(format!("{} {} gibt es nicht (erlaubt 0 bis {})", was, n, anzahl - 1))
+    };
+    match art {
+        1..=4 => {
+            // KEY_* aus Drachenhauch ist hier die haeufigste Verwechslung.
+            if !(0..512).contains(&p[0]) {
+                if let Some(k) = map_key(p[0] as i64) {
+                    return Err(format!("Taste {} gibt es nicht -- eine Aufnahme zaehlt wie raylib, dort ist es die {}", p[0], k as i32));
+                }
+            }
+            nummer("Taste", p[0], 512)
+        }
+        5 | 6 => nummer("Maustaste", p[0], 8),
+        9 | 10 => nummer("Gamepad", p[0], 4),
+        11 | 12 => nummer("Gamepad", p[0], 4).and_then(|_| nummer("Gamepad-Knopf", p[1], 32)),
+        13 => nummer("Gamepad", p[0], 4).and_then(|_| nummer("Gamepad-Achse", p[1], 8)),
+        14..=16 => nummer("Beruehrung", p[0], 8),
+        _ => Ok(()),
     }
 }
 
