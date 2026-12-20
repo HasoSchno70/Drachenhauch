@@ -711,6 +711,12 @@ NEXT
 
 Works in `FOR`, `FOR EACH`, `WHILE`, `REPEAT/UNTIL` and `DO/LOOP`.
 
+Both always mean the **innermost** loop. If you like to spell out the kind,
+you can: `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE DO` and
+`CONTINUE REPEAT` (`FOR EACH` counts as `FOR`), and likewise `EXIT FOR` etc.
+instead of `BREAK`. If the kind does not match the innermost loop, that is a
+compile-time error.
+
 ## DATA / READ / RESTORE
 
 Classic BASIC construct for inline data tables right in the source — good for level layouts, sprite definitions, lookup tables, item lists.

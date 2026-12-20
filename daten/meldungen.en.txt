@@ -80,6 +80,8 @@ EXIT FUNCTION gibt es in Drachenhauch nicht -- eine FUNCTION liefert ihren Wert 
 EXIT {} steht in einer {} -- das passt nicht zusammen	EXIT {} is inside a {} -- that does not fit
 EXIT {} -- die innerste Schleife ist aber eine {}-Schleife. BREAK verlaesst immer die innerste	EXIT {} -- but the innermost loop is a {} loop. BREAK always leaves the innermost one
 EXIT {} steht in keiner {}-Schleife	EXIT {} is not inside a {} loop
+CONTINUE {} -- die innerste Schleife ist aber eine {}-Schleife. CONTINUE setzt immer die innerste fort	CONTINUE {} -- but the innermost loop is a {} loop. CONTINUE always continues the innermost one
+CONTINUE {} steht in keiner {}-Schleife	CONTINUE {} is not inside a {} loop
 SWAP a, b: erwartet ',' zwischen den beiden Variablen	SWAP a, b: expected ',' between the two variables
 IMPORT braucht Anfuehrungszeichen: IMPORT "{}" (eigene Datei mit Endung: IMPORT "{}.dh")	IMPORT needs quotes: IMPORT "{}" (your own file with its extension: IMPORT "{}.dh")
 '=' als Anweisung -- meintest du eine Zuweisung?	'=' as a statement -- did you mean an assignment?

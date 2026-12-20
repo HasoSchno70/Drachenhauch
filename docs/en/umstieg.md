@@ -19,6 +19,7 @@ Drachenhauch understands these forms from other BASICs the way you know them:
 | `DIM a, i, z AS INTEGER` | all three are INTEGER — unlike VB6, where only `z` would be |
 | `DIM n AS INTEGER, s AS STRING` | different types in one line, also with a start value per variable |
 | `EXIT FOR`, `EXIT DO`, `EXIT WHILE` | leaves the loop — but only if it is the **innermost** one; otherwise an error instead of silently the wrong one |
+| `CONTINUE FOR`, `CONTINUE DO`, `CONTINUE WHILE` | like `CONTINUE`: on to the next round of the **innermost** loop; if the kind does not match it, that is an error |
 | `EXIT SUB` | leaves the subroutine (in a FUNCTION: `RETURN wert`) |
 | `END` alone on the line | ends the program, like `EXIT(0)` |
 | `WHILE ... END WHILE` | like `WHILE ... WEND` |

@@ -712,6 +712,12 @@ NEXT
 
 Funktioniert in `FOR`, `FOR EACH`, `WHILE`, `REPEAT/UNTIL` und `DO/LOOP`.
 
+Beide meinen immer die **innerste** Schleife. Wer die Art dazuschreiben will,
+kann das: `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE DO` und
+`CONTINUE REPEAT` (`FOR EACH` zählt als `FOR`), ebenso `EXIT FOR` usw. statt
+`BREAK`. Passt die Art nicht zur innersten Schleife, ist das ein Fehler beim
+Übersetzen.
+
 ## DATA / READ / RESTORE
 
 Klassische BASIC-Konstruktion für Inline-Datentabellen direkt im Quelltext — gut für Level-Layouts, Sprite-Definitionen, Lookup-Tabellen, Item-Listen.

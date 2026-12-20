@@ -350,6 +350,27 @@ impl Parser {
         }
     }
 
+    /// `CONTINUE`, auch `CONTINUE FOR` / `WHILE` / `DO` / `REPEAT` wie in
+    /// FreeBASIC und VB. Die Art ist nur eine Zusage: sie muss zur INNERSTEN
+    /// Schleife passen (wie bei `exit_kern`), denn CONTINUE meint immer die.
+    /// Ohne Zeilenabschluss, den verbraucht der Aufrufer.
+    fn continue_kern(&mut self) -> R<Node> {
+        self.expect(Tt::Continue, "")?;
+        let art: &'static str = match self.tt(0) {
+            Tt::For => "for", Tt::While => "while", Tt::Repeat => "repeat",
+            Tt::Ident if sval(self.peek(0)) == "do" => "do",
+            _ => return Ok(Node::Continue),
+        };
+        let wort = art.to_uppercase();
+        match self.bloecke.last().copied() {
+            Some(b) if b == art => { self.pos += 1; Ok(Node::Continue) }
+            Some(b) if matches!(b, "for" | "while" | "repeat" | "do") => self.err(&format!(
+                "CONTINUE {} -- die innerste Schleife ist aber eine {}-Schleife. CONTINUE setzt immer die innerste fort",
+                wort, b.to_uppercase())),
+            _ => self.err(&format!("CONTINUE {} steht in keiner {}-Schleife", wort, wort)),
+        }
+    }
+
     /// `SWAP a, b` -> `(a, b) = (b, a)`. `swap` bleibt ein gewoehnlicher
     /// Bezeichner; als Anweisung zaehlt es nur, wenn danach ein Name steht,
     /// der kein Aufruf und keine Zuweisung ist.
@@ -437,7 +458,7 @@ impl Parser {
             Tt::Const => self.const_stmt(),
             Tt::Enum => self.enum_decl(),
             Tt::Break => { self.expect(Tt::Break, "")?; self.consume_terminator()?; Ok(Node::Break) }
-            Tt::Continue => { self.expect(Tt::Continue, "")?; self.consume_terminator()?; Ok(Node::Continue) }
+            Tt::Continue => { let n = self.continue_kern()?; self.consume_terminator()?; Ok(n) }
             Tt::Try => self.try_stmt(),
             Tt::Throw => self.throw_stmt(),
             Tt::With => self.with_stmt(),
@@ -1296,7 +1317,7 @@ impl Parser {
                 Ok(Node::Return(value))
             }
             Tt::Break => { self.pos += 1; Ok(Node::Break) }
-            Tt::Continue => { self.pos += 1; Ok(Node::Continue) }
+            Tt::Continue => self.continue_kern(),
             // Einzeiler-Form (`IF ... THEN THROW ...`) -- nimmt den Code
             // genauso wie die Block-Form, sonst gaebe es zwei Wahrheiten.
             Tt::Throw => {
