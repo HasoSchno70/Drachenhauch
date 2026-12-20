@@ -621,6 +621,7 @@ END SELECT
 - The subject (`punkte`) is evaluated **once**, even for function calls with side effects.
 - The first matching CASE wins; after that it stops.
 - Also works with STRINGs (`SELECT CASE name CASE "Anna", "Bert" THEN ... END SELECT`).
+- An `END` alone on its line ends the program here too, in every branch, even right before `END SELECT`.
 
 ## Loops: FOR and WHILE
 

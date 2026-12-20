@@ -1181,12 +1181,11 @@ impl Parser {
                 // Ein zweites CASE ELSE ist unerreichbar: der "CASE nach
                 // CASE ELSE"-Check unten erzwingt ELSE als letzten Fall.
                 self.consume_terminator()?;
-                while !self.check(Tt::End) {
-                    if self.check(Tt::Case) {
-                        return self.err("CASE nach CASE ELSE - ELSE muss letzter Fall sein");
-                    }
-                    if self.at_end() { return self.err("END SELECT erwartet"); }
-                    else_block.push(self.statement()?);
+                // Ueber `block_until` wie jeder andere Zweig: ein `END` allein
+                // auf der Zeile beendet das Programm, nicht den Block.
+                else_block = self.block_until(&[Tt::Case, Tt::End], "END SELECT erwartet")?;
+                if self.check(Tt::Case) {
+                    return self.err("CASE nach CASE ELSE - ELSE muss letzter Fall sein");
                 }
                 break;
             }

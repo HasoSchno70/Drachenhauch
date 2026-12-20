@@ -622,6 +622,7 @@ END SELECT
 - Subject (`punkte`) wird **einmal** ausgewertet, auch bei Funktionsaufrufen mit Side-Effects.
 - Erster passender CASE gewinnt; danach wird abgebrochen.
 - Funktioniert auch mit STRINGs (`SELECT CASE name CASE "Anna", "Bert" THEN ... END SELECT`).
+- Ein `END` allein auf der Zeile beendet auch hier das Programm, in jedem Zweig, auch direkt vor `END SELECT`.
 
 ## Schleifen: FOR und WHILE
 
