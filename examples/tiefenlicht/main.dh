@@ -29,7 +29,7 @@ CONST HOEHE = 720
 CONST TAKT_S = 1.8459863945578231     ' TAKT_N / RATE
 ' Wer an klang.dh oder stueck.dh etwas aendert, zaehlt hier weiter -- sonst
 ' spielt die Demo die Musik, die vom letzten Mal im Temp-Ordner liegt.
-CONST MUSIK_STAND = 1
+CONST MUSIK_STAND = 2
 
 ' --- Argumente --------------------------------------------------------------
 DIM abTakt AS FLOAT
@@ -199,8 +199,24 @@ END FUNCTION
 DIM vorspann AS STRING : vorspann = quelle("gemeinsam.glsl")
 FUNCTION szene(name AS STRING) AS INTEGER
     DIM h AS INTEGER : h = SHADER_LOAD(vorspann + CHR$(10) + quelle(name + ".fs"))
-    SHADER_SET2(h, "resolution", BREITE, HOEHE)
     RETURN h
+END FUNCTION
+
+' Die Zeichenflaeche: im Fenster 1280 x 720, im Vollbild je nach Bildschirm
+' mehr. Alle Angaben fuer die Schrift zaehlen in 720 Zeilen und wachsen mit.
+DIM flB AS INTEGER
+DIM flH AS INTEGER
+DIM flMass AS FLOAT : flMass = 1.0
+SUB flaecheMessen()
+    IF flB = SCREEN_WIDTH() AND flH = SCREEN_HEIGHT() THEN RETURN
+    flB = SCREEN_WIDTH() : flH = SCREEN_HEIGHT()
+    flMass = MIN(flB / 1280.0, flH / 720.0)
+    DIM i AS INTEGER
+    FOR i = 0 TO SZENEN - 1 : SHADER_SET2(szSh[i], "resolution", flB, flH) : NEXT
+END SUB
+' Zeile y von 720 auf der Flaeche
+FUNCTION zeile(y AS INTEGER) AS INTEGER
+    RETURN flH \ 2 + INT((y - 360) * flMass)
 END FUNCTION
 
 ' --- Ablauf der Bilder ------------------------------------------------------------
@@ -315,7 +331,10 @@ DIM farbeB AS FLOAT
 ' Gestalt an: ein Strudel, eine atmende Kugel, eine Doppelhelix -- und zum
 ' Schluss der Wal, dem wir gleich begegnen.
 CONST FISCHE = 5000
-DIM fisch AS INTEGER : fisch = MESH_SPHERE(1.0, 4, 6)
+DIM fisch AS INTEGER : fisch = MESH_SPHERE(1.0, 7, 10)
+DIM schwanz AS INTEGER : schwanz = MESH_CONE(1.0, 1.0, 8)
+' die Schwanzflosse: ein flacher Kegel hinten am Rumpf (der eine Kugel ist)
+DIM anRumpf AS MAT4 : anRumpf = MAT4_MUL(MAT4_TRANSLATE(0.0, 0.0, -1.42), MAT4_MUL(MAT4_ROTATE_X(PI / 2.0), MAT4_SCALE(0.22, 0.78, 0.95)))
 DIM fA[FISCHE] AS FLOAT       ' drei feste Zufallszahlen je Fisch
 DIM fB[FISCHE] AS FLOAT
 DIM fC[FISCHE] AS FLOAT
@@ -326,12 +345,17 @@ DIM fWX[FISCHE] AS FLOAT      ' sein Platz am Wal (ohne Schwimmwelle)
 DIM fWY[FISCHE] AS FLOAT
 DIM fWZ[FISCHE] AS FLOAT
 DIM fMat[FISCHE] AS MAT4
+DIM fSchwanz[FISCHE] AS MAT4
 DIM fFarbe[FISCHE] AS INTEGER
 DIM kamX AS FLOAT
 DIM kamY AS FLOAT
 DIM kamZ AS FLOAT
 
 SUB schwarmVorbereiten()
+    ' Licht von oben: der Ruecken hell, der Bauch im Schatten
+    LIGHT_ENABLE()
+    LIGHT_AMBIENT(RGB(255, 255, 255), 0.5)
+    LIGHT_DIRECTIONAL(-0.2, -1.0, -0.3, RGB(255, 255, 255))
     RANDOMIZE(11)
     DIM i AS INTEGER
     FOR i = 0 TO FISCHE - 1
@@ -448,8 +472,6 @@ SUB schwarmZeichnen(takt AS FLOAT, zeit AS FLOAT, kick AS FLOAT, ton AS FLOAT, s
     DIM kz AS FLOAT : kz = SIN(kw) * kr
     kamX = kx : kamY = ky : kamZ = kz
     CAMERA3D(kx, ky, kz, 0, 0, 0, 50.0)
-    LIGHT_ENABLE()
-    LIGHT_AMBIENT(RGB(255, 255, 255), 1.0)
     DIM g AS INTEGER : g = CLAMP(INT(FLOOR(f / 4.0)), 0, 3)
     DIM im AS FLOAT : im = f - g * 4.0
     DIM anz AS INTEGER : anz = IIF(stufe >= 3, FISCHE * 6 \ 10, FISCHE)
@@ -514,9 +536,11 @@ SUB schwarmZeichnen(takt AS FLOAT, zeit AS FLOAT, kick AS FLOAT, ton AS FLOAT, s
     FOR i = 0 TO anz - 1
         DIM gr AS FLOAT : gr = nGross[i]
         fMat[i] = MAT4_MUL(MAT4_TRANSLATE(fX[i], fY[i], fZ[i]), MAT4_MUL(MAT4_ROTATE_Y(nGier[i]), _
-                  MAT4_MUL(MAT4_ROTATE_X(nNeig[i]), MAT4_SCALE(gr * 0.6, gr, gr * 3.4))))
+                  MAT4_MUL(MAT4_ROTATE_X(nNeig[i]), MAT4_SCALE(gr * 0.6, gr, gr * 3.0))))
+        fSchwanz[i] = MAT4_MUL(fMat[i], anRumpf)
     NEXT
     MODEL_INSTANCED(fisch, fMat, fFarbe, anz)
+    MODEL_INSTANCED(schwanz, fSchwanz, fFarbe, anz)
 END SUB
 
 ' --- Schrift -------------------------------------------------------------------------------
@@ -525,13 +549,13 @@ SUB schreiben(tx AS STRING, x AS INTEGER, y AS INTEGER, deck AS FLOAT)
 END SUB
 SUB mittig(tx AS STRING, y AS INTEGER, groesse AS INTEGER, deck AS FLOAT, gross AS BOOLEAN)
     IF deck <= 0.01 THEN RETURN
-    SETFONT(IIF(gross, schriftGross, schrift), groesse)
-    schreiben(tx, (BREITE - TEXT_WIDTH(tx)) \ 2, y, deck)
+    SETFONT(IIF(gross, schriftGross, schrift), INT(groesse * flMass))
+    schreiben(tx, (flB - TEXT_WIDTH(tx)) \ 2, zeile(y), deck)
 END SUB
 SUB links(tx AS STRING, y AS INTEGER, groesse AS INTEGER, deck AS FLOAT, gross AS BOOLEAN)
     IF deck <= 0.01 THEN RETURN
-    SETFONT(IIF(gross, schriftGross, schrift), groesse)
-    schreiben(tx, 84, y, deck)
+    SETFONT(IIF(gross, schriftGross, schrift), INT(groesse * flMass))
+    schreiben(tx, INT(84 * flMass), zeile(y), deck)
 END SUB
 
 ' Ein- und Ausblenden zwischen zwei Taktzeiten
@@ -600,6 +624,7 @@ SUB bildZeichnen(takt AS FLOAT, zeit AS FLOAT, blende AS FLOAT)
         hell = hell * SMOOTHSTEP(0.0, 1.0, (ende - 0.2 - takt) / 1.8)
     END IF
 
+    flaecheMessen()
     CLS(BLACK)
     IF szName[nr] = "schwarm" THEN
         schwarmZeichnen(takt, zeit, kick, ton, stufe)
@@ -666,13 +691,15 @@ IF mitTon THEN
             IF QUITREQUESTED() OR KEYHIT(KEY_ESCAPE) THEN beenden = TRUE
             IF KEYHIT(KEY_F11) THEN SET_FULLSCREEN(NOT WINDOW_IS_FULLSCREEN())
             gezeigt = gezeigt + (musikAnteil() - gezeigt) * 0.08
+            flaecheMessen()
             CLS(BLACK)
             DIM auf AS FLOAT : auf = IIF(beenden, 0.0, MIN(1.0, (GET_TIME() - t0) / 1.2))
             mittig("T I E F E N L I C H T", 290, 40, 0.6 * auf, TRUE)
             zweisprachig("die Musik entsteht ...", "the music is being computed ...", 366, 18, 0.65 * auf)
             IF NOT beenden THEN
-                BOX(480, 440, 800, 441, RGB(16, 30, 48))
-                BOX(480, 440, 480 + INT(320 * gezeigt), 441, RGB(120, 200, 230))
+                DIM lx AS INTEGER : lx = flB \ 2 - INT(160 * flMass)
+                BOX(lx, zeile(440), lx + INT(320 * flMass), zeile(440) + 1, RGB(16, 30, 48))
+                BOX(lx, zeile(440), lx + INT(320 * gezeigt * flMass), zeile(440) + 1, RGB(120, 200, 230))
             END IF
             FLIP()
         WEND

@@ -20,7 +20,7 @@ dhrt run main.dh -- --messen         # am Ende Bildrate und Spitze im Mischer
 
 ESC beendet, F11 schaltet das Vollbild. Beim ersten Start entsteht die Musik;
 auf einem Rechner mit acht oder mehr Kernen dauert das rund vier Sekunden.
-Danach liegt sie im Temp-Ordner (`tiefenlicht-1.wav`, 49 MB), und es geht
+Danach liegt sie im Temp-Ordner (`tiefenlicht-2.wav`, 49 MB), und es geht
 sofort los. Wer an den Noten oder am Klang etwas ändert, zählt `MUSIK_STAND`
 in `main.dh` weiter, sonst spielt die Demo die alte Fassung.
 
@@ -44,14 +44,15 @@ Programm jeden einzelnen Abtastwert selbst.
 * **Filter**, die mitten im Klang gleiten, Formanten für den Chor, Sättigung
 * **Klavier und Glas** aus Teiltönen, die verschieden schnell verklingen
 * **Echo** im Ping-Pong und ein **Hall** aus acht verkoppelten Verzögerungen,
-  in den ruhigen Teilen 6,5 Sekunden lang
+  in den ruhigen Teilen 5,2 Sekunden lang
 * die **Summe**: alles außer der Bassdrum weicht ihr aus (das Pumpen), der
   Bass bleibt unter 120 Hz in der Mitte, danach Kompressor und Limiter
 
 `stueck.dh` ist das Stück: die Noten (`Partitur`) und die Instrumente
 (`Spieler`). Je zwei Takte ein Akkord, das Thema geht über sechzehn Takte und
 steigt mit jeder Viertaktgruppe. Am Schluss bleibt es stehen, und der Boden
-darunter wechselt von fis-Moll nach A-Dur.
+darunter wechselt von fis-Moll nach A-Dur. Flächen, Arpeggio und Gegenstimme
+weichen dem Thema aus: nirgends liegen zwei Töne einen Halbton nebeneinander.
 
 | Takte | Musik | Bild |
 |---|---|---|
@@ -84,8 +85,8 @@ Jede Szene ist ein Fragment-Shader, gezeichnet mit `POSTFX`. Was alle brauchen
 Formel: ein Abstandsfeld mit Schwimmwelle, schlagenden Flossen und leuchtender
 Zeichnung.
 
-Die Fische sind echte 3D-Körper in einem einzigen Zeichenaufruf
-(`MODEL_INSTANCED`). Wo jeder schwimmt, rechnet Drachenhauch in jedem Bild neu,
+Die Fische sind echte 3D-Körper in nur zwei Zeichenaufrufen
+(`MODEL_INSTANCED`, einer für die Rümpfe, einer für die Schwanzflossen). Wo jeder schwimmt, rechnet Drachenhauch in jedem Bild neu,
 und am Ende setzen sie sich an die Stellen, an denen die Haut des Wals liegt.
 
 Sind die Bilder einer Szene langsamer als 50 je Sekunde, geht sie eine von fünf

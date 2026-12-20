@@ -30,11 +30,17 @@ CONST KICK_N = 17000
 ' dieselben Tafeln wie die Instrumente.
 CLASS Partitur
     ' --- Harmonie ---------------------------------------------------------------------
-    ' Je zwei Takte ein Akkord. 0..7: fis-Moll9, D-maj9, A-add9, E-add9, h-Moll9,
-    ' D-maj7, A/Cis, E. 8..15 faerben dasselbe Thema um: D-maj9, A, fis-Moll9, E,
-    ' h-Moll9, D6, fis-Moll7, E -- das Thema bleibt stehen, der Boden darunter
+    ' Je zwei Takte ein Akkord. 0..7: fis-Moll7, D-add9, A-add9, E-add9, h-Moll7,
+    ' D, A/Cis, E. 8..15 faerben dasselbe Thema um: D-add9, A-sus4, fis-Moll7, E,
+    ' h-Moll7, D6, fis-Moll7, E -- das Thema bleibt stehen, der Boden darunter
     ' wird hell. 16: der Schlussakkord, A-Dur mit None.
+    '
+    ' Die Lagen weichen dem Thema aus: kein Ton liegt einen Halbton (oder eine
+    ' kleine None) neben einem Themen- oder Gegenstimmenton, der zugleich
+    ' klingt. Darum hat das Arpeggio eine eigene Tafel -- es spielt in der
+    ' Oktave des Themas.
     DIM akkord AS ARRAY OF INTEGER
+    DIM zupfAkkord AS ARRAY OF INTEGER
     DIM grund AS ARRAY OF INTEGER
 
     FUNCTION akkordNr(t AS INTEGER) AS INTEGER
@@ -48,6 +54,25 @@ CLASS Partitur
     ' Ton k des Akkords, ueber die Oktaven weitergezaehlt
     FUNCTION akkTon(nr AS INTEGER, k AS INTEGER) AS INTEGER
         RETURN akkord[nr * 4 + k MOD 4] + 12 * (k \ 4)
+    END FUNCTION
+
+    FUNCTION zupfTon(nr AS INTEGER, k AS INTEGER) AS INTEGER
+        RETURN zupfAkkord[nr * 4 + k MOD 4] + 12 * (k \ 4)
+    END FUNCTION
+
+    ' Die zweite Stimme unter dem Thema: der naechste Akkordton, der mindestens
+    ' eine Terz und hoechstens eine Sexte tiefer liegt (kein Tritonus)
+    FUNCTION zweiteStimme(nr AS INTEGER, ton AS INTEGER) AS INTEGER
+        DIM d AS INTEGER
+        DIM k AS INTEGER
+        FOR d = 3 TO 9
+            IF d = 6 THEN CONTINUE
+            FOR k = 0 TO 3
+                IF (ton - d - akkord[nr * 4 + k]) MOD 12 = 0 THEN RETURN ton - d
+            NEXT
+        NEXT
+        ' kein Akkordton passt (gis ueber D): die grosse Terz, das ist das e
+        RETURN ton - 4
     END FUNCTION
 
     ' --- Das Thema -----------------------------------------------------------------------
@@ -141,16 +166,22 @@ CLASS Partitur
     END FUNCTION
 
     FUNCTION nachhallBei(t AS INTEGER) AS FLOAT
-        IF t < AB_QUALLEN OR (t >= AB_WAL AND t < AB_HINAUF) OR t >= AB_AUS THEN RETURN 6.5
-        RETURN 3.4
+        IF t < AB_QUALLEN OR (t >= AB_WAL AND t < AB_HINAUF) OR t >= AB_AUS THEN RETURN 5.2
+        RETURN 2.9
     END FUNCTION
 
     SUB Init()
         akkord = [ _
-            57, 61, 64, 68,   57, 61, 64, 66,   57, 61, 64, 71,   56, 59, 64, 66, _
-            57, 62, 66, 73,   57, 61, 66, 69,   57, 61, 64, 69,   56, 59, 64, 71, _
-            57, 61, 64, 66,   57, 61, 64, 69,   57, 61, 64, 68,   56, 59, 64, 66, _
-            57, 62, 66, 73,   57, 62, 66, 71,   57, 61, 64, 66,   56, 59, 64, 71, _
+            57, 61, 64, 66,   57, 62, 64, 66,   57, 61, 64, 71,   56, 59, 64, 66, _
+            57, 62, 66, 71,   57, 62, 66, 69,   57, 61, 64, 69,   56, 59, 64, 71, _
+            57, 62, 64, 66,   57, 62, 64, 69,   57, 61, 64, 66,   56, 59, 64, 66, _
+            57, 62, 66, 71,   57, 62, 66, 71,   57, 61, 64, 66,   56, 59, 64, 71, _
+            57, 61, 64, 71]
+        zupfAkkord = [ _
+            57, 61, 64, 66,   57, 64, 66, 69,   57, 61, 64, 71,   56, 59, 64, 66, _
+            57, 59, 66, 71,   57, 62, 64, 66,   57, 61, 64, 66,   56, 59, 64, 71, _
+            57, 64, 66, 69,   57, 59, 64, 69,   57, 61, 64, 66,   56, 59, 64, 66, _
+            57, 59, 66, 71,   57, 62, 66, 71,   57, 61, 64, 66,   56, 59, 64, 71, _
             57, 61, 64, 71]
         grund = [30, 38, 33, 28, 35, 38, 37, 28, 38, 33, 30, 28, 35, 38, 30, 28, 33]
         thema = [ _
@@ -163,15 +194,15 @@ CLASS Partitur
             76, -1, -1, 81, -1, -1, 85, -1,   83, -1, -1, -1, 81, -1, 80, -1, _
             83, -1, -1, -1, -1, -1, 80, -1,   76, -1, -1, -1, -1, -1, -1, -1]
         gegen = [ _
-            66, 68, 69, 71,   69, 66, 64, 66,   69, 71, 73, 71,   71, 68, 66, 64, _
-            66, 69, 71, 73,   74, 73, 69, 66,   69, 73, 76, 73,   71, 68, 64, 68]
+            66, 69, 73, 71,   69, 66, 64, 66,   69, 71, 73, 71,   71, 68, 66, 64, _
+            66, 69, 74, 71,   74, 69, 66, 69,   69, 73, 76, 73,   71, 68, 64, 68]
         arpMuster = [4, 2, 1, 5, 2, 1, 6, 3, 1, 5, 2, 1, 7, 3, 6, 2]
-        rufTakt = [4, 12, 28, 48, 51, 54, 59, 62, 70, 104, 110, 118, 138, 142, 145]
-        rufSchritt = [8, 0, 0, 4, 8, 2, 0, 2, 8, 4, 0, 4, 0, 8, 0]
+        rufTakt = [4, 12, 28, 48, 51, 54, 58, 60, 70, 104, 108, 118, 138, 140, 145]
+        rufSchritt = [8, 0, 0, 4, 8, 2, 0, 8, 8, 4, 0, 4, 0, 8, 0]
         rufWeg = [4, 1, 2, 1, 2, 3, 4, 2, 3, 1, 2, 3, 4, 1, 2]
         rufLaut = [0.14, 0.2, 0.13, 0.36, 0.26, 0.3, 0.26, 0.22, 0.34, 0.28, 0.18, 0.3, 0.2, 0.24, 0.1]
         rufPan = [0.4, -0.3, 0.4, 0.0, 0.45, -0.15, -0.4, 0.3, 0.0, 0.2, -0.4, 0.0, 0.3, -0.2, 0.4]
-        saeure = [0, 0, 12, 0, 7, 0, 12, 14, 0, 0, 7, 0, 12, 0, 14, 12]
+        saeure = [0, 0, 12, 0, 7, 0, 12, 19, 0, 0, 7, 0, 12, 0, 19, 12]
     END SUB
 END CLASS
 
@@ -337,7 +368,7 @@ CLASS Spieler EXTENDS Studio
         DIM n0 AS INTEGER : n0 = INT(SCHRITT * lang)
         DIM n AS INTEGER : n = n0 + 2600
         leeren(vL, vR, n)
-        saegen(vL, vR, n, tonHz(midi + 12), 2, 7.0, 0.0, 0.42, 0.0, 0.0, 5)
+        saegen(vL, vR, n, tonHz(midi + 12), 2, 5.0, 0.0, 0.42, 0.0, 0.0, 5)
         saegen(vL, vR, n, tonHz(midi), 1, 0.0, 0.0, 0.3, 0.0, 0.0, 9)
         tiefpass(vL, n, 130.0 + 260.0 * offen, 2.6 + offen, 0.0015, 0.055, 0.12, 1.9)
         DIM i AS INTEGER
@@ -356,7 +387,7 @@ CLASS Spieler EXTENDS Studio
     SUB knurren(ab AS INTEGER, midi AS INTEGER, takte AS INTEGER, laut AS FLOAT, hz AS FLOAT, keim AS INTEGER)
         DIM n AS INTEGER : n = takte * TAKT_N
         leeren(vL, vR, n)
-        saegen(vL, vR, n, tonHz(midi + 12), 5, 24.0, 1.0, 0.8, 0.0, 0.0, keim)
+        saegen(vL, vR, n, tonHz(midi + 12), 5, 13.0, 1.0, 0.8, 0.0, 0.0, keim)
         tiefpass(vL, n, hz, 0.7, 1.8, 2.0, 0.5, 1.3) : tiefpass(vR, n, hz * 1.07, 0.7, 2.1, 2.0, 0.5, 1.3)
         hochpass(vL, n, 150.0) : hochpass(vR, n, 150.0)
         huelle(vL, vR, n, n - 900, 0.02, 3.0, 0.9, 0.006)
@@ -368,7 +399,7 @@ CLASS Spieler EXTENDS Studio
         DIM n AS INTEGER : n = n0 + 2200
         leeren(vL, vR, n)
         saegen(vL, vR, n, tonHz(midi), 1, 0.0, 0.0, 0.8, gleit, 0.0, 3)
-        tiefpass(vL, n, 170.0 * 2.0 ^ (offen * 2.6), IIF(betont, 2.6, 1.8), 0.002, 0.06, 0.08, 7.5)
+        tiefpass(vL, n, 170.0 * 2.0 ^ (offen * 2.6), IIF(betont, 2.6, 1.8), 0.002, 0.06, 0.08, 4.8)
         saettigen(vL, n, 1.5)
         DIM i AS INTEGER
         FOR i = 0 TO n - 1
@@ -386,13 +417,13 @@ CLASS Spieler EXTENDS Studio
         leeren(vL, vR, n)
         DIM k AS INTEGER
         FOR k = 0 TO 3
-            saegen(vL, vR, n, tonHz(noten.akkTon(nr, k)), 7, 23.0, 1.0, 0.34, 0.0, 0.0, nr * 4 + k)
+            saegen(vL, vR, n, tonHz(noten.akkTon(nr, k)), 7, 14.0, 1.0, 0.34, 0.0, 0.0, nr * 4 + k)
         NEXT
         ' die obere Oktave nur gehaucht
-        saegen(vL, vR, n, tonHz(noten.akkTon(nr, 2) + 12), 5, 19.0, 1.0, 0.13, 0.0, 0.1, nr + 40)
+        saegen(vL, vR, n, tonHz(noten.akkTon(nr, 2) + 12), 5, 12.0, 1.0, 0.13, 0.0, 0.1, nr + 40)
         tiefpass(vL, n, hz, 0.9, 1.9, 2.4, 0.4, 0.8) : tiefpass(vR, n, hz * 1.05, 0.9, 2.2, 2.4, 0.4, 0.8)
         hochpass(vL, n, 190.0) : hochpass(vR, n, 190.0)
-        huelle(vL, vR, n, n0, 0.7, 3.0, 0.85, 0.75)
+        huelle(vL, vR, n, n0, 0.6, 3.0, 0.85, 0.35)
         insMusik(n, ab, laut, 0.0, hall, 0.0, pump)
     END SUB
 
@@ -402,12 +433,12 @@ CLASS Spieler EXTENDS Studio
         leeren(vL, vR, n)
         DIM k AS INTEGER
         FOR k = 0 TO 3
-            saegen(vL, vR, n, tonHz(noten.akkTon(nr, k)), 5, 17.0, 1.0, 0.5, 0.0, 0.17, nr * 8 + k + 100)
+            saegen(vL, vR, n, tonHz(noten.akkTon(nr, k)), 5, 10.0, 1.0, 0.5, 0.0, 0.11, nr * 8 + k + 100)
         NEXT
-        saegen(vL, vR, n, tonHz(noten.akkTon(nr, 0) - 12), 3, 12.0, 0.6, 0.35, 0.0, 0.12, nr + 180)
+        saegen(vL, vR, n, tonHz(noten.akkTon(nr, 0) - 12), 3, 7.0, 0.6, 0.35, 0.0, 0.08, nr + 180)
         formanten(vL, n, vonAuf, bisAuf) : formanten(vR, n, vonAuf, bisAuf)
         hochpass(vL, n, 210.0) : hochpass(vR, n, 210.0)
-        huelle(vL, vR, n, n0, 0.55, 3.0, 0.9, 0.6)
+        huelle(vL, vR, n, n0, 0.5, 3.0, 0.9, 0.35)
         insMusik(n, ab, laut * 2.4, 0.0, 0.9, 0.1, pump)
     END SUB
 
@@ -415,7 +446,7 @@ CLASS Spieler EXTENDS Studio
     SUB zupfen(ab AS INTEGER, midi AS INTEGER, laut AS FLOAT, hz AS FLOAT, pan AS FLOAT, pump AS FLOAT, keim AS INTEGER)
         DIM n AS INTEGER : n = 17000
         leeren(vL, vR, n)
-        saegen(vL, vR, n, tonHz(midi), 3, 13.0, 0.9, 0.7, 0.0, 0.0, keim)
+        saegen(vL, vR, n, tonHz(midi), 3, 8.0, 0.9, 0.7, 0.0, 0.0, keim)
         tiefpass(vL, n, hz, 2.7, 0.001, 0.075, 0.0, 2.4) : tiefpass(vR, n, hz, 2.7, 0.001, 0.08, 0.0, 2.4)
         hochpass(vL, n, 240.0) : hochpass(vR, n, 240.0)
         huelle(vL, vR, n, n, 0.0012, 0.13, 0.0, 0.05)
@@ -429,10 +460,10 @@ CLASS Spieler EXTENDS Studio
         DIM n AS INTEGER : n = n0 + 22000
         leeren(vL, vR, n)
         DIM gleit AS FLOAT : gleit = 0.0
-        IF vorher > 0 THEN gleit = CLAMP(vorher - midi, -5, 5) * 0.55
-        saegen(vL, vR, n, tonHz(midi), 9, 27.0, 1.0, 1.0, gleit, 0.1, midi)
-        saegen(vL, vR, n, tonHz(midi + 12), 5, 21.0, 1.0, 0.38 + oben, gleit, 0.1, midi + 50)
-        saegen(vL, vR, n, tonHz(midi - 12), 2, 9.0, 0.5, 0.3, gleit, 0.0, midi + 70)
+        IF vorher > 0 THEN gleit = CLAMP(vorher - midi, -5, 5) * 0.3
+        saegen(vL, vR, n, tonHz(midi), 9, 17.0, 1.0, 1.0, gleit, 0.08, midi)
+        saegen(vL, vR, n, tonHz(midi + 12), 5, 13.0, 1.0, 0.38 + oben, gleit, 0.08, midi + 50)
+        saegen(vL, vR, n, tonHz(midi - 12), 2, 6.0, 0.5, 0.3, gleit, 0.0, midi + 70)
         tiefpass(vL, n, hz, 0.8, 0.004, 0.35, 0.35, 0.9) : tiefpass(vR, n, hz, 0.8, 0.004, 0.35, 0.35, 0.9)
         hochpass(vL, n, 230.0) : hochpass(vR, n, 230.0)
         huelle(vL, vR, n, n0, 0.005, 0.6, 0.78, 0.1)
@@ -444,7 +475,7 @@ CLASS Spieler EXTENDS Studio
         DIM n0 AS INTEGER : n0 = 8 * SCHRITT - 1500
         DIM n AS INTEGER : n = n0 + 24000
         leeren(vL, vR, n)
-        saegen(vL, vR, n, tonHz(midi), 7, 18.0, 1.0, 0.8, 0.0, 0.16, midi + 300)
+        saegen(vL, vR, n, tonHz(midi), 7, 11.0, 1.0, 0.8, 0.0, 0.11, midi + 300)
         tiefpass(vL, n, 1700.0, 0.6, 0.25, 1.0, 0.6, 0.8) : tiefpass(vR, n, 1800.0, 0.6, 0.25, 1.0, 0.6, 0.8)
         hochpass(vL, n, 220.0) : hochpass(vR, n, 220.0)
         huelle(vL, vR, n, n0, 0.11, 1.5, 0.9, 0.16)
@@ -483,16 +514,18 @@ CLASS Spieler EXTENDS Studio
         insMusik(n, ab, laut, CLAMP((midi - 66) / 40.0, -0.4, 0.4), hall, echo, 0.0)
     END SUB
 
-    ' Glas: Teiltoene einer Glocke
+    ' Glas: eine Spieluhr -- reine Teiltoene, nur der Anschlag klirrt. (Die
+    ' Teiltoene einer echten Glocke liegen neben der Tonart.)
     SUB glas(ab AS INTEGER, midi AS INTEGER, laut AS FLOAT, pan AS FLOAT, pump AS FLOAT)
         DIM n AS INTEGER : n = 3 * RATE
         leeren(vL, vR, n)
         DIM f AS FLOAT : f = tonHz(midi)
         teilton(vL, vR, n, f, 0.6, 0.75, 0.5)
-        teilton(vL, vR, n, f * 2.003, 0.22, 0.6, 1.4)
-        teilton(vL, vR, n, f * 2.76, 0.2, 0.35, 2.4)
-        teilton(vL, vR, n, f * 5.4, 0.1, 0.16, 0.9)
-        teilton(vL, vR, n, f * 8.93, 0.05, 0.07, 1.8)
+        teilton(vL, vR, n, f * 1.0012, 0.3, 0.9, 1.9)
+        teilton(vL, vR, n, f * 2.0, 0.24, 0.6, 1.4)
+        teilton(vL, vR, n, f * 3.0, 0.1, 0.35, 2.4)
+        teilton(vL, vR, n, f * 4.0, 0.07, 0.2, 0.9)
+        teilton(vL, vR, n, f * 8.93, 0.03, 0.012, 1.8)
         huelle(vL, vR, n, n - 6000, 0.001, 30.0, 0.9, 0.05)
         insMusik(n, ab, laut, pan, 0.75, 0.6, pump)
     END SUB
@@ -630,9 +663,10 @@ CLASS Spieler EXTENDS Studio
                 FOR s = 10 TO 15
                     IF s <> 11 THEN wirbelSchlag(ab + s * SCHRITT, 0.16 + 0.035 * (s - 10), (s - 10) / 6.0, t * 16 + s)
                 NEXT
-                tom(ab + 12 * SCHRITT, 49, 0.34, -0.35)
-                tom(ab + 14 * SCHRITT, 45, 0.36, 0.1)
-                tom(ab + 15 * SCHRITT, 42, 0.36, 0.35)
+                ' auf Toenen des Akkords gestimmt
+                tom(ab + 12 * SCHRITT, g + IIF(g < 34, 19, 12), 0.34, -0.35)
+                tom(ab + 14 * SCHRITT, g + IIF(g < 34, 12, 7 + IIF(g = 37, 1, 0)), 0.36, 0.1)
+                tom(ab + 15 * SCHRITT, g + IIF(g < 34, 12, 0), 0.36, 0.35)
             END IF
         END IF
 
@@ -673,7 +707,7 @@ CLASS Spieler EXTENDS Studio
             leeren(vL, vR, tn)
             teilton(vL, vR, tn, tonHz(g), 0.5, 30.0, 0.0)
             teilton(vL, vR, tn, tonHz(g + 12), 0.3, 30.0, 0.3)
-            teilton(vL, vR, tn, tonHz(g + 19), 0.05, 30.0, 1.0)
+            teilton(vL, vR, tn, tonHz(g + IIF(g = 37, 20, 19)), 0.05, 30.0, 1.0)
             huelle(vL, vR, tn, tn - 40000, 0.5, 4.0, 0.85, 0.25)
             insMusik(tn, ab, IIF(t < AB_TAUCHEN, 0.28, 0.4), 0.0, 0.0, 0.0, 0.0)
         END IF
@@ -733,7 +767,7 @@ CLASS Spieler EXTENDS Studio
             FOR s = 0 TO 15
                 DIM am AS INTEGER : am = noten.arpMuster[s]
                 DIM betont AS FLOAT : betont = IIF(am >= 4, 1.0, 0.62)
-                zupfen(ab + s * SCHRITT, noten.akkTon(nr, am), arp * betont, ahz * IIF(am >= 4, 1.2, 0.9), IIF(s MOD 2 = 0, -0.35, 0.35), IIF(groove, 0.45, 0.0), s + t * 16)
+                zupfen(ab + s * SCHRITT, noten.zupfTon(nr, am), arp * betont, ahz * IIF(am >= 4, 1.2, 0.9), IIF(s MOD 2 = 0, -0.35, 0.35), IIF(groove, 0.45, 0.0), s + t * 16)
             NEXT
         END IF
 
@@ -751,6 +785,8 @@ CLASS Spieler EXTENDS Studio
             DIM basisTon AS INTEGER : basisTon = IIF(g < 34, g + 12, g)
             FOR s = 0 TO 15
                 DIM sn AS INTEGER : sn = noten.saeure[s]
+                ' ueber A/Cis statt der Quinte (gis) die Sexte: das a des Akkords
+                IF g = 37 AND sn MOD 12 = 7 THEN sn = sn + 1
                 DIM vor AS INTEGER : vor = noten.saeure[(s + 15) MOD 16]
                 DIM rutscht AS BOOLEAN : rutscht = (s = 3 OR s = 7 OR s = 13)
                 saeureTon(ab + s * SCHRITT, basisTon + sn + 12, IIF(rutscht, CLAMP(vor - sn, -12, 12), 0), s MOD 3 = 2, ac + 0.12 * SIN(t * 0.8 + s * 0.4), al)
@@ -763,6 +799,7 @@ CLASS Spieler EXTENDS Studio
             FOR s = 0 TO 7
                 DIM ton AS INTEGER : ton = noten.thema[tt * 8 + s]
                 IF ton <= 0 THEN CONTINUE
+                DIM zweit AS INTEGER : zweit = noten.zweiteStimme(nr, ton)
                 DIM achtel AS INTEGER : achtel = noten.themaLang(tt * 8 + s)
                 DIM hier AS INTEGER : hier = ab + s * 2 * SCHRITT
                 DIM davor AS INTEGER : davor = 0
@@ -782,18 +819,22 @@ CLASS Spieler EXTENDS Studio
                 ELSEIF t < AB_HINAUF THEN
                     klavier(hier, ton, 0.44, 0.55, 0.28)
                     IF t >= 56 THEN klavier(hier, ton + 12, 0.15, 0.6, 0.25)
+                    IF t >= 56 THEN klavier(hier, zweit, 0.2, 0.6, 0.2)
                 ELSEIF t < AB_STERNE THEN
                     singen(hier, ton, davor, achtel, 0.16 + 0.1 * (t - AB_HINAUF) / 8.0, noten.wegZwischen(t * 8 + s, 512, 576, 500.0, 6500.0), 0.0, 0.0)
                     IF t < 68 THEN klavier(hier, ton, 0.4, 0.5, 0.25)
                 ELSEIF t < AB_SCHWEBEN THEN
-                    singen(hier, ton, davor, achtel, IIF(t < 88, 0.36, 0.37), 6500.0, IIF(t < 88, 0.0, 0.25), 0.38)
+                    singen(hier, ton, davor, achtel, 0.34, 5400.0, IIF(t < 88, 0.0, 0.2), 0.38)
+                    IF t >= 80 THEN singen(hier, zweit, 0, achtel, 0.13, 3200.0, -0.2, 0.38)
                 ELSEIF t < AB_LICHT THEN
                     glas(hier, ton + 12, 0.16, 0.25, 0.2)
                 ELSEIF t < AB_AUS THEN
-                    singen(hier, ton, davor, achtel, 0.34, 7200.0, IIF(t < 128, 0.05, 0.25), 0.38)
+                    singen(hier, ton, davor, achtel, 0.32, 5800.0, IIF(t < 128, 0.05, 0.2), 0.38)
+                    singen(hier, zweit, 0, achtel, 0.14, 3200.0, -0.2, 0.38)
                     klavier(hier, ton + 12, 0.28, 0.4, 0.3)
                 ELSE
                     klavier(hier, ton, 0.46, 0.6, 0.35)
+                    klavier(hier, zweit, 0.18, 0.6, 0.2)
                 END IF
             NEXT
         END IF
@@ -815,7 +856,7 @@ CLASS Spieler EXTENDS Studio
             IF t < TAKTE - 2 THEN
                 FOR k = 0 TO 2
                     IF streu(t * 7 + k * 3) < 0.6 THEN
-                        glas(ab + INT(streu(t * 11 + k) * 15.9) * SCHRITT, noten.akkTon(nr, 4 + INT(streu(t * 13 + k) * 7.9)), 0.07 + 0.06 * streu(t + k * 19), 1.6 * (streu(t * 3 + k) - 0.5), 0.0)
+                        glas(ab + INT(streu(t * 11 + k) * 15.9) * SCHRITT, noten.zupfTon(nr, 4 + INT(streu(t * 13 + k) * 7.9)), 0.07 + 0.06 * streu(t + k * 19), 1.6 * (streu(t * 3 + k) - 0.5), 0.0)
                     END IF
                 NEXT
             END IF
@@ -882,8 +923,8 @@ CLASS Spieler EXTENDS Studio
         takt = abTakt
         ' die Schwankung im Hall an der Stelle, an der sie waere
         hZ[9] = abTakt * TAKT_N / 16.0 * 0.00137
-        ruf1 = [0.0, 49.0, 0.5, 54.0, 1.7, 61.0, 2.6, 61.0, 3.6, 56.5, 4.4, 54.0]
-        ruf2 = [0.0, 66.0, 0.35, 69.0, 1.1, 68.0, 1.9, 61.0, 2.8, 57.0]
+        ruf1 = [0.0, 49.0, 0.5, 54.0, 1.7, 61.0, 2.6, 61.0, 3.6, 57.0, 4.4, 54.0]
+        ruf2 = [0.0, 66.0, 0.35, 69.0, 1.1, 66.0, 1.9, 61.0, 2.8, 57.0]
         ruf3 = [0.0, 42.0, 0.8, 45.0, 1.6, 57.0, 2.0, 73.0, 2.5, 71.0, 3.4, 66.0, 4.6, 66.0]
         ruf4 = [0.0, 54.0, 0.7, 57.0, 1.5, 54.0, 2.3, 49.0, 3.6, 47.0]
     END SUB

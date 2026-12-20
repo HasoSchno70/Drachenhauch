@@ -30,10 +30,12 @@ vec3 polarlicht(vec3 d) {
     }
     return s * 0.085 * smoothstep(0.03, 0.25, d.y) * exp(-d.y * 1.2);
 }
+// im Spiegelbild zoegen sich Sterne am Horizont zu Strichen
+float sternStark = 1.0;
 vec3 himmel(vec3 d, float oben) {
     vec3 c = vec3(0.004, 0.008, 0.028) + vec3(0.02, 0.05, 0.12) * exp(-abs(d.y) * 5.0) * (1.0 - oben);
     c += nebel(d, 0.42 + 0.85 * oben + 0.15 * ton);
-    c += sterne(d) * (0.75 + 0.5 * ton);
+    c += sterne(d) * (0.75 + 0.5 * ton) * sternStark * mix(smoothstep(0.0, 0.10, d.y), 1.0, oben);
     c += polarlicht(d) * (1.0 - oben) * (1.0 + 0.7 * kick);
     vec3 mo = normalize(MOND);
     float w = acos(clamp(dot(d, mo), -1.0, 1.0));
@@ -66,10 +68,20 @@ void main() {
     uv *= 1.0 - 0.012 * kick;
     if (zwei < 0.5) {
         vec3 ro = vec3(0.0, 1.5 + 1.0 * fort, 0.0);
-        vec3 ta = vec3(wo.x * 0.28, mix(3.2, 6.4, smoothstep(0.05, 0.4, fort)), 20.0);
+        vec3 ta = vec3(wo.x * 0.28 - 2.2, mix(3.2, 6.4, smoothstep(0.05, 0.4, fort)), 20.0);
         mat3 m = blick(ro, ta, 0.03 * sin(time * 0.3));
-        vec3 rd = m * normalize(vec3(uv, 1.15));
+        vec3 rd = m * normalize(vec3(uv, 1.5));
         bool wasser = rd.y < 0.0;
+        // steht er selbst vor dem Wasser? (sonst endete er am Horizont)
+        if (wasser) {
+            vec3 o = ro - wo, d = rd;
+            o.xz = dreh(-gier) * o.xz; d.xz = dreh(-gier) * d.xz;
+            o.yz = dreh(ni) * o.yz; d.yz = dreh(ni) * d.yz;
+            float nn;
+            float l = walTreffer(o, d, t, nn);
+            vec3 pw = ro + rd * l;
+            if (l > 0.0 && pw.y > 0.03 * sin(pw.x * 1.3 + time * 2.0) - 0.03) wasser = false;
+        }
         float lw = 0.0, fr = 1.0;
         vec3 ro2 = ro, rd2 = rd;
         if (wasser) {
@@ -85,6 +97,7 @@ void main() {
             fr = 0.10 + 0.90 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
             rd2 = reflect(rd, n); rd2.y = abs(rd2.y);
             ro2 = p;
+            sternStark = 0.12;
         }
         c = himmel(rd2, 0.0);
         // der Wal (und sein Spiegelbild)
@@ -123,6 +136,7 @@ void main() {
         if (wasser) {
             vec3 tf = vec3(0.004, 0.02, 0.04) + farbe * 0.012;
             c = mix(tf, c, fr);
+            sternStark = 0.0;
             c = mix(c, himmel(normalize(vec3(rd.x, 0.01, rd.z)), 0.0) * 0.8, 1.0 - exp(-lw * 0.008));
         }
         // der Schwall beim Durchbruch
@@ -130,17 +144,20 @@ void main() {
         if (s > 0.01) {
             vec3 v = vec3(9.0, 0.5, 19.0) - ro;
             vec3 vv = transpose(m) * v;
-            vec2 sp = vv.xy / vv.z * 1.15;
+            vec2 sp = vv.xy / vv.z * 1.5;
             vec2 g = uv - sp;
             float w = atan(g.x, g.y + 0.03);
-            float str = rausch(vec2(w * 5.0, length(g) * 4.0 - time * 4.0)) * (0.4 + 0.9 * fbm(g * 13.0 + vec2(0.0, -time * 1.5)));
-            c += vec3(0.6, 0.9, 1.0) * s * str * exp(-length(g) * 3.4) * 2.2 * smoothstep(-0.10, 0.12, g.y);
+            // Gischt: ein Schleier, der aufsteigt, keine Strahlen
+            float ra = length(g);
+            float str = smoothstep(0.30, 0.85, fbm(vec2(g.x * 5.0, g.y * 3.0 - time * 0.9) + 1.5 * fbm(g * 4.0 + 3.0))) ;
+            c += vec3(0.6, 0.9, 1.0) * s * str * exp(-ra * 4.5) * 1.6 * smoothstep(-0.03, 0.06, g.y);
         }
     } else {
         // neben ihm durch den Nebel
         float f = (fort - 0.5) * 2.0;
-        float w = mix(-2.2, -0.75, smoothstep(0.0, 1.0, f)) + 0.12 * sin(time * 0.2);
-        float ho = mix(-0.28, 0.34, smoothstep(0.0, 0.9, f));
+        // (nie auf die Spitze der Brustflosse geschaut: die waere nur eine Scheibe)
+        float w = mix(-1.55, -0.72, smoothstep(0.0, 1.0, f)) + 0.06 * sin(time * 0.2);
+        float ho = mix(0.12, 0.36, smoothstep(0.0, 0.9, f));
         float ab = mix(10.0, 12.5, f) + 0.8 * sin(time * 0.17);
         vec3 ro = vec3(sin(w) * cos(ho), sin(ho), -cos(w) * cos(ho)) * ab;
         mat3 m = blick(ro, vec3(0.0, 0.2, -0.3), 0.16 * sin(time * 0.21));

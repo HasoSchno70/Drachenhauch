@@ -30,6 +30,55 @@ pegel 147680 147780 > 0.4
 pegel 236290 236390 > 0.4
 pegel 276600 276880 < 0.02
 
+=== keine zwei stimmen liegen einen halbton nebeneinander
+' Thema, zweite Stimme, Gegenstimme, Flaeche und Arpeggio, Sechzehntel fuer
+' Sechzehntel: ein Halbton oder eine kleine None zwischen zwei Stimmen, die
+' zugleich klingen, reibt -- in einem Stueck zum Traeumen ein Fehler. Und kein
+' Ton liegt ausserhalb von fis-Moll (c dis f g ais).
+IMPORT "stueck_dort.dh"
+DIM p AS Partitur : p = NEW Partitur()
+DIM st[8] AS INTEGER
+DIM wer AS ARRAY OF INTEGER : wer = [0, 1, 2, 3, 3, 3, 3, 4]
+DIM t AS INTEGER
+DIM s AS INTEGER
+DIM i AS INTEGER
+DIM j AS INTEGER
+DIM reibt AS INTEGER
+DIM fremd AS INTEGER
+DIM geprueft AS INTEGER
+DIM ton AS INTEGER
+FOR t = AB_SCHWARM TO AB_AUS + 7
+    DIM tt AS INTEGER : tt = p.themaTakt(t)
+    IF tt < 0 THEN CONTINUE
+    DIM nr AS INTEGER : nr = p.akkordNr(t)
+    FOR s = 0 TO 15
+        IF s MOD 2 = 0 AND p.thema[tt * 8 + s \ 2] > 0 THEN ton = p.thema[tt * 8 + s \ 2]
+        st[0] = ton
+        st[1] = p.zweiteStimme(nr, ton)
+        st[2] = p.gegen[tt * 2 + s \ 8]
+        FOR i = 0 TO 3
+            st[3 + i] = p.akkTon(nr, i)
+        NEXT
+        st[7] = p.zupfTon(nr, p.arpMuster[s])
+        FOR i = 0 TO 7
+            SELECT CASE st[i] MOD 12
+                CASE 0, 3, 5, 7, 10 : fremd = fremd + 1
+            END SELECT
+            FOR j = 0 TO i - 1
+                geprueft = geprueft + 1
+                IF wer[i] <> wer[j] AND (ABS(st[i] - st[j]) = 1 OR ABS(st[i] - st[j]) = 13) THEN reibt = reibt + 1
+            NEXT
+        NEXT
+    NEXT
+NEXT
+PRINT "geprueft: "; geprueft > 10000
+PRINT "Reibungen: "; reibt; ", tonartfremd: "; fremd
+--- datei stueck_dort.dh
+IMPORT "{sammlung}/../../../examples/tiefenlicht/stueck.dh"
+--- erwartet
+geprueft: TRUE
+Reibungen: 0, tonartfremd: 0
+
 === ein teil klingt an der naht wie das ganze
 ' Jeder Auftrag rechnet acht Takte Vorlauf. Takt 24 bis 32 einmal allein und
 ' einmal als Ende eines laengeren Stuecks: dieselben Werte (bis auf die
@@ -80,8 +129,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 77) < 15
-PRINT "Einzelheiten da: "; bmKanten(b) > 872
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 79) < 16
+PRINT "Einzelheiten da: "; bmKanten(b) > 588
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -130,8 +179,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 33) < 7
-PRINT "Einzelheiten da: "; bmKanten(b) > 556
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 38) < 8
+PRINT "Einzelheiten da: "; bmKanten(b) > 831
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -156,7 +205,7 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
 PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 58) < 12
-PRINT "Einzelheiten da: "; bmKanten(b) > 1047
+PRINT "Einzelheiten da: "; bmKanten(b) > 947
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -180,8 +229,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 90) < 18
-PRINT "Einzelheiten da: "; bmKanten(b) > 580
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 87) < 17
+PRINT "Einzelheiten da: "; bmKanten(b) > 460
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -205,8 +254,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 53) < 11
-PRINT "Einzelheiten da: "; bmKanten(b) > 408
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 50) < 10
+PRINT "Einzelheiten da: "; bmKanten(b) > 352
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -230,8 +279,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 76) < 15
-PRINT "Einzelheiten da: "; bmKanten(b) > 322
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 87) < 17
+PRINT "Einzelheiten da: "; bmKanten(b) > 309
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -255,8 +304,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 32) < 6
-PRINT "Einzelheiten da: "; bmKanten(b) > 480
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 33) < 7
+PRINT "Einzelheiten da: "; bmKanten(b) > 451
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -281,7 +330,7 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
 PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 60) < 12
-PRINT "Einzelheiten da: "; bmKanten(b) > 538
+PRINT "Einzelheiten da: "; bmKanten(b) > 905
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -305,8 +354,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 176) < 35
-PRINT "Einzelheiten da: "; bmKanten(b) > 153
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 178) < 36
+PRINT "Einzelheiten da: "; bmKanten(b) > 157
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
@@ -330,8 +379,8 @@ IMPORT "{sammlung}/../_hilfen/bildmass.dh"
 --- nachher
 IMPORT "mass.dh"
 DIM b AS INTEGER : b = LOADIMAGE("bild.png")
-PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 79) < 16
-PRINT "Einzelheiten da: "; bmKanten(b) > 956
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 81) < 16
+PRINT "Einzelheiten da: "; bmKanten(b) > 576
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE

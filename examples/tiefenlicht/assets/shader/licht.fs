@@ -1,6 +1,7 @@
 // Das Licht: drei Wale ziehen ueber einem Meer aus Wolken der aufgehenden
 // Sonne entgegen. Alles, was vorher blau war, wird golden und rosa.
 const vec3 SONNE = vec3(0.10, 0.075, 1.0);
+float scheibe = 1.0;     // 0 = ohne die Sonne selbst (Dunst vor den Walen)
 vec3 himmel(vec3 d) {
     float h = d.y;
     vec3 s = normalize(SONNE);
@@ -10,7 +11,7 @@ vec3 himmel(vec3 d) {
     c = mix(c, vec3(0.03, 0.05, 0.17), smoothstep(0.3, 0.9, h));
     c = mix(c, c * (0.6 + farbe * 0.8), 0.35);
     c += vec3(1.0, 0.72, 0.42) * (pow(w, 14.0) * 0.45 + pow(w, 90.0) * 0.7);
-    c += vec3(1.0, 0.93, 0.78) * smoothstep(0.99885, 0.99915, w) * 2.4;
+    c += vec3(1.0, 0.93, 0.78) * smoothstep(0.99885, 0.99915, w) * 2.4 * scheibe;
     // Schleierwolken
     if (h > 0.02) {
         vec2 q = d.xz / (h + 0.18);
@@ -30,7 +31,9 @@ float strahlen(vec2 uv, vec2 so) {
     vec2 g = uv - so;
     float w = atan(g.y, g.x);
     float r = length(g);
-    float s = rausch(vec2(w * 7.0, time * 0.18)) * rausch(vec2(w * 17.0 + 3.0, -time * 0.13));
+    // im Kreis gelesen, sonst klafft links von der Sonne eine Naht
+    vec2 k = vec2(cos(w), sin(w));
+    float s = rausch3(vec3(k * 4.2, time * 0.18)) * rausch3(vec3(k * 10.0 + 3.0, time * 0.13));
     return s * exp(-r * 1.5);
 }
 void main() {
@@ -88,12 +91,12 @@ void main() {
     for (int i = 0; i < 3; i++) {
         float fi = float(i);
         float gr = i == 0 ? 1.0 : (i == 1 ? 0.82 : 0.42);
-        vec3 wo = i == 0 ? vec3(mix(6.5, -3.5, fort), 3.7 + 1.1 * sin(time * 0.33), mix(17.0, 13.0, fort))
-                : (i == 1 ? vec3(mix(-13.0, 8.5, fort), 4.6 + 1.2 * sin(time * 0.29 + 2.0), 27.0)
-                          : vec3(mix(9.5, -0.2, fort), 1.9 + 1.0 * sin(time * 0.47 + 1.0), mix(14.5, 11.5, fort)));
+        vec3 wo = i == 0 ? vec3(mix(6.5, -3.5, fort), 4.0 + 0.8 * sin(time * 0.33), mix(17.0, 13.5, fort))
+                : (i == 1 ? vec3(mix(-13.0, 8.5, fort), 9.6 + 0.8 * sin(time * 0.29 + 2.0), 29.0)
+                          : vec3(mix(10.5, 0.8, fort), 0.9 + 0.5 * sin(time * 0.47 + 1.0), mix(13.5, 10.5, fort)));
         wo.z += ro.z; wo.y += 0.8 * fort;
         float ni = 0.17 * cos(time * (i == 0 ? 0.33 : (i == 1 ? 0.29 : 0.47)) + (i == 0 ? 0.0 : (i == 1 ? 2.0 : 1.0)));
-        float gi = i == 1 ? -2.05 + 0.25 * fort : 1.95 - 0.30 * fort;
+        float gi = i == 1 ? -1.62 + 0.25 * fort : 1.95 - 0.30 * fort;
         vec3 o = (ro - wo) / gr, d = rd;
         o.xz = dreh(gi) * o.xz; d.xz = dreh(gi) * d.xz;
         o.yz = dreh(ni) * o.yz; d.yz = dreh(ni) * d.yz;
@@ -110,7 +113,9 @@ void main() {
             float fr = pow(1.0 - max(dot(n, -d), 0.0), 2.2);
             k += vec3(1.0, 0.56, 0.28) * (pow(max(dot(n, sl), 0.0), 1.3) * 0.40 + fr * 0.30);
             k += vec3(0.22, 0.09, 0.16) * (0.5 - 0.5 * dot(n, ob)) * 0.45;
-            c = mix(k, c, 1.0 - exp(-w * gr * 0.011));
+            scheibe = 0.0;
+            c = mix(k, himmel(rd), 1.0 - exp(-w * gr * 0.011));
+            scheibe = 1.0;
             l = w * gr; tier = true;
         }
         c += vec3(1.0, 0.75, 0.5) * nah * (0.05 + 0.25 * ton);

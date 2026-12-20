@@ -105,8 +105,9 @@ vec3 sterne(vec3 d) {
         vec2 h = hash2(z);
         float an = step(0.84, hash(z + 3.1));
         float gr = 0.035 + 0.085 * h.y * h.y * h.y * (1.0 - 0.25 * fk);
-        float l = length(fract(p) - 0.5 - (h - 0.5) * 0.7);
-        float f = an * (smoothstep(gr, 0.0, l) + 0.12 * smoothstep(gr * 4.0, 0.0, l) * h.y) * (0.7 + 0.3 * sin(time * (1.0 + 2.0 * h.x) + h.y * 50.0));
+        vec2 ze = fract(p), ra = min(ze, 1.0 - ze);
+        float l = length(ze - 0.5 - (h - 0.5) * 0.6);
+        float f = an * (smoothstep(gr, 0.0, l) + 0.16 * pow(max(1.0 - l / (gr * 4.0), 0.0), 2.0) * h.y * smoothstep(0.0, 0.16, min(ra.x, ra.y))) * (0.7 + 0.3 * sin(time * (1.0 + 2.0 * h.x) + h.y * 50.0));
         s += f * mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.86, 0.7), h.x * h.x) * (1.0 - 0.28 * fk);
     }
     return s;
@@ -123,6 +124,10 @@ float walRadius(float z) {
     float u = clamp((z + 5.4) / 11.2, 0.0, 1.0);
     return 3.12 * pow(u, 0.5) * pow(1.0 - u, 1.18) + 0.14 * smoothstep(0.0, 0.14, u);
 }
+float walQuadrat(float z) {
+    float u = (z + 5.4) / 11.2, r = walRadius(z);
+    return u > 0.0 ? r * r : 9.73 * u;
+}
 // liefert Abstand; `art` 0 Koerper, 1 Flosse
 vec2 wal(vec3 p, float t) {
     float huel = length(p * vec3(0.75, 0.9, 0.72)) - 6.0;
@@ -135,10 +140,12 @@ vec2 wal(vec3 p, float t) {
     float flach = mix(1.06, 0.72, smoothstep(1.0, 5.0, q.z));
     vec2 s = vec2(q.x / flach, q.y * mix(1.08, 0.82, smoothstep(0.0, 5.0, q.z)) + 0.10 * r);
     float k = length(vec3(s, q.z - zc)) - r;
-    // an der Schnauze faellt der Radius steil ab: der Abstand wird kuerzer
-    if (q.z < -2.5 && q.z > -5.39) {
-        float st = (walRadius(zc + 0.06) - walRadius(zc - 0.06)) / 0.12;
-        k /= sqrt(1.0 + st * st);
+    // an der Schnauze faellt der Radius steil ab; dort rechnet der Abstand mit
+    // den Quadraten, die laufen glatt ueber die Nasenspitze hinaus
+    if (q.z < -2.2) {
+        float g = walQuadrat(q.z + 0.03), v = walQuadrat(q.z - 0.03);
+        float ss = dot(s, s), st = (g - v) / 0.06;
+        k = mix((ss - 0.5 * (g + v)) / sqrt(4.0 * ss + st * st + 1e-4), k, smoothstep(-3.4, -2.2, q.z));
     }
     // der Unterkiefer woelbt sich vor
     float kiefer = length((q - vec3(0.0, -0.42, -2.75)) * vec3(1.05, 1.25, 0.42)) - 0.86;
@@ -147,7 +154,8 @@ vec2 wal(vec3 p, float t) {
     // Rueckenfinne
     vec3 f = q - vec3(0.0, 0.62, 2.35);
     f.z -= f.y * f.y * 0.9;
-    float finne = max(max(abs(f.x) - 0.05 * (1.0 - f.y), abs(f.z) - 0.44 + f.y * 0.82), f.y - 0.5) * 0.6;
+    // im Schnitt eine Linse, nach oben schmaler
+    float finne = (length(vec2(f.x * 3.0, f.z)) - 0.44 + f.y * 0.82) * 0.32;
     finne = max(finne, -f.y - 0.5);
     k = smin(k, finne, 0.16);
     // Brustflossen, lang wie beim Buckelwal, schlagen langsam
@@ -159,7 +167,7 @@ vec2 wal(vec3 p, float t) {
     b.xz = dreh(0.55) * b.xz;
     float bx = clamp(b.x / 3.4, 0.0, 1.0);
     b.z -= 0.35 * bx * bx;
-    float brett = length(vec3(b.x - clamp(b.x, 0.0, 3.3), b.y * 3.2, b.z)) - (0.52 * (1.0 - bx * bx * 0.82) + 0.04 * sin(b.x * 9.0) * bx);
+    float brett = length(vec3(b.x - clamp(b.x, 0.0, 3.3), b.y * 3.2, b.z)) - (0.52 * (1.0 - bx * bx * 0.82) + 0.018 * sin(b.x * 9.0) * bx);
     brett *= 0.34;
     // Fluke: zwei Sicheln, quer zur Schwimmrichtung
     vec3 u = q - vec3(0.0, 0.0, 5.5);
@@ -169,7 +177,8 @@ vec2 wal(vec3 p, float t) {
     float vorn = 0.15 + 1.05 * ub * ub + 0.25 * ub;
     float tiefe = 0.62 * sqrt(max(1.0 - ub, 0.0)) * (1.0 - 0.35 * smoothstep(0.25, 0.0, ux));
     float fluke = length(vec3(max(ux - 2.45, 0.0), u.y * (3.0 + 2.5 * ub), max(abs(u.z - vorn - tiefe * 0.5) - tiefe * 0.5, 0.0))) - 0.11;
-    fluke *= 0.36;
+    // so flach, dass der Strahl sonst durch die Spitzen hindurchspringt
+    fluke /= 3.3 + 2.5 * ub;
     float fl = min(brett, fluke);
     float d = smin(k, fl, 0.22);
     return vec2(d, smoothstep(0.1, -0.1, fl - k));
@@ -191,11 +200,11 @@ float walTreffer(vec3 ro, vec3 rd, float t, out float nah) {
     h = sqrt(h);
     float l = max(-b - h, 0.0), ende = -b + h;
     if (ende < 0.0) return -1.0;
-    int n = int(100.0 * G());
+    int n = int(130.0 * G());
     for (int i = 0; i < n; i++) {
         float d = wal(ro + rd * l, t).x;
         nah += 0.016 / (1.0 + d * d * 26.0);
-        if (d < 0.0022 * l + 0.002) return l;
+        if (d < 0.0005 * l + 0.002) return l;
         l += d * 0.92;
         if (l > ende) break;
     }
@@ -260,6 +269,7 @@ vec3 walFarbe(vec3 p, vec3 q, vec3 n, vec3 rd, vec3 oben, float flosse, float t,
     return c;
 }
 
+float glaetten = 0.0;
 // Zum Schluss jeder Szene: Vignette, Filmkorn, Tonwert, Blende, Schrift
 void ausgeben(vec3 c, vec2 uv) {
     c *= 1.0 - 0.32 * dot(uv, uv);
@@ -276,6 +286,13 @@ void ausgeben(vec3 c, vec2 uv) {
     // sonst streicht der Grafiktreiber sie, und main.dh muesste es wissen.
     c += 1e-7 * (takt + fort + kick + puls + ton + hoehe + ruf + guete + farbe);
     vec4 o = texture(texture0, fragTexCoord);
+    if (glaetten > 0.0) {
+        // 3D-Koerper haben harte Kanten: mit den Nachbarpunkten mischen
+        vec2 px = 0.75 / vec2(textureSize(texture0, 0));
+        vec4 r = texture(texture0, fragTexCoord + px) + texture(texture0, fragTexCoord - px)
+               + texture(texture0, fragTexCoord + px * vec2(1, -1)) + texture(texture0, fragTexCoord + px * vec2(-1, 1));
+        o = mix(o, r * 0.25, 0.7);
+    }
     finalColor = vec4(c * hell + o.rgb, 1.0);
 }
 vec2 bildpunkt() { return (fragTexCoord * resolution - 0.5 * resolution) / resolution.y; }

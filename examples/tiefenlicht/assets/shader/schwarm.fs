@@ -38,5 +38,6 @@ void main() {
     }
     c += g / su * (1.0 + 0.9 * kick + 0.5 * ton);
     c += mix(farbe, vec3(0.6, 1.0, 1.0), 0.6) * schweben(uv, vec2(0.06 * time, -0.03 * time), 0.45) * 0.4;
+    glaetten = 1.0;
     ausgeben(c, uv);
 }

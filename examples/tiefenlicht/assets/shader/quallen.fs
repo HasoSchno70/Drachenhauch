@@ -21,8 +21,10 @@ vec4 qualle(vec3 p, float ph, float keim) {
     schirm += 0.35 * exp(-innen * 22.0) * unten;
     // vier Ringe im Kern
     float w4 = mod(w + 0.785, 1.5708) - 0.785;
-    vec3 k = vec3(r * cos(w4) - 0.36, p.y - 0.34, r * sin(w4));
-    float kern = exp(-abs(length(k.xz) - 0.19) * 18.0 - abs(k.y) * 12.0) * 1.3;
+    // (sie folgen der Woelbung des Schirms, sonst steht ein Balken darin)
+    vec3 k = vec3(r * cos(w4) - 0.36, p.y - 0.46 + 0.75 * r * r, r * sin(w4));
+    float kr = length(k.xz) - 0.17;
+    float kern = exp(-kr * kr * 150.0 - k.y * k.y * 130.0) * 1.1;
     // Faeden am Rand
     float faeden = 0.0, df = 9.0;
     if (p.y < 0.0) {
@@ -35,15 +37,16 @@ vec4 qualle(vec3 p, float ph, float keim) {
         float rz = (0.92 * weit) * exp(-tie * 0.16) + welle;
         df = length(vec2(r - rz, wf + 0.10 * sin(tie * 3.1 + time * 1.2 + id * 2.1) * min(tie, 1.0)));
         float lauf = exp(-pow(fract(tie * 0.42 - takt * 2.0 + hash1(id + 3.0) * 0.4) - 0.5, 2.0) * 40.0);
-        faeden = exp(-df * 46.0) * smoothstep(laenge, laenge * 0.45, tie) * (0.5 + 1.6 * lauf);
+        faeden = exp(-df * 46.0) * smoothstep(laenge, laenge * 0.45, tie) * smoothstep(0.0, 0.35, tie) * (0.5 + 1.6 * lauf);
         // nicht ueber die Grenze zum Nachbarfaden hinwegspringen
-        df = min(df, (0.5 - abs(fract(w / seg) - 0.5)) * seg * r + 0.04);
+        df = min(df, (0.5 - abs(fract(w / seg) - 0.5)) * seg * r + 0.13);
         // vier krause Arme in der Mitte
         float a4 = mod(w + tie * 0.8 + 0.785, 1.5708) - 0.785;
         float arm = length(vec2(r - 0.17 - 0.07 * sin(tie * 4.0 - time * 2.0), a4 * r)) - 0.05 - 0.035 * sin(tie * 17.0 + w * 7.0);
         arm = max(arm, 0.0);
-        faeden += 0.55 * exp(-arm * 21.0) * smoothstep(2.4, 0.4, tie);
-        df = min(df, arm);
+        // und ein Schein in ihrer Mitte: dort klafft sonst ein dunkler Spalt
+        faeden += (0.50 * exp(-arm * 21.0) + 0.42 * exp(-r * r * 55.0)) * smoothstep(2.4, 0.4, tie) * smoothstep(0.0, 0.40, tie);
+        df = min(df, min(arm, max(r - 0.1, 0.0) + 0.03));
     }
     float d = min(p.y > -0.4 ? huelle : 9.0, df);
     d = min(d, max(innen, 0.02));
@@ -95,13 +98,15 @@ void main() {
         // jede neigt sich etwas
         mat2 ne = dreh(0.28 * sin(t * 0.23 + fi * 1.9));
         vec3 sum = vec3(0.0);
-        int n = int((i == 0 ? 90.0 : 46.0) * G());
+        // (zu wenige Schritte, und der Strahl bleibt in den Armen stecken: ein
+        // schwarzer Schlitz mitten durch den Schirm)
+        int n = int((i == 0 ? 130.0 : 90.0) * G());
         s += 0.05 * hash(uv * 731.0 + fi);
         for (int k = 0; k < n; k++) {
             vec3 p = o + rd * s;
             p.xy = ne * p.xy;
             vec4 q = qualle(p, ph, fi * 7.0);
-            float dt = clamp(q.w * 0.55, 0.022, 0.24);
+            float dt = clamp(q.w * 0.55, 0.028, 0.24);
             sum += q.xyz * dt;
             s += dt;
             if (s > ende) break;
