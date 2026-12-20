@@ -2274,7 +2274,7 @@
   "RENAME": "löschen / umbenennen·verschieben",
   "RENDERTARGET_BEGIN": "ab jetzt dorthin zeichnen",
   "RENDERTARGET_CLEAR": "von Hand leeren — nötig, wenn behalten an ist",
-  "RENDERTARGET_DRAW": "das Ziel wie ein Bild aufs Fenster stempeln",
+  "RENDERTARGET_DRAW": "das Ziel wie ein Bild aufs Fenster stempeln, oder zwischen RENDERTARGET_BEGIN und END in ein anderes Ziel",
   "RENDERTARGET_END": "zurück auf das Fenster -- fehlt es vor FLIP, hält FLIP mit einer Meldung an (sonst ginge das ganze Bild ins Ziel)",
   "RENDERTARGET_FREE": "das Ziel und seinen Grafikspeicher freigeben — nicht, solange hineingezeichnet wird (erst RENDERTARGET_END); doppelt freigeben ist still",
   "RENDERTARGET_IMAGE": "der Inhalt als Bild — was seit RENDERTARGET_BEGIN gezeichnet wurde, wird dafür sofort abgespielt, nicht erst beim FLIP. So kommt ein Diagramm in ein PDF (PDF_IMAGE) oder eine Datei (IMAGE_SAVE)",
