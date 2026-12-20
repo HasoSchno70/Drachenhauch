@@ -348,6 +348,32 @@ fn text_bild_standard(text: &str, groesse: i32, farbe: Color) -> Image {
 }
 
 #[cfg(test)]
+mod ziel_folge_tests {
+    use super::ziel_folge;
+    fn folge(w: &[usize], kanten: &[(usize, usize)]) -> Vec<usize> {
+        ziel_folge(w, |i| kanten.iter().filter(|k| k.0 == i).map(|k| k.1).collect())
+    }
+    #[test]
+    fn gezeigtes_kommt_zuerst() {
+        assert_eq!(folge(&[0, 1, 2], &[(0, 1), (1, 2)]), [2, 1, 0]);
+        assert_eq!(folge(&[2, 1, 0], &[(0, 1), (1, 2)]), [2, 1, 0]);
+        // Zweimal gezeigt, einmal gespielt
+        assert_eq!(folge(&[0], &[(0, 1), (0, 2), (1, 3), (2, 3), (0, 3)]), [3, 1, 2, 0]);
+    }
+    #[test]
+    fn im_kreis_kommt_die_vorderste_wurzel_zuletzt() {
+        assert_eq!(folge(&[1, 0], &[(0, 1), (1, 0)]), [0, 1]);
+        assert_eq!(folge(&[0, 1], &[(0, 1), (1, 0)]), [1, 0]);
+        assert_eq!(folge(&[0], &[(0, 0)]), [0]);
+    }
+    #[test]
+    fn eine_lange_kette_braucht_keinen_stapel() {
+        let n = 200_000;
+        assert_eq!(ziel_folge(&[0], |i| if i < n { vec![i + 1] } else { vec![] }).len(), n + 1);
+    }
+}
+
+#[cfg(test)]
 mod bildformat_tests {
     use super::bildformat;
     #[test]
@@ -619,9 +645,122 @@ struct RenderTarget {
     /// Abspiel-Versatz in Punkten: das Ziel zeigt die Flaeche ab dieser
     /// Stelle (ein Popup-Fenster zeigt einen Ausschnitt seines Eigners).
     versatz: (f32, f32),
+    /// Der wievielte begonnene ist es (RENDERTARGET_BEGIN, zaehlt durch)?
+    /// Entscheidet nur, wenn sich zwei Ziele gegenseitig zeichnen.
+    begonnen: u64,
 }
 impl RenderTarget {
-    fn neu(rt: RenderTexture2D, behalten: bool) -> Self { RenderTarget { rt, cmds: Vec::new(), behalten, mass: 1.0, versatz: (0.0, 0.0) } }
+    fn neu(rt: RenderTexture2D, behalten: bool) -> Self { RenderTarget { rt, cmds: Vec::new(), behalten, mass: 1.0, versatz: (0.0, 0.0), begonnen: 0 } }
+    /// Ein Platz ohne Ziel (id 0): raylib zeichnet es nicht und gibt es
+    /// nicht frei.
+    fn leer() -> Self {
+        let roh: raylib::ffi::RenderTexture2D = unsafe { std::mem::zeroed() };
+        Self::neu(unsafe { RenderTexture2D::from_raw(roh) }, false)
+    }
+    /// Die Ziele, die seine anstehenden Befehle zeigen.
+    fn braucht(&self) -> Vec<usize> {
+        self.cmds.iter().filter_map(|c| match c {
+            Cmd::RtDraw(i, ..) | Cmd::RtDrawTeil(i, ..) => Some(*i),
+            _ => None,
+        }).collect()
+    }
+}
+
+/// In welcher Reihenfolge Ziele abzuspielen sind, damit jedes nach denen
+/// kommt, die es zeigt. `wurzeln` und alles, was sie ueber `braucht`
+/// erreichen, steht genau einmal darin. Zeichnen sich Ziele im Kreis, kommt
+/// die vorderste Wurzel zuletzt; das erste in der Folge zeigt dann
+/// notgedrungen ein voriges Bild.
+fn ziel_folge(wurzeln: &[usize], braucht: impl Fn(usize) -> Vec<usize>) -> Vec<usize> {
+    let mut gesehen = std::collections::HashSet::new();
+    let mut folge = Vec::new();
+    for &w in wurzeln {
+        if !gesehen.insert(w) { continue; }
+        // Ein eigener Stapel statt Rekursion: eine lange Kette von Zielen
+        // soll nicht am Stapel des Systems enden.
+        let mut stapel = vec![(w, braucht(w), 0usize)];
+        while let Some((i, naechste, k)) = stapel.last_mut() {
+            match naechste.get(*k).copied() {
+                Some(n) => {
+                    *k += 1;
+                    if gesehen.insert(n) { stapel.push((n, braucht(n), 0)); }
+                }
+                None => { folge.push(*i); stapel.pop(); }
+            }
+        }
+    }
+    folge
+}
+
+/// Was beim Abspielen eines Ziels mit hineinspielt -- die Vorraete, aus
+/// denen seine Befehle zeichnen.
+struct ZielVorrat<'a> {
+    textures: &'a [Tex],
+    fonts: &'a [Font],
+    ausweich: &'a [Ausweich],
+    font_glyphs: &'a [std::collections::HashSet<u32>],
+    cam: Camera3D,
+}
+
+/// Die anstehenden Befehle eines Render-Ziels auf seine Textur zeichnen.
+/// 2D-only: eine eigene Szene mit einem Layer, transparent geleert (ausser
+/// ein behaltenes), kein 3D und kein Licht. `nochmal`: die Befehle eines
+/// nicht behaltenen Ziels bleiben stehen und werden beim FLIP noch einmal
+/// gezeichnet -- es wird dann ohnehin geleert, und was bis dahin dazukommt,
+/// soll das Fruehere nicht verdraengen.
+fn ziel_abspielen(rl: &mut RaylibHandle, thread: &RaylibThread, ziele: &mut [RenderTarget], i: usize, v: &ZielVorrat, nochmal: bool) {
+    if ziele[i].cmds.is_empty() { return; }
+    // Herausgenommen, damit die uebrigen Ziele lesbar sind; an seinem Platz
+    // steht solange eines, das nichts zeichnet.
+    let mut ziel = std::mem::replace(&mut ziele[i], RenderTarget::leer());
+    let synth = [Layer { z: 0, cmds: std::mem::take(&mut ziel.cmds) }];
+    let empty_set = std::collections::HashSet::new();
+    let empty_map = std::collections::HashMap::new();
+    let empty_emis = std::collections::HashMap::new();
+    let m = ziel.mass;
+    let (vx, vy) = ziel.versatz;
+    let abbild = m != 1.0 || vx != 0.0 || vy != 0.0;
+    // Glas darf aus diesem Ziel zuruecklesen (echte Fenster,
+    // Renderziele des Programms) -- in seiner Groesse.
+    let (rw, rh) = (ziel.rt.texture.width, ziel.rt.texture.height);
+    let roh: raylib::ffi::RenderTexture2D = *ziel.rt;
+    // Ein behaltenes Target wird NICHT geleert -- der neue Inhalt
+    // legt sich ueber den alten. Das ist der ganze Trick hinter
+    // Rueckkopplung/Nachzieheffekten.
+    let clear = if ziel.behalten { None } else { Some(Color::new(0, 0, 0, 0)) };
+    {
+        let mut tx = rl.begin_texture_mode(thread, &mut ziel.rt);
+        UNSCHAERFE_ZIEL.with(|z| z.set(Some((rw, rh))));
+        SCHICHT_ZIEL.with(|z| z.set(Some((rw, rh, Some(roh)))));
+        // Maßstab 1, NICHT der Fenster-Maßstab `s`: ein Render-Target
+        // hat seine EIGENE Pixelgroesse. Mit `s` wurde der Inhalt im
+        // Vollbild (s=2) doppelt so gross in ein Ziel fester Groesse
+        // gezeichnet -- alles rechts/unten davon fiel weg, und in einem
+        // behaltenen Target blieben die abgeschnittenen Raender stehen
+        // ("die Kurven kleben am rechten Rand"). Hochskaliert wird beim
+        // Stempeln (Cmd::RtDraw rechnet dort mit `s`), nicht hier.
+        // Ein natives Fenster auf einem Schirm anderer Dichte: die
+        // Matrix vergroessert die Geometrie (glatt, ohne Rundung je
+        // Ecke), Text und Scissor lesen `RT_MASS`.
+        // Ein Popup-Fenster zeigt seinen Eigner ab dem Versatz.
+        if abbild {
+            RT_MASS.with(|c| c.set(m));
+            RT_VERSATZ.with(|c| c.set((vx, vy)));
+            unsafe { raylib::ffi::rlPushMatrix(); raylib::ffi::rlScalef(m, m, 1.0); raylib::ffi::rlTranslatef(-vx, -vy, 0.0); }
+        }
+        render_scene(&mut tx, 1, clear, &synth, &[0], v.textures, v.fonts, v.ausweich, v.font_glyphs,
+            &[], v.cam, &[], None, (-1, -1, -1, -1), &empty_set, &empty_map, &empty_emis,
+            (false, 0, 0, 0), ziele, None, None, None, None);
+        schicht_abschliessen();
+        if abbild { unsafe { raylib::ffi::rlPopMatrix(); } RT_MASS.with(|c| c.set(1.0)); RT_VERSATZ.with(|c| c.set((0.0, 0.0))); }
+        UNSCHAERFE_ZIEL.with(|z| z.set(None));
+        SCHICHT_ZIEL.with(|z| z.set(None));
+    }
+    if nochmal && !ziel.behalten {
+        let [l] = synth;
+        ziel.cmds = l.cmds;
+    }
+    ziele[i] = ziel;
 }
 
 thread_local! {
@@ -1647,6 +1786,11 @@ pub struct Graphics {
     rt_eigene: std::collections::HashSet<usize>,
     rt_frei: std::collections::HashSet<usize>,
     rt_abraeumen: Vec<usize>,
+    /// Zaehlt die RENDERTARGET_BEGIN durch (`RenderTarget::begonnen`).
+    rt_begonnen: u64,
+    /// Seit dem BEGIN hat sich das Ziel selbst gezeichnet (RENDERTARGET_END
+    /// meldet es).
+    rt_selbst: bool,
     /// Hat das PROGRAMM ein Render-Ziel begonnen (RENDERTARGET_BEGIN) und noch
     /// nicht beendet? Getrennt von `active_rt`, das auch native Fenster und
     /// die Lupe setzen -- FLIP fragt nur nach dem, was das Programm vergass.
@@ -2718,6 +2862,8 @@ impl Graphics {
             zoom_rt: None,
             zoom_vorher: None,
             active_rt: None,
+            rt_begonnen: 0,
+            rt_selbst: false,
             rt_eigene: std::collections::HashSet::new(),
             rt_frei: std::collections::HashSet::new(),
             rt_abraeumen: Vec::new(),
@@ -3294,9 +3440,7 @@ impl Graphics {
     /// Den Platz mit einem genullten Ziel belegen: raylibs Freigabe
     /// ueberspringt es (id 0), und gezeichnet wird nur, wo Befehle anstehen.
     fn rt_abraeumen_jetzt(&mut self, i: usize) {
-        let leer: raylib::ffi::RenderTexture2D = unsafe { std::mem::zeroed() };
-        let neu = RenderTarget::neu(unsafe { RenderTexture2D::from_raw(leer) }, false);
-        let alt = std::mem::replace(&mut self.render_targets[i], neu);
+        let alt = std::mem::replace(&mut self.render_targets[i], RenderTarget::leer());
         drop(alt);
     }
 
@@ -3329,9 +3473,21 @@ impl Graphics {
         let i = self.check_rt(idx, "RENDERTARGET_BEGIN")?;
         self.active_rt = Some(i);
         self.rt_vom_programm = true;
+        // Nur der erste Beginn im Bild zaehlt: ab da steht etwas an.
+        if self.render_targets[i].cmds.is_empty() {
+            self.rt_begonnen += 1;
+            self.render_targets[i].begonnen = self.rt_begonnen;
+        }
         Ok(())
     }
-    pub fn rendertarget_end(&mut self) { self.active_rt = None; self.rt_vom_programm = false; }
+    pub fn rendertarget_end(&mut self) -> Result<(), String> {
+        self.active_rt = None;
+        self.rt_vom_programm = false;
+        if std::mem::take(&mut self.rt_selbst) {
+            return Err("RENDERTARGET_END: ein RENDERTARGET_DRAW hat das Ziel in sich selbst gezeichnet, das geht nicht -- fuer Schweife und Rueckkopplung ein zweites Ziel dazwischen nehmen".into());
+        }
+        Ok(())
+    }
 
     /// RENDERTARGET_IMAGE(rt): der Inhalt eines Render-Targets als IMAGE --
     /// was seit RENDERTARGET_BEGIN aufgezeichnet ist, wird dafuer SOFORT
@@ -3349,20 +3505,11 @@ impl Graphics {
         if !self.render_targets[i].cmds.is_empty() {
             self.ausweich_nachladen();
             let Graphics { rl, thread, textures, fonts, ausweich, font_glyphs, render_targets, cam3d, .. } = self;
-            let cmds = std::mem::take(&mut render_targets[i].cmds);
-            let synth = [Layer { z: 0, cmds }];
-            let clear = if render_targets[i].behalten { None } else { Some(Color::new(0, 0, 0, 0)) };
-            let empty_set = std::collections::HashSet::new();
-            let empty_map = std::collections::HashMap::new();
-            let empty_emis = std::collections::HashMap::new();
-            let ausweich: &[Ausweich] = ausweich.as_slice();
-            let font_glyphs: &[std::collections::HashSet<u32>] = font_glyphs.as_slice();
-            let mut tx = rl.begin_texture_mode(thread, &mut render_targets[i].rt);
-            // Dieselben Argumente wie beim FLIP: Massstab 1, keine 3D-Szene.
-            render_scene(&mut tx, 1, clear, &synth, &[0], textures, fonts, ausweich, font_glyphs,
-                &[], *cam3d, &[], None,
-                (-1, -1, -1, -1), &empty_set, &empty_map, &empty_emis,
-                (false, 0, 0, 0), &[], None, None, None, None);
+            let v = ZielVorrat { textures, fonts, ausweich, font_glyphs, cam: *cam3d };
+            // Erst, was dieses Ziel zeigt -- sonst stuende dort das vorige Bild.
+            for k in ziel_folge(&[i], |k| render_targets[k].braucht()) {
+                ziel_abspielen(rl, thread, render_targets, k, &v, k != i);
+            }
         }
         let mut img = self.render_targets[i].rt.texture().load_image()
             .map_err(|e| format!("RENDERTARGET_IMAGE: {}", e))?;
@@ -3769,9 +3916,15 @@ impl Graphics {
     /// Zeichnet das Target (seine Textur) an Position x,y, skaliert + getoent.
     pub fn rendertarget_draw(&mut self, idx: i64, x: i32, y: i32, scale: f64, tint: Option<i64>, flip_v: bool) -> Result<(), String> {
         let i = self.check_rt(idx, "RENDERTARGET_DRAW")?;
+        // Sich selbst zeichnen geht nicht. Gemeldet wird es erst beim
+        // RENDERTARGET_END: meist ist naemlich genau das vergessen, und dann
+        // sagt FLIP, was fehlt.
+        if self.active_rt == Some(i) { self.rt_selbst = true; return Ok(()); }
         let (x, y) = self.w2s(x, y);
         let tcol = match tint { Some(c) => col(c), None => Color::WHITE };
-        self.emit(Cmd::RtDraw(i, x, y, (scale * self.cam_zoom).max(0.0) as f32, tcol, flip_v));
+        // Wie w2s/ssize: in einem Ziel gilt die Kamera nicht.
+        let zoom = if self.active_rt.is_some() { 1.0 } else { self.cam_zoom };
+        self.emit(Cmd::RtDraw(i, x, y, (scale * zoom).max(0.0) as f32, tcol, flip_v));
         Ok(())
     }
 
@@ -9441,55 +9594,18 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let emis_ref: &std::collections::HashMap<usize, (f32, f32, f32, f32)> = emissive;
         let cam = *cam3d;
         // Render-Targets zuerst auf ihre Texturen rendern (nur die, in die dieser
-        // Frame gezeichnet wurde -- leere behalten ihren Inhalt). 2D-only: eigene
-        // synthetische Ein-Layer-Szene, transparent gecleart, kein 3D/Licht/RtDraw.
+        // Frame gezeichnet wurde -- leere behalten ihren Inhalt), und jedes nach
+        // denen, die es selbst zeigt. Bis 2026.62 gab es fuer RENDERTARGET_DRAW
+        // in einem Ziel gar keine anderen Ziele: es zeichnete still nichts.
         {
-            let empty_set = std::collections::HashSet::new();
-            let empty_map = std::collections::HashMap::new();
-            let empty_emis = std::collections::HashMap::new();
-            let clear_rt = Color::new(0, 0, 0, 0);
-            for i in 0..render_targets.len() {
-                if render_targets[i].cmds.is_empty() { continue; }
-                let cmds = std::mem::take(&mut render_targets[i].cmds);
-                let synth = [Layer { z: 0, cmds }];
-                // Ein behaltenes Target wird NICHT geleert -- der neue Inhalt
-                // legt sich ueber den alten. Das ist der ganze Trick hinter
-                // Rueckkopplung/Nachzieheffekten.
-                let behalten = render_targets[i].behalten;
-                let m = render_targets[i].mass;
-                let (vx, vy) = render_targets[i].versatz;
-                let abbild = m != 1.0 || vx != 0.0 || vy != 0.0;
-                // Glas darf aus diesem Ziel zuruecklesen (echte Fenster,
-                // Renderziele des Programms) -- in seiner Groesse.
-                let (rw, rh) = (render_targets[i].rt.texture.width, render_targets[i].rt.texture.height);
-                let roh: raylib::ffi::RenderTexture2D = *render_targets[i].rt;
-                let mut tx = rl.begin_texture_mode(thread, &mut render_targets[i].rt);
-                UNSCHAERFE_ZIEL.with(|z| z.set(Some((rw, rh))));
-                SCHICHT_ZIEL.with(|z| z.set(Some((rw, rh, Some(roh)))));
-                let clear = if behalten { None } else { Some(clear_rt) };
-                // Maßstab 1, NICHT der Fenster-Maßstab `s`: ein Render-Target
-                // hat seine EIGENE Pixelgroesse. Mit `s` wurde der Inhalt im
-                // Vollbild (s=2) doppelt so gross in ein Ziel fester Groesse
-                // gezeichnet -- alles rechts/unten davon fiel weg, und in einem
-                // behaltenen Target blieben die abgeschnittenen Raender stehen
-                // ("die Kurven kleben am rechten Rand"). Hochskaliert wird beim
-                // Stempeln (Cmd::RtDraw rechnet dort mit `s`), nicht hier.
-                // Ein natives Fenster auf einem Schirm anderer Dichte: die
-                // Matrix vergroessert die Geometrie (glatt, ohne Rundung je
-                // Ecke), Text und Scissor lesen `RT_MASS`.
-                // Ein Popup-Fenster zeigt seinen Eigner ab dem Versatz.
-                if abbild {
-                    RT_MASS.with(|c| c.set(m));
-                    RT_VERSATZ.with(|c| c.set((vx, vy)));
-                    unsafe { raylib::ffi::rlPushMatrix(); raylib::ffi::rlScalef(m, m, 1.0); raylib::ffi::rlTranslatef(-vx, -vy, 0.0); }
-                }
-                render_scene(&mut tx, 1, clear, &synth, &[0], textures, fonts, ausweich, font_glyphs,
-                    &[], cam, &[], None, (-1, -1, -1, -1), &empty_set, &empty_map, &empty_emis,
-                    (false, 0, 0, 0), &[], None, None, None, None);
-                schicht_abschliessen();
-                if abbild { unsafe { raylib::ffi::rlPopMatrix(); } RT_MASS.with(|c| c.set(1.0)); RT_VERSATZ.with(|c| c.set((0.0, 0.0))); }
-                UNSCHAERFE_ZIEL.with(|z| z.set(None));
-                SCHICHT_ZIEL.with(|z| z.set(None));
+            let mut wurzeln: Vec<usize> = (0..render_targets.len()).filter(|&i| !render_targets[i].cmds.is_empty()).collect();
+            // Das zuletzt begonnene zuerst: zeichnen sich zwei gegenseitig, geht
+            // es so in der Reihenfolge des Programms, und das erste sieht vom
+            // zweiten das vorige Bild.
+            wurzeln.sort_by_key(|&i| std::cmp::Reverse(render_targets[i].begonnen));
+            let v = ZielVorrat { textures, fonts, ausweich, font_glyphs, cam };
+            for i in ziel_folge(&wurzeln, |i| render_targets[i].braucht()) {
+                ziel_abspielen(rl, thread, render_targets, i, &v, false);
             }
         }
         let rts: &[RenderTarget] = render_targets;

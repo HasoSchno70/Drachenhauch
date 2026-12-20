@@ -20,7 +20,9 @@ drachenhauch_modul = { path = "../drachenhauch_modul" }
 # preserve_order: JSON-Objekt-Keys behalten Einfuege-Reihenfolge (wie Python
 # json) -- noetig fuer bit-identisches JSON_STRINGIFY.
 serde = "1"
-serde_json = { version = "1", features = ["preserve_order"] }
+# float_roundtrip: ohne es liest serde_json gut jede zehnte Kommazahl um eine
+# letzte Stelle daneben -- ein Spielstand kam nicht zurueck, wie er war.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 # ZIP (ZIP_*). Pure-Rust (Deflate ueber flate2/miniz_oxide, das ueber ureq
 # ohnehin schon in der Lockfile steht) -- keine C-Toolchain. default-features
 # aus: sonst kaemen bzip2/zstd/AES mit, die niemand angefragt hat.

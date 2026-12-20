@@ -643,7 +643,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "rendertarget_begin" => { g!().rendertarget_begin(gi(a,0,"RENDERTARGET_BEGIN")?)?; Value::Nil }
-            "rendertarget_end" => { g!().rendertarget_end(); Value::Nil }
+            "rendertarget_end" => { g!().rendertarget_end()?; Value::Nil }
             "rendertarget_image" => Value::Int(g!().rendertarget_image(gi(a,0,"RENDERTARGET_IMAGE")?)?),
             "rendertarget_draw" => {
                 let scale = if a.len() >= 4 { a_num(a,3,"RENDERTARGET_DRAW")? } else { 1.0 };
@@ -956,7 +956,9 @@ impl<'p> Vm<'p> {
                 // Meldung sagte warum (gefunden 2026-11-19 beim Buch "Kleine
                 // Wunder", Kapitel Plasma). Jetzt ein Fehler an dieser Zeile.
                 if g!().rt_vom_programm {
-                    g!().rendertarget_end();
+                    // Was END zu melden haette (in sich selbst gezeichnet),
+                    // folgt aus dem fehlenden END -- das steht hier.
+                    let _ = g!().rendertarget_end();
                     return Err("FLIP: ein Render-Ziel ist noch offen -- nach RENDERTARGET_BEGIN fehlt RENDERTARGET_END(). Bis dahin geht alles Gezeichnete ins Ziel statt auf den Bildschirm".into());
                 }
                 // Wann die gui das naechste Bild braucht -- FLIP darf im
