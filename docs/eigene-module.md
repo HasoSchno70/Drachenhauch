@@ -377,8 +377,8 @@ dhrt paket hole https://github.com/nutzer/wetter/releases/download/v0.1.0/wetter
 
 Ins [Verzeichnis der Pakete](pakete.md#das-verzeichnis-der-pakete) kommt es
 mit einem Eintrag in `bibliotheken/verzeichnis.json`. Die Bibliotheken für
-Linux sind auf dem Ubuntu der Läufer gebaut und brauchen eine ähnlich neue
-glibc.
+Linux laufen ab glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40); der
+Workflow bricht ab, wenn eine mehr verlangt.
 
 ## Module veröffentlichen (ohne Fassung)
 

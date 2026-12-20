@@ -376,7 +376,8 @@ dhrt paket hole https://github.com/nutzer/wetter/releases/download/v0.1.0/wetter
 
 It gets into the [package directory](pakete.md#the-package-directory) with
 an entry in `bibliotheken/verzeichnis.json`. The Linux libraries are built
-on the Ubuntu of the runners and need a similarly recent glibc.
+to run from glibc 2.39 on (Ubuntu 24.04, Debian 13, Fedora 40); the workflow
+stops when one of them needs more.
 
 ## Publishing modules (without a version)
 
