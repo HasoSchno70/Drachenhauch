@@ -1965,6 +1965,12 @@ END IF
 Without `OPTIONAL` a build without the module warns right at the start. With
 `OPTIONAL` on a `.dh` file the line is dropped when the file does not exist.
 
+A [module of your own](eigene-module.md) may be `OPTIONAL` too: if its library
+is missing or cannot be loaded here (built for a newer Linux, a missing DLL, a
+runtime that is too old), the program runs without it and `MODULE_AVAILABLE`
+is `FALSE`. If it is there but does not load, a warning gives the reason. Its
+types do not exist then -- a `DIM x AS COUNTER` compiles only with the module.
+
 ## Foreign libraries: DECLARE … LIB
 
 A function from a DLL, `.so` or `.dylib` is declared once and
