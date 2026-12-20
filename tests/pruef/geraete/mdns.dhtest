@@ -5,13 +5,24 @@
 ' auf dem Rechner nicht, ueberspringt er sich.
 ' Der Pruefport ist 0: Das System waehlt ihn, ein fester kann unter Windows
 ' gesperrt sein (os error 10013, Hyper-V behaelt sich Bereiche ab 49152 vor).
+' Eine Suche darf leer ausgehen: Auf einem ueberlasteten Laeufer kommt der
+' antwortende Faden in 600 ms nicht immer dran (2026-12-20, CI). Darum sucht
+' suche() bis zu fuenfmal; findet sie zu viel, faellt der Fall weiterhin.
 ' Format: docs/werkzeuge.md, dhrt test.
 
 === einen angekuendigten dienst finden
 IMPORT "mdns"
+FUNCTION suche(typ AS STRING, soll AS INTEGER) AS INTEGER
+    DIM n AS INTEGER, versuch AS INTEGER
+    FOR versuch = 1 TO 5
+        n = MDNS_BROWSE(typ, 600)
+        IF n >= soll THEN RETURN n
+    NEXT
+    RETURN n
+END FUNCTION
 PRINT MDNS_ANNOUNCE("Kueche", "_http._tcp", 8080, "pfad=/licht; an")
-PRINT "aufgeloest "; MDNS_RESOLVE$("kueche", 1000)
-PRINT "gefunden "; MDNS_BROWSE("_http._tcp", 600)
+PRINT "aufgeloest "; MDNS_RESOLVE$("kueche", 5000)
+PRINT "gefunden "; suche("_http._tcp", 1)
 PRINT MDNS_SERVICE_NAME$(0); " "; MDNS_SERVICE_HOST$(0); " "; MDNS_SERVICE_ADDRESS$(0); " "; MDNS_SERVICE_PORT(0)
 PRINT "txt ["; MDNS_SERVICE_TXT$(0, "pfad"); "] ["; MDNS_SERVICE_TXT$(0, "an"); "] ["; MDNS_SERVICE_TXT$(0, "gibts-nicht"); "]"
 --- umgebung
@@ -25,12 +36,20 @@ txt [/licht] [] []
 
 === zwei dienste, sortiert, und ein anderer typ
 IMPORT "mdns"
+FUNCTION suche(typ AS STRING, soll AS INTEGER) AS INTEGER
+    DIM n AS INTEGER, versuch AS INTEGER
+    FOR versuch = 1 TO 5
+        n = MDNS_BROWSE(typ, 600)
+        IF n >= soll THEN RETURN n
+    NEXT
+    RETURN n
+END FUNCTION
 MDNS_ANNOUNCE("Wohnzimmer", "_http._tcp", 80)
 MDNS_ANNOUNCE("Arbeitszimmer", "_http._tcp", 81)
 MDNS_ANNOUNCE("Drucker", "_ipp._tcp", 631)
-PRINT MDNS_BROWSE("_http._tcp", 600)
+PRINT suche("_http._tcp", 2)
 PRINT MDNS_SERVICE_NAME$(0); " "; MDNS_SERVICE_PORT(0); " / "; MDNS_SERVICE_NAME$(1); " "; MDNS_SERVICE_PORT(1)
-PRINT MDNS_BROWSE("_ipp._tcp.local", 600); " "; MDNS_SERVICE_NAME$(0)
+PRINT suche("_ipp._tcp.local", 1); " "; MDNS_SERVICE_NAME$(0)
 --- umgebung
 DHRT_MDNS_PORT=0
 --- erwartet
@@ -54,7 +73,7 @@ gewartet TRUE
 === nach mdns_stop antwortet der dienst nicht mehr
 IMPORT "mdns"
 MDNS_ANNOUNCE("Garage", "_http._tcp", 80)
-PRINT MDNS_RESOLVE$("garage", 1000)
+PRINT MDNS_RESOLVE$("garage", 5000)
 MDNS_STOP()
 PRINT "["; MDNS_RESOLVE$("garage", 300); "]"
 --- umgebung
