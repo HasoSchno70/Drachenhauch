@@ -3655,7 +3655,9 @@ FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
 END FUNCTION
 GTK_SHOW(f)
 GTK_TIMEOUT(150, schritt)
-GTK_TIMEOUT(15000, "frist")
+' Reichlich: die Aufnahmen rechnet das Programm Punkt fuer Punkt aus, und ohne
+' Maschinencode auf einem belasteten Laeufer dauert das laenger als 15 s.
+GTK_TIMEOUT(60000, "frist")
 GTK_MAIN(h)
 PRINT "fertig"
 --- datei helfer.dh

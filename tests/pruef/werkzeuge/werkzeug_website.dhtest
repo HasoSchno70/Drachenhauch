@@ -129,19 +129,27 @@ robots TRUE
 # Handbuch
 --- datei repo/bibliotheken/verzeichnis.json
 {"format": 1, "pakete": [
-  {"name": "kiste", "quelle": "github:a/kiste@v1", "beschreibung": "eine <Kiste>", "description": "a box", "dhrt": ">= 2026.60"}]}
+  {"name": "kiste", "quelle": "github:a/kiste@v1", "beschreibung": "eine <Kiste>", "description": "a box", "dhrt": ">= 2026.60"},
+  {"name": "qr", "quelle": "https://x.de/modul-qr/drachenhauch-modul-qr.zip", "beschreibung": "Codes", "description": "codes"},
+  {"name": "menu", "quelle": "github:a/b@v1#bibliotheken/menu", "beschreibung": "Auswahl", "description": "choices"}]}
 --- nachher
 FUNCTION hat(datei AS STRING, teil AS STRING) AS BOOLEAN
     RETURN INSTR(JOIN$(READLINES(datei), CHR$(10)), teil) >= 0
 END FUNCTION
 PRINT "deutsch "; hat("site/de/paketverzeichnis.html", "eine &lt;Kiste&gt; (braucht dhrt &gt;= 2026.60)")
 PRINT "befehl "; hat("site/de/paketverzeichnis.html", "<code>dhrt paket hole github:a/kiste@v1</code>")
+' Heisst das Paket anders als sein ZIP, gehoert --als in den Befehl -- sonst
+' findet IMPORT "qr" es nicht.
+PRINT "als "; hat("site/de/paketverzeichnis.html", "<code>dhrt paket hole https://x.de/modul-qr/drachenhauch-modul-qr.zip --als qr</code>")
+PRINT "unterordner "; hat("site/de/paketverzeichnis.html", "<code>dhrt paket hole github:a/b@v1#bibliotheken/menu</code>")
 PRINT "englisch "; hat("site/en/paketverzeichnis.html", "a box (needs dhrt &gt;= 2026.60)")
 PRINT "kopfleiste "; hat("site/en/index.html", "href=" + CHR$(34) + "../en/paketverzeichnis.html" + CHR$(34) + ">Packages</a>")
 PRINT "sitemap "; hat("site/sitemap.xml", "de/paketverzeichnis.html")
 --- erwartet
 deutsch TRUE
 befehl TRUE
+als TRUE
+unterordner TRUE
 englisch TRUE
 kopfleiste TRUE
 sitemap TRUE

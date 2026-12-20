@@ -829,6 +829,29 @@ SUB startseite(sprache AS STRING)
 END SUB
 
 ' --- Das Verzeichnis der Pakete --------------------------------------------
+' " --als name", wenn ein Paket anders heisst als der letzte Teil seiner
+' Quelle (drachenhauch-modul-qr.zip) -- ohne das laege es unter dem Namen des
+' ZIPs, und IMPORT "qr" faende es nicht. Dieselbe Regel wie `dhrt paket suche`
+' (paket.rs, quelle_lesen).
+FUNCTION alsName$(quelle AS STRING, name AS STRING) AS STRING
+    DIM t AS STRING : t = quelle
+    IF INSTR(t, "#") >= 0 THEN
+        t = MID$(t, INSTRREV(t, "#") + 1)
+    ELSEIF STARTSWITH(t, "github:") THEN
+        t = LEFT$(t, INSTR(t, "@"))
+    ELSE
+        IF INSTR(t, "?") >= 0 THEN t = LEFT$(t, INSTR(t, "?"))
+        IF ENDSWITH(t, ".zip") THEN
+            t = LEFT$(t, LEN(t) - 4)
+        ELSEIF ENDSWITH(t, ".dh") THEN
+            t = LEFT$(t, LEN(t) - 3)
+        END IF
+    END IF
+    t = MID$(t, INSTRREV(t, "/") + 1)
+    IF t = name THEN RETURN ""
+    RETURN " --als " + name
+END FUNCTION
+
 ' Gelesen aus bibliotheken/verzeichnis.json -- derselben Datei, die
 ' `dhrt paket suche` liest. Eingereicht wird per Pull Request auf diese
 ' Datei oder in den Discussions; einen eigenen Server gibt es nicht.
@@ -859,7 +882,7 @@ SUB paketverzeichnis(sprache AS STRING)
         DIM mindest AS STRING : mindest = JSON_GET_STRING_OR(j, p + "dhrt", "")
         IF mindest <> "" THEN text = text + " (" + IIF(en, "needs", "braucht") + " dhrt " + mindest + ")"
         h = h + "<tr><td><strong>" + esc$(JSON_GET_STRING(j, p + "name")) + "</strong></td><td>" + esc$(text)
-        h = h + "<br><code>dhrt paket hole " + esc$(JSON_GET_STRING(j, p + "quelle")) + "</code></td></tr>" + CHR$(10)
+        h = h + "<br><code>dhrt paket hole " + esc$(JSON_GET_STRING(j, p + "quelle") + alsName$(JSON_GET_STRING(j, p + "quelle"), JSON_GET_STRING(j, p + "name"))) + "</code></td></tr>" + CHR$(10)
     NEXT
     h = h + "</tbody></table></div>" + CHR$(10)
     h = h + "<h2>" + IIF(en, "Add a package", "Ein Paket eintragen") + "</h2>" + CHR$(10)

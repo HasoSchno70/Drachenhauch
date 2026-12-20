@@ -109,10 +109,12 @@ jobs:
           dhrt=$(grep -Eo '"dhrt": *"[^"]*"' "$(ls rust/module/*/paket.json | xargs grep -l "\"name\": *\"$NAME\"")" | sed 's/.*: *"//; s/"$//' || true)
           notiz="Modul **$NAME**, Stand $STAND (Tag \`$TAG\`)."
           if [ -n "$dhrt" ]; then notiz="$notiz Braucht Drachenhauch $dhrt."; fi
+          # --als: ohne es hiesse das Paket wie das ZIP, und IMPORT "<name>"
+          # faende es nicht.
           notiz="$notiz
 
           \`\`\`
-          dhrt paket hole https://github.com/$GITHUB_REPOSITORY/releases/download/modul-$NAME/drachenhauch-modul-$NAME.zip
+          dhrt paket hole https://github.com/$GITHUB_REPOSITORY/releases/download/modul-$NAME/drachenhauch-modul-$NAME.zip --als $NAME
           \`\`\`"
           # Der Stand fuer immer.
           if gh release view "$TAG" >/dev/null 2>&1; then
