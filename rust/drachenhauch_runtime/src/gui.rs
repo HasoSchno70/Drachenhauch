@@ -6566,7 +6566,8 @@ mod tests {
     // den Rueckfall faellt, waere ein Punkt statt eines Bildes.
     #[test]
     fn jedes_sinnbild_ist_gezeichnet() {
-        let quelle = include_str!("gui.rs");
+        // Ein Windows-Klon mit autocrlf (so die Laeufer der CI) hat CRLF.
+        let quelle = include_str!("gui.rs").replace("\r\n", "\n");
         let start = quelle.find("fn sinnbild(g: &mut Graphics").unwrap();
         let rumpf = &quelle[start..start + quelle[start..].find("\n}\n").unwrap()];
         for n in SINNBILDER {
