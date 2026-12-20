@@ -546,8 +546,8 @@ SUB zweisprachig(de AS STRING, en AS STRING, y AS INTEGER, groesse AS INTEGER, d
 END SUB
 
 SUB beschriftung(takt AS FLOAT)
-    mittig("T I E F E N L I C H T", 372, 58, zeigen(takt, 1.5, 7.0), TRUE)
-    zweisprachig("eine Reise in Drachenhauch", "a journey in Drachenhauch", 462, 24, zeigen(takt, 3.0, 7.0))
+    mittig("T I E F E N L I C H T", 280, 58, zeigen(takt, 1.5, 7.0), TRUE)
+    zweisprachig("eine Reise in Drachenhauch", "a journey in Drachenhauch", 354, 22, zeigen(takt, 3.0, 7.0))
     zweisprachig("Atme aus.", "Breathe out.", 590, 30, zeigen(takt, 10.0, 14.0))
     zweisprachig("Je tiefer, desto heller.", "The deeper, the brighter.", 610, 28, zeigen(takt, 18.0, 23.0))
     zweisprachig("Viele werden eins.", "Many become one.", 620, 28, zeigen(takt, 41.0, 44.5))
