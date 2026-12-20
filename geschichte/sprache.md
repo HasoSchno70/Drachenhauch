@@ -1593,3 +1593,22 @@ halb: den Typ, den das Objekt beim Uebersetzen hat, kennt der Compiler
 Pruefung: vier Faelle in `sprache/named_args`; Gegenproben (Methode wie
 frueher abgelehnt, abstrakte Klasse ohne Blick in die Schnittstelle, eigene
 Klasse wie frueher) fallen je an den neuen Faellen.
+
+## Vier Funde aus der Musikdemo Tiefenlicht (2026-12-20)
+
+Beim Bau von `examples/tiefenlicht` war viermal eine andere Schreibweise noetig:
+
+- **`END` direkt vor `END SELECT` im `CASE ELSE`** gab "Erwartet END SELECT".
+  Der Zweig hatte eine eigene Schleife, die an jedem `END` hielt; jetzt geht er
+  wie alle anderen durch `block_until`.
+- **Klassenfeld mit `CONST` als Groesse** (`DIM a[N]`): nur eine nackte Zahl
+  ging, obwohl `[1 TO N]` und Felder von C-Structs laengst ueber `falten`
+  liefen. Nun alle drei. Die Felder einer Klasse reisen als `Stmt` mit ihrer
+  Zeile, damit die Meldung die Zeile des Feldes nennt. Im Namensraum
+  (`IMPORT ... AS kern`) wird auch die Groesse umgeschrieben -- sonst naehme
+  `DIM a[N]` im Modul still das `N` des Hauptprogramms.
+- **`CONTINUE FOR`/`WHILE`/`DO`/`REPEAT`** wie `EXIT FOR`: nur, wenn die Art
+  zur innersten Schleife passt.
+- **`.5` ohne fuehrende Null** (`Lexer::punkt_zahl`): nur, wenn der Punkt nicht
+  an einem Namen, einer Zahl oder einer Klammer klebt. Dieselbe Regel steht in
+  `syntax.rs` und in der VS-Code-Grammatik.

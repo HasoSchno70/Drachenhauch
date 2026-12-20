@@ -24,6 +24,7 @@ Diese Formen aus anderen BASICs versteht Drachenhauch so, wie man sie kennt:
 | `END` allein auf der Zeile | beendet das Programm, wie `EXIT(0)` |
 | `WHILE ... END WHILE` | wie `WHILE ... WEND` |
 | `SWAP a, b` | tauscht zwei Variablen (auch Feld-Elemente und Felder von Objekten) |
+| `PRINT .5`, `x = -.25` | eine Kommazahl ohne führende Null |
 | `LET x = 5` | das `LET` wird übergangen |
 | `? "Hallo"` | Kurzform für `PRINT` |
 | `INPUT "Name"; n` | wie in QBasic mit `? ` hinter der Frage; mit `,` ohne |

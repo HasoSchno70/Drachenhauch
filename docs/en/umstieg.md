@@ -24,6 +24,7 @@ Drachenhauch understands these forms from other BASICs the way you know them:
 | `END` alone on the line | ends the program, like `EXIT(0)` |
 | `WHILE ... END WHILE` | like `WHILE ... WEND` |
 | `SWAP a, b` | swaps two variables (also array elements and fields of objects) |
+| `PRINT .5`, `x = -.25` | a decimal number without a leading zero |
 | `LET x = 5` | the `LET` is skipped |
 | `? "Hallo"` | short form of `PRINT` |
 | `INPUT "Name"; n` | as in QBasic, with `? ` after the prompt; with `,` without it |

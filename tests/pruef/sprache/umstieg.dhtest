@@ -368,6 +368,41 @@ PRINT LEN(12345)
 LEN(STR$(zahl))
 
 
+=== kommazahl ohne fuehrende null
+DIM f AS FLOAT = .5
+DIM a[3] AS FLOAT
+a[1] = -.25
+PRINT .5; " "; f + .25; " "; a[1]; " "; 2*.5; " "; .5e1; " "; MAX(.1, .2)
+PRINT TYPEOF(.5); " "; f"{.5:.2f}"
+DATA .75, -.5
+DIM x AS FLOAT
+DIM y AS FLOAT
+READ x, y
+PRINT x; " "; y
+--- erwartet
+0.5 0.75 -0.25 1.0 5.0 0.2
+FLOAT 0.50
+0.75 -0.5
+
+=== ein punkt am namen bleibt ein zugriff
+STRUCT Held
+    DIM hp AS INTEGER
+END STRUCT
+DIM held AS Held
+held.hp = 7
+WITH held
+    .hp = .hp + 1
+END WITH
+PRINT held.hp; " "; held .hp
+--- erwartet
+8 8
+
+=== eine zahl als mitglied
+DIM a AS INTEGER
+PRINT a.5
+--- fehler
+Erwartet Membername nach '.'
+
 === goto
 DIM i AS INTEGER
 oben:

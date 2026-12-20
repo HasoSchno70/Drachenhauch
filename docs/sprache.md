@@ -186,6 +186,7 @@ okt = &O755               ' Oktal (wie VAL("&O755"))
 DIM f AS FLOAT
 f = 3.14
 f = 1.5e3                 ' Exponent: 1500.0 (auch 2.5E-3, 1e9)
+f = .5                    ' ohne führende Null: 0.5
 ```
 
 Hex und Binary sind nur INTEGER-Konstanten — keine Floats. Alle drei Schreibweisen ergeben denselben INTEGER-Wert.
