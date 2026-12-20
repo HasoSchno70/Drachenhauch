@@ -155,23 +155,11 @@ impl Sprecher {
     }
 }
 
-// ---------------------------------------------------------------------------
-// WAV lesen -- alle drei Systeme liefern eines (WinRT-Strom, `say`-Datei,
-// `espeak-ng --stdout`). Kein Crate: der Leser ist 40 Zeilen und pruefbar.
-// ---------------------------------------------------------------------------
-
-/// RIFF/WAVE -> (Mono-Abtastwerte -1..1, Abtastrate). PCM 8/16/24/32 Bit
-/// und IEEE-Float 32 Bit; mehrere Kanaele werden gemittelt. Eine Datenlaenge,
-/// die ueber das Ende hinausreicht (Stroeme schreiben sie nicht nach), gilt
-/// bis zum Ende.
-pub fn wav_lesen(b: &[u8]) -> Result<(Vec<f64>, u32), String> {
-    // EIN Leser fuer WAV (pruefsammlung.rs) -- bis 2026.54 hatte SPEAK einen
-    // eigenen, der WAVE_FORMAT_EXTENSIBLE nicht kannte (Bericht 2, G6).
-    let w = crate::pruefsammlung::wav_lesen(b).map_err(|e| format!("SPEAK: die Sprachausgabe lieferte kein lesbares WAV -- {}", e))?;
-    let n = w.kanaele.iter().map(|k| k.len()).max().unwrap_or(0);
-    let k = w.kanaele.len().max(1) as f64;
-    let out = (0..n).map(|i| (w.kanaele.iter().map(|c| c.get(i).copied().unwrap_or(0.0)).sum::<f64>() / k).clamp(-1.0, 1.0)).collect();
-    Ok((out, w.abtastrate))
+/// Was die Sprachausgabe lieferte, als Mono-Abtastwerte -- alle drei Systeme
+/// liefern ein WAV (WinRT-Strom, `say`-Datei, `espeak-ng --stdout`).
+#[cfg_attr(target_os = "emscripten", allow(dead_code))] // dort spricht nichts
+fn wav_lesen(b: &[u8]) -> Result<(Vec<f64>, u32), String> {
+    crate::wav::mono(b).map_err(|e| format!("SPEAK: die Sprachausgabe lieferte kein lesbares WAV -- {}", e))
 }
 
 /// Die Stille am Ende kuerzen. Gemessen an WinRT: "Treffer!" ist nach 0,6 s
@@ -374,80 +362,6 @@ mod plattform {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn wav(kanaele: u16, bits: u16, rate: u32, format: u16, daten: &[u8]) -> Vec<u8> {
-        let mut b = Vec::new();
-        b.extend_from_slice(b"RIFF");
-        b.extend_from_slice(&((36 + daten.len()) as u32).to_le_bytes());
-        b.extend_from_slice(b"WAVE");
-        b.extend_from_slice(b"fmt ");
-        b.extend_from_slice(&16u32.to_le_bytes());
-        b.extend_from_slice(&format.to_le_bytes());
-        b.extend_from_slice(&kanaele.to_le_bytes());
-        b.extend_from_slice(&rate.to_le_bytes());
-        b.extend_from_slice(&(rate * kanaele as u32 * bits as u32 / 8).to_le_bytes());
-        b.extend_from_slice(&(kanaele * bits / 8).to_le_bytes());
-        b.extend_from_slice(&bits.to_le_bytes());
-        b.extend_from_slice(b"data");
-        b.extend_from_slice(&(daten.len() as u32).to_le_bytes());
-        b.extend_from_slice(daten);
-        b
-    }
-
-    #[test]
-    fn sechzehn_bit_stereo_wird_gemittelt() {
-        let mut d = Vec::new();
-        for (l, r) in [(16384i16, -16384i16), (32767, 32767), (0, -32768)] {
-            d.extend_from_slice(&l.to_le_bytes()); d.extend_from_slice(&r.to_le_bytes());
-        }
-        let (s, rate) = wav_lesen(&wav(2, 16, 16000, 1, &d)).unwrap();
-        assert_eq!(rate, 16000);
-        assert_eq!(s.len(), 3);
-        assert!(s[0].abs() < 1e-9, "{}", s[0]);
-        assert!((s[1] - 0.99997).abs() < 1e-3);
-        assert!((s[2] + 0.5).abs() < 1e-9);
-    }
-
-    #[test]
-    fn acht_bit_ist_vorzeichenlos() {
-        let (s, _) = wav_lesen(&wav(1, 8, 8000, 1, &[128, 255, 0])).unwrap();
-        assert!(s[0].abs() < 1e-9);
-        assert!(s[1] > 0.99 && s[2] <= -1.0 + 1e-9);
-    }
-
-    #[test]
-    fn float_und_unbekannter_block() {
-        let mut d = Vec::new();
-        for v in [0.25f32, -0.5] { d.extend_from_slice(&v.to_le_bytes()); }
-        let mut b = wav(1, 32, 22050, 3, &d);
-        // Einen fremden Block VOR "fmt " einschieben -- espeak und say
-        // schreiben LIST/FLLR-Bloecke, die ein Leser ueberspringen muss.
-        let mut fremd = Vec::new();
-        fremd.extend_from_slice(b"LIST");
-        fremd.extend_from_slice(&3u32.to_le_bytes());
-        fremd.extend_from_slice(&[b'a', b'b', b'c', 0]);
-        b.splice(12..12, fremd);
-        let (s, rate) = wav_lesen(&b).unwrap();
-        assert_eq!(rate, 22050);
-        assert_eq!(s, vec![0.25, -0.5]);
-    }
-
-    #[test]
-    fn datenlaenge_ueber_das_ende_hinaus_gilt_bis_zum_ende() {
-        // `espeak-ng --stdout` kennt die Laenge beim Schreiben des Kopfs nicht.
-        let mut b = wav(1, 16, 16000, 1, &[0, 0, 0, 64, 0, 0x40]);
-        let p = b.len() - 6 - 4;
-        b[p..p + 4].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
-        let (s, _) = wav_lesen(&b).unwrap();
-        assert_eq!(s.len(), 3);
-        assert!((s[2] - 0.5).abs() < 1e-9);
-    }
-
-    #[test]
-    fn kein_wav_ist_ein_fehler_im_klartext() {
-        assert!(wav_lesen(b"hallo welt, das ist kein wav").unwrap_err().contains("kein WAV"));
-        assert!(wav_lesen(&wav(1, 12, 8000, 1, &[0, 0])).unwrap_err().contains("12 Bit"));
-    }
 
     #[test]
     fn stille_am_ende_faellt_weg_nachlauf_bleibt() {

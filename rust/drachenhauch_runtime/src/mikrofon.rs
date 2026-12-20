@@ -242,10 +242,8 @@ fn datei_starten(pfad: &str, name: &str) -> Result<Lauf, String> {
         return Err(format!("MIC_START: kein Eingang '{}' -- es gibt: {}", name, anzeige));
     }
     let bytes = std::fs::read(pfad).map_err(|e| format!("MIC_START: DHRT_MICROPHONE '{}' -- {}", pfad, e))?;
-    let (werte, rate) = crate::sprache::wav_lesen(&bytes)
-        .map_err(|e| e.replace("SPEAK: die Sprachausgabe lieferte kein WAV", "keine WAV-Datei")
-                       .replace("SPEAK: ", ""))
-        .map_err(|e| format!("MIC_START: DHRT_MICROPHONE '{}' -- {}", pfad, e))?;
+    let (werte, rate) = crate::wav::mono(&bytes)
+        .map_err(|e| format!("MIC_START: DHRT_MICROPHONE '{}' ist keine lesbare WAV-Datei -- {}", pfad, e))?;
     if werte.is_empty() { return Err(format!("MIC_START: DHRT_MICROPHONE '{}' ist leer", pfad)); }
     let werte: Vec<f32> = werte.iter().map(|&w| w as f32).collect();
     let (tx, rx) = mpsc::channel::<()>();
@@ -427,7 +425,7 @@ mod tests {
         assert_eq!(i16::from_le_bytes([b[46], b[47]]), 32767);
         assert_eq!(i16::from_le_bytes([b[48], b[49]]), -32767);
         assert_eq!(i16::from_le_bytes([b[50], b[51]]), 32767);
-        let (werte, rate) = crate::sprache::wav_lesen(&b).unwrap();
+        let (werte, rate) = crate::wav::mono(&b).unwrap();
         assert_eq!((werte.len(), rate), (4, 22050));
     }
 }
