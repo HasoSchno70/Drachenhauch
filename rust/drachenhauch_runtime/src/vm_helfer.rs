@@ -1546,6 +1546,14 @@ mod panik_tests {
     /// `GELD_CENT()` beendete das Programm mit Exit 101, an TRY vorbei.
     #[test]
     fn panik_in_einem_befehl_ist_ein_fehler() {
+        // Unbekannte Namen gehen durch ALLE Familien; ohne Optimierung sind
+        // deren Rahmen mit Grafik zusammen groesser als die 2 MB eines
+        // Testfadens. 64 MB hat auch das Programm selbst (build.rs).
+        std::thread::Builder::new().stack_size(64 << 20).spawn(panik_probe).unwrap()
+            .join().unwrap_or_else(|p| std::panic::resume_unwind(p));
+    }
+
+    fn panik_probe() {
         let prog = programm();
         let mut vm = Vm::new(&prog);
         let merk = std::cell::Cell::new(0u8);

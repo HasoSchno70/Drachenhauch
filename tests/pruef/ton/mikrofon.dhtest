@@ -248,6 +248,15 @@ IMPORT "{sammlung}/../_hilfen/tonwav.dh"
 --- fehler
 MIC_START: kein Eingang 'Studiomikrofon' -- es gibt: Datei: ton.wav
 
+=== eine kaputte datei nennt das mikrofon und nicht die sprachausgabe
+IMPORT "audio"
+SETENV("DHRT_MICROPHONE", "kaputt.wav")
+MIC_START()
+--- datei kaputt.wav
+das ist kein wav, nur Text
+--- fehler
+MIC_START: DHRT_MICROPHONE 'kaputt.wav' ist keine lesbare WAV-Datei -- kein RIFF/WAVE-Kopf
+
 === eine aufnahme ohne start ist ein fehler
 IMPORT "audio"
 IMPORT "ton.dh"

@@ -1215,7 +1215,9 @@ mod tests {
     fn animation_lesen() {
         assert_eq!(anim_lesen("puls", 1, &[]).unwrap(), AnimStil { art: 1, dauer: 900, anzahl: 0 });
         assert_eq!(anim_lesen("wackeln 300ms einmal", 1, &[]).unwrap(), AnimStil { art: 2, dauer: 300, anzahl: 1 });
-        assert_eq!(anim_lesen("drehen 2000ms 3", 1, &[]).unwrap(), AnimStil { art: 5, dauer: 2000, anzahl: 3 });
+        assert_eq!(anim_lesen("drehen 2000ms 3x", 1, &[]).unwrap(), AnimStil { art: 5, dauer: 2000, anzahl: 3 });
+        // Eine nackte Zahl koennte beides meinen -- bis 2026.54 die Anzahl.
+        assert!(anim_lesen("drehen 2000ms 3", 1, &[]).unwrap_err().contains("eine Anzahl 3x"));
         assert!(anim_lesen("tanzen", 1, &[]).is_err());
         assert!(anim_lesen("puls 10ms", 1, &[]).is_err());
     }

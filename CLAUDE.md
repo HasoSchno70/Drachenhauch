@@ -535,7 +535,10 @@ rust\drachenhauch_runtime\target\release\dhrt pruef      # Doku, Namen, Pfade, M
   alles. `dhrt test` läuft bis zu 8 Dateien nebeneinander, `--- seriell` danach
   allein; jeder Fall hat eine Zeitgrenze (Vorgabe 300 s).
 - Die CI fährt dasselbe auf Windows (mit Grafik), Linux und macOS (ohne
-  Grafik, `DHRT_NO_GRAPHICS=1`), dazu `cargo check`/`cargo test` je System.
+  Grafik, `DHRT_NO_GRAPHICS=1`), dazu `cargo check`/`cargo test` je System;
+  die Rust-Tests MIT Grafik fährt nur `rust-check` auf Windows (lokal
+  `python rust/build_runtime.py --test`) -- sie dürfen weder ein Fenster
+  noch eine Soundkarte brauchen.
   `DHRT_NO_AUDIO=1` (alte Namen `DHRT_OHNE_AUDIO`, `DH_OHNE_AUDIO`) rechnet den Ton stumm in
   Echtzeit -- Ton-Faelle laufen dann auch ohne Soundkarte (`AUDIO_IS_SILENT`).
 - **Headless prüfen:** `DHRT_FRAMES=n DHRT_SCREENSHOT=p.png dhrt run x.dh`

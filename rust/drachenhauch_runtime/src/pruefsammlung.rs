@@ -287,7 +287,7 @@ pub struct Wav {
 
 /// RIFF/WAVE lesen: PCM 8 (vorzeichenlos), 16/24/32 (vorzeichenbehaftet) und
 /// 32-Bit-Float. Eigener Leser, weil die Pruefung keine raylib braucht und
-/// die Kanaele GETRENNT sehen muss (`sprache::wav_lesen` mittelt sie).
+/// die Kanaele GETRENNT sehen muss (`wav::mono` mittelt sie).
 pub fn wav_lesen(daten: &[u8]) -> Result<Wav, String> {
     if daten.len() < 12 || &daten[0..4] != b"RIFF" || &daten[8..12] != b"WAVE" {
         return Err("kein RIFF/WAVE-Kopf".into());

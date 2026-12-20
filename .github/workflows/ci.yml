@@ -357,3 +357,22 @@ jobs:
 
       - uses: ./.github/actions/rust-check
         if: env.SCHMAL != 'true'
+
+      # Die Rust-#[test]s MIT Grafik (gui.rs, graphics.rs, audio.rs ...), rund
+      # 160 mehr als ohne. Bis 2026-12-20 fuhr sie keine CI: vier fielen seit
+      # 2026.55, und ein fuenfter brach den Lauf mit einem Stapelueberlauf ab.
+      # Nur unter Windows -- hier baut raylib ohne Systempakete. In diesem Job
+      # und nicht in `test`, weil er lange vor ihm fertig ist. Der Bau geht
+      # wie dort ueber das Bauskript (cmake, libclang, CFLAGS). Fenster und
+      # Ton brauchen die Tests nicht.
+      - name: Python fuer das Bauskript (Windows)
+        if: env.SCHMAL != 'true' && runner.os == 'Windows'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: cargo test (mit Grafik, nur Windows)
+        if: env.SCHMAL != 'true' && runner.os == 'Windows'
+        env:
+          DHRT_NO_AUDIO: 1
+        run: python rust/build_runtime.py --test
