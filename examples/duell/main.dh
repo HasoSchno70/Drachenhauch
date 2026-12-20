@@ -547,22 +547,28 @@ END SUB
 IF rolle = "wirt" THEN wirtStarten() ELSE gastStarten()
 DIM naechsterTick AS FLOAT : naechsterTick = MILLIS()
 DIM laeuft AS BOOLEAN : laeuft = TRUE
+' Hat der Bot seine Schritte gespielt? Auch im Nachholen gefragt: haengt der
+' Takt hinterher, holt eine Runde bis zu fuenf Ticks nach und schoesse sonst
+' ueber die verlangte Zahl hinaus.
+FUNCTION botFertig() AS BOOLEAN
+    IF botSchritte <= 0 THEN RETURN FALSE
+    IF rolle = "wirt" THEN RETURN tick >= botSchritte
+    RETURN seqGast >= botSchritte OR NOT verbunden
+END FUNCTION
 WHILE laeuft
     IF mitFenster THEN
         IF WINDOW_CLOSE_REQUESTED() OR QUITREQUESTED() THEN laeuft = FALSE
     END IF
     IF rolle = "wirt" THEN wirtNetz() ELSE gastNetz()
     DIM schritte AS INTEGER : schritte = 0
-    WHILE MILLIS() >= naechsterTick AND schritte < 5
+    WHILE MILLIS() >= naechsterTick AND schritte < 5 AND NOT botFertig()
         IF rolle = "wirt" THEN wirtTick() ELSE gastTick()
         naechsterTick = naechsterTick + 1000.0 / TAKT
         schritte = schritte + 1
     WEND
     ' hing das Programm (Fenster gezogen), nicht alles auf einmal nachholen
     IF MILLIS() - naechsterTick > 500 THEN naechsterTick = MILLIS()
-    IF botSchritte > 0 THEN
-        IF (rolle = "wirt" AND tick >= botSchritte) OR (rolle = "gast" AND (seqGast >= botSchritte OR NOT verbunden)) THEN laeuft = FALSE
-    END IF
+    IF botFertig() THEN laeuft = FALSE
     IF mitFenster THEN zeichnen() ELSE SLEEP(1)
 WEND
 

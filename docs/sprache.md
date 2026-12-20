@@ -1968,6 +1968,13 @@ END IF
 Ohne `OPTIONAL` warnt ein Bau ohne das Modul schon beim Start. Mit `OPTIONAL`
 an einer `.dh`-Datei fällt die Zeile weg, wenn es die Datei nicht gibt.
 
+Auch ein [eigenes Modul](eigene-module.md) darf `OPTIONAL` sein: fehlt seine
+Bibliothek oder lässt sie sich hier nicht laden (gebaut für ein neueres Linux,
+eine fehlende DLL, eine zu alte Laufzeit), läuft das Programm ohne sie, und
+`MODULE_AVAILABLE` ist `FALSE`. Liegt sie da und lädt nicht, nennt eine
+Warnung den Grund. Seine Typen gibt es dann nicht -- ein `DIM x AS COUNTER`
+übersetzt nur mit dem Modul.
+
 ## Fremde Bibliotheken: DECLARE … LIB
 
 Eine Funktion aus einer DLL, `.so` oder `.dylib` wird einmal deklariert und

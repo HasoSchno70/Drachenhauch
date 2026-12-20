@@ -426,6 +426,11 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   signiert mit Hardened Runtime und `installer/posix/dhrt.entitlements`
   (Maschinencode, Mikrofon, Kamera).
 - Pakete und Installer nehmen nur, was git kennt (`gitFremdSammeln`).
+- Was für Linux ausgeliefert wird (dhrt, Module), baut auf einem festen
+  Ubuntu, nie auf `ubuntu-latest`: eine neuere glibc des Läufers macht die
+  Datei auf älteren Systemen unladbar (audioenc, 2026-12). `GLIBC` in
+  `modul.yml` und `package.yml` ist die zugesagte Grenze, der Bau bricht
+  darüber ab.
 - Ein eigenes Modul, das eine Bibliothek samt ihren DLLs erst zur Laufzeit
   lädt (`rust/module/gtk`), setzt unter Windows deren Ordner mit
   `SetDllDirectoryW` -- was die Bibliothek selbst nachlädt (GTKs Bildlader),
