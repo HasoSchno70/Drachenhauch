@@ -400,8 +400,11 @@ Die Adresse des neuesten Stands ändert sich nie; auf sie zeigen das
 Verzeichnis der Pakete, dieses Handbuch und die `paket.json` der Beispiele:
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip --als hop
 ```
+
+Das `--als hop` gehört dazu: ohne es hieße das Paket wie das ZIP, läge also in
+`pakete/drachenhauch-modul-hop`, und `IMPORT "hop"` fände es nicht.
 
 Braucht ein Modul mehr als seine Bibliothek, legt ein Skript `beilagen.sh`
 neben seiner `Cargo.toml` das dazu: der Bau ruft es auf jedem System mit dem

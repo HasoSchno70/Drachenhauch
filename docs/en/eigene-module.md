@@ -398,8 +398,12 @@ The address of the newest state never changes; the package directory,
 this manual and the `paket.json` of the examples point to it:
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip --als hop
 ```
+
+The `--als hop` is needed: without it the package would be named after the ZIP,
+would land in `pakete/drachenhauch-modul-hop`, and `IMPORT "hop"` would not
+find it.
 
 If a module needs more than its library, a script `beilagen.sh` next to its
 `Cargo.toml` adds it: the build calls it on every system with the folder the
