@@ -374,3 +374,26 @@ PRINT SAVE_GET_INT(s, "gold")
 77u/eyJfdmVyc2lvbiI6IDEsICJkYXRhIjogeyJnb2xkIjogNDJ9fQ==
 --- erwartet
 42
+
+=== kommazahlen kommen genau zurueck
+' Bis 2026.62 las SAVE_LOAD gut jede zehnte Kommazahl um eine letzte Stelle
+' daneben (gefunden am Spiel "Die letzte Laterne", 2026-12-20).
+IMPORT "save"
+DIM s AS SAVE_HANDLE = SAVE_NEW()
+DIM z AS ARRAY OF FLOAT
+DIM i AS INTEGER
+RANDOMIZE(7)
+FOR i = 0 TO 1999
+    ARRAY_PUSH(z, (RND() - 0.5) * 10.0 ^ (i MOD 40 - 20))
+    SAVE_SET_FLOAT(s, "w" + STR$(i), z[i])
+NEXT
+SAVE_SET_FLOAT(s, "uhr", 13.800000000000265)
+SAVE_WRITE(s, "genau.save")
+DIM t AS SAVE_HANDLE = SAVE_LOAD("genau.save")
+DIM anders AS INTEGER = 0
+FOR i = 0 TO 1999
+    IF SAVE_GET_FLOAT(t, "w" + STR$(i)) <> z[i] THEN anders = anders + 1
+NEXT
+PRINT anders; " "; SAVE_GET_FLOAT(t, "uhr") = 13.800000000000265
+--- erwartet
+0 TRUE
