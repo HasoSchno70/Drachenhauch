@@ -149,6 +149,14 @@
       "description": "reads long texts aloud in a voice that sounds almost human -- after a short recording, on this computer, without Python; for audio books (a module of its own in Rust, with Qwen3-TTS and a graphics card)",
       "stichworte": ["narrator", "tts", "vorlesen", "speak", "speech", "stimme", "voice", "hörbuch", "audiobook", "sprache", "sprechen", "qwen", "ki", "ai", "klonen", "clone", "audio", "vulkan", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "vault",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-vault/drachenhauch-modul-vault.zip",
+      "beschreibung": "Texte, Dateien und Datenbanken hinter einem Passwort verschlüsseln, Passwörter erzeugen und am Verlauf der Zwischenablage vorbei kopieren (eigenes Modul in Rust, Argon2id und XChaCha20-Poly1305)",
+      "description": "encrypts texts, files and databases behind a password, generates passwords and copies them past the clipboard history (a module of its own in Rust, Argon2id and XChaCha20-Poly1305)",
+      "stichworte": ["vault", "tresor", "verschlüsseln", "encrypt", "encryption", "passwort", "password", "geheim", "secret", "sicherheit", "security", "krypto", "crypto", "argon2", "chacha20", "zwischenablage", "clipboard", "zugangsdaten", "login", "modul", "module"],
+      "dhrt": ">= 2026.60"
     }
   ]
 }

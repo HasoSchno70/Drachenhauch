@@ -678,6 +678,16 @@ merkt das Programm des Nutzers davon nichts. Das Handbuch dazu ist
 [Vorlesen fast wie ein Mensch: das Modul narrator](modul-narrator.md); das
 Release `modul-narrator` trägt es als `drachenhauch-modul-narrator.zip`.
 
+## Das Modul vault
+
+Hinter einem Passwort verschlüsselt
+[`rust/module/vault`](../rust/module/vault/README.md) Texte und Dateien
+(`VAULT_NEW`, `VAULT_WRITE`, `VAULT_READ$`) -- ein Beispiel für ein Modul, das
+geprüfte Crates einpackt und seinen Schlüssel beim Freigeben des Handles
+überschreibt. Das Handbuch dazu ist [Verschlüsselte Dateien: das Modul
+vault](modul-vault.md); das Release `modul-vault` trägt es als
+`drachenhauch-modul-vault.zip`.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem

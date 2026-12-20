@@ -120,6 +120,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Grammatik prüfen: das Modul grammar](modul-grammar.md)** — deutsche Texte auf Artikel, Fälle, Verben, Satzstellung und leicht Verwechseltes prüfen, mit Vorschlägen, ohne Netz (ein eigenes Modul)
 - **[MP3 und Opus schreiben: das Modul audioenc](modul-audioenc.md)** — Ton als MP3 oder Opus speichern, Stück für Stück, mit Titel, Album und Nummer, oder WAV umwandeln; für Hörbücher aus `SPEAK_SOUND` (ein eigenes Modul)
 - **[Vorlesen fast wie ein Mensch: das Modul narrator](modul-narrator.md)** — lange Texte mit einer Stimme, die eine kurze Aufnahme nachahmt, auf diesem Rechner und ohne Python; für Hörbücher (ein eigenes Modul, am besten mit Grafikkarte)
+- **[Verschlüsselte Dateien: das Modul vault](modul-vault.md)** — Texte, Dateien und Datenbanken hinter einem Passwort, Passwörter erzeugen und kopieren (ein eigenes Modul)
 - **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten
