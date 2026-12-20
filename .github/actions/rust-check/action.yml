@@ -63,7 +63,8 @@ runs:
     # (cargo check), und lokal scheiterte `cargo test` an raylibs
     # MAX_PATH -- zwei kaputte Tests (gui.rs, gifschreiber.rs) lagen so
     # unbemerkt herum. Ohne Grafik-Feature, wie die Checks davor; die
-    # Grafik-Tests laufen lokal mit CARGO_TARGET_DIR=C:/dht.
+    # Grafik-Tests faehrt der Windows-Lauf von `rust-check` danach
+    # (ci.yml), lokal `python rust/build_runtime.py --test`.
     # Dieselbe Featureliste wie der posix-Bau (dort mit tray) und wie
     # `build_runtime.py --no-graphics`, dazu webcam (Bericht 3, A6) und svg
     # (resvg ohne raylib, die Tests von svg.rs).
