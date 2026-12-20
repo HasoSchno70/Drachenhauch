@@ -719,16 +719,29 @@ impl Parser {
     /// gehoert in `SUB Init()`), sonst sagte die Zeile etwas, das beim
     /// Anlegen jeder Instanz nicht passiert. Die Zeile reist mit (`Stmt`):
     /// eine Groesse, die nicht feststeht, meldet erst der Compiler.
-    fn feld_dim(&mut self) -> R<Node> {
+    ///
+    /// Eine Zeile mit mehreren Namen (`DIM x, y AS FLOAT`) wird zu einem
+    /// Feld je Name, jedes mit der Zeile. Bis 2026-12-20 kam sie als
+    /// `MultiDim` in die Felder, und `register_class` uebersprang sie still:
+    /// die Klasse hatte die Felder nicht, erst der Zugriff brach ab.
+    fn feld_dim(&mut self) -> R<Vec<Node>> {
         let (zeile, spalte) = (self.peek(0).line, self.peek(0).col);
-        let n = self.dim()?;
-        if let Node::MultiDim { dims } = &n {
-            if dims.iter().any(|d| matches!(d, Node::Assign { .. })) {
-                return Err(ParseError { line: zeile, col: spalte, msg:
-                    "Ein Feld bekommt keinen Startwert in der DIM-Zeile -- setze ihn in SUB Init(), z.B. Self.hp = 100".into() });
-            }
+        let startwert = |zeile, spalte| ParseError { line: zeile, col: spalte, msg:
+            "Ein Feld bekommt keinen Startwert in der DIM-Zeile -- setze ihn in SUB Init(), z.B. Self.hp = 100".into() };
+        // `DIM a, b AS INTEGER = 1` meldet `dim` als "ein Startwert gilt fuer
+        // genau eine Variable" -- fuer ein Feld gilt er fuer gar keine.
+        let n = match self.dim() {
+            Err(e) if e.msg.starts_with("Ein Startwert gilt fuer genau eine Variable") => return Err(startwert(zeile, spalte)),
+            r => r?,
+        };
+        let dims = match n {
+            Node::MultiDim { dims } => dims,
+            n => vec![n],
+        };
+        if dims.iter().any(|d| matches!(d, Node::Assign { .. })) {
+            return Err(startwert(zeile, spalte));
         }
-        Ok(Node::Stmt { line: zeile as u32, body: Box::new(n) })
+        Ok(dims.into_iter().map(|d| Node::Stmt { line: zeile as u32, body: Box::new(d) }).collect())
     }
 
     fn const_stmt(&mut self) -> R<Node> {
@@ -1986,6 +1999,7 @@ impl Parser {
         while !self.check(Tt::End) {
             if self.at_end() { return self.err("END CLASS erwartet, Programmende erreicht"); }
             if self.check(Tt::Newline) { self.pos += 1; continue; }
+            let (kopf, spalte, vorher) = (self.peek(0).line, self.peek(0).col, methods.len());
             // ABSTRACT ist bewusst KEIN Schluesselwort, sondern ein Identifier
             // mit Vorausschau -- ein neues reserviertes Wort wuerde `DIM
             // abstract AS ...` in bestehendem Code zum Fehler machen.
@@ -2004,7 +2018,7 @@ impl Parser {
                 properties.push(pd);
                 methods.push(internal);
             } else if self.check(Tt::Dim) {
-                fields.push(self.feld_dim()?);
+                fields.extend(self.feld_dim()?);
             } else if self.check(Tt::Sub) {
                 methods.push(self.sub_decl()?);
             } else if self.check(Tt::Function) {
@@ -2024,6 +2038,15 @@ impl Parser {
                     return self.err(&format!("Felder werden mit DIM angelegt: DIM {} AS ...", w));
                 }
                 return self.err("Unerwartet im CLASS-Body (erlaubt: DIM, SUB, FUNCTION, OPERATOR, STATIC CONST, PROPERTY)");
+            }
+            // Eine Methode zweimal: hier, wo die Zeile der zweiten bekannt
+            // ist. `register_class` prueft es auch, kennt aber nur die Zeile
+            // des Klassenkopfs (Methoden tragen keine).
+            if methods.len() > vorher {
+                if let Some(m) = methoden_doppelt(&methods) {
+                    return Err(ParseError { line: kopf, col: spalte, msg: format!(
+                        "Klasse '{}': Methode/Property '{}' ist mehrfach deklariert", name, m) });
+                }
             }
         }
         self.expect(Tt::End, "")?;
@@ -2192,7 +2215,7 @@ impl Parser {
         while !self.check(Tt::End) {
             if self.at_end() { return self.err("END STRUCT erwartet, Programmende erreicht"); }
             if self.check(Tt::Newline) { self.pos += 1; continue; }
-            if self.check(Tt::Dim) { fields.push(self.feld_dim()?); }
+            if self.check(Tt::Dim) { fields.extend(self.feld_dim()?); }
             else { return self.err("Im STRUCT-Body sind nur DIM-Felder erlaubt"); }
         }
         self.expect(Tt::End, "")?;
@@ -2774,4 +2797,22 @@ fn ziel_ist_aufruf(n: &Node) -> bool {
         }
         _ => false,
     }
+}
+
+/// Der Name der zuletzt angehaengten Methode, wenn er schon vorher in der
+/// Klasse steht -- fuer die Meldung so, wie er im Quelltext steht
+/// (`PROPERTY GET x` statt des inneren `__get_x`).
+fn methoden_doppelt(methods: &[Node]) -> Option<String> {
+    fn name(n: &Node) -> Option<&str> {
+        match n {
+            Node::SubDecl { name, .. } | Node::FunctionDecl { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+    let (letzte, davor) = methods.split_last()?;
+    let n = name(letzte)?;
+    if !davor.iter().any(|m| name(m) == Some(n)) { return None; }
+    Some(if let Some(p) = n.strip_prefix("__get_") { format!("PROPERTY GET {}", p) }
+         else if let Some(p) = n.strip_prefix("__set_") { format!("PROPERTY SET {}", p) }
+         else { n.to_string() })
 }

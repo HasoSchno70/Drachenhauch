@@ -311,6 +311,7 @@ Array-Feld '{}' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale
 Array-Feld '{}' braucht konstante INTEGER-Grenzen -- Zahlen oder globale CONSTs	Array field '{}' needs constant INTEGER bounds -- numbers or global CONSTs
 Array-Feld '{}': die Groesse {} ist negativ	Array field '{}': the size {} is negative
 Klasse '{}': Methode/Property '{}' ist mehrfach deklariert	Class '{}': method/property '{}' is declared more than once
+Klasse '{}': diese Feldzeile ist nicht verstanden -- ein Feld je Name, DIM x, y AS FLOAT	Class '{}': this field line is not understood -- one field per name, DIM x, y AS FLOAT
 STATIC CONST {}.{}: doppelt deklariert	STATIC CONST {}.{}: declared twice
 In FUNCTION {} steht eine Zuweisung an '{}' -- in Drachenhauch liefert eine FUNCTION ihren Wert mit RETURN: RETURN ergebnis (statt {} = ergebnis)	FUNCTION {} contains an assignment to '{}' -- in Drachenhauch a FUNCTION returns its value with RETURN: RETURN result (instead of {} = result)
 {}: kein Parameter '{}'	{}: no parameter '{}'

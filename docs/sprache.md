@@ -84,6 +84,12 @@ DIM spieler AS STRING = "Anna"
 Das geht je Zeile für eine Variable; in einer CLASS setzt `SUB Init()` die
 Startwerte der Felder.
 
+Die Felder einer CLASS oder eines STRUCTs legt `DIM` genauso an, auch mehrere
+in einer Zeile (`DIM x, y AS FLOAT`, `DIM werte[4], n AS INTEGER`) -- jeder
+Name wird ein Feld mit dem Typ seiner Gruppe. Nur einen Startwert gibt es in
+einer Feldzeile nicht. (Bis 2026.62 legte eine Feldzeile mit mehreren Namen
+still gar kein Feld an.)
+
 **Ein `DIM` in einer Schleife fängt jede Runde frisch an** -- mit 0, `""`,
 `FALSE`, einem leeren Feld oder einer leeren MAP, wie in FreeBASIC und QBasic.
 Wer einen Wert über die Runden behalten will, schreibt das `DIM` vor die
@@ -1399,8 +1405,7 @@ Mehr unter [Standard-Built-ins → Maps](builtins-core.md#maps).
 
 ```basic
 CLASS Player
-    DIM x AS FLOAT
-    DIM y AS FLOAT
+    DIM x, y AS FLOAT
     DIM hp AS INTEGER
 
     SUB Init(start_x AS FLOAT, start_y AS FLOAT)

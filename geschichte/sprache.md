@@ -1612,3 +1612,22 @@ Beim Bau von `examples/tiefenlicht` war viermal eine andere Schreibweise noetig:
 - **`.5` ohne fuehrende Null** (`Lexer::punkt_zahl`): nur, wenn der Punkt nicht
   an einem Namen, einer Zahl oder einer Klammer klebt. Dieselbe Regel steht in
   `syntax.rs` und in der VS-Code-Grammatik.
+
+Danach noch ein fuenfter Fund aus derselben Runde:
+
+- **`DIM x, y AS FLOAT` in einer Klasse legte kein Feld an.** Der Parser
+  lieferte die Zeile als `MultiDim`, `register_class` nahm nur `Dim` und
+  uebersprang sie still -- erst der Zugriff brach mit "Feld 'x' existiert
+  nicht" ab. Jetzt zerlegt `feld_dim` die Zeile in ein `Dim` je Name, jedes
+  mit der Zeile; `register_class` meldet alles andere, statt es zu
+  ueberspringen. Ein Startwert in einer solchen Zeile heisst wie bei einem
+  einzelnen Feld "Ein Feld bekommt keinen Startwert". Im Repo nutzte noch
+  kein Programm die Form, darum aendert sich fuer bestehenden Code nichts.
+- **"Methode/Property ... ist mehrfach deklariert"** stand ohne Zeile da.
+  Methoden tragen im Baum keine Zeile; der Parser prueft es darum selbst beim
+  Anhaengen (`methoden_doppelt`) und nennt die Zeile der zweiten, eine
+  Property als `PROPERTY GET x` statt `__get_x`. `register_class` prueft es
+  weiter mit der Zeile des Klassenkopfs.
+- Offen geblieben: zwei Felder gleichen Namens in einer Klasse (`DIM a AS
+  INTEGER` und `DIM a AS STRING`) nimmt die Laufzeit still hin; das galt
+  schon vorher fuer zwei getrennte Zeilen.

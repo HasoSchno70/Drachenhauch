@@ -6122,6 +6122,12 @@ impl Compiler {
                 if unten.iter().all(|&u| u == 0) { unten.clear(); }
                 field_infos.push(FieldInfo { name: fname.clone(),
                     type_name: type_name.clone(), array_dims: dims, array_unten: unten, struct_bytes: 0 });
+            } else {
+                // Der Parser legt je Name ein `Dim` an (`feld_dim`). Was
+                // anderes hier steht, darf nicht still verschwinden -- so
+                // fehlten bis 2026-12-20 die Felder aus `DIM x, y AS FLOAT`.
+                self.err_line = feldzeile;
+                return Err(format!("Klasse '{}': diese Feldzeile ist nicht verstanden -- ein Feld je Name, DIM x, y AS FLOAT", name));
             }
         }
         let mut method_sigs = HashMap::new();
@@ -6136,6 +6142,9 @@ impl Compiler {
             // Freie Funktionen lehnen ein Duplikat bereits klar ab
             // (register_stub) -- hier symmetrisch.
             if method_sigs.contains_key(mname) {
+                // Meist faengt es schon der Parser, mit der Zeile der zweiten
+                // Methode; hier bleibt der Kopf der Klasse.
+                self.err_line = zeile;
                 return Err(format!(
                     "Klasse '{}': Methode/Property '{}' ist mehrfach deklariert",
                     name, mname));

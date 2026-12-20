@@ -84,6 +84,12 @@ DIM spieler AS STRING = "Anna"
 This works for one variable per line; in a CLASS, `SUB Init()` sets the
 start values of the fields.
 
+`DIM` declares the fields of a CLASS or STRUCT the same way, several in one
+line too (`DIM x, y AS FLOAT`, `DIM werte[4], n AS INTEGER`) -- every name
+becomes a field with the type of its group. Only a start value is not
+allowed in a field line. (Up to 2026.62, a field line with several names
+silently declared no field at all.)
+
 **A `DIM` inside a loop starts fresh every round** -- with 0, `""`, `FALSE`,
 an empty array or an empty MAP, as in FreeBASIC and QBasic. If you want to
 keep a value across rounds, put the `DIM` before the loop:
@@ -1396,8 +1402,7 @@ More under [Standard built-ins → Maps](builtins-core.md#maps).
 
 ```basic
 CLASS Player
-    DIM x AS FLOAT
-    DIM y AS FLOAT
+    DIM x, y AS FLOAT
     DIM hp AS INTEGER
 
     SUB Init(start_x AS FLOAT, start_y AS FLOAT)
