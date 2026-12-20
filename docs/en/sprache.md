@@ -1238,6 +1238,21 @@ the slots from `LBOUND`, and `dhrt --check` warns about a fixed index outside
 fixed bounds (`tage[0]`). Arrays of `STRUCT … LAYOUT C` have no lower bound of
 their own (they are laid out as in C).
 
+**As a field of a class or a STRUCT** the size must be known at compile time:
+a number, a global `CONST` or a calculation made of them. For a size that is
+only known at run time, use an array without a size that grows in `Init` with
+`ARRAY_PUSH`:
+
+```basic
+CONST STIMMEN = 4
+
+CLASS Mischer
+    DIM pegel[STIMMEN] AS FLOAT          ' fixed size, also [1 TO STIMMEN]
+    DIM verlauf[STIMMEN * 2, 16] AS FLOAT
+    DIM namen AS ARRAY OF STRING         ' grows with ARRAY_PUSH
+END CLASS
+```
+
 Arrays of external types (e.g. SPRITE) are possible; the default value is `NIL`:
 
 ```basic

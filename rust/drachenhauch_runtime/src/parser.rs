@@ -696,7 +696,8 @@ impl Parser {
 
     /// DIM als FELD einer CLASS/STRUCT: dort gibt es keinen Startwert (der
     /// gehoert in `SUB Init()`), sonst sagte die Zeile etwas, das beim
-    /// Anlegen jeder Instanz nicht passiert.
+    /// Anlegen jeder Instanz nicht passiert. Die Zeile reist mit (`Stmt`):
+    /// eine Groesse, die nicht feststeht, meldet erst der Compiler.
     fn feld_dim(&mut self) -> R<Node> {
         let (zeile, spalte) = (self.peek(0).line, self.peek(0).col);
         let n = self.dim()?;
@@ -706,7 +707,7 @@ impl Parser {
                     "Ein Feld bekommt keinen Startwert in der DIM-Zeile -- setze ihn in SUB Init(), z.B. Self.hp = 100".into() });
             }
         }
-        Ok(n)
+        Ok(Node::Stmt { line: zeile as u32, body: Box::new(n) })
     }
 
     fn const_stmt(&mut self) -> R<Node> {

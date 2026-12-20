@@ -305,7 +305,9 @@ Ungueltiges Tupel-Assignment-Ziel	Invalid tuple assignment target
 '{}' ist schon in {} deklariert -- eines von beiden umbenennen	'{}' is already declared in {} -- rename one of them
 Klasse '{}' ist schon deklariert	Class '{}' is already declared
 Klasse '{}' ist schon in {} deklariert -- eine von beiden umbenennen	Class '{}' is already declared in {} -- rename one of them
-Array-Feld '{}' braucht konstante INTEGER-Groesse	Array field '{}' needs a constant INTEGER size
+Array-Feld '{}' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST	Array field '{}' needs a constant INTEGER size -- a number or a global CONST
+Array-Feld '{}' braucht konstante INTEGER-Grenzen -- Zahlen oder globale CONSTs	Array field '{}' needs constant INTEGER bounds -- numbers or global CONSTs
+Array-Feld '{}': die Groesse {} ist negativ	Array field '{}': the size {} is negative
 Klasse '{}': Methode/Property '{}' ist mehrfach deklariert	Class '{}': method/property '{}' is declared more than once
 STATIC CONST {}.{}: doppelt deklariert	STATIC CONST {}.{}: declared twice
 In FUNCTION {} steht eine Zuweisung an '{}' -- in Drachenhauch liefert eine FUNCTION ihren Wert mit RETURN: RETURN ergebnis (statt {} = ergebnis)	FUNCTION {} contains an assignment to '{}' -- in Drachenhauch a FUNCTION returns its value with RETURN: RETURN result (instead of {} = result)

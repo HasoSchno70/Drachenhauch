@@ -1241,6 +1241,21 @@ Plätze ab `LBOUND`, und `dhrt --check` warnt bei einem festen Index außerhalb
 fester Grenzen (`tage[0]`). Für Felder von `STRUCT … LAYOUT C` gibt es keine
 eigene Untergrenze (sie liegen wie in C).
 
+**Als Feld einer Klasse oder eines STRUCTs** muss die Größe beim Übersetzen
+feststehen: eine Zahl, eine globale `CONST` oder eine Rechnung daraus. Eine
+Größe, die erst zur Laufzeit bekannt ist, bekommt ein Feld ohne Größe, das in
+`Init` mit `ARRAY_PUSH` wächst:
+
+```basic
+CONST STIMMEN = 4
+
+CLASS Mischer
+    DIM pegel[STIMMEN] AS FLOAT          ' feste Größe, auch [1 TO STIMMEN]
+    DIM verlauf[STIMMEN * 2, 16] AS FLOAT
+    DIM namen AS ARRAY OF STRING         ' wächst mit ARRAY_PUSH
+END CLASS
+```
+
 Array von externen Typen (z.B. SPRITE) ist möglich; Default-Wert ist `NIL`:
 
 ```basic

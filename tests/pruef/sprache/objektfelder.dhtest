@@ -309,3 +309,68 @@ PRINT MAPSIZE(c.zahl); " "; c.zahl["k3"]
 1 0
 typ geprueft
 1 3
+
+=== ein feld nimmt eine konstante als groesse
+' Gefunden beim Bau der Musikdemo Tiefenlicht (2026-12-20): nur eine nackte
+' Zahl ging, obwohl die Bereichsform [1 TO N] die CONST laengst kannte. Die
+' CONST darf auch hinter der Klasse stehen.
+CONST N = 4
+CLASS K
+    DIM a[N] AS FLOAT
+    DIM b[N * 2 - 1, REIHEN] AS INTEGER
+    DIM c[1 TO N] AS STRING
+    SUB setze(i AS INTEGER, w AS FLOAT)
+        a[i] = w
+    END SUB
+END CLASS
+STRUCT S
+    DIM w[REIHEN] AS INTEGER
+END STRUCT
+CONST REIHEN AS INTEGER = 3
+DIM k AS K = NEW K()
+DIM t AS S
+k.setze(N - 1, 2.5)
+k.b[6, 2] = 7
+PRINT LEN(k.a); " "; k.a[3]; " "; k.b[6, 2]; " "; LBOUND(k.c); " "; UBOUND(k.c); " "; LEN(t.w)
+TRY
+    k.setze(N, 1)
+CATCH m
+    PRINT "ausserhalb"
+END TRY
+--- erwartet
+4 2.5 7 1 4 3
+ausserhalb
+
+=== eine groesse die nicht feststeht nennt die zeile des feldes
+DIM n AS INTEGER = 4
+CLASS K
+    DIM x AS FLOAT
+    DIM a[n] AS FLOAT
+END CLASS
+--- fehler
+:4: Compile-Fehler: Array-Feld 'a' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST
+
+=== eine kommazahl ist keine groesse
+CONST N = 4.0
+CLASS K
+    DIM a[N] AS FLOAT
+END CLASS
+--- fehler
+:3: Compile-Fehler: Array-Feld 'a' braucht konstante INTEGER-Groesse
+
+=== eine negative groesse nennt die zahl
+CONST N = 4
+CLASS K
+    DIM a[N - 6] AS FLOAT
+END CLASS
+--- fehler
+:3: Compile-Fehler: Array-Feld 'a': die Groesse -2 ist negativ
+
+=== feste grenzen nennen die zeile des feldes
+DIM n AS INTEGER
+CLASS K
+    DIM x AS FLOAT
+    DIM a[1 TO n] AS FLOAT
+END CLASS
+--- fehler
+:4: Compile-Fehler: Array-Feld 'a' braucht konstante INTEGER-Grenzen
