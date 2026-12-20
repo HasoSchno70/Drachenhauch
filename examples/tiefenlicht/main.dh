@@ -1,0 +1,721 @@
+' Tiefenlicht -- eine Demo in Drachenhauch: Trance zum Traeumen.
+'
+' Viereinhalb Minuten in fis-Moll, 130 Schlaege je Minute. Jeder Ton ist
+' gerechnet (klang.dh: Saegen, Filter, Chor, Klavier, Echo, Hall, Kompressor
+' -- ein ganzes Studio in Drachenhauch; stueck.dh: die Noten und wer sie
+' spielt), jedes Bild auch: eine Reise vom Mondmeer hinab zu den Quallen,
+' durch einen Schwarm aus fuenftausend Lichtern zu einem singenden Wal, mit
+' ihm durch die Oberflaeche in den Sternenhimmel und ueber eine leuchtende
+' Wiese bis ins Morgenlicht.
+'
+'     dhrt run main.dh                    ' im Vollbild, von vorn
+'     dhrt run main.dh -- --fenster       ' im Fenster
+'     dhrt run main.dh -- --ab 72         ' ab Takt 72 (der Sprung)
+'     dhrt run main.dh -- --leicht        ' fuer schwaechere Grafikkarten (feste Stufe 3)
+'     dhrt run main.dh -- --stufe 0       ' feste Guete 0 (voll) .. 4; ohne Angabe
+'                                         ' waehlt die Demo sie selbst je Szene
+'     dhrt run main.dh -- --wav datei.wav ' nur die Musik als WAV schreiben
+'     dhrt run main.dh -- --stumm         ' nur die Bilder, ohne die Musik zu rechnen
+'     dhrt run main.dh -- --messen        ' am Ende Bildrate und Spitze im Mischer
+'
+' ESC beendet, F11 schaltet das Vollbild.
+IMPORT "g3d"
+IMPORT "m3d"
+IMPORT "audio"
+IMPORT "stueck.dh"
+
+CONST BREITE = 1280
+CONST HOEHE = 720
+CONST TAKT_S = 1.8459863945578231     ' TAKT_N / RATE
+' Wer an klang.dh oder stueck.dh etwas aendert, zaehlt hier weiter -- sonst
+' spielt die Demo die Musik, die vom letzten Mal im Temp-Ordner liegt.
+CONST MUSIK_STAND = 1
+
+' --- Argumente --------------------------------------------------------------
+DIM abTakt AS FLOAT
+DIM imFenster AS BOOLEAN
+DIM stumm AS BOOLEAN
+DIM messen AS BOOLEAN
+DIM wavZiel AS STRING
+DIM fremd AS STRING
+DIM kennung AS STRING        ' Name der Zwischendateien dieses Laufs
+DIM nurTeil AS INTEGER : nurTeil = -1
+' Guete der Bilder in fuenf Stufen: weniger Schritte in den Shadern und eine
+' kleinere Rechenaufloesung (POSTFX mit Massstab). Ohne --stufe/--leicht geht
+' eine Szene, deren Bilder langsamer als 50 je Sekunde sind, von selbst eine
+' Stufe herunter.
+DIM stufeGuete AS ARRAY OF FLOAT : stufeGuete = [1.0, 0.85, 0.75, 0.65, 0.55]
+DIM stufeMass AS ARRAY OF FLOAT : stufeMass = [1.0, 0.85, 0.72, 0.6, 0.5]
+DIM festeStufe AS INTEGER : festeStufe = -1
+DIM ai AS INTEGER
+WHILE ai < ARGC()
+    SELECT CASE ARG$(ai)
+        CASE "--ab"
+            ai = ai + 1 : abTakt = CLAMP(VAL(ARG$(ai)), 0.0, TAKTE - 1.0)
+        CASE "--fenster"
+            imFenster = TRUE
+        CASE "--leicht"
+            festeStufe = 3
+        CASE "--stufe"
+            ai = ai + 1 : festeStufe = CLAMP(VAL(ARG$(ai)), 0, 4)
+        CASE "--messen"
+            messen = TRUE
+        CASE "--stumm"
+            stumm = TRUE
+        CASE "--teil"
+            ' nur fuer sich selbst: ein Teil der Musik (musikBeginnen)
+            nurTeil = VAL(ARG$(ai + 1)) : kennung = ARG$(ai + 2) : ai = ai + 2
+        CASE "--wav"
+            ai = ai + 1 : wavZiel = ARGPATH$(ai)
+        CASE ELSE
+            fremd = ARG$(ai)
+    END SELECT
+    ai = ai + 1
+WEND
+IF fremd <> "" THEN
+    PRINT "unbekannt: "; fremd; " (--fenster, --ab n, --leicht, --stufe n, --wav datei, --stumm, --messen)"
+    END
+END IF
+' Unter einer festen Bildzahl (Pruefungen, Bildaufnahmen) haengt nichts an der
+' Uhr des Rechners: ohne --stufe gilt dann Stufe 0.
+IF festeStufe < 0 AND GETENV$("DHRT_FRAMES") <> "" THEN festeStufe = 0
+
+' --- Die Musik rechnen --------------------------------------------------------
+' Acht Auftraege nebeneinander, jeder ein Stueck des Titels (mit acht Takten
+' Vorlauf, damit Hall und Echo an der Naht schon klingen). Jeder schreibt
+' seine Rohdaten in eine Datei, am Ende kommt alles hintereinander.
+CONST TEILE = 8
+DIM auftrag[TEILE] AS TASK_JOB
+DIM kind[TEILE] AS PROCESS
+DIM alsKind AS BOOLEAN
+
+FUNCTION teilGrenze(i AS INTEGER) AS INTEGER
+    RETURN MIN(SPUR_TAKTE, ((19 * i) \ TEILE) * BLOCK_TAKTE)
+END FUNCTION
+FUNCTION teilDatei(i AS INTEGER) AS STRING
+    RETURN TEMPDIR$() + "/tiefenlicht-" + kennung + "-" + STR$(i) + ".raw"
+END FUNCTION
+
+SUB musikBeginnen()
+    ' eigene Namen je Lauf: zwei Demos nebeneinander stoeren sich nicht
+    kennung = UUID4$()
+    DIM i AS INTEGER
+    ' TASK_START braucht den Quelltext; als eigenstaendiges Programm (dhrt
+    ' --export) startet die Demo stattdessen sich selbst mit --teil
+    TRY
+        auftrag[0] = TASK_START(spurTeil, teilGrenze(0), teilGrenze(1), teilDatei(0))
+    CATCH fehler
+        alsKind = TRUE
+    END TRY
+    FOR i = 0 TO TEILE - 1
+        IF alsKind THEN
+            kind[i] = PROCESS_START(EXEPATH$(), "--teil", STR$(i), kennung)
+        ELSEIF i > 0 THEN
+            auftrag[i] = TASK_START(spurTeil, teilGrenze(i), teilGrenze(i + 1), teilDatei(i))
+        END IF
+    NEXT
+END SUB
+
+FUNCTION musikFertig() AS BOOLEAN
+    DIM i AS INTEGER
+    FOR i = 0 TO TEILE - 1
+        IF alsKind THEN
+            IF PROCESS_RUNNING(kind[i]) THEN RETURN FALSE
+        ELSEIF NOT TASK_READY(auftrag[i]) THEN
+            RETURN FALSE
+        END IF
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' 0..1: die gerechneten Bloecke (samt Vorlauf) von allen
+FUNCTION musikAnteil() AS FLOAT
+    DIM i AS INTEGER
+    DIM n AS INTEGER
+    FOR i = 0 TO TEILE - 1
+        IF FILE_EXISTS(teilDatei(i) + ".n") THEN n = n + FILE_SIZE(teilDatei(i) + ".n")
+    NEXT
+    RETURN MIN(1.0, n / (19.0 + TEILE - 1))
+END FUNCTION
+
+SUB musikAufraeumen()
+    DIM i AS INTEGER
+    FOR i = 0 TO TEILE - 1
+        IF FILE_EXISTS(teilDatei(i)) THEN FILE_DELETE(teilDatei(i))
+        IF FILE_EXISTS(teilDatei(i) + ".n") THEN FILE_DELETE(teilDatei(i) + ".n")
+    NEXT
+END SUB
+
+' Alles hintereinander in eine WAV-Datei. Erst unter anderem Namen, dann
+' umbenannt: eine halbe Datei gibt es nie.
+SUB musikSchreiben(ziel AS STRING)
+    DIM b AS BUFFER : b = wavKopf(SPUR_TAKTE * TAKT_N * 4)
+    DIM i AS INTEGER
+    FOR i = 0 TO TEILE - 1
+        DIM meldung AS STRING : meldung = "fertig"
+        IF NOT alsKind THEN
+            meldung = TASK_RESULT$(auftrag[i])
+        ELSEIF PROCESS_CODE(kind[i]) <> 0 THEN
+            meldung = PROCESS_ERR$(kind[i])
+        END IF
+        IF meldung <> "fertig" THEN THROW "Musik, Teil " + STR$(i) + ": " + meldung
+        b = BUFFER_CONCAT(b, FILE_READ_BYTES(teilDatei(i)))
+    NEXT
+    DIM vorlaeufig AS STRING : vorlaeufig = ziel + "." + kennung
+    FILE_WRITE_BYTES(vorlaeufig, b)
+    IF FILE_EXISTS(ziel) THEN FILE_DELETE(ziel)
+    FILE_RENAME(vorlaeufig, ziel)
+    musikAufraeumen()
+END SUB
+
+IF nurTeil >= 0 THEN
+    PRINT spurTeil(teilGrenze(nurTeil), teilGrenze(nurTeil + 1), teilDatei(nurTeil))
+    END
+END IF
+IF wavZiel <> "" THEN
+    musikBeginnen()
+    WHILE NOT musikFertig() : SLEEP(10) : WEND
+    musikSchreiben(wavZiel)
+    PRINT "geschrieben: "; wavZiel
+    END
+END IF
+
+' --- Fenster, Schrift, Shader ---------------------------------------------------
+SCREEN(BREITE, HOEHE, "Tiefenlicht -- eine Demo in Drachenhauch", 1)
+SETFPS(60)
+WINDOW_ESC_QUIT(FALSE)
+IF NOT imFenster THEN
+    SET_FULLSCREEN(TRUE)
+    MOUSE_SET_VISIBLE(FALSE)
+END IF
+
+DIM schriftGross AS INTEGER : schriftGross = LOADFONT("serif", 72)
+DIM schrift AS INTEGER : schrift = LOADFONT("sans", 32)
+
+' Der gemeinsame Vorspann (Angaben, Rauschen, der Wal) steht vor jeder Szene
+FUNCTION quelle(name AS STRING) AS STRING
+    RETURN BUFFER_TO_STRING$(FILE_READ_BYTES("assets/shader/" + name))
+END FUNCTION
+DIM vorspann AS STRING : vorspann = quelle("gemeinsam.glsl")
+FUNCTION szene(name AS STRING) AS INTEGER
+    DIM h AS INTEGER : h = SHADER_LOAD(vorspann + CHR$(10) + quelle(name + ".fs"))
+    SHADER_SET2(h, "resolution", BREITE, HOEHE)
+    RETURN h
+END FUNCTION
+
+' --- Ablauf der Bilder ------------------------------------------------------------
+' Je Szene: ab welchem Takt, wie der Schnitt davor aussieht (Licht oder
+' Dunkel, wie viele Takte davor und danach) und welche Farbe das Licht hat.
+CONST SZENEN = 9
+DIM szName AS ARRAY OF STRING : szName = ["meer", "tiefe", "quallen", "schwarm", "wal", "sterne", "schweben", "licht", "meer"]
+DIM szAb AS ARRAY OF INTEGER : szAb = [AB_MOND, AB_TAUCHEN, AB_QUALLEN, AB_SCHWARM, AB_WAL, AB_STERNE, AB_SCHWEBEN, AB_LICHT, AB_AUS]
+DIM szLicht AS ARRAY OF INTEGER : szLicht = [0, 1, 0, 1, 0, 1, 1, 1, 1]
+DIM szVor AS ARRAY OF FLOAT : szVor = [0.0, 0.25, 1.5, 1.0, 0.5, 2.0, 1.0, 1.5, 2.0]
+DIM szNach AS ARRAY OF FLOAT : szNach = [2.0, 1.0, 1.5, 1.25, 2.0, 1.0, 2.0, 2.0, 3.0]
+DIM szR AS ARRAY OF FLOAT : szR = [0.0, 0.55, 0.0, 0.5, 0.0, 0.75, 0.75, 1.0, 0.92]
+DIM szG AS ARRAY OF FLOAT : szG = [0.0, 0.85, 0.0, 0.85, 0.0, 0.9, 0.65, 0.78, 0.78]
+DIM szB AS ARRAY OF FLOAT : szB = [0.0, 0.95, 0.0, 1.0, 0.0, 1.0, 1.0, 0.5, 0.98]
+DIM szSh[SZENEN] AS INTEGER
+DIM si AS INTEGER
+FOR si = 0 TO SZENEN - 2 : szSh[si] = szene(szName[si]) : NEXT
+szSh[SZENEN - 1] = szSh[0]
+
+' --- Guete --------------------------------------------------------------------------
+' Je Szene die gewaehlte Stufe (-1 = noch nicht gezeigt); eine neue beginnt
+' eine Stufe ueber der tiefsten bisher, damit sie nicht erst stockt.
+DIM stufeJe[SZENEN] AS INTEGER
+FOR si = 0 TO SZENEN - 1 : stufeJe[si] = -1 : NEXT
+DIM tiefsteStufe AS INTEGER
+DIM letzteSzene AS INTEGER : letzteSzene = -1
+DIM messBilder AS INTEGER
+DIM messSumme AS FLOAT
+DIM messLetzt AS FLOAT
+FUNCTION stufeBei(nr AS INTEGER) AS INTEGER
+    IF festeStufe >= 0 THEN RETURN festeStufe
+    ' gemessen wird an der Wanduhr: GET_TIME geht unter fester Bildzahl mit
+    ' den Bildern, TIMER nicht
+    DIM jetzt AS FLOAT : jetzt = TIMER()
+    IF nr <> letzteSzene THEN
+        letzteSzene = nr
+        IF stufeJe[nr] < 0 THEN stufeJe[nr] = MAX(0, tiefsteStufe - 1)
+        ' die ersten Bilder einer Szene zaehlen nicht (der Grafiktreiber
+        ' uebersetzt den Shader oft erst beim ersten Zeichnen)
+        messBilder = -20 : messSumme = 0.0
+    ELSE
+        messBilder = messBilder + 1
+        IF messBilder > 0 THEN messSumme = messSumme + (jetzt - messLetzt)
+        IF messBilder >= 30 THEN
+            IF messSumme / messBilder > 0.02 AND stufeJe[nr] < 4 THEN
+                stufeJe[nr] = stufeJe[nr] + 1
+                tiefsteStufe = MAX(tiefsteStufe, stufeJe[nr])
+                IF messen THEN PRINT "Szene "; szName[nr]; " -> Stufe "; stufeJe[nr]
+            END IF
+            messBilder = 0 : messSumme = 0.0
+        END IF
+    END IF
+    messLetzt = jetzt
+    RETURN stufeJe[nr]
+END FUNCTION
+
+' --- Was die Bilder von der Musik wissen -------------------------------------------
+' Nichts wird aus dem Klang herausgehoert: die Bilder lesen dieselben Noten
+' wie die Instrumente (Partitur in stueck.dh).
+DIM noten AS Partitur : noten = NEW Partitur()
+
+' Huellkurve der Bassdrum, 1 auf dem Schlag
+FUNCTION kickBei(takt AS FLOAT) AS FLOAT
+    DIM v AS INTEGER : v = INT(FLOOR(takt * 4.0))
+    IF v < 0 OR NOT noten.kickAn(v \ 4, v MOD 4) THEN RETURN 0.0
+    RETURN EXP(-(takt * 4.0 - v) * 3.2) * IIF(v \ 4 < AB_QUALLEN, 0.5, 1.0)
+END FUNCTION
+
+' Huellkurve des Basses: er spielt die drei Sechzehntel nach jedem Schlag
+FUNCTION pulsBei(takt AS FLOAT) AS FLOAT
+    DIM s AS INTEGER : s = INT(FLOOR(takt * 16.0))
+    IF s < 0 OR NOT noten.kickAn(s \ 16, (s \ 4) MOD 4) THEN RETURN 0.15
+    RETURN IIF(s MOD 4 = 0, 0.25, 0.35 + 0.65 * EXP(-(takt * 16.0 - s) * 1.6))
+END FUNCTION
+
+' Das Thema: wie frisch der Ton ist, der gerade klingt; `tonHoehe` dazu 0..1.
+' Schweigt das Thema, atmet das Bild auf den halben Takten.
+DIM tonHoehe AS FLOAT : tonHoehe = 0.5
+FUNCTION tonBei(takt AS FLOAT) AS FLOAT
+    DIM tt AS INTEGER : tt = noten.themaTakt(INT(FLOOR(takt)))
+    IF tt < 0 THEN RETURN 0.45 * EXP(-(takt * 2.0 - FLOOR(takt * 2.0)) * 2.0)
+    DIM p AS FLOAT : p = (tt + takt - FLOOR(takt)) * 8.0
+    DIM a AS INTEGER : a = INT(FLOOR(p))
+    WHILE a > 0 AND noten.thema[a] = -1 : a = a - 1 : WEND
+    tonHoehe = CLAMP((noten.thema[a] - 68) / 17.0, 0.0, 1.0)
+    RETURN EXP(-(p - a) * 0.55)
+END FUNCTION
+
+' Ein Wal ruft: schwillt an und verklingt ueber knapp zwei Takte
+FUNCTION rufBei(takt AS FLOAT) AS FLOAT
+    DIM s AS FLOAT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(noten.rufTakt) - 1
+        DIM x AS FLOAT : x = (takt - noten.rufTakt[i] - noten.rufSchritt[i] / 16.0) / 1.8
+        IF x > 0.0 AND x < 1.0 THEN s = MAX(s, SIN(PI * SQR(x)) * MIN(1.0, 0.4 + noten.rufLaut[i] * 1.8))
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Die Farbe jedes Akkords: in der Tiefe von Blau nach Tuerkis und Violett, im
+' Licht (8..16) warm. Die Bilder ziehen ihr weich nach.
+DIM akkR AS ARRAY OF FLOAT : akkR = [0.30, 0.15, 0.10, 0.45, 0.60, 0.85, 0.20, 0.35, 1.0, 1.0, 1.0, 0.95, 0.85, 1.0, 1.0, 1.0, 1.0]
+DIM akkG AS ARRAY OF FLOAT : akkG = [0.40, 0.65, 0.90, 0.55, 0.30, 0.35, 0.80, 0.50, 0.75, 0.62, 0.48, 0.55, 0.50, 0.80, 0.55, 0.68, 0.80]
+DIM akkB AS ARRAY OF FLOAT : akkB = [1.00, 1.00, 0.85, 1.00, 1.00, 0.85, 0.95, 1.00, 0.45, 0.50, 0.60, 0.80, 0.90, 0.50, 0.60, 0.45, 0.55]
+DIM farbeR AS FLOAT
+DIM farbeG AS FLOAT
+DIM farbeB AS FLOAT
+
+' --- Der Schwarm ------------------------------------------------------------------------
+' Fuenftausend kleine Fische in EINEM Zeichenaufruf (MODEL_INSTANCED), jeder mit
+' eigener Lage, Richtung und Farbe. Alle vier Takte nehmen sie eine neue
+' Gestalt an: ein Strudel, eine atmende Kugel, eine Doppelhelix -- und zum
+' Schluss der Wal, dem wir gleich begegnen.
+CONST FISCHE = 5000
+DIM fisch AS INTEGER : fisch = MESH_SPHERE(1.0, 4, 6)
+DIM fA[FISCHE] AS FLOAT       ' drei feste Zufallszahlen je Fisch
+DIM fB[FISCHE] AS FLOAT
+DIM fC[FISCHE] AS FLOAT
+DIM fX[FISCHE] AS FLOAT       ' wo er im letzten Bild war
+DIM fY[FISCHE] AS FLOAT
+DIM fZ[FISCHE] AS FLOAT
+DIM fWX[FISCHE] AS FLOAT      ' sein Platz am Wal (ohne Schwimmwelle)
+DIM fWY[FISCHE] AS FLOAT
+DIM fWZ[FISCHE] AS FLOAT
+DIM fMat[FISCHE] AS MAT4
+DIM fFarbe[FISCHE] AS INTEGER
+DIM kamX AS FLOAT
+DIM kamY AS FLOAT
+DIM kamZ AS FLOAT
+
+SUB schwarmVorbereiten()
+    RANDOMIZE(11)
+    DIM i AS INTEGER
+    FOR i = 0 TO FISCHE - 1
+        fA[i] = RND() : fB[i] = RND() : fC[i] = RND()
+        ' Platz am Wal -- dieselben Masse wie walRadius und wal in gemeinsam.glsl
+        DIM u AS FLOAT
+        DIM w AS FLOAT
+        u = fA[i]
+        IF i MOD 10 < 7 THEN
+            ' Rumpf: mehr Fische, wo er dicker ist
+            WHILE RND() > 0.25 + 1.1 * u ^ 0.6 * (1.0 - u) : u = RND() : WEND
+            w = fB[i] * 2.0 * PI
+            DIM r AS FLOAT : r = 3.12 * SQR(u) * (1.0 - u) ^ 1.18 + 0.14
+            fWX[i] = COS(w) * r * LERP(1.06, 0.72, u)
+            fWY[i] = SIN(w) * r * 0.95
+            fWZ[i] = -5.4 + 11.2 * u
+        ELSEIF i MOD 10 < 9 THEN
+            ' Brustflossen
+            fWX[i] = IIF(i MOD 2 = 0, 1.0, -1.0) * (0.95 + 2.75 * u)
+            fWY[i] = -0.55 - 1.35 * u
+            fWZ[i] = -2.0 + 1.75 * u + (fB[i] - 0.5) * (0.95 - 0.7 * u)
+        ELSE
+            ' Fluke
+            u = fA[i] * 2.0 - 1.0
+            fWX[i] = u * 2.5
+            fWY[i] = 0.0
+            fWZ[i] = 5.65 + 1.05 * u * u + 0.25 * ABS(u) + fB[i] * 0.62 * SQR(1.0 - ABS(u))
+        END IF
+    NEXT
+END SUB
+
+' Wohin die Fische in Gestalt g gehoeren: fuellt zX, zY, zZ. Je Gestalt eine
+' eigene Schleife nur mit Zahlen -- die laeuft als Maschinencode.
+DIM zX[FISCHE] AS FLOAT
+DIM zY[FISCHE] AS FLOAT
+DIM zZ[FISCHE] AS FLOAT
+SUB gestalt(g AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
+    DIM i AS INTEGER
+    DIM w AS FLOAT
+    DIM r AS FLOAT
+    DIM l AS FLOAT
+    DIM q AS FLOAT
+    SELECT CASE g
+        CASE 0
+            ' der Strudel: oben weit, unten eng, innen schneller
+            FOR i = 0 TO anz - 1
+                l = fA[i] * 2.0 - 1.0
+                r = 1.6 + 1.7 * (l + 1.0) + fC[i] * fC[i] * 3.2
+                w = fB[i] * 2.0 * PI + zeit * 5.2 / (r + 1.4) + l * 1.2
+                zX[i] = COS(w) * r
+                zY[i] = l * 5.2 + 0.4 * SIN(w * 3.0 + zeit)
+                zZ[i] = SIN(w) * r
+            NEXT
+        CASE 1
+            ' die Kugel: Breitenkreise gegeneinander, sie atmet mit der Bassdrum
+            FOR i = 0 TO anz - 1
+                l = 2.0 * fA[i] - 1.0
+                q = SQR(1.0 - l * l)
+                r = 5.0 + 0.7 * kick + 0.5 * SIN(l * 9.0 + zeit * 2.2) - fC[i] * fC[i] * 2.4
+                w = 0.75
+                IF INT((l + 1.0) * 4.0) MOD 2 = 1 THEN w = -0.75
+                w = fB[i] * 2.0 * PI + zeit * w
+                zX[i] = COS(w) * q * r
+                zY[i] = l * r
+                zZ[i] = SIN(w) * q * r
+            NEXT
+        CASE 2
+            ' die Doppelhelix: zwei Baender und dazwischen Sprossen
+            FOR i = 0 TO anz - 1
+                l = (fA[i] - 0.5) * 21.0
+                IF i MOD 5 = 0 THEN
+                    l = FLOOR(l / 1.05) * 1.05
+                    w = l * 0.52 + zeit * 0.9
+                    r = (fB[i] * 2.0 - 1.0) * 3.1
+                ELSE
+                    w = l * 0.52 + zeit * 0.9 + (i MOD 2) * PI
+                    r = 3.1 + (fC[i] - 0.5) * 0.9
+                END IF
+                zX[i] = l + (fB[i] - 0.5) * 0.5
+                zY[i] = COS(w) * r
+                zZ[i] = SIN(w) * r
+            NEXT
+        CASE 3
+            ' der Wal, er schwimmt
+            FOR i = 0 TO anz - 1
+                l = fWZ[i]
+                q = CLAMP((l + 4.0) / 11.0, 0.0, 1.0)
+                q = q * q * (3.0 - 2.0 * q)
+                w = SIN(l * 0.42 - zeit * 2.0) * (0.10 + 0.85 * q * q)
+                IF i MOD 10 = 7 OR i MOD 10 = 8 THEN w = w + 0.55 * fA[i] * SIN(zeit * 1.3)
+                zX[i] = l * 1.45
+                zY[i] = (fWY[i] + w) * 1.45
+                zZ[i] = fWX[i] * 1.45
+            NEXT
+    END SELECT
+END SUB
+
+' Die Verwandlung: wo die Fische in diesem Bild sind (nX..), und wohin sie
+' seit dem letzten schwimmen (nGier, nNeig)
+DIM nX[FISCHE] AS FLOAT
+DIM nY[FISCHE] AS FLOAT
+DIM nZ[FISCHE] AS FLOAT
+DIM nGier[FISCHE] AS FLOAT
+DIM nNeig[FISCHE] AS FLOAT
+DIM nGross[FISCHE] AS FLOAT
+
+SUB schwarmZeichnen(takt AS FLOAT, zeit AS FLOAT, kick AS FLOAT, ton AS FLOAT, stufe AS INTEGER)
+    DIM f AS FLOAT : f = takt - AB_SCHWARM
+    ' Die Kamera umrundet den Schwarm und steht am Ende seitlich vom Wal
+    DIM kw AS FLOAT : kw = -PI / 2.0 + (12.8 - MIN(f, 12.8)) * 0.33 + 0.30 * SIN(zeit * 0.2)
+    DIM kr AS FLOAT : kr = 16.0 - 2.0 * SIN(f * 0.4) + 1.5 * SMOOTHSTEP(8.0, 10.0, f) - 3.0 * SMOOTHSTEP(11.0, 15.0, f)
+    DIM kx AS FLOAT : kx = COS(kw) * kr
+    DIM ky AS FLOAT : ky = 1.5 + 3.5 * SIN(f * 0.33)
+    DIM kz AS FLOAT : kz = SIN(kw) * kr
+    kamX = kx : kamY = ky : kamZ = kz
+    CAMERA3D(kx, ky, kz, 0, 0, 0, 50.0)
+    LIGHT_ENABLE()
+    LIGHT_AMBIENT(RGB(255, 255, 255), 1.0)
+    DIM g AS INTEGER : g = CLAMP(INT(FLOOR(f / 4.0)), 0, 3)
+    DIM im AS FLOAT : im = f - g * 4.0
+    DIM anz AS INTEGER : anz = IIF(stufe >= 3, FISCHE * 6 \ 10, FISCHE)
+    DIM i AS INTEGER
+    DIM m AS FLOAT
+    ' Verwandlung: nicht alle zugleich, und auf einem Bogen; nach der Haelfte
+    ' der vier Takte sind alle da
+    DIM wandel AS BOOLEAN : wandel = g > 0 AND im * 0.85 - 0.55 < 1.0
+    IF wandel THEN
+        gestalt(g - 1, anz, zeit, kick)
+        FOR i = 0 TO anz - 1
+            nX[i] = zX[i] : nY[i] = zY[i] : nZ[i] = zZ[i]
+        NEXT
+    END IF
+    gestalt(g, anz, zeit, kick)
+    FOR i = 0 TO anz - 1
+        m = 1.0
+        IF wandel THEN
+            m = CLAMP(im * 0.85 - fC[i] * 0.55, 0.0, 1.0)
+            m = m * m * (3.0 - 2.0 * m)
+        END IF
+        DIM bo AS FLOAT : bo = SIN(m * PI) * 2.2
+        DIM x AS FLOAT : x = nX[i] + (zX[i] - nX[i]) * m + bo * SIN(fA[i] * 9.0)
+        DIM y AS FLOAT : y = nY[i] + (zY[i] - nY[i]) * m + bo * COS(fB[i] * 9.0)
+        DIM z AS FLOAT : z = nZ[i] + (zZ[i] - nZ[i]) * m + bo * SIN(fB[i] * 7.0 + 2.0)
+        ' ein wenig Eigensinn
+        x = x + 0.13 * SIN(zeit * 2.1 + fA[i] * 50.0)
+        y = y + 0.13 * SIN(zeit * 1.7 + fB[i] * 50.0)
+        DIM dx AS FLOAT : dx = x - fX[i]
+        DIM dy AS FLOAT : dy = y - fY[i]
+        DIM dz AS FLOAT : dz = z - fZ[i]
+        fX[i] = x : fY[i] = y : fZ[i] = z
+        ' am Wal schwimmen sie der Schnauze nach
+        IF g = 3 THEN dx = dx - 0.16 * m
+        nGier[i] = ATAN2(dx, dz)
+        nNeig[i] = -ATAN2(dy, SQR(dx * dx + dz * dz) + 0.000001)
+    NEXT
+    ' Groesse und Licht: die Welle vom Schlag, das Thema, die Naehe
+    DIM welle AS FLOAT : welle = (takt * 4.0 - FLOOR(takt * 4.0)) * 14.0
+    DIM fr AS FLOAT : fr = farbeR
+    DIM fg AS FLOAT : fg = farbeG
+    DIM fbl AS FLOAT : fbl = farbeB
+    FOR i = 0 TO anz - 1
+        DIM r AS FLOAT : r = SQR(fX[i] * fX[i] + fY[i] * fY[i] + fZ[i] * fZ[i]) - welle
+        DIM wl AS FLOAT : wl = EXP(-r * r * 0.35) * kick
+        nGross[i] = (0.028 + 0.030 * fB[i] * fB[i]) * (1.0 + 0.6 * wl)
+        DIM ab AS FLOAT : ab = SQR((fX[i] - kx) * (fX[i] - kx) + (fY[i] - ky) * (fY[i] - ky) + (fZ[i] - kz) * (fZ[i] - kz))
+        DIM fu AS FLOAT : fu = SIN(zeit * 3.0 + fA[i] * 40.0)
+        DIM li AS FLOAT : li = EXP(-(ab - kr + 5.0) * 0.17) * (0.34 + 0.26 * ton + 0.95 * wl + 0.30 * fu * fu)
+        IF g = 3 THEN li = li * (1.0 + 0.9 * MIN(1.0, im * 0.6))
+        ' ganz nah an der Linse verblassen sie
+        li = MIN(li, 1.3) * CLAMP((ab - 1.5) / 4.5, 0.0, 1.0) * 255.0
+        DIM k AS FLOAT : k = fB[i]
+        DIM cr AS FLOAT : cr = 0.15 + (fr - 0.15) * k
+        DIM cg AS FLOAT : cg = 0.85 + (fg - 0.85) * k
+        DIM cb AS FLOAT : cb = 1.0 + (fbl - 1.0) * k
+        IF (i * 37) MOD 101 < 9 THEN
+            cr = 1.0 : cg = 0.55 : cb = 0.75
+        END IF
+        fFarbe[i] = RGB(MIN(255, INT(cr * li)), MIN(255, INT(cg * li)), MIN(255, INT(cb * li)))
+    NEXT
+    FOR i = 0 TO anz - 1
+        DIM gr AS FLOAT : gr = nGross[i]
+        fMat[i] = MAT4_MUL(MAT4_TRANSLATE(fX[i], fY[i], fZ[i]), MAT4_MUL(MAT4_ROTATE_Y(nGier[i]), _
+                  MAT4_MUL(MAT4_ROTATE_X(nNeig[i]), MAT4_SCALE(gr * 0.6, gr, gr * 3.4))))
+    NEXT
+    MODEL_INSTANCED(fisch, fMat, fFarbe, anz)
+END SUB
+
+' --- Schrift -------------------------------------------------------------------------------
+SUB schreiben(tx AS STRING, x AS INTEGER, y AS INTEGER, deck AS FLOAT)
+    TEXT(x, y, tx, RGBA(225, 238, 255, MAX(1, INT(CLAMP(deck, 0.0, 1.0) * 235))))
+END SUB
+SUB mittig(tx AS STRING, y AS INTEGER, groesse AS INTEGER, deck AS FLOAT, gross AS BOOLEAN)
+    IF deck <= 0.01 THEN RETURN
+    SETFONT(IIF(gross, schriftGross, schrift), groesse)
+    schreiben(tx, (BREITE - TEXT_WIDTH(tx)) \ 2, y, deck)
+END SUB
+SUB links(tx AS STRING, y AS INTEGER, groesse AS INTEGER, deck AS FLOAT, gross AS BOOLEAN)
+    IF deck <= 0.01 THEN RETURN
+    SETFONT(IIF(gross, schriftGross, schrift), groesse)
+    schreiben(tx, 84, y, deck)
+END SUB
+
+' Ein- und Ausblenden zwischen zwei Taktzeiten
+FUNCTION zeigen(takt AS FLOAT, von AS FLOAT, bis AS FLOAT) AS FLOAT
+    RETURN SMOOTHSTEP(0.0, 1.0, MIN((takt - von) / 1.2, (bis - takt) / 1.2))
+END FUNCTION
+
+' Eine Zeile deutsch, darunter englisch
+SUB zweisprachig(de AS STRING, en AS STRING, y AS INTEGER, groesse AS INTEGER, deck AS FLOAT)
+    mittig(de, y, groesse, deck, TRUE)
+    mittig(en, y + INT(groesse * 1.35), INT(groesse * 0.62), deck * 0.6, FALSE)
+END SUB
+
+SUB beschriftung(takt AS FLOAT)
+    mittig("T I E F E N L I C H T", 372, 58, zeigen(takt, 1.5, 7.0), TRUE)
+    zweisprachig("eine Reise in Drachenhauch", "a journey in Drachenhauch", 462, 24, zeigen(takt, 3.0, 7.0))
+    zweisprachig("Atme aus.", "Breathe out.", 590, 30, zeigen(takt, 10.0, 14.0))
+    zweisprachig("Je tiefer, desto heller.", "The deeper, the brighter.", 610, 28, zeigen(takt, 18.0, 23.0))
+    zweisprachig("Viele werden eins.", "Many become one.", 620, 28, zeigen(takt, 41.0, 44.5))
+    zweisprachig("Hörst du sie?", "Can you hear her?", 600, 30, zeigen(takt, 49.5, 54.0))
+    zweisprachig("Das Meer hört hier nicht auf.", "The sea does not end here.", 620, 28, zeigen(takt, 82.0, 87.0))
+    zweisprachig("Schließ die Augen. Schwebe.", "Close your eyes. Float.", 120, 30, zeigen(takt, 106.5, 112.0))
+    zweisprachig("Niemand reist allein.", "No one travels alone.", 56, 28, zeigen(takt, 129.0, 134.0))
+    ' Abspann
+    ' links neben der Glitzerbahn des Mondes
+    links("Tiefenlicht", 300, 54, zeigen(takt, 139.0, 148.2), TRUE)
+    links("von Hans Schnorrenberger", 376, 24, zeigen(takt, 140.0, 148.2), TRUE)
+    links("by Hans Schnorrenberger", 408, 15, 0.6 * zeigen(takt, 140.0, 148.2), FALSE)
+    links("Jeder Ton und jedes Bild gerechnet, in Drachenhauch", 470, 20, zeigen(takt, 141.5, 148.2), TRUE)
+    links("Every note and every picture computed, in Drachenhauch", 498, 14, 0.6 * zeigen(takt, 141.5, 148.2), FALSE)
+END SUB
+
+' --- Ein Bild -----------------------------------------------------------------------------------
+' takt: wo die Musik steht; blende: Helligkeit beim Einstieg
+SUB bildZeichnen(takt AS FLOAT, zeit AS FLOAT, blende AS FLOAT)
+    DIM nr AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 1 TO SZENEN - 1
+        IF takt >= szAb[i] THEN nr = i
+    NEXT
+    DIM sh AS INTEGER : sh = szSh[nr]
+    DIM kick AS FLOAT : kick = kickBei(takt)
+    DIM ton AS FLOAT : ton = tonBei(takt)
+    DIM stufe AS INTEGER : stufe = stufeBei(nr)
+    DIM ende AS FLOAT : ende = TAKTE + 2.0
+    IF nr < SZENEN - 1 THEN ende = szAb[nr + 1]
+    ' die Blende: Licht oder Dunkel um den Schnitt
+    DIM hell AS FLOAT : hell = blende
+    DIM licht AS FLOAT
+    DIM fl AS INTEGER : fl = nr
+    DIM f AS FLOAT : f = 1.0 - SMOOTHSTEP(0.0, 1.0, (takt - szAb[nr]) / szNach[nr])
+    IF szLicht[nr] = 1 THEN
+        licht = f
+    ELSEIF nr > 0 THEN
+        hell = hell * (1.0 - f)
+    END IF
+    IF nr < SZENEN - 1 THEN
+        f = SMOOTHSTEP(0.0, 1.0, 1.0 - (ende - takt) / szVor[nr + 1])
+        IF szLicht[nr + 1] = 0 THEN
+            hell = hell * (1.0 - f)
+        ELSEIF f > licht THEN
+            licht = f
+            fl = nr + 1
+        END IF
+    ELSE
+        hell = hell * SMOOTHSTEP(0.0, 1.0, (ende - 0.2 - takt) / 1.8)
+    END IF
+
+    CLS(BLACK)
+    IF szName[nr] = "schwarm" THEN
+        schwarmZeichnen(takt, zeit, kick, ton, stufe)
+        SHADER_SET3(sh, "kamera", kamX, kamY, kamZ)
+    END IF
+    IF szName[nr] = "meer" THEN SHADER_SET(sh, "ende", IIF(nr > 0, 1.0, 0.0))
+    SHADER_SET(sh, "time", zeit)
+    SHADER_SET(sh, "takt", takt)
+    SHADER_SET(sh, "fort", CLAMP((takt - szAb[nr]) / (ende - szAb[nr]), 0.0, 1.0))
+    SHADER_SET(sh, "kick", kick)
+    SHADER_SET(sh, "puls", pulsBei(takt))
+    SHADER_SET(sh, "ton", ton)
+    SHADER_SET(sh, "hoehe", tonHoehe)
+    SHADER_SET(sh, "ruf", rufBei(takt))
+    SHADER_SET3(sh, "farbe", farbeR, farbeG, farbeB)
+    SHADER_SET(sh, "hell", hell)
+    SHADER_SET(sh, "licht", licht)
+    SHADER_SET3(sh, "lichtFarbe", szR[fl], szG[fl], szB[fl])
+    SHADER_SET(sh, "guete", stufeGuete[stufe])
+    beschriftung(takt)
+    POSTFX(sh, stufeMass[stufe])
+END SUB
+
+SUB farbeSetzen(takt AS FLOAT, anteil AS FLOAT)
+    DIM nr AS INTEGER : nr = noten.akkordNr(CLAMP(INT(FLOOR(takt)), 0, TAKTE - 1))
+    farbeR = farbeR + (akkR[nr] - farbeR) * anteil
+    farbeG = farbeG + (akkG[nr] - farbeG) * anteil
+    farbeB = farbeB + (akkB[nr] - farbeB) * anteil
+END SUB
+
+' --- Los geht es ----------------------------------------------------------------------------------
+schwarmVorbereiten()
+farbeSetzen(abTakt, 1.0)
+
+' Ohne Soundkarte (oder mit --stumm) laufen die Bilder auf der Uhr des
+' Programms.
+DIM mitTon AS BOOLEAN
+IF NOT stumm THEN
+    TRY
+        AUDIO_BUS_VOLUME("music", 1.0)
+        mitTon = TRUE
+    CATCH fehler
+        mitTon = FALSE
+    END TRY
+END IF
+
+DIM beenden AS BOOLEAN
+DIM wav AS STRING : wav = TEMPDIR$() + "/tiefenlicht-" + STR$(MUSIK_STAND) + ".wav"
+IF mitTon THEN
+    ' Beim ersten Mal entsteht die Musik (ein paar Sekunden); so lange fuellt
+    ' sich eine feine Linie. Danach liegt sie im Temp-Ordner, und es geht
+    ' sofort los.
+    DIM daUndGanz AS BOOLEAN
+    IF FILE_EXISTS(wav) THEN daUndGanz = FILE_SIZE(wav) = 44 + SPUR_TAKTE * TAKT_N * 4
+    IF NOT daUndGanz THEN
+        musikBeginnen()
+        DIM gezeigt AS FLOAT
+        DIM t0 AS FLOAT : t0 = GET_TIME()
+        DIM fertig AS BOOLEAN
+        WHILE NOT fertig
+            fertig = musikFertig()
+            ' Beenden heisst hier: nichts mehr zeigen, aber warten, bis die
+            ' Auftraege ihre Dateien aus der Hand legen
+            IF QUITREQUESTED() OR KEYHIT(KEY_ESCAPE) THEN beenden = TRUE
+            IF KEYHIT(KEY_F11) THEN SET_FULLSCREEN(NOT WINDOW_IS_FULLSCREEN())
+            gezeigt = gezeigt + (musikAnteil() - gezeigt) * 0.08
+            CLS(BLACK)
+            DIM auf AS FLOAT : auf = IIF(beenden, 0.0, MIN(1.0, (GET_TIME() - t0) / 1.2))
+            mittig("T I E F E N L I C H T", 290, 40, 0.6 * auf, TRUE)
+            zweisprachig("die Musik entsteht ...", "the music is being computed ...", 366, 18, 0.65 * auf)
+            IF NOT beenden THEN
+                BOX(480, 440, 800, 441, RGB(16, 30, 48))
+                BOX(480, 440, 480 + INT(320 * gezeigt), 441, RGB(120, 200, 230))
+            END IF
+            FLIP()
+        WEND
+        musikSchreiben(wav)
+    END IF
+    IF NOT beenden THEN
+        AUDIO_MUSIC_LOAD(wav)
+        AUDIO_MUSIC_PLAY(0)
+        IF abTakt > 0 THEN AUDIO_MUSIC_SEEK(abTakt * TAKT_S)
+    END IF
+END IF
+
+DIM uhr AS FLOAT : uhr = abTakt * TAKT_S       ' Sekunden im Stueck
+DIM letzt AS FLOAT : letzt = GET_TIME()
+DIM start AS FLOAT : start = TIMER()
+DIM bilder AS INTEGER
+DIM spitze AS FLOAT
+WHILE NOT beenden
+    IF QUITREQUESTED() OR KEYHIT(KEY_ESCAPE) THEN beenden = TRUE
+    IF KEYHIT(KEY_F11) THEN SET_FULLSCREEN(NOT WINDOW_IS_FULLSCREEN())
+    ' Die Uhr laeuft mit der Zeit und zieht weich zur Wiedergabe -- die Stelle
+    ' in der Musik kommt stufig an, das Bild soll trotzdem gleiten.
+    DIM jetzt AS FLOAT : jetzt = GET_TIME()
+    DIM vergangen AS FLOAT : vergangen = MIN(jetzt - letzt, 0.25)
+    letzt = jetzt
+    uhr = uhr + vergangen
+    IF mitTon THEN
+        IF AUDIO_MUSIC_BUSY() THEN
+            ' (gleich nach dem Start meldet sie noch 0, auch mit --ab)
+            DIM stelle AS FLOAT : stelle = AUDIO_MUSIC_GET_POSITION()
+            IF stelle > 0.0 THEN uhr = uhr + (stelle - uhr) * IIF(ABS(stelle - uhr) > 0.1, 1.0, 0.06)
+        END IF
+    END IF
+    DIM takt AS FLOAT : takt = uhr / TAKT_S
+    IF takt >= TAKTE + 2 THEN beenden = TRUE
+    farbeSetzen(takt, 1.0 - EXP(-vergangen * 2.2))
+    bildZeichnen(takt, uhr, SMOOTHSTEP(0.0, 1.0, (uhr - abTakt * TAKT_S) / IIF(abTakt = 0, 3.0, 0.5)))
+    FLIP()
+    bilder = bilder + 1
+    IF messen AND mitTon THEN spitze = MAX(spitze, AUDIO_PEAK())
+WEND
+IF messen THEN
+    PRINT "Bilder je Sekunde: "; FORMAT$(bilder / MAX(0.001, TIMER() - start), "%.1f")
+    IF mitTon THEN PRINT "Spitze im Mischer: "; FORMAT$(spitze, "%.2f")
+END IF
+IF mitTon THEN AUDIO_MUSIC_STOP()

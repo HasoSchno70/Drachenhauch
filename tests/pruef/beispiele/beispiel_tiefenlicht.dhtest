@@ -1,0 +1,337 @@
+' Die Demo Tiefenlicht (examples/tiefenlicht): die Musik an ihrer WAV-Datei,
+' die Naht zwischen zwei einzeln gerechneten Teilen, und jede Szene einmal ab
+' ihrem Takt. Ein Shader, der nicht uebersetzt, liefert Schwarz, eine
+' verdrehte Blende Weiss. Gezeichnet wird in Stufe 4 (ein Viertel der Punkte)
+' und ohne Musik (--stumm), damit es auch ohne Grafikkarte schnell geht. Die
+' beiden Musikfaelle laufen immer mit Maschinencode (DHRT_JIT=an, auch wenn die
+' CI ihn abschaltet): in der VM allein rechnen sie viele Minuten.
+--- langsam
+
+=== die musik ist stereo und hat ihre form
+' Das Mondmeer leiser, die ersten Schlaege mitten in den drei Hoehepunkten
+' laut, am Ende still
+--- programm ../../../examples/tiefenlicht/main.dh
+--- argumente
+--wav
+{fall}/tiefenlicht.wav
+--- umgebung
+DHRT_JIT=an
+--- enthaelt
+geschrieben: 
+--- ton tiefenlicht.wav
+kanaele 2
+kanaele verschieden
+dauer 276.9 +-0.05
+spitze 0.93 +-0.02
+pegel 3000 14000 > 0.05
+pegel 3000 14000 < 0.5
+pegel 73840 73940 > 0.4
+pegel 147680 147780 > 0.4
+pegel 236290 236390 > 0.4
+pegel 276600 276880 < 0.02
+
+=== ein teil klingt an der naht wie das ganze
+' Jeder Auftrag rechnet acht Takte Vorlauf. Takt 24 bis 32 einmal allein und
+' einmal als Ende eines laengeren Stuecks: dieselben Werte (bis auf die
+' letzte Stelle der Rundung).
+IMPORT "stueck_dort.dh"
+DIM a AS BUFFER
+DIM b AS BUFFER
+DIM i AS INTEGER
+DIM d AS INTEGER
+DIM laut AS INTEGER
+PRINT spurTeil(24, 32, "a.raw")
+PRINT spurTeil(16, 32, "b.raw")
+a = FILE_READ_BYTES("a.raw")
+b = FILE_READ_BYTES("b.raw")
+PRINT BUFFER_LEN(a) = 8 * TAKT_N * 4; " "; BUFFER_LEN(b) = 2 * BUFFER_LEN(a)
+' die ersten zwei Sekunden hinter der Naht
+FOR i = 0 TO 4 * RATE - 1
+    d = MAX(d, ABS(BUFFER_GET_I16(a, i * 2) - BUFFER_GET_I16(b, BUFFER_LEN(a) + i * 2)))
+    laut = MAX(laut, ABS(BUFFER_GET_I16(a, i * 2)))
+NEXT
+PRINT "Abweichung klein: "; d <= 40; ", laut genug: "; laut > 3000
+--- umgebung
+DHRT_JIT=an
+--- datei stueck_dort.dh
+IMPORT "{sammlung}/../../../examples/tiefenlicht/stueck.dh"
+--- erwartet
+fertig
+fertig
+TRUE TRUE
+Abweichung klein: TRUE, laut genug: TRUE
+
+=== mondmeer
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+4.2
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 77) < 15
+PRINT "Einzelheiten da: "; bmKanten(b) > 872
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== abtauchen
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+10
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 148) < 30
+PRINT "Einzelheiten da: "; bmKanten(b) > 37
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== quallen
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+26
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 33) < 7
+PRINT "Einzelheiten da: "; bmKanten(b) > 556
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== der schwarm, fuenftausend fische
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+34
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 58) < 12
+PRINT "Einzelheiten da: "; bmKanten(b) > 1047
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== der schwarm wird zum wal
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+46
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 90) < 18
+PRINT "Einzelheiten da: "; bmKanten(b) > 580
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== der wal
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+60
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 53) < 11
+PRINT "Einzelheiten da: "; bmKanten(b) > 408
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== sprung ueber das sternenmeer
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+84
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 76) < 15
+PRINT "Einzelheiten da: "; bmKanten(b) > 322
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== flug durch den nebel
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+94
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 32) < 6
+PRINT "Einzelheiten da: "; bmKanten(b) > 480
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== die leuchtende wiese
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+112
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 60) < 12
+PRINT "Einzelheiten da: "; bmKanten(b) > 538
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== die familie im licht
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+128
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 176) < 35
+PRINT "Einzelheiten da: "; bmKanten(b) > 153
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== heimkehr mit abspann
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+143
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 79) < 16
+PRINT "Einzelheiten da: "; bmKanten(b) > 956
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE

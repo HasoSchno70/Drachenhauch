@@ -1,0 +1,663 @@
+' klang.dh -- ein Studio in Drachenhauch: Oszillatoren, Filter, Huellkurven,
+' Echo, Hall, Seitenkette und Begrenzer, alles Rechnung auf Feldern.
+'
+' Das Stueck (stueck.dh) schreibt Noten in ein Fenster aus acht Takten plus
+' Ausklang. Ist ein Fenster voll, laeuft es durch die Effekte (blockFertig),
+' die ersten acht Takte landen als 16-Bit-Stereo im Ausgabepuffer, der
+' Ausklang rutscht nach vorn. So braucht ein Stueck von viereinhalb Minuten
+' nur rund 120 MB statt einem halben Gigabyte.
+'
+' Alle Schleifen rechnen je Abtastwert und laufen als Maschinencode: zwanzig
+' Sekunden eines siebenstimmigen Supersaw kosten etwa 20 ms.
+
+CONST RATE = 44100
+CONST SCHRITT = 5088               ' Abtastwerte je Sechzehntel: 130,01 BPM
+CONST SCHLAG_N = 20352             ' je Viertel
+CONST TAKT_N = 81408               ' je Takt
+CONST BLOCK_TAKTE = 8
+CONST FENSTER_TAKTE = 14
+CONST BLOCK_N = 651264             ' 8 Takte
+CONST FENSTER_N = 1139712          ' 14 Takte
+CONST STIMME_N = 814080            ' laengste Einzelstimme: 10 Takte
+
+FUNCTION tonHz(midi AS FLOAT) AS FLOAT
+    RETURN 440.0 * 2.0 ^ ((midi - 69.0) / 12.0)
+END FUNCTION
+
+' Eine Zufallszahl 0..1, die nur von n abhaengt -- das Stueck klingt bei
+' jedem Lauf gleich
+FUNCTION streu(n AS INTEGER) AS FLOAT
+    DIM x AS INTEGER : x = (n * 1103515245 + 12345) BAND 2147483647
+    x = (x * 1103515245 + 12345) BAND 2147483647
+    x = (x BXOR (x SHR 11)) BAND 2147483647
+    x = (x * 1103515245 + 12345) BAND 2147483647
+    RETURN ((x SHR 8) BAND 1048575) / 1048576.0
+END FUNCTION
+
+FUNCTION feld(n AS INTEGER) AS ARRAY OF FLOAT
+    DIM f[n] AS FLOAT
+    RETURN f
+END FUNCTION
+
+SUB leeren(l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        l[i] = 0.0 : r[i] = 0.0
+    NEXT
+END SUB
+
+' --- Oszillatoren ------------------------------------------------------------
+
+' `stimmen` verstimmte Saegen, ueber das Panorama verteilt. Die Kanten sind
+' entschaerft (PolyBLEP) -- eine nackte Saege spiegelt ihre Obertoene oberhalb
+' der halben Abtastrate zurueck, das klingt nach Blech.
+'   gleit:  Halbtoene, von denen aus der Ton in seine Hoehe gleitet
+'   vib:    Vibrato in Halbtoenen, setzt nach einer Drittelsekunde ein
+SUB saegen(l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER, f AS FLOAT, stimmen AS INTEGER, cent AS FLOAT, breite AS FLOAT, laut AS FLOAT, gleit AS FLOAT, vib AS FLOAT, keim AS INTEGER)
+    DIM v AS INTEGER
+    FOR v = 0 TO stimmen - 1
+        DIM lage AS FLOAT : lage = 0.0
+        IF stimmen > 1 THEN lage = 2.0 * v / (stimmen - 1) - 1.0
+        ' nach aussen hin weiter auseinander: so schwebt es, ohne zu leiern
+        DIM basis AS FLOAT : basis = f * 2.0 ^ ((lage * (0.55 + 0.45 * ABS(lage)) * cent) / 1200.0) / RATE
+        ' benachbarte Stimmen auf gegenueberliegende Seiten
+        DIM seite AS FLOAT : seite = breite * ABS(lage) * IIF(v MOD 2 = 0, 1.0, -1.0)
+        DIM g AS FLOAT : g = laut * (1.0 - 0.3 * ABS(lage)) / SQR(stimmen)
+        DIM gl AS FLOAT : gl = g * SQR(0.5 * (1.0 - seite)) * 1.414
+        DIM gr AS FLOAT : gr = g * SQR(0.5 * (1.0 + seite)) * 1.414
+        DIM p AS FLOAT : p = streu(keim * 31 + v * 7)
+        DIM vp AS FLOAT : vp = streu(keim * 17 + v) * 6.28
+        DIM vhz AS FLOAT : vhz = 4.9 + 0.5 * streu(keim + v * 3)
+        DIM i AS INTEGER : i = 0
+        WHILE i < n
+            DIM sek AS FLOAT : sek = i / 44100.0
+            DIM halb AS FLOAT : halb = gleit * EXP(-sek * 22.0)
+            IF vib > 0.0 THEN halb = halb + vib * CLAMP((sek - 0.3) * 2.5, 0.0, 1.0) * SIN(vp + sek * vhz * 6.2832)
+            DIM dt AS FLOAT : dt = basis * 2.0 ^ (halb / 12.0)
+            DIM inv AS FLOAT : inv = 1.0 / dt
+            DIM bis AS INTEGER : bis = MIN(i + 64, n)
+            DIM j AS INTEGER
+            FOR j = i TO bis - 1
+                p = p + dt
+                IF p >= 1.0 THEN p = p - 1.0
+                DIM y AS FLOAT : y = 2.0 * p - 1.0
+                IF p < dt THEN
+                    DIM a AS FLOAT : a = p * inv
+                    y = y - (a + a - a * a - 1.0)
+                ELSEIF p > 1.0 - dt THEN
+                    DIM b AS FLOAT : b = (p - 1.0) * inv
+                    y = y - (b * b + b + b + 1.0)
+                END IF
+                l[j] = l[j] + y * gl
+                r[j] = r[j] + y * gr
+            NEXT
+            i = bis
+        WEND
+    NEXT
+END SUB
+
+' Ein Teilton, der ausklingt: Sinus als Drehung (zwei Malnehmen je Wert statt
+' einem SIN), links und rechts um `dreh` versetzt -- das gibt Raum.
+SUB teilton(l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER, f AS FLOAT, laut AS FLOAT, klingt AS FLOAT, dreh AS FLOAT)
+    IF f > 16000.0 THEN RETURN
+    DIM w AS FLOAT : w = 6.283185307 * f / RATE
+    DIM c AS FLOAT : c = COS(w)
+    DIM s AS FLOAT : s = SIN(w)
+    DIM ab AS FLOAT : ab = EXP(-1.0 / (klingt * RATE))
+    DIM x AS FLOAT : x = 1.0
+    DIM y AS FLOAT : y = 0.0
+    DIM g AS FLOAT : g = laut
+    DIM dc AS FLOAT : dc = COS(dreh)
+    DIM ds AS FLOAT : ds = SIN(dreh)
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        DIM nx AS FLOAT : nx = x * c - y * s
+        y = x * s + y * c
+        x = nx
+        l[i] = l[i] + y * g
+        r[i] = r[i] + (y * dc + x * ds) * g
+        g = g * ab
+    NEXT
+END SUB
+
+SUB rauschen(l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER, laut AS FLOAT, keim AS INTEGER)
+    DIM x AS INTEGER : x = (keim * 7919 + 13) BAND 2147483647
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        x = (x * 1103515245 + 12345) BAND 2147483647
+        l[i] = l[i] + ((x SHR 7) / 8388608.0 - 1.0) * laut
+        x = (x * 1103515245 + 12345) BAND 2147483647
+        r[i] = r[i] + ((x SHR 7) / 8388608.0 - 1.0) * laut
+    NEXT
+END SUB
+
+' --- Filter ---------------------------------------------------------------------
+' Zustandsvariablen-Filter nach Simper: bleibt auch bei schnell wandernder
+' Grenzfrequenz stabil. Zwei hintereinander ergeben 24 dB je Oktave.
+'
+' Die Grenzfrequenz laeuft ueber eine eigene Huellkurve: in `an` Sekunden um
+' `oktaven` hinauf, dann mit der Zeitkonstante `ab` auf den Anteil `halt`.
+SUB tiefpass(v AS ARRAY OF FLOAT, n AS INTEGER, fc AS FLOAT, oktaven AS FLOAT, an AS FLOAT, ab AS FLOAT, halt AS FLOAT, guete AS FLOAT)
+    DIM a1 AS FLOAT
+    DIM a2 AS FLOAT
+    DIM b1 AS FLOAT
+    DIM b2 AS FLOAT
+    DIM k AS FLOAT : k = 1.0 / guete
+    DIM i AS INTEGER : i = 0
+    WHILE i < n
+        DIM sek AS FLOAT : sek = i / 44100.0
+        DIM e AS FLOAT
+        IF sek < an THEN
+            e = sek / an
+        ELSE
+            e = halt + (1.0 - halt) * EXP(-(sek - an) / ab)
+        END IF
+        DIM hz AS FLOAT : hz = CLAMP(fc * 2.0 ^ (oktaven * e), 20.0, 17500.0)
+        DIM g AS FLOAT : g = TAN(3.14159265 * hz / RATE)
+        DIM c1 AS FLOAT : c1 = 1.0 / (1.0 + g * (g + k))
+        DIM c2 AS FLOAT : c2 = g * c1
+        DIM c3 AS FLOAT : c3 = g * c2
+        ' die zweite Stufe ohne Resonanz
+        DIM d1 AS FLOAT : d1 = 1.0 / (1.0 + g * (g + 1.414))
+        DIM d2 AS FLOAT : d2 = g * d1
+        DIM d3 AS FLOAT : d3 = g * d2
+        DIM bis AS INTEGER : bis = MIN(i + 32, n)
+        DIM j AS INTEGER
+        FOR j = i TO bis - 1
+            DIM x AS FLOAT : x = v[j] - a2
+            DIM m AS FLOAT : m = c1 * a1 + c2 * x
+            DIM t AS FLOAT : t = a2 + c2 * a1 + c3 * x
+            a1 = 2.0 * m - a1
+            a2 = 2.0 * t - a2
+            x = t - b2
+            m = d1 * b1 + d2 * x
+            t = b2 + d2 * b1 + d3 * x
+            b1 = 2.0 * m - b1
+            b2 = 2.0 * t - b2
+            v[j] = t
+        NEXT
+        i = bis
+    WEND
+END SUB
+
+SUB hochpass(v AS ARRAY OF FLOAT, n AS INTEGER, fc AS FLOAT)
+    DIM g AS FLOAT : g = TAN(3.14159265 * fc / RATE)
+    DIM c1 AS FLOAT : c1 = 1.0 / (1.0 + g * (g + 1.414))
+    DIM c2 AS FLOAT : c2 = g * c1
+    DIM c3 AS FLOAT : c3 = g * c2
+    DIM a1 AS FLOAT
+    DIM a2 AS FLOAT
+    DIM j AS INTEGER
+    FOR j = 0 TO n - 1
+        DIM e AS FLOAT : e = v[j]
+        DIM x AS FLOAT : x = e - a2
+        DIM m AS FLOAT : m = c1 * a1 + c2 * x
+        DIM t AS FLOAT : t = a2 + c2 * a1 + c3 * x
+        a1 = 2.0 * m - a1
+        a2 = 2.0 * t - a2
+        v[j] = e - 1.414 * m - t
+    NEXT
+END SUB
+
+' Bandpass, dessen Mitte von f1 nach f2 wandert (in `dauer` Sekunden)
+SUB bandpass(v AS ARRAY OF FLOAT, n AS INTEGER, f1 AS FLOAT, f2 AS FLOAT, dauer AS FLOAT, guete AS FLOAT)
+    DIM a1 AS FLOAT
+    DIM a2 AS FLOAT
+    DIM k AS FLOAT : k = 1.0 / guete
+    DIM i AS INTEGER : i = 0
+    WHILE i < n
+        DIM w AS FLOAT : w = CLAMP(i / 44100.0 / dauer, 0.0, 1.0)
+        DIM g AS FLOAT : g = TAN(3.14159265 * CLAMP(f1 * (f2 / f1) ^ w, 20.0, 17500.0) / RATE)
+        DIM c1 AS FLOAT : c1 = 1.0 / (1.0 + g * (g + k))
+        DIM c2 AS FLOAT : c2 = g * c1
+        DIM c3 AS FLOAT : c3 = g * c2
+        DIM bis AS INTEGER : bis = MIN(i + 32, n)
+        DIM j AS INTEGER
+        FOR j = i TO bis - 1
+            DIM x AS FLOAT : x = v[j] - a2
+            DIM m AS FLOAT : m = c1 * a1 + c2 * x
+            DIM t AS FLOAT : t = a2 + c2 * a1 + c3 * x
+            a1 = 2.0 * m - a1
+            a2 = 2.0 * t - a2
+            v[j] = m * k
+        NEXT
+        i = bis
+    WEND
+END SUB
+
+' Chor: die Formanten der Stimme, vier Bandpaesse nebeneinander. `auf` geht
+' vom geschlossenen "uh" (0) zum offenen "ah" (1) -- die Stimme oeffnet sich
+' ueber die ersten zwei Sekunden der Note.
+SUB formanten(v AS ARRAY OF FLOAT, n AS INTEGER, vonAuf AS FLOAT, bisAuf AS FLOAT)
+    DIM a1[4] AS FLOAT
+    DIM a2[4] AS FLOAT
+    DIM c1[4] AS FLOAT
+    DIM c2[4] AS FLOAT
+    DIM c3[4] AS FLOAT
+    DIM gg[4] AS FLOAT
+    DIM uf AS ARRAY OF FLOAT : uf = [330.0, 780.0, 2300.0, 3300.0]
+    DIM af AS ARRAY OF FLOAT : af = [760.0, 1180.0, 2700.0, 3500.0]
+    DIM ug AS ARRAY OF FLOAT : ug = [1.0, 0.35, 0.05, 0.03]
+    DIM ag AS ARRAY OF FLOAT : ag = [1.0, 0.65, 0.28, 0.16]
+    DIM i AS INTEGER : i = 0
+    DIM q AS INTEGER
+    WHILE i < n
+        DIM w AS FLOAT : w = vonAuf + (bisAuf - vonAuf) * CLAMP(i / 88200.0, 0.0, 1.0)
+        FOR q = 0 TO 3
+            DIM f AS FLOAT : f = uf[q] + (af[q] - uf[q]) * w
+            DIM g AS FLOAT : g = TAN(3.14159265 * f / RATE)
+            DIM k AS FLOAT : k = 0.13 + 0.02 * q
+            c1[q] = 1.0 / (1.0 + g * (g + k))
+            c2[q] = g * c1[q]
+            c3[q] = g * c2[q]
+            gg[q] = (ug[q] + (ag[q] - ug[q]) * w) * k
+        NEXT
+        DIM bis AS INTEGER : bis = MIN(i + 64, n)
+        DIM j AS INTEGER
+        FOR j = i TO bis - 1
+            DIM e AS FLOAT : e = v[j]
+            DIM s AS FLOAT : s = e * 0.03
+            FOR q = 0 TO 3
+                DIM x AS FLOAT : x = e - a2[q]
+                DIM m AS FLOAT : m = c1[q] * a1[q] + c2[q] * x
+                DIM t AS FLOAT : t = a2[q] + c2[q] * a1[q] + c3[q] * x
+                a1[q] = 2.0 * m - a1[q]
+                a2[q] = 2.0 * t - a2[q]
+                s = s + m * gg[q]
+            NEXT
+            v[j] = s
+        NEXT
+        i = bis
+    WEND
+END SUB
+
+' Saettigung: rundet Spitzen ab und macht Obertoene -- warm statt laut
+SUB saettigen(v AS ARRAY OF FLOAT, n AS INTEGER, treib AS FLOAT)
+    DIM j AS INTEGER
+    FOR j = 0 TO n - 1
+        DIM x AS FLOAT : x = CLAMP(v[j] * treib, -3.0, 3.0)
+        v[j] = x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+    NEXT
+END SUB
+
+' Huellkurve: Anstieg `an`, Abfall `ab` (Zeitkonstante) auf `halt`, gehalten
+' bis `n0` Abtastwerte, dann Ausklang mit der Zeitkonstante `aus`.
+SUB huelle(l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER, n0 AS INTEGER, an AS FLOAT, ab AS FLOAT, halt AS FLOAT, aus AS FLOAT)
+    DIM na AS INTEGER : na = MAX(1, INT(an * RATE))
+    DIM fa AS FLOAT : fa = EXP(-1.0 / (ab * RATE))
+    DIM fr AS FLOAT : fr = EXP(-1.0 / (aus * RATE))
+    DIM e AS FLOAT : e = 0.0
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        IF i >= n0 THEN
+            e = e * fr
+        ELSEIF i < na THEN
+            DIM w AS FLOAT : w = i / na
+            e = w * (2.0 - w)
+        ELSE
+            e = halt + (e - halt) * fa
+        END IF
+        ' die letzten Werte sicher auf null -- sonst knackt das Ende
+        IF n - i < 256 THEN
+            l[i] = l[i] * e * (n - i) / 256.0 : r[i] = r[i] * e * (n - i) / 256.0
+        ELSE
+            l[i] = l[i] * e : r[i] = r[i] * e
+        END IF
+    NEXT
+END SUB
+
+' --- Seitenkette -------------------------------------------------------------------
+' Die Bassdrum drueckt alles andere kurz weg: eine Kurve ueber eine Viertel,
+' 0 auf dem Schlag, nach gut der Haelfte wieder 1.
+SUB pumpeBauen(p AS ARRAY OF FLOAT)
+    DIM i AS INTEGER
+    FOR i = 0 TO SCHLAG_N - 1
+        DIM x AS FLOAT : x = CLAMP((i / SCHLAG_N - 0.04) / 0.62, 0.0, 1.0)
+        p[i] = x * x * (3.0 - 2.0 * x)
+        ' kurz vor dem naechsten Schlag schon wieder hinunter, gegen das Knacken
+        IF SCHLAG_N - i < 200 THEN p[i] = (SCHLAG_N - i) / 200.0
+    NEXT
+END SUB
+
+' Die fertige Stimme ins Fenster mischen, ab Abtastwert `ab`. `tief` ist die
+' Tiefe der Seitenkette (0 = keine). Das Fenster beginnt immer auf einem Takt.
+SUB mischen(zl AS ARRAY OF FLOAT, zr AS ARRAY OF FLOAT, l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER, ab AS INTEGER, laut AS FLOAT, pan AS FLOAT, tief AS FLOAT, p AS ARRAY OF FLOAT)
+    IF laut <= 0.0 THEN RETURN
+    DIM gl AS FLOAT : gl = laut * MIN(1.0, 1.0 - pan)
+    DIM gr AS FLOAT : gr = laut * MIN(1.0, 1.0 + pan)
+    DIM i AS INTEGER
+    DIM bis AS INTEGER : bis = MIN(n, FENSTER_N - ab) - 1
+    IF tief <= 0.0 THEN
+        FOR i = 0 TO bis
+            zl[ab + i] = zl[ab + i] + l[i] * gl
+            zr[ab + i] = zr[ab + i] + r[i] * gr
+        NEXT
+    ELSE
+        FOR i = 0 TO bis
+            DIM g AS FLOAT : g = 1.0 - tief + tief * p[(ab + i) MOD SCHLAG_N]
+            zl[ab + i] = zl[ab + i] + l[i] * gl * g
+            zr[ab + i] = zr[ab + i] + r[i] * gr * g
+        NEXT
+    END IF
+END SUB
+
+' --- Echo -----------------------------------------------------------------------------
+' Ping-Pong in punktierten Achteln: links hinein, rechts zurueck. In der
+' Schleife liegen Hoch- und Tiefpass, jede Wiederholung wird damit weicher.
+CONST ECHO_N = 15264
+SUB echoRechnen(el AS ARRAY OF FLOAT, er AS ARRAY OF FLOAT, hl AS ARRAY OF FLOAT, hr AS ARRAY OF FLOAT, pl AS ARRAY OF FLOAT, pr AS ARRAY OF FLOAT, z AS ARRAY OF FLOAT, n AS INTEGER, zurueck AS FLOAT)
+    DIM i AS INTEGER
+    DIM k AS INTEGER : k = INT(z[0])
+    DIM a AS FLOAT : a = z[1]
+    DIM b AS FLOAT : b = z[2]
+    DIM c AS FLOAT : c = z[3]
+    DIM d AS FLOAT : d = z[4]
+    FOR i = 0 TO n - 1
+        DIM xl AS FLOAT : xl = pl[k]
+        DIM xr AS FLOAT : xr = pr[k]
+        ' Tiefpass um 4,5 kHz, Hochpass um 250 Hz
+        a = a + 0.47 * (xl - a) : c = c + 0.035 * (a - c)
+        b = b + 0.47 * (xr - b) : d = d + 0.035 * (b - d)
+        xl = a - c : xr = b - d
+        ' ueber Kreuz
+        pl[k] = el[i] * 0.8 + er[i] * 0.2 + xr * zurueck
+        pr[k] = er[i] * 0.3 + xl * zurueck
+        k = k + 1
+        IF k >= ECHO_N THEN k = 0
+        el[i] = xl : er[i] = xr
+        hl[i] = hl[i] + xl * 0.3 : hr[i] = hr[i] + xr * 0.3
+    NEXT
+    z[0] = k : z[1] = a : z[2] = b : z[3] = c : z[4] = d
+END SUB
+
+' --- Hall ------------------------------------------------------------------------------
+' Acht Verzoegerungen, die sich gegenseitig speisen (Feedback Delay Network
+' mit Householder-Matrix), davor vier Allpaesse je Seite, die den Einsatz
+' verwischen. Vier der Laufzeiten schwanken ganz leicht -- sonst hoert man
+' einzelne Toene im Nachhall stehen. `nach` ist die Nachhallzeit in Sekunden.
+SUB hallRechnen(hl AS ARRAY OF FLOAT, hr AS ARRAY OF FLOAT, fd AS ARRAY OF FLOAT, ap AS ARRAY OF FLOAT, pl AS ARRAY OF FLOAT, pr AS ARRAY OF FLOAT, z AS ARRAY OF FLOAT, n AS INTEGER, nach AS FLOAT)
+    DIM lang AS ARRAY OF INTEGER : lang = [2137, 2557, 2999, 3433, 3989, 4583, 5273, 6047]
+    DIM apN AS ARRAY OF INTEGER : apN = [229, 673, 431, 1097, 251, 641, 463, 1063]
+    DIM g[8] AS FLOAT
+    DIM lp[8] AS FLOAT
+    DIM o[8] AS FLOAT
+    DIM q AS INTEGER
+    FOR q = 0 TO 7
+        g[q] = 10.0 ^ (-3.0 * lang[q] / (RATE * nach))
+        lp[q] = z[q]
+    NEXT
+    DIM k AS INTEGER : k = INT(z[8])
+    DIM ph AS FLOAT : ph = z[9]
+    DIM hpL AS FLOAT : hpL = z[10]
+    DIM hpR AS FLOAT : hpR = z[11]
+    DIM m0 AS FLOAT
+    DIM m1 AS FLOAT
+    ' ein langer Hall sammelt mehr Kraft: ausgleichen, damit er nur laenger
+    ' wird und nicht lauter
+    DIM zug AS FLOAT : zug = 0.5 / SQR(nach)
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        ' die Schwankung genuegt alle 16 Werte
+        IF i MOD 16 = 0 THEN
+            ph = ph + 0.00137
+            m0 = 18.0 + 16.0 * SIN(ph * 1.3)
+            m1 = 18.0 + 16.0 * SIN(ph * 1.9 + 1.7)
+        END IF
+        ' 26 ms Vorlauf, Hochpass um 180 Hz (der Bass bleibt trocken)
+        DIM a AS FLOAT : a = pl[(k - 1150) BAND 4095]
+        DIM b AS FLOAT : b = pr[(k - 1150) BAND 4095]
+        pl[k BAND 4095] = hl[i]
+        pr[k BAND 4095] = hr[i]
+        hpL = hpL + 0.0255 * (a - hpL) : a = a - hpL
+        hpR = hpR + 0.0255 * (b - hpR) : b = b - hpR
+        FOR q = 0 TO 3
+            DIM ia AS INTEGER : ia = q * 4096
+            DIM y AS FLOAT : y = ap[ia + ((k - apN[q]) BAND 4095)]
+            DIM w AS FLOAT : w = a + 0.62 * y
+            ap[ia + (k BAND 4095)] = w
+            a = y - 0.62 * w
+            ia = ia + 16384
+            y = ap[ia + ((k - apN[q + 4]) BAND 4095)]
+            w = b + 0.62 * y
+            ap[ia + (k BAND 4095)] = w
+            b = y - 0.62 * w
+        NEXT
+        DIM summe AS FLOAT : summe = 0.0
+        FOR q = 0 TO 7
+            DIM x AS FLOAT
+            IF q >= 4 THEN
+                DIM ver AS FLOAT : ver = lang[q] + IIF(q MOD 2 = 0, m0, m1)
+                DIM vi AS INTEGER : vi = INT(ver)
+                DIM vf AS FLOAT : vf = ver - vi
+                x = fd[q * 8192 + ((k - vi) BAND 8191)] * (1.0 - vf) + fd[q * 8192 + ((k - vi - 1) BAND 8191)] * vf
+            ELSE
+                x = fd[q * 8192 + ((k - lang[q]) BAND 8191)]
+            END IF
+            ' Hoehen klingen schneller aus als Tiefen, wie in einem echten Raum
+            lp[q] = lp[q] + 0.42 * (x - lp[q])
+            o[q] = lp[q] * g[q]
+            summe = summe + o[q]
+        NEXT
+        summe = summe * 0.25
+        FOR q = 0 TO 7
+            fd[q * 8192 + (k BAND 8191)] = o[q] - summe + IIF(q MOD 2 = 0, a, b) * 0.5
+        NEXT
+        hl[i] = (o[0] - o[2] + o[4] - o[6] + 0.4 * o[1]) * zug
+        hr[i] = (o[1] - o[3] + o[5] - o[7] + 0.4 * o[0]) * zug
+        k = k + 1
+    NEXT
+    FOR q = 0 TO 7
+        z[q] = lp[q]
+    NEXT
+    z[8] = k : z[9] = ph : z[10] = hpL : z[11] = hpR
+END SUB
+
+' --- Summe --------------------------------------------------------------------------------
+' Musik + Hall + Echo durch das grosse Filter (je Takt eine Grenzfrequenz,
+' dazwischen gleitend: unter Wasser ist alles dumpf), dazu das Schlagzeug.
+' Unter 120 Hz wird die Summe mono. Dann ein ruhiger Kompressor und ein
+' Begrenzer, der drei Millisekunden vorausschaut.
+CONST VORAUS = 128
+SUB summeRechnen(ml AS ARRAY OF FLOAT, mr AS ARRAY OF FLOAT, dl AS ARRAY OF FLOAT, dr AS ARRAY OF FLOAT, hl AS ARRAY OF FLOAT, hr AS ARRAY OF FLOAT, el AS ARRAY OF FLOAT, er AS ARRAY OF FLOAT, n AS INTEGER, grenzen AS ARRAY OF FLOAT, trommel AS ARRAY OF FLOAT, duck AS ARRAY OF FLOAT, fader AS ARRAY OF FLOAT, p AS ARRAY OF FLOAT, z AS ARRAY OF FLOAT, yl AS ARRAY OF FLOAT, yr AS ARRAY OF FLOAT)
+    DIM a1 AS FLOAT : a1 = z[0]
+    DIM a2 AS FLOAT : a2 = z[1]
+    DIM b1 AS FLOAT : b1 = z[2]
+    DIM b2 AS FLOAT : b2 = z[3]
+    DIM t1 AS FLOAT : t1 = z[4]
+    DIM t2 AS FLOAT : t2 = z[5]
+    DIM u1 AS FLOAT : u1 = z[6]
+    DIM u2 AS FLOAT : u2 = z[7]
+    DIM seit AS FLOAT : seit = z[8]
+    DIM pegel AS FLOAT : pegel = z[9]
+    DIM grenz AS FLOAT : grenz = IIF(z[10] > 0.0, z[10], 1.0)
+    DIM spitze AS FLOAT : spitze = z[11]
+    DIM k AS INTEGER : k = INT(z[12])
+    DIM dcL AS FLOAT : dcL = z[13]
+    DIM dcR AS FLOAT : dcR = z[14]
+    DIM i AS INTEGER : i = 0
+    WHILE i < n
+        DIM t AS INTEGER : t = i \ TAKT_N
+        DIM w AS FLOAT : w = (i - t * TAKT_N) / TAKT_N
+        ' Musikfilter
+        DIM hz AS FLOAT : hz = grenzen[t] * (grenzen[t + 1] / grenzen[t]) ^ w
+        DIM g AS FLOAT : g = TAN(3.14159265 * CLAMP(hz, 30.0, 18000.0) / RATE)
+        DIM c1 AS FLOAT : c1 = 1.0 / (1.0 + g * (g + 1.2))
+        DIM c2 AS FLOAT : c2 = g * c1
+        DIM c3 AS FLOAT : c3 = g * c2
+        ' Schlagzeugfilter
+        DIM hd AS FLOAT : hd = trommel[t] * (trommel[t + 1] / trommel[t]) ^ w
+        DIM e AS FLOAT : e = TAN(3.14159265 * CLAMP(hd, 30.0, 18000.0) / RATE)
+        DIM e1 AS FLOAT : e1 = 1.0 / (1.0 + e * (e + 1.414))
+        DIM e2 AS FLOAT : e2 = e * e1
+        DIM e3 AS FLOAT : e3 = e * e2
+        DIM tief AS FLOAT : tief = duck[t]
+        DIM fa AS FLOAT : fa = (fader[t] + (fader[t + 1] - fader[t]) * w) * 1.12
+        ' Verstaerkung des Kompressors (sanft, ueber -13 dB)
+        DIM laut AS FLOAT : laut = SQR(pegel)
+        DIM komp AS FLOAT : komp = 1.0
+        IF laut > 0.22 THEN komp = (laut / 0.22) ^ -0.4
+        DIM bis AS INTEGER : bis = MIN(i + 64, n)
+        DIM j AS INTEGER
+        FOR j = i TO bis - 1
+            DIM du AS FLOAT : du = 1.0 - tief + tief * p[j MOD SCHLAG_N]
+            DIM xl AS FLOAT : xl = ml[j] + (hl[j] + el[j] * 0.8) * du
+            DIM xr AS FLOAT : xr = mr[j] + (hr[j] + er[j] * 0.8) * du
+            DIM v AS FLOAT : v = xl - a2
+            DIM m AS FLOAT : m = c1 * a1 + c2 * v
+            DIM s AS FLOAT : s = a2 + c2 * a1 + c3 * v
+            a1 = 2.0 * m - a1 : a2 = 2.0 * s - a2
+            xl = s
+            v = xr - b2
+            m = c1 * b1 + c2 * v
+            s = b2 + c2 * b1 + c3 * v
+            b1 = 2.0 * m - b1 : b2 = 2.0 * s - b2
+            xr = s
+            v = dl[j] - t2
+            m = e1 * t1 + e2 * v
+            s = t2 + e2 * t1 + e3 * v
+            t1 = 2.0 * m - t1 : t2 = 2.0 * s - t2
+            xl = xl + s
+            v = dr[j] - u2
+            m = e1 * u1 + e2 * v
+            s = u2 + e2 * u1 + e3 * v
+            u1 = 2.0 * m - u1 : u2 = 2.0 * s - u2
+            xr = xr + s
+            ' Gleichanteil und alles unter 20 Hz heraus
+            dcL = dcL + 0.0028 * (xl - dcL) : xl = xl - dcL
+            dcR = dcR + 0.0028 * (xr - dcR) : xr = xr - dcR
+            ' unten mono: die Seite erst ab 120 Hz
+            DIM mitte AS FLOAT : mitte = (xl + xr) * 0.5
+            DIM rand AS FLOAT : rand = (xl - xr) * 0.5
+            seit = seit + 0.017 * (rand - seit)
+            rand = (rand - seit) * 1.12
+            xl = (mitte + rand) * komp : xr = (mitte - rand) * komp
+            DIM q AS FLOAT : q = mitte * mitte
+            pegel = pegel + IIF(q > pegel, 0.0007, 0.00012) * (q - pegel)
+            ' Begrenzer: sofort herunter (der Ton kommt VORAUS Werte spaeter),
+            ' langsam wieder hinauf
+            xl = xl * fa : xr = xr * fa
+            DIM h AS FLOAT : h = MAX(ABS(xl), ABS(xr))
+            spitze = MAX(h, spitze * 0.99993)
+            DIM ziel AS FLOAT : ziel = IIF(spitze > 0.93, 0.93 / spitze, 1.0)
+            grenz = grenz + IIF(ziel < grenz, 0.035, 0.0004) * (ziel - grenz)
+            DIM ol AS FLOAT : ol = yl[k] * grenz
+            DIM orr AS FLOAT : orr = yr[k] * grenz
+            yl[k] = xl : yr[k] = xr
+            k = k + 1
+            IF k >= VORAUS THEN k = 0
+            ' die fertigen Werte zurueck in den Musikbus; packen schreibt sie weg
+            ml[j] = CLAMP(ol, -0.98, 0.98) * 32767.0
+            mr[j] = CLAMP(orr, -0.98, 0.98) * 32767.0
+        NEXT
+        i = bis
+    WEND
+    z[0] = a1 : z[1] = a2 : z[2] = b1 : z[3] = b2 : z[4] = t1 : z[5] = t2 : z[6] = u1 : z[7] = u2
+    z[8] = seit : z[9] = pegel : z[10] = grenz : z[11] = spitze : z[12] = k : z[13] = dcL : z[14] = dcR
+END SUB
+
+' Nach 16 Bit, links und rechts im Wechsel. Zwei Stereowerte passen in eine
+' 64-Bit-Zahl: ein Aufruf statt vier, das spart drei Viertel der Zeit.
+SUB packen(l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER, aus AS BUFFER, ab AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 2 STEP 2
+        DIM a AS INTEGER : a = INT(l[i]) BAND 65535
+        DIM b AS INTEGER : b = INT(r[i]) BAND 65535
+        DIM c AS INTEGER : c = INT(l[i + 1]) BAND 65535
+        BUFFER_SET_I64(aus, ab + i * 4, a + b * 65536 + c * 4294967296 + INT(r[i + 1]) * 281474976710656)
+    NEXT
+END SUB
+
+' Den Ausklang nach vorn holen, dahinter Stille
+SUB ruecken(v AS ARRAY OF FLOAT)
+    DIM i AS INTEGER
+    FOR i = 0 TO FENSTER_N - BLOCK_N - 1
+        v[i] = v[i + BLOCK_N]
+    NEXT
+    FOR i = FENSTER_N - BLOCK_N TO FENSTER_N - 1
+        v[i] = 0.0
+    NEXT
+END SUB
+
+' --- Das Studio --------------------------------------------------------------------------
+' Alles, was einen Zustand hat, steckt in einem Objekt: das Fenster mit den
+' Bussen, die Verzoegerungen von Echo und Hall, der Kompressor. So kann ein
+' Hintergrundauftrag (TASK_START, eigener Prozess, sieht keine Globalen)
+' sein eigenes Studio anlegen und ein Stueck der Spur rechnen.
+CLASS Studio
+    ' Busse: Musik, Schlagzeug, und die Zuspielwege zu Hall und Echo
+    DIM muL AS ARRAY OF FLOAT
+    DIM muR AS ARRAY OF FLOAT
+    DIM drL AS ARRAY OF FLOAT
+    DIM drR AS ARRAY OF FLOAT
+    DIM haL AS ARRAY OF FLOAT
+    DIM haR AS ARRAY OF FLOAT
+    DIM ecL AS ARRAY OF FLOAT
+    DIM ecR AS ARRAY OF FLOAT
+    ' die Stimme, die gerade entsteht
+    DIM vL AS ARRAY OF FLOAT
+    DIM vR AS ARRAY OF FLOAT
+    DIM pumpe AS ARRAY OF FLOAT
+    ' Echo
+    DIM epL AS ARRAY OF FLOAT
+    DIM epR AS ARRAY OF FLOAT
+    DIM eZ AS ARRAY OF FLOAT
+    ' Hall: 8 * 8192 Verzoegerung, 8 * 4096 Allpass, Vorlauf
+    DIM fdn AS ARRAY OF FLOAT
+    DIM allp AS ARRAY OF FLOAT
+    DIM vorL AS ARRAY OF FLOAT
+    DIM vorR AS ARRAY OF FLOAT
+    DIM hZ AS ARRAY OF FLOAT
+    ' Summe
+    DIM sZ AS ARRAY OF FLOAT
+    DIM liL AS ARRAY OF FLOAT
+    DIM liR AS ARRAY OF FLOAT
+
+    SUB Init()
+        muL = feld(FENSTER_N)
+        muR = feld(FENSTER_N)
+        drL = feld(FENSTER_N)
+        drR = feld(FENSTER_N)
+        haL = feld(FENSTER_N)
+        haR = feld(FENSTER_N)
+        ecL = feld(FENSTER_N)
+        ecR = feld(FENSTER_N)
+        vL = feld(STIMME_N)
+        vR = feld(STIMME_N)
+        pumpe = feld(SCHLAG_N)
+        epL = feld(ECHO_N)
+        epR = feld(ECHO_N)
+        eZ = feld(8)
+        fdn = feld(65536)
+        allp = feld(32768)
+        vorL = feld(4096)
+        vorR = feld(4096)
+        hZ = feld(32)
+        sZ = feld(32)
+        liL = feld(VORAUS)
+        liR = feld(VORAUS)
+        pumpeBauen(pumpe)
+    END SUB
+
+    SUB insMusik(n AS INTEGER, ab AS INTEGER, laut AS FLOAT, pan AS FLOAT, hall AS FLOAT, echo AS FLOAT, tief AS FLOAT)
+        mischen(muL, muR, vL, vR, n, ab, laut, pan, tief, pumpe)
+        mischen(haL, haR, vL, vR, n, ab, laut * hall, pan, tief, pumpe)
+        mischen(ecL, ecR, vL, vR, n, ab, laut * echo, pan, tief, pumpe)
+    END SUB
+
+    SUB insSchlagzeug(n AS INTEGER, ab AS INTEGER, laut AS FLOAT, pan AS FLOAT, hall AS FLOAT)
+        mischen(drL, drR, vL, vR, n, ab, laut, pan, 0.0, pumpe)
+        mischen(haL, haR, vL, vR, n, ab, laut * hall, pan, 0.0, pumpe)
+    END SUB
+
+    ' Ein volles Fenster durch die Effekte, `n` Werte ab `ausAb` in den Puffer.
+    ' grenzen/trommel/fader haben neun Eintraege (acht Takte und der Anfang des
+    ' neunten), duck acht.
+    SUB blockFertig(n AS INTEGER, grenzen AS ARRAY OF FLOAT, trommel AS ARRAY OF FLOAT, duck AS ARRAY OF FLOAT, fader AS ARRAY OF FLOAT, nachhall AS FLOAT, aus AS BUFFER, ausAb AS INTEGER)
+        echoRechnen(ecL, ecR, haL, haR, epL, epR, eZ, n, 0.52)
+        hallRechnen(haL, haR, fdn, allp, vorL, vorR, hZ, n, nachhall)
+        summeRechnen(muL, muR, drL, drR, haL, haR, ecL, ecR, n, grenzen, trommel, duck, fader, pumpe, sZ, liL, liR)
+        packen(muL, muR, n, aus, ausAb)
+        ruecken(muL) : ruecken(muR) : ruecken(drL) : ruecken(drR)
+        ruecken(haL) : ruecken(haR) : ruecken(ecL) : ruecken(ecR)
+    END SUB
+END CLASS
