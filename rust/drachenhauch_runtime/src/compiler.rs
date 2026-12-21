@@ -353,7 +353,9 @@ struct FieldInfo { name: String, type_name: String, array_dims: Vec<i64>,
                    array_unten: Vec<i64>,
                    /// Ein STRUCT ... LAYOUT C (oder ein Feld davon): so viele
                    /// Bytes bekommt das Feld bei NEW als eigenen Puffer.
-                   struct_bytes: usize }
+                   struct_bytes: usize,
+                   /// Die Zeile der DIM-Zeile, fuer Meldungen.
+                   zeile: u32 }
 
 /// Klassen-Metadaten (Compile-Zeit). `methods`/`properties` fuer Dispatch +
 /// Au_floesung; `compiled` haelt die fertigen Methoden-JSONs.
@@ -6063,6 +6065,14 @@ impl Compiler {
         for f in fields {
             let feldzeile = stmt_line(f);
             if let Node::Dim { name: fname, type_name, array_dims } = unwrap_stmt(f) {
+                // Zweimal derselbe Name: die Laufzeit gibt beiden EINEN Platz,
+                // und der spaetere Typ gewinnt (bis 2026-12-21 still).
+                if let Some(erst) = field_infos.iter().find(|fi: &&FieldInfo| fi.name.eq_ignore_ascii_case(fname)) {
+                    let erste = self.wo(erst.zeile);
+                    self.err_line = feldzeile;
+                    return Err(format!("Klasse '{}': das Feld '{}' steht zweimal da, zuerst in {} -- jedes Feld nur einmal anlegen",
+                                       name, fname, erste));
+                }
                 // Ein STRUCT ... LAYOUT C als Feld: ein eigener Puffer je
                 // Objekt; mit Groesse ein Feld von Structs (`punkt[]`).
                 if let Some(groesse) = self.lagen.get(type_name).map(|l| l.groesse) {
@@ -6079,7 +6089,7 @@ impl Compiler {
                     let n: usize = dims.iter().map(|&k| k as usize).product();
                     let t = if array_dims.is_some() { struct_feldtyp_text(type_name, &dims[1..]) } else { type_name.clone() };
                     field_infos.push(FieldInfo { name: fname.clone(), type_name: t, array_dims: vec![], array_unten: vec![],
-                                                 struct_bytes: groesse * n });
+                                                 struct_bytes: groesse * n, zeile: feldzeile });
                     continue;
                 }
                 let mut dims: Vec<i64> = vec![];
@@ -6121,7 +6131,8 @@ impl Compiler {
                 }
                 if unten.iter().all(|&u| u == 0) { unten.clear(); }
                 field_infos.push(FieldInfo { name: fname.clone(),
-                    type_name: type_name.clone(), array_dims: dims, array_unten: unten, struct_bytes: 0 });
+                    type_name: type_name.clone(), array_dims: dims, array_unten: unten, struct_bytes: 0,
+                    zeile: feldzeile });
             } else {
                 // Der Parser legt je Name ein `Dim` an (`feld_dim`). Was
                 // anderes hier steht, darf nicht still verschwinden -- so
@@ -6167,6 +6178,52 @@ impl Compiler {
             interfaces: interfaces.clone(),
             compiled: vec![],
         });
+        Ok(())
+    }
+
+    /// Ein Feld, das eine Vorfahrin schon hat, mit ANDEREM Typ: die Laufzeit
+    /// legt beide auf denselben Platz (`model::programm_bauen`, der Typ der
+    /// Unterklasse gewinnt), und die Methoden der Vorfahrin brachen erst zur
+    /// Laufzeit ab ("Zuweisung an Feld a: erwartet STRING"). Mit gleichem
+    /// Typ ist es derselbe Platz -- harmlos, bleibt erlaubt. Laeuft nach
+    /// `register_class` aller Klassen: die Elternklasse darf weiter unten stehen.
+    fn geerbte_felder_pruefen(&mut self, cls_decls: &[(&Node, u32)]) -> CR {
+        for (cd, _) in cls_decls {
+            let Node::ClassDecl { name, .. } = cd else { continue };
+            let Some(ci) = self.classes.get(name) else { continue };
+            let mut fund: Option<(u32, String)> = None;
+            'felder: for fd in &ci.fields {
+                let mut wo = ci.parent_name.clone();
+                let mut schritte = 0;
+                while let Some(pi) = self.classes.get(&wo) {
+                    if let Some(alt) = pi.fields.iter().find(|a| a.name.eq_ignore_ascii_case(&fd.name)) {
+                        let gleich = alt.type_name.eq_ignore_ascii_case(&fd.type_name)
+                            && alt.array_dims == fd.array_dims && alt.array_unten == fd.array_unten
+                            && alt.struct_bytes == fd.struct_bytes;
+                        if !gleich {
+                            let zeig = |f: &FieldInfo| if f.array_dims.is_empty() { Self::typ_klartext(&f.type_name) }
+                                else { format!("ARRAY[{}] OF {}", f.array_dims.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", "),
+                                               Self::typ_klartext(&f.type_name)) };
+                            fund = Some((fd.zeile, format!(
+                                "Klasse '{}': das Feld '{}' erbt sie schon von '{}' ({}, als {}), hier steht es als {} -- beide teilen sich einen Platz, und die Methoden von '{}' bekaemen den falschen Typ. Einen anderen Namen waehlen oder die Zeile streichen",
+                                name, fd.name, wo, self.wo(alt.zeile), zeig(alt), zeig(fd), wo)));
+                            break 'felder;
+                        }
+                        // Gleicher Typ: derselbe Platz, die naechste Vorfahrin
+                        // hat ihn auch nicht anders.
+                        continue 'felder;
+                    }
+                    if pi.parent_name.is_empty() { break; }
+                    schritte += 1;
+                    if schritte > 64 { break; }
+                    wo = pi.parent_name.clone();
+                }
+            }
+            if let Some((zeile, text)) = fund {
+                self.err_line = zeile;
+                return Err(text);
+            }
+        }
         Ok(())
     }
 
@@ -7444,6 +7501,7 @@ fn uebersetzen(ast: &Node, external_types: &std::collections::HashSet<String>,
                 };
             }
         }
+        c.geerbte_felder_pruefen(&cls_decls)?;
         let reihe: Vec<(String, u32)> = cls_decls.iter().filter_map(|(cd, z)| match cd {
             Node::ClassDecl { name, .. } => Some((name.clone(), *z)),
             _ => None,

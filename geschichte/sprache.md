@@ -1631,3 +1631,31 @@ Danach noch ein fuenfter Fund aus derselben Runde:
 - Offen geblieben: zwei Felder gleichen Namens in einer Klasse (`DIM a AS
   INTEGER` und `DIM a AS STRING`) nimmt die Laufzeit still hin; das galt
   schon vorher fuer zwei getrennte Zeilen.
+
+## Doppelte Felder (2026-12-21)
+
+Der offene Rest von oben. Die Laufzeit gibt Feldern gleichen Namens EINEN
+Platz (`model::programm_bauen`, `lage.index`), der spaetere Typ gewinnt:
+
+- **Zweimal in einer Klasse** (`DIM a AS INTEGER`, `DIM A AS STRING`, auch
+  `DIM a, a AS INTEGER`, in CLASS wie STRUCT) lief still an. Jetzt meldet
+  `register_class` es an der zweiten Zeile und nennt die erste. Jedes
+  `FieldInfo` traegt dafuer seine Zeile (`zeile`). `STRUCT ... LAYOUT C`
+  meldete es schon (`cstruct.rs`).
+- **Geerbtes Feld mit anderem Typ** (`Basis` hat `wert AS INTEGER`, `Kind`
+  legt `wert AS STRING` an): beide auf einem Platz mit dem Typ der
+  Unterklasse, die Methoden von `Basis` rechneten auf einem Text oder brachen
+  erst zur Laufzeit ab ("Zuweisung an Feld a: erwartet STRING"). Jetzt ein
+  Fehler mit beiden Zeilen (`geerbte_felder_pruefen`, nach `register_class`
+  aller Klassen -- die Elternklasse darf weiter unten stehen). Mit GLEICHEM
+  Typ und gleichen Grenzen bleibt es erlaubt, das ist derselbe Platz.
+- Fuer bestehende Programme ist das ein Bruch nach `docs/stabilitaet.md`
+  ("Einen Fehler, der bisher still falsch rechnete, meldet eine neue
+  Fassung") -- gehoert in die Notizen der naechsten Fassung unter "Was sich
+  fuer bestehende Programme aendert". Im Repo tat es kein Programm; zwei
+  Faelle der Objektlage (`objektlage`, `objektfelder`) legten ein Feld
+  absichtlich mit anderem Typ neu an und nehmen jetzt denselben Typ bzw.
+  einen eigenen Namen.
+- Nicht angefasst: ein Feld und eine Methode oder PROPERTY gleichen Namens.
+  `k.a` liefert dann das Feld bzw. die PROPERTY; ob das ein Fehler sein
+  soll, ist eine eigene Frage.

@@ -90,6 +90,13 @@ Name wird ein Feld mit dem Typ seiner Gruppe. Nur einen Startwert gibt es in
 einer Feldzeile nicht. (Bis 2026.62 legte eine Feldzeile mit mehreren Namen
 still gar kein Feld an.)
 
+Jeden Namen gibt es in einer Klasse nur einmal: ein zweites Feld gleichen
+Namens ist ein Fehler, der beide Zeilen nennt. Eine Unterklasse darf ein
+geerbtes Feld nicht mit anderem Typ noch einmal anlegen -- beide teilten sich
+einen Platz, und die Methoden der Elternklasse bekämen den falschen Typ. Mit
+demselben Typ ist es derselbe Platz und erlaubt. (Bis 2026.62 lief beides
+still an.)
+
 **Ein `DIM` in einer Schleife fängt jede Runde frisch an** -- mit 0, `""`,
 `FALSE`, einem leeren Feld oder einer leeren MAP, wie in FreeBASIC und QBasic.
 Wer einen Wert über die Runden behalten will, schreibt das `DIM` vor die
