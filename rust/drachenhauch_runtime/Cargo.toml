@@ -123,15 +123,20 @@ socket2 = { version = "0.6.5", features = ["all"] }
 # supported").
 raylib = { package = "sola-raylib", version = "6.4", optional = true, default-features = false, features = ["bindgen", "noscreenshot"] }
 # db-Modul: SQLite (bundled = eigenes sqlite3.c, kein System-SQLite noetig).
-rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 # html-Modul: blockierender HTTP-Client (rustls-TLS fuer https).
-ureq = { version = "3", optional = true }
+# Ohne die Vorgabe-Features: ab ureq 3.6 bringt `rustls` den Anbieter
+# aws-lc-rs mit (bis 3.5 ring). Mit ring daneben (smtp, mysql) waeren dann
+# ZWEI Anbieter im Baum, und rustls koennte fuer mysql keinen mehr waehlen
+# (Absturz in CryptoProvider::get_default_or_install_from_crate_features).
+# Den Anbieter bekommt ureq ausdruecklich: html.rs, `tls::anbieter()`.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"], optional = true }
 # smtp-Modul: E-Mail verschicken. Das Protokoll selbst ist std::net, aber
 # ohne TLS ist es heute unbrauchbar -- jeder Anbieter verlangt STARTTLS oder
 # TLS-von-Anfang-an. rustls und webpki-roots liegen ueber ureq ohnehin schon
 # in der Lockfile; sie kosten hier also nichts Neues im Abhaengigkeitsbaum.
 # `ring` als Krypto-Anbieter (NICHT die Vorgabe aws-lc-rs), weil der eine
-# C-Toolchain mitbraeuchte -- dieselbe Wahl, die ureq schon getroffen hat.
+# C-Toolchain mitbraeuchte -- ureq bekommt denselben (`tls::anbieter()`).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
 webpki-roots = { version = "1.0", optional = true }
 # db-Modul gegen einen Server (docs/intern/entwurf-datenbanktreiber.md): PostgreSQL
@@ -182,11 +187,11 @@ mp4 = { version = "0.14", optional = true }
 # Automation), damit Bildschirmleser, Lupe und Sprachsteuerung ihn sehen.
 # Reines Rust; der Baum wird nur gebaut, wenn ein Hilfsprogramm danach fragt.
 accesskit = { version = "0.25", optional = true }
-cranelift-codegen = { version = "0.138", optional = true }
-cranelift-frontend = { version = "0.138", optional = true }
-cranelift-jit = { version = "0.138", optional = true }
-cranelift-module = { version = "0.138", optional = true }
-cranelift-native = { version = "0.138", optional = true }
+cranelift-codegen = { version = "0.139", optional = true }
+cranelift-frontend = { version = "0.139", optional = true }
+cranelift-jit = { version = "0.139", optional = true }
+cranelift-module = { version = "0.139", optional = true }
+cranelift-native = { version = "0.139", optional = true }
 # Fremde Bibliotheken laden (DECLARE ... LIB, src/ffi.rs).
 libloading = { version = "0.9", optional = true }
 
@@ -315,7 +320,7 @@ physik = ["dep:rapier2d", "dep:rapier3d"]
 # std::net; dazu rustls+webpki-roots fuer MQTT ueber TLS (mqtts://) --
 # dieselben Crates, die smtp, pg und ureq ohnehin in den Baum bringen.
 net = ["dep:rustls", "dep:webpki-roots"]
-http = ["dep:ureq"]
+http = ["dep:ureq", "dep:rustls", "dep:webpki-roots"]
 smtp = ["dep:rustls", "dep:webpki-roots"]
 serial = ["dep:serialport"]
 usb = ["dep:hidapi"]

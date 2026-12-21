@@ -91,7 +91,7 @@ mod glsl;
 mod httpd;
 #[cfg(feature = "smtp")]
 mod smtp;
-#[cfg(any(feature = "net", feature = "smtp", feature = "pg"))]
+#[cfg(any(feature = "net", feature = "smtp", feature = "pg", feature = "http"))]
 mod tls;
 mod zipdatei;
 // Siehe Cargo.toml: mimalloc statt des System-Verwalters (nicht im Web).
