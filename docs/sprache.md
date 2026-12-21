@@ -97,6 +97,25 @@ einen Platz, und die Methoden der Elternklasse bekämen den falschen Typ. Mit
 demselben Typ ist es derselbe Platz und erlaubt. (Bis 2026.62 lief beides
 still an.)
 
+Ein Feld heißt auch nicht wie eine SUB, FUNCTION oder PROPERTY derselben
+Klasse: `x.a` wäre sonst das Feld und `x.a()` die Methode, und als Rückruf
+ohne Klammern käme der Wert des Feldes statt der Methode. Neben einer
+PROPERTY sähen die Methoden der Klasse das Feld, alle draußen die PROPERTY.
+Das Feld hinter einer PROPERTY heißt darum anders, üblich ist ein
+Unterstrich. Über die Vererbung ist es erlaubt -- ein Feld einer
+Unterklasse darf heißen wie eine Methode der Elternklasse (im Studio heißt
+ein Timer `takt` wie `Takt()` des Fensters); dort entscheiden die Klammern:
+
+```basic
+CLASS Konto
+    DIM _stand AS INTEGER
+
+    PROPERTY GET stand() AS INTEGER
+        RETURN _stand
+    END PROPERTY
+END CLASS
+```
+
 **Ein `DIM` in einer Schleife fängt jede Runde frisch an** -- mit 0, `""`,
 `FALSE`, einem leeren Feld oder einer leeren MAP, wie in FreeBASIC und QBasic.
 Wer einen Wert über die Runden behalten will, schreibt das `DIM` vor die

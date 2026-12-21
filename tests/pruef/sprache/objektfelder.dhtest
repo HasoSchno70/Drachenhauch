@@ -589,3 +589,96 @@ STRUCT P
 END STRUCT
 --- fehler
 :3: Compile-Fehler: Klasse 'p': das Feld 'x' steht zweimal da, zuerst in fall.dh:2
+
+=== ein feld wie eine methode derselben klasse
+CLASS K
+    DIM x AS FLOAT
+    DIM a AS INTEGER
+    FUNCTION A() AS INTEGER
+        RETURN 77
+    END FUNCTION
+END CLASS
+' Bis 2026-12-21 ging das: k.a war das Feld, k.a() die Methode, und k.a als
+' Rueckruf lieferte den Wert des Feldes statt der Methode.
+--- fehler
+:3: Compile-Fehler: Klasse 'k': das Feld 'a' heisst wie eine Methode der Klasse -- x.a waere das Feld und x.a() die Methode
+
+=== ein feld wie eine sub derselben klasse
+CLASS K
+    SUB zeichnen()
+    END SUB
+    DIM zeichnen AS BOOLEAN
+END CLASS
+--- fehler
+:4: Compile-Fehler: Klasse 'k': das Feld 'zeichnen' heisst wie eine Methode der Klasse
+
+=== ein feld wie eine property derselben klasse
+CLASS K
+    DIM wert AS INTEGER
+    PROPERTY GET wert() AS INTEGER
+        RETURN wert * 10
+    END PROPERTY
+END CLASS
+--- fehler
+:2: Compile-Fehler: Klasse 'k': das Feld 'wert' heisst wie eine PROPERTY der Klasse -- in den Methoden der Klasse meinte der Name das Feld, draussen die PROPERTY. Das Feld umbenennen, z.B. _wert
+
+=== ein feld wie eine methode der elternklasse bleibt erlaubt
+' Das Studio legt die Controls als Felder in <Fenster>_Basis an; ein Timer
+' "takt" heisst dort wie StudioFenster.Takt(). Ueber die Vererbung
+' entscheiden die Klammern.
+CLASS Basis
+    DIM n AS INTEGER
+    SUB Takt()
+        PRINT "takt der basis"
+    END SUB
+END CLASS
+CLASS Kind EXTENDS Basis
+    DIM takt AS INTEGER
+    FUNCTION n() AS INTEGER
+        RETURN 99
+    END FUNCTION
+END CLASS
+CLASS Enkel EXTENDS Basis
+    PROPERTY GET n() AS INTEGER
+        RETURN 100
+    END PROPERTY
+END CLASS
+DIM k AS Kind = NEW Kind()
+k.takt = 3 : k.n = 4
+k.Takt()
+PRINT k.takt; " "; k.n; " "; k.n()
+DIM e AS Enkel = NEW Enkel()
+PRINT e.n
+--- erwartet
+takt der basis
+3 4 99
+100
+
+=== ein feld mit eigenem namen neben methoden und properties bleibt erlaubt
+CLASS Basis
+    DIM _wert AS INTEGER
+    PROPERTY GET wert() AS INTEGER
+        RETURN _wert * 10
+    END PROPERTY
+    PROPERTY SET wert(v AS INTEGER)
+        _wert = v
+    END PROPERTY
+    FUNCTION doppelt() AS INTEGER
+        RETURN _wert * 2
+    END FUNCTION
+    OPERATOR +(o AS Basis) AS INTEGER
+        RETURN _wert + o._wert
+    END OPERATOR
+END CLASS
+' Eine Methode gleichen Namens in einer FREMDEN Klasse stoert nicht.
+CLASS Fremd
+    DIM wert AS INTEGER
+    DIM doppelt AS INTEGER
+END CLASS
+DIM k AS Basis = NEW Basis()
+k.wert = 4
+DIM f AS Fremd = NEW Fremd()
+f.wert = 1 : f.doppelt = 2
+PRINT k.wert; " "; k.doppelt(); " "; k + k; " "; f.wert + f.doppelt
+--- erwartet
+40 8 8 3

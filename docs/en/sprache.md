@@ -96,6 +96,26 @@ field again with a different type -- both would share one slot, and the
 methods of the parent class would get the wrong type. With the same type it
 is the same slot and allowed. (Up to 2026.62, both ran silently.)
 
+A field also may not have the name of a SUB, FUNCTION or PROPERTY of the
+same class: `x.a` would be the field and `x.a()` the method, and as a
+callback without parentheses the value of the field would come instead of
+the method. Next to a PROPERTY, the methods of the class would see the field
+and everybody outside the PROPERTY. The field behind a PROPERTY therefore
+gets another name, usually with an underscore. Across inheritance it is
+allowed -- a field of a subclass may have the name of a method of the parent
+class (in the Studio a timer `takt` is named like the window's `Takt()`);
+there the parentheses decide:
+
+```basic
+CLASS Konto
+    DIM _stand AS INTEGER
+
+    PROPERTY GET stand() AS INTEGER
+        RETURN _stand
+    END PROPERTY
+END CLASS
+```
+
 **A `DIM` inside a loop starts fresh every round** -- with 0, `""`, `FALSE`,
 an empty array or an empty MAP, as in FreeBASIC and QBasic. If you want to
 keep a value across rounds, put the `DIM` before the loop:
