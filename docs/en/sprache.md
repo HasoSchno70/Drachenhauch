@@ -90,6 +90,12 @@ becomes a field with the type of its group. Only a start value is not
 allowed in a field line. (Up to 2026.62, a field line with several names
 silently declared no field at all.)
 
+Each name exists only once in a class: a second field with the same name is
+an error that names both lines. A subclass may not declare an inherited
+field again with a different type -- both would share one slot, and the
+methods of the parent class would get the wrong type. With the same type it
+is the same slot and allowed. (Up to 2026.62, both ran silently.)
+
 **A `DIM` inside a loop starts fresh every round** -- with 0, `""`, `FALSE`,
 an empty array or an empty MAP, as in FreeBASIC and QBasic. If you want to
 keep a value across rounds, put the `DIM` before the loop:

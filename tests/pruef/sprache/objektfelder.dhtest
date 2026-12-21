@@ -200,7 +200,7 @@ CLASS Basis
     DIM liste[3] AS INTEGER
 END CLASS
 CLASS Kind EXTENDS Basis
-    DIM wert AS FLOAT
+    DIM anteil AS FLOAT
     DIM texte[2] AS STRING
     DIM orte[2] AS Pos
     DIM pos AS Pos
@@ -213,19 +213,19 @@ END CLASS
 DIM a AS Kind : a = NEW Kind()
 DIM b AS Kind : b = NEW Kind()
 a.name = a.name + "x"
-a.wert = 2.5
+a.anteil = 2.5
 a.liste[1] = 7
 a.texte[0] = a.texte[0] + "t"
 a.orte[1].x = 3
 a.pos.x = 4
 a.c.x = 5
 ARRAY_PUSH(a.leer, 9)
-PRINT "["; a.name; "] ["; b.name; "] "; a.wert; " "; b.wert; " "; TYPEOF(b.wert)
+PRINT "["; a.name; "] ["; b.name; "] "; a.anteil; " "; b.anteil; " "; TYPEOF(b.anteil)
 PRINT a.liste[1]; " "; b.liste[1]; " ["; a.texte[0]; "] ["; b.texte[0]; "]"
 PRINT a.orte[1].x; " "; b.orte[1].x; " "; a.pos.x; " "; b.pos.x; " "; a.c.x; " "; b.c.x
 PRINT LEN(a.leer); " "; LEN(b.leer); " "; TYPEOF(b.tab); " "; TYPEOF(b.m); " "; b.v
 DIM c AS Kind : c = NEW Kind()
-PRINT LEN(c.leer); " "; c.liste[1]; " ["; c.texte[0]; "] "; c.orte[1].x; " "; c.pos.x; " "; c.c.x; " "; c.wert
+PRINT LEN(c.leer); " "; c.liste[1]; " ["; c.texte[0]; "] "; c.orte[1].x; " "; c.pos.x; " "; c.c.x; " "; c.anteil
 --- erwartet
 [x] [] 2.5 0.0 FLOAT
 7 0 [t] []
@@ -515,3 +515,77 @@ CLASS K
 END CLASS
 --- fehler
 :5: Parse-Fehler (5): Klasse 'k': Methode/Property 'PROPERTY GET x' ist mehrfach deklariert
+
+=== ein geerbtes feld mit anderem typ nennt beide zeilen
+CLASS Basis
+    DIM wert AS INTEGER
+    DIM name AS STRING
+    FUNCTION plus() AS INTEGER
+        RETURN wert + 1
+    END FUNCTION
+END CLASS
+CLASS Kind EXTENDS Basis
+    DIM name AS STRING
+    DIM wert AS STRING
+END CLASS
+' Bis 2026-12-21 lief das an, beide Felder teilten sich einen Platz mit dem
+' Typ der Unterklasse, und plus() rechnete auf einem Text.
+--- fehler
+:10: Compile-Fehler: Klasse 'kind': das Feld 'wert' erbt sie schon von 'basis' (fall.dh:2, als INTEGER), hier steht es als STRING
+
+=== ein geerbtes feld mit anderem typ auch wenn die elternklasse spaeter steht
+CLASS Kind EXTENDS Basis
+    DIM wert[4] AS FLOAT
+END CLASS
+CLASS Basis
+    DIM wert[3] AS FLOAT
+END CLASS
+--- fehler
+:2: Compile-Fehler: Klasse 'kind': das Feld 'wert' erbt sie schon von 'basis' (fall.dh:5, als ARRAY[3] OF FLOAT), hier steht es als ARRAY[4] OF FLOAT
+
+=== ein geerbtes feld mit gleichem typ bleibt erlaubt
+CLASS Basis
+    DIM wert AS FLOAT
+    SUB setz(v AS FLOAT)
+        wert = v
+    END SUB
+END CLASS
+CLASS Mitte EXTENDS Basis
+END CLASS
+CLASS Kind EXTENDS Mitte
+    DIM wert AS FLOAT
+    FUNCTION halb() AS FLOAT
+        RETURN wert / 2
+    END FUNCTION
+END CLASS
+DIM k AS Kind = NEW Kind()
+k.setz(3)
+PRINT k.halb(); " "; k.wert
+--- erwartet
+1.5 3.0
+
+=== ein feld zweimal in derselben klasse nennt die erste zeile
+CLASS K
+    DIM a AS INTEGER
+    DIM x AS FLOAT
+    DIM A AS STRING
+END CLASS
+' Bis 2026-12-21 still: beide auf einem Platz, der spaetere Typ gewann.
+--- fehler
+:4: Compile-Fehler: Klasse 'k': das Feld 'a' steht zweimal da, zuerst in fall.dh:2
+
+=== ein name zweimal in einer feldzeile
+CLASS K
+    DIM x AS FLOAT
+    DIM a, b, a AS INTEGER
+END CLASS
+--- fehler
+:3: Compile-Fehler: Klasse 'k': das Feld 'a' steht zweimal da, zuerst in fall.dh:3
+
+=== ein feld zweimal in einem struct
+STRUCT P
+    DIM x AS INTEGER
+    DIM x AS FLOAT
+END STRUCT
+--- fehler
+:3: Compile-Fehler: Klasse 'p': das Feld 'x' steht zweimal da, zuerst in fall.dh:2

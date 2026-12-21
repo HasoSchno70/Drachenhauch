@@ -54,22 +54,27 @@ Rex 4
 Dackel
 
 === ein feld, das die unterklasse noch einmal deklariert
+' Mit gleichem Typ derselbe Platz; mit anderem ein Fehler (seit
+' 2026-12-21, objektfelder.dhtest).
 CLASS Basis
     DIM wert AS INTEGER
     DIM rest AS INTEGER
+    FUNCTION doppelt() AS INTEGER
+        RETURN wert * 2
+    END FUNCTION
 END CLASS
 CLASS Kind EXTENDS Basis
-    DIM wert AS FLOAT
+    DIM wert AS INTEGER
 END CLASS
 DIM k AS Kind : k = NEW Kind()
 k.wert = 3
 k.rest = 7
-PRINT k.wert; " "; k.rest; " "; TYPEOF(k.wert)
+PRINT k.wert; " "; k.rest; " "; TYPEOF(k.wert); " "; k.doppelt()
 DIM b AS Basis : b = NEW Basis()
 b.wert = 5
 PRINT b.wert; " "; TYPEOF(b.wert)
 --- erwartet
-3.0 7 FLOAT
+3 7 INTEGER 6
 5 INTEGER
 
 === property neben einem feld an derselben stelle
