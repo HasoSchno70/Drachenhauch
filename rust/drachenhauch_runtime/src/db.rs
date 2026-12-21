@@ -965,7 +965,7 @@ mod my {
 #[cfg(feature = "pg")]
 fn tls_konfig(pruefen: bool) -> Result<rustls::ClientConfig, String> {
     use std::sync::Arc;
-    let anbieter = Arc::new(rustls::crypto::ring::default_provider());
+    let anbieter = Arc::new(crate::tls::anbieter());
     let stufe = rustls::ClientConfig::builder_with_provider(anbieter.clone())
         .with_safe_default_protocol_versions()
         .map_err(|e| format!("DB_OPEN: TLS liess sich nicht einrichten: {}", e))?;

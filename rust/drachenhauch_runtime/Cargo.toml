@@ -123,7 +123,7 @@ socket2 = { version = "0.6.5", features = ["all"] }
 # supported").
 raylib = { package = "sola-raylib", version = "6.4", optional = true, default-features = false, features = ["bindgen", "noscreenshot"] }
 # db-Modul: SQLite (bundled = eigenes sqlite3.c, kein System-SQLite noetig).
-rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 # html-Modul: blockierender HTTP-Client (rustls-TLS fuer https).
 ureq = { version = "3", optional = true }
 # smtp-Modul: E-Mail verschicken. Das Protokoll selbst ist std::net, aber
@@ -182,11 +182,11 @@ mp4 = { version = "0.14", optional = true }
 # Automation), damit Bildschirmleser, Lupe und Sprachsteuerung ihn sehen.
 # Reines Rust; der Baum wird nur gebaut, wenn ein Hilfsprogramm danach fragt.
 accesskit = { version = "0.25", optional = true }
-cranelift-codegen = { version = "0.138", optional = true }
-cranelift-frontend = { version = "0.138", optional = true }
-cranelift-jit = { version = "0.138", optional = true }
-cranelift-module = { version = "0.138", optional = true }
-cranelift-native = { version = "0.138", optional = true }
+cranelift-codegen = { version = "0.139", optional = true }
+cranelift-frontend = { version = "0.139", optional = true }
+cranelift-jit = { version = "0.139", optional = true }
+cranelift-module = { version = "0.139", optional = true }
+cranelift-native = { version = "0.139", optional = true }
 # Fremde Bibliotheken laden (DECLARE ... LIB, src/ffi.rs).
 libloading = { version = "0.9", optional = true }
 

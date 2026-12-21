@@ -651,7 +651,7 @@ Wgd4KHsA7TZu+nSZ/udaTaihZaGhRANCAATuhbBWKs4Z8JZOz7lhyYiueyk1usmF
         let zert = CertificateDer::from_pem_slice(TEST_ZERT.as_bytes()).unwrap();
         let schl = PrivateKeyDer::from_pem_slice(TEST_SCHLUESSEL.as_bytes()).unwrap();
         let konfig = std::sync::Arc::new(
-            rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+            rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(crate::tls::anbieter()))
                 .with_safe_default_protocol_versions().unwrap()
                 .with_no_client_auth()
                 .with_single_cert(vec![zert], schl).unwrap());

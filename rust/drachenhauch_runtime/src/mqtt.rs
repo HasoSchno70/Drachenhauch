@@ -691,7 +691,7 @@ mod tests {
                 .map(|z| z.unwrap())
                 .collect();
         let schluessel = PrivateKeyDer::from_pem_slice(include_bytes!("../testdaten/mqtt_tls/server.key")).unwrap();
-        let anbieter = Arc::new(rustls::crypto::ring::default_provider());
+        let anbieter = Arc::new(crate::tls::anbieter());
         let konfig = rustls::ServerConfig::builder_with_provider(anbieter)
             .with_safe_default_protocol_versions()
             .unwrap()

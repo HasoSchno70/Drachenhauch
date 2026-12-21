@@ -102,9 +102,21 @@ fn ca_lesen(pfad: &str, fn_: &str)
     Ok((w, alle))
 }
 
+/// Der Krypto-Anbieter aller TLS-Verbindungen: ring.
+///
+/// rustls 0.23.48 markiert `ring::default_provider` als veraltet, weil ring
+/// keine Post-Quanten-Schluesselvereinbarung kann. Der empfohlene Ersatz
+/// aws-lc-rs braeuchte eine C-Toolchain (cmake, nasm) -- dieselbe Abwaegung,
+/// die ureq und mysql (`rustls-tls-ring`) getroffen haben. Darum bleibt es bei
+/// ring, und die Warnung ist hier an EINER Stelle abgeschaltet.
+#[allow(deprecated)]
+pub fn anbieter() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 /// Die Konfiguration eines Clients mit diesen Wurzeln.
 pub fn konfig(w: rustls::RootCertStore, fn_: &str) -> Result<rustls::ClientConfig, String> {
-    Ok(rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    Ok(rustls::ClientConfig::builder_with_provider(Arc::new(anbieter()))
         .with_safe_default_protocol_versions()
         .map_err(|e| format!("{}TLS liess sich nicht einrichten: {}", praefix(fn_), e))?
         .with_root_certificates(w)
