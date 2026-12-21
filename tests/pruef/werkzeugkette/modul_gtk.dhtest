@@ -4495,3 +4495,143 @@ PRINT "gleich "; a = b; " "; LEN(a) > 1000
 CONST MODULE = "{sammlung}/../../../rust/module"
 --- erwartet
 gleich TRUE TRUE
+
+=== das foto einer tabelle zeigt ihre spaltenkoepfe
+' GTK_SNAPSHOT zeichnete auf eine Bildflaeche; dort liess der Pixel-Cache
+' von GTK seinen Clip auf die Zeilen stehen, und die Koepfe, die die Tabelle
+' danach zeichnet, fielen weg (im Fenster waren sie da). Gezaehlt werden die
+' Punkte in der Farbe der Kopfknoepfe: in der Tabelle und im ganzen Fenster.
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 oder ein Bildschirm fehlt"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK"
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("Koepfe", 300, 160)
+GTK_SET_PROPERTY(f, "accept-focus", FALSE)
+GTK_SET_PROPERTY(f, "focus-on-map", FALSE)
+DIM t AS GTKWIDGET = GTK_TABLE(["Titel", "Autor"])
+GTK_TABLE_ADD(t, ["Eins", "Zwei"])
+GTK_TABLE_ADD(t, ["Drei", "Vier"])
+DIM roll AS GTKWIDGET = GTK_SCROLLED()
+GTK_ADD(roll, t)
+GTK_ADD(f, roll)
+GTK_CSS("treeview header button { background: rgb(10, 200, 30); border: none; box-shadow: none; } treeview header button label { color: rgb(10, 200, 30); }")
+GTK_SHOW(f)
+
+' Das Lesen der Aufnahme von Hand: so laeuft der Fall auch mit einer
+' Laufzeit ohne Grafik. Ergebnis: Punkte in Kopffarbe, ihre unterste Reihe.
+DIM gruen, unterste AS INTEGER
+SUB zaehlen(datei AS STRING)
+    DIM r AS BUFFER = FILE_READ_BYTES(datei)
+    DIM w AS INTEGER = BUFFER_GET_U32(r, 16, "be")
+    DIM h AS INTEGER = BUFFER_GET_U32(r, 20, "be")
+    DIM je AS INTEGER = IIF(BUFFER_GET(r, 25) = 6, 4, 3)
+    DIM gepackt AS BUFFER = BUFFER_NEW(0)
+    DIM p AS INTEGER = 8
+    WHILE p < BUFFER_LEN(r)
+        DIM n AS INTEGER = BUFFER_GET_U32(r, p, "be")
+        IF BUFFER_GET_U32(r, p + 4, "be") = 1229209940 THEN gepackt = BUFFER_CONCAT(gepackt, BUFFER_SLICE(r, p + 8, p + 8 + n))
+        p = p + n + 12
+    WEND
+    DIM z AS BUFFER = BUFFER_INFLATE(gepackt)
+    gruen = 0 : unterste = -1
+    DIM x, y, k AS INTEGER
+    DIM breit AS INTEGER = w * je + 1
+    FOR y = 0 TO h - 1
+        DIM q AS INTEGER = y * breit
+        DIM art AS INTEGER = BUFFER_GET(z, q)
+        FOR x = 1 TO breit - 1
+            DIM li, ob, lo AS INTEGER
+            li = 0 : ob = 0 : lo = 0
+            IF x > je THEN li = BUFFER_GET(z, q + x - je)
+            IF y > 0 THEN ob = BUFFER_GET(z, q - breit + x)
+            IF x > je AND y > 0 THEN lo = BUFFER_GET(z, q - breit + x - je)
+            DIM dazu AS INTEGER = 0
+            SELECT CASE art
+                CASE 1: dazu = li
+                CASE 2: dazu = ob
+                CASE 3: dazu = (li + ob) \ 2
+                CASE 4
+                    DIM da, db, dc AS INTEGER
+                    da = ABS(ob - lo) : db = ABS(li - lo) : dc = ABS(li + ob - 2 * lo)
+                    dazu = IIF(da <= db AND da <= dc, li, IIF(db <= dc, ob, lo))
+            END SELECT
+            BUFFER_SET(z, q + x, (BUFFER_GET(z, q + x) + dazu) BAND 255)
+        NEXT
+        FOR x = 0 TO w - 1
+            k = q + 1 + x * je
+            IF BUFFER_GET(z, k) = 10 AND BUFFER_GET(z, k + 1) = 200 AND BUFFER_GET(z, k + 2) = 30 THEN
+                gruen = gruen + 1
+                unterste = y
+            END IF
+        NEXT
+    NEXT
+END SUB
+
+FUNCTION h(tag AS STRING, signal AS STRING) AS BOOLEAN
+    ' die Koepfe reichen ueber die ganze Breite und sind mindestens 12 hoch
+    GTK_SNAPSHOT(t, "tabelle.png")
+    zaehlen("tabelle.png")
+    PRINT "tabelle "; gruen >= GTK_GET_WIDTH(t) * 12; " oben "; unterste < GTK_GET_HEIGHT(t) \ 2
+    GTK_SNAPSHOT(f, "fenster.png")
+    zaehlen("fenster.png")
+    PRINT "fenster "; gruen >= GTK_GET_WIDTH(t) * 12
+    GTK_QUIT()
+    RETURN FALSE
+END FUNCTION
+GTK_TIMEOUT(300, "bereit")
+GTK_MAIN(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+tabelle TRUE oben TRUE
+fenster TRUE
+kritisch FALSE
