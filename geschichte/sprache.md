@@ -1659,3 +1659,36 @@ Platz (`model::programm_bauen`, `lage.index`), der spaetere Typ gewinnt:
 - Nicht angefasst: ein Feld und eine Methode oder PROPERTY gleichen Namens.
   `k.a` liefert dann das Feld bzw. die PROPERTY; ob das ein Fehler sein
   soll, ist eine eigene Frage.
+
+## Feld und Methode gleichen Namens (2026-12-21)
+
+Der Rest von oben, gleich danach gebaut. Gemessen vorher:
+
+- Feld `a` und `FUNCTION a()` in einer Klasse liefen nebeneinander: `k.a`
+  war das Feld, `k.a()` die Methode, in den Methoden ebenso. Aber `k.a` ohne
+  Klammern ist sonst die gebundene Methode (FUNCREF) -- als Rueckruf kam der
+  Wert des Feldes. Ein Parameter `AS FUNCREF` meldete das (Warnung, dann
+  Laufzeitfehler), eine Stelle ohne angesagten Typ nicht.
+- Feld `a` neben `PROPERTY GET a()`: in den Methoden der Klasse (auch im
+  Getter) das Feld, draussen die PROPERTY. Ueber die Vererbung (Feld in der
+  Basis, PROPERTY in der Unterklasse) sahen die Methoden der Basis das Feld,
+  alle draussen die PROPERTY -- zwei Werte unter einem Namen.
+- Feld in der Unterklasse wie eine Methode der Basis und umgekehrt: dasselbe.
+
+Jetzt ein Fehler beim Uebersetzen, aber nur in DERSELBEN Klasse
+(`register_class`, an der Zeile des Feldes). OPERATOR (`__op_add__`) und die
+inneren Namen der PROPERTYs (`__get_x`) zaehlen nicht, die PROPERTY ueber
+`property_set`.
+
+Der erste Entwurf meldete es auch ueber die Vererbung. Daran fielen drei
+Sammlungen des Studios: es legt die Controls als Felder in
+`<Fenster>_Basis` an, und in der Vorlage `4_zeichnen` heisst ein Timer
+`takt` wie `StudioFenster.Takt()`. Die Namen der Controls vergibt der
+Nutzer, die Methoden der Grundklasse kennt er nicht -- ueber die Vererbung
+bleibt es darum erlaubt, die Klammern entscheiden. Der Textabgleich der
+Klassen in diesem Repo und den Programmen daneben hatte das nicht gesehen,
+weil die Studio-Klasse erst aus `.dhform` und `.dh` zusammengesetzt wird:
+erst der volle Lauf von `tests/pruef` fand es.
+
+In derselben Klasse nutzte es kein Programm. Auch das ist ein Bruch fuer
+bestehende Programme und gehoert in die Notizen der naechsten Fassung.

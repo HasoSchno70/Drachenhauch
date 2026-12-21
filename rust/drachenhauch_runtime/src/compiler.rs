@@ -6166,6 +6166,30 @@ impl Compiler {
             Node::PropertyDecl { name, .. } => Some(name.to_lowercase()),
             _ => None,
         }).collect();
+        // Ein Feld, das heisst wie eine SUB/FUNCTION oder PROPERTY DERSELBEN
+        // Klasse (Namen ohne Gross/klein). Bis 2026-12-21 still: `x.a` war das
+        // Feld, `x.a()` die Methode, und `x.a` als Rueckruf (gebundene Methode
+        // ohne Klammern) lieferte den Wert des Feldes statt der Methode; neben
+        // einer PROPERTY sahen die Methoden der Klasse das Feld, alle draussen
+        // die PROPERTY. Ueber die Vererbung bleibt es erlaubt: das Studio legt
+        // die Controls als Felder in `<Fenster>_Basis` an, und ein Timer `takt`
+        // heisst wie `StudioFenster.Takt()` -- die Namen vergibt der Nutzer.
+        // OPERATOR (`__op_add__`) und die inneren Namen der PROPERTYs zaehlen
+        // nicht.
+        for fd in &field_infos {
+            let property = property_set.iter().any(|p| p.eq_ignore_ascii_case(&fd.name));
+            let methode = !property && method_sigs.keys()
+                .any(|m: &String| !m.starts_with("__") && m.eq_ignore_ascii_case(&fd.name));
+            if !property && !methode { continue; }
+            self.err_line = fd.zeile;
+            return Err(if methode {
+                format!("Klasse '{}': das Feld '{}' heisst wie eine Methode der Klasse -- x.{} waere das Feld und x.{}() die Methode, als Rueckruf ohne Klammern kaeme der Wert des Feldes statt der Methode. Einen der beiden umbenennen",
+                        name, fd.name, fd.name, fd.name)
+            } else {
+                format!("Klasse '{}': das Feld '{}' heisst wie eine PROPERTY der Klasse -- in den Methoden der Klasse meinte der Name das Feld, draussen die PROPERTY. Das Feld umbenennen, z.B. _{}",
+                        name, fd.name, fd.name)
+            });
+        }
         self.classes.insert(name.clone(), ClassInfo {
             name: name.clone(),
             parent_name: parent.clone().unwrap_or_default(),
