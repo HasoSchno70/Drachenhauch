@@ -270,7 +270,7 @@ impl Lexer {
             self.advance();
             return self.scan_string(line, col, true);
         }
-        if ch.is_ascii_digit() { return self.scan_number(line, col); }
+        if ch.is_ascii_digit() || self.punkt_zahl() { return self.scan_number(line, col); }
 
         if ch == '&' {
             let nxt = self.peek(1);
@@ -355,6 +355,15 @@ impl Lexer {
         }
         self.push(Tt::Str, Val::Str(chars), line, col);
         Ok(())
+    }
+
+    /// Beginnt hier eine Zahl ohne fuehrende Null (`.5`)? Klebt der Punkt an
+    /// einem Namen, einer Zahl oder einer Klammer, ist er ein Zugriff -- dann
+    /// bleibt es bei der Meldung dort (`feld.5`, `1.5.3`).
+    fn punkt_zahl(&self) -> bool {
+        if self.peek(0) != '.' || !self.peek(1).is_ascii_digit() { return false; }
+        let vor = if self.pos > 0 { self.src[self.pos - 1] } else { '\n' };
+        !(vor.is_alphanumeric() || matches!(vor, '_' | '$' | '.' | ')' | ']' | '}' | '"'))
     }
 
     fn scan_number(&mut self, line: usize, col: usize) -> Result<(), LexError> {

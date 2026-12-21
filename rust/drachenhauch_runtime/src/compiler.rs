@@ -6055,13 +6055,14 @@ impl Compiler {
         self.class_lines.insert(name.to_string(), zeile);
         let mut field_infos = Vec::new();
         for f in fields {
-            if let Node::Dim { name: fname, .. } = f {
+            if let Node::Dim { name: fname, .. } = unwrap_stmt(f) {
                 self.warn_verdeckt(fname, zeile, "Feld",
                     "In den Methoden der Klasse meint der Name das Feld, nicht die Konstante.");
             }
         }
         for f in fields {
-            if let Node::Dim { name: fname, type_name, array_dims } = f {
+            let feldzeile = stmt_line(f);
+            if let Node::Dim { name: fname, type_name, array_dims } = unwrap_stmt(f) {
                 // Ein STRUCT ... LAYOUT C als Feld: ein eigener Puffer je
                 // Objekt; mit Groesse ein Feld von Structs (`punkt[]`).
                 if let Some(groesse) = self.lagen.get(type_name).map(|l| l.groesse) {
@@ -6070,8 +6071,8 @@ impl Compiler {
                         match self.feste_groesse(de) {
                             Some(k) => dims.push(k),
                             None => {
-                                self.err_line = zeile;
-                                return Err(format!("Array-Feld '{}' braucht konstante INTEGER-Groesse", fname));
+                                self.err_line = feldzeile;
+                                return Err(format!("Array-Feld '{}' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST", fname));
                             }
                         }
                     }
@@ -6085,31 +6086,48 @@ impl Compiler {
                 let mut unten: Vec<i64> = vec![];
                 for de in array_dims.iter().flatten() {
                     match de {
-                        Node::NumberLit(NumV::Int(i)) => { dims.push(*i); unten.push(0); }
                         // `[1 TO 9]`: beide Grenzen muessen beim Uebersetzen
                         // feststehen, wie die Groesse.
                         Node::Bereich { von, bis } => {
                             let (lo, hi) = match (self.falten(von), self.falten(bis)) {
                                 (Some(crate::value::Value::Int(lo)), Some(crate::value::Value::Int(hi))) => (lo, hi),
                                 _ => {
-                                    self.err_line = zeile;
-                                    return Err(format!("Array-Feld '{}' braucht konstante INTEGER-Grenzen", fname));
+                                    self.err_line = feldzeile;
+                                    return Err(format!("Array-Feld '{}' braucht konstante INTEGER-Grenzen -- Zahlen oder globale CONSTs", fname));
                                 }
                             };
                             if hi < lo - 1 {
-                                self.err_line = zeile;
+                                self.err_line = feldzeile;
                                 return Err(format!("Array-Feld '{}': die Obergrenze {} liegt unter der Untergrenze {}", fname, hi, lo));
                             }
                             dims.push(hi - lo + 1);
                             unten.push(lo);
                         }
-                        _ => return Err(format!(
-                            "Array-Feld '{}' braucht konstante INTEGER-Groesse", fname)),
+                        // Eine Zahl, eine globale CONST oder eine Rechnung
+                        // daraus. Die Groesse steht im Bauplan der Klasse,
+                        // muss also feststehen, bevor das Programm laeuft.
+                        _ => match self.falten(de) {
+                            Some(crate::value::Value::Int(k)) if k >= 0 => { dims.push(k); unten.push(0); }
+                            Some(crate::value::Value::Int(k)) => {
+                                self.err_line = feldzeile;
+                                return Err(format!("Array-Feld '{}': die Groesse {} ist negativ", fname, k));
+                            }
+                            _ => {
+                                self.err_line = feldzeile;
+                                return Err(format!("Array-Feld '{}' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST", fname));
+                            }
+                        },
                     }
                 }
                 if unten.iter().all(|&u| u == 0) { unten.clear(); }
                 field_infos.push(FieldInfo { name: fname.clone(),
                     type_name: type_name.clone(), array_dims: dims, array_unten: unten, struct_bytes: 0 });
+            } else {
+                // Der Parser legt je Name ein `Dim` an (`feld_dim`). Was
+                // anderes hier steht, darf nicht still verschwinden -- so
+                // fehlten bis 2026-12-20 die Felder aus `DIM x, y AS FLOAT`.
+                self.err_line = feldzeile;
+                return Err(format!("Klasse '{}': diese Feldzeile ist nicht verstanden -- ein Feld je Name, DIM x, y AS FLOAT", name));
             }
         }
         let mut method_sigs = HashMap::new();
@@ -6124,6 +6142,9 @@ impl Compiler {
             // Freie Funktionen lehnen ein Duplikat bereits klar ab
             // (register_stub) -- hier symmetrisch.
             if method_sigs.contains_key(mname) {
+                // Meist faengt es schon der Parser, mit der Zeile der zweiten
+                // Methode; hier bleibt der Kopf der Klasse.
+                self.err_line = zeile;
                 return Err(format!(
                     "Klasse '{}': Methode/Property '{}' ist mehrfach deklariert",
                     name, mname));

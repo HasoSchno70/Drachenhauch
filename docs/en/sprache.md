@@ -84,6 +84,12 @@ DIM spieler AS STRING = "Anna"
 This works for one variable per line; in a CLASS, `SUB Init()` sets the
 start values of the fields.
 
+`DIM` declares the fields of a CLASS or STRUCT the same way, several in one
+line too (`DIM x, y AS FLOAT`, `DIM werte[4], n AS INTEGER`) -- every name
+becomes a field with the type of its group. Only a start value is not
+allowed in a field line. (Up to 2026.62, a field line with several names
+silently declared no field at all.)
+
 **A `DIM` inside a loop starts fresh every round** -- with 0, `""`, `FALSE`,
 an empty array or an empty MAP, as in FreeBASIC and QBasic. If you want to
 keep a value across rounds, put the `DIM` before the loop:
@@ -184,6 +190,7 @@ okt = &O755               ' octal (like VAL("&O755"))
 DIM f AS FLOAT
 f = 3.14
 f = 1.5e3                 ' exponent: 1500.0 (also 2.5E-3, 1e9)
+f = .5                    ' without a leading zero: 0.5
 ```
 
 Hex and binary are INTEGER constants only — no floats. All three notations yield the same INTEGER value.
@@ -621,6 +628,7 @@ END SELECT
 - The subject (`punkte`) is evaluated **once**, even for function calls with side effects.
 - The first matching CASE wins; after that it stops.
 - Also works with STRINGs (`SELECT CASE name CASE "Anna", "Bert" THEN ... END SELECT`).
+- An `END` alone on its line ends the program here too, in every branch, even right before `END SELECT`.
 
 ## Loops: FOR and WHILE
 
@@ -709,6 +717,12 @@ NEXT
 ```
 
 Works in `FOR`, `FOR EACH`, `WHILE`, `REPEAT/UNTIL` and `DO/LOOP`.
+
+Both always mean the **innermost** loop. If you like to spell out the kind,
+you can: `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE DO` and
+`CONTINUE REPEAT` (`FOR EACH` counts as `FOR`), and likewise `EXIT FOR` etc.
+instead of `BREAK`. If the kind does not match the innermost loop, that is a
+compile-time error.
 
 ## DATA / READ / RESTORE
 
@@ -1237,6 +1251,21 @@ the slots from `LBOUND`, and `dhrt --check` warns about a fixed index outside
 fixed bounds (`tage[0]`). Arrays of `STRUCT … LAYOUT C` have no lower bound of
 their own (they are laid out as in C).
 
+**As a field of a class or a STRUCT** the size must be known at compile time:
+a number, a global `CONST` or a calculation made of them. For a size that is
+only known at run time, use an array without a size that grows in `Init` with
+`ARRAY_PUSH`:
+
+```basic
+CONST STIMMEN = 4
+
+CLASS Mischer
+    DIM pegel[STIMMEN] AS FLOAT          ' fixed size, also [1 TO STIMMEN]
+    DIM verlauf[STIMMEN * 2, 16] AS FLOAT
+    DIM namen AS ARRAY OF STRING         ' grows with ARRAY_PUSH
+END CLASS
+```
+
 Arrays of external types (e.g. SPRITE) are possible; the default value is `NIL`:
 
 ```basic
@@ -1373,8 +1402,7 @@ More under [Standard built-ins → Maps](builtins-core.md#maps).
 
 ```basic
 CLASS Player
-    DIM x AS FLOAT
-    DIM y AS FLOAT
+    DIM x, y AS FLOAT
     DIM hp AS INTEGER
 
     SUB Init(start_x AS FLOAT, start_y AS FLOAT)

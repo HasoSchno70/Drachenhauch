@@ -80,6 +80,8 @@ EXIT FUNCTION gibt es in Drachenhauch nicht -- eine FUNCTION liefert ihren Wert 
 EXIT {} steht in einer {} -- das passt nicht zusammen	EXIT {} is inside a {} -- that does not fit
 EXIT {} -- die innerste Schleife ist aber eine {}-Schleife. BREAK verlaesst immer die innerste	EXIT {} -- but the innermost loop is a {} loop. BREAK always leaves the innermost one
 EXIT {} steht in keiner {}-Schleife	EXIT {} is not inside a {} loop
+CONTINUE {} -- die innerste Schleife ist aber eine {}-Schleife. CONTINUE setzt immer die innerste fort	CONTINUE {} -- but the innermost loop is a {} loop. CONTINUE always continues the innermost one
+CONTINUE {} steht in keiner {}-Schleife	CONTINUE {} is not inside a {} loop
 SWAP a, b: erwartet ',' zwischen den beiden Variablen	SWAP a, b: expected ',' between the two variables
 IMPORT braucht Anfuehrungszeichen: IMPORT "{}" (eigene Datei mit Endung: IMPORT "{}.dh")	IMPORT needs quotes: IMPORT "{}" (your own file with its extension: IMPORT "{}.dh")
 '=' als Anweisung -- meintest du eine Zuweisung?	'=' as a statement -- did you mean an assignment?
@@ -305,8 +307,11 @@ Ungueltiges Tupel-Assignment-Ziel	Invalid tuple assignment target
 '{}' ist schon in {} deklariert -- eines von beiden umbenennen	'{}' is already declared in {} -- rename one of them
 Klasse '{}' ist schon deklariert	Class '{}' is already declared
 Klasse '{}' ist schon in {} deklariert -- eine von beiden umbenennen	Class '{}' is already declared in {} -- rename one of them
-Array-Feld '{}' braucht konstante INTEGER-Groesse	Array field '{}' needs a constant INTEGER size
+Array-Feld '{}' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST	Array field '{}' needs a constant INTEGER size -- a number or a global CONST
+Array-Feld '{}' braucht konstante INTEGER-Grenzen -- Zahlen oder globale CONSTs	Array field '{}' needs constant INTEGER bounds -- numbers or global CONSTs
+Array-Feld '{}': die Groesse {} ist negativ	Array field '{}': the size {} is negative
 Klasse '{}': Methode/Property '{}' ist mehrfach deklariert	Class '{}': method/property '{}' is declared more than once
+Klasse '{}': diese Feldzeile ist nicht verstanden -- ein Feld je Name, DIM x, y AS FLOAT	Class '{}': this field line is not understood -- one field per name, DIM x, y AS FLOAT
 STATIC CONST {}.{}: doppelt deklariert	STATIC CONST {}.{}: declared twice
 In FUNCTION {} steht eine Zuweisung an '{}' -- in Drachenhauch liefert eine FUNCTION ihren Wert mit RETURN: RETURN ergebnis (statt {} = ergebnis)	FUNCTION {} contains an assignment to '{}' -- in Drachenhauch a FUNCTION returns its value with RETURN: RETURN result (instead of {} = result)
 {}: kein Parameter '{}'	{}: no parameter '{}'

@@ -36,6 +36,25 @@ PRINT a[0]; " "; a[1]
 --- erwartet
 schluessel name
 
+=== eine zahl ohne fuehrende null
+DIM s AS ARRAY OF INTEGER
+DIM l AS ARRAY OF INTEGER
+DIM a AS ARRAY OF STRING
+DIM q AS STRING = "x = .5 + h.y"
+(s, l, a) = SYNTAX_SPANS(q)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(s) - 1
+    PRINT a[i]; "="; MID$(q, s[i], l[i])
+NEXT
+--- erwartet
+name=x
+operator==
+zahl=.5
+operator=+
+name=h
+operator=.
+name=y
+
 === kommentar und zahl
 DIM s AS ARRAY OF INTEGER
 DIM l AS ARRAY OF INTEGER

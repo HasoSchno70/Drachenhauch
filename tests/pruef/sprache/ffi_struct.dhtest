@@ -1039,7 +1039,7 @@ e ist in FOR EACH eine Kopie des Elements -- e.x = ... ginge ins Leere; ins Feld
 FOR EACH e: e ist schon als INTEGER angelegt -- fuer die Elemente von ps eine Variable vom Typ Punkt nehmen
 FOR EACH i, ... geht nicht ueber ps -- mit Index: FOR i = 0 TO LEN(ps) - 1
 ps ist ein Feld von Structs -- erst ein Index: ps[0].x
-Array-Feld 'e' braucht konstante INTEGER-Groesse
+Array-Feld 'e' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST
 ok
 'GIBTS' ist kein Typ fuer fremde Bibliotheken (moeglich: ein STRUCT ... LAYOUT C oder BYTE, UBYTE, SHORT, USHORT, LONG, ULONG, INTEGER, ZEIGER, SINGLE, FLOAT, BOOLEAN, TEXT, WTEXT, BUFFER, VALIST)
 STRUCT A LAYOUT C enthaelt sich selbst (ueber a) -- ein Struct kann sich nicht einbetten, nur einen ZEIGER auf sich haben

@@ -801,8 +801,9 @@ fn typ_raten(name: &str, rechts: Option<&str>) -> &'static str {
     let ohne = crate::symbole::ohne_kommentare_und_texte(r);
     if ohne.contains('/') { return "FLOAT"; }
     let b: Vec<char> = ohne.chars().collect();
-    for k in 1..b.len().saturating_sub(1) {
-        if b[k] == '.' && b[k - 1].is_ascii_digit() && b[k + 1].is_ascii_digit() { return "FLOAT"; }
+    for k in 0..b.len().saturating_sub(1) {
+        // `1.5` und `.5` (ohne fuehrende Null); `feld.x` ist keine Zahl.
+        if b[k] == '.' && b[k + 1].is_ascii_digit() { return "FLOAT"; }
     }
     "INTEGER"
 }
@@ -1974,6 +1975,8 @@ END SUB";
     fn typ_raten_aus_dem_wert() {
         assert_eq!(typ_raten("n", Some("3")), "INTEGER");
         assert_eq!(typ_raten("n", Some("3.5")), "FLOAT");
+        assert_eq!(typ_raten("n", Some(".5")), "FLOAT");
+        assert_eq!(typ_raten("n", Some("held.hp")), "INTEGER");
         assert_eq!(typ_raten("n", Some("a / 2")), "FLOAT");
         assert_eq!(typ_raten("n", Some("TRUE")), "BOOLEAN");
         assert_eq!(typ_raten("n", Some("UPPER$(x)")), "STRING");

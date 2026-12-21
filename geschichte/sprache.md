@@ -1593,3 +1593,41 @@ halb: den Typ, den das Objekt beim Uebersetzen hat, kennt der Compiler
 Pruefung: vier Faelle in `sprache/named_args`; Gegenproben (Methode wie
 frueher abgelehnt, abstrakte Klasse ohne Blick in die Schnittstelle, eigene
 Klasse wie frueher) fallen je an den neuen Faellen.
+
+## Vier Funde aus der Musikdemo Tiefenlicht (2026-12-20)
+
+Beim Bau von `examples/tiefenlicht` war viermal eine andere Schreibweise noetig:
+
+- **`END` direkt vor `END SELECT` im `CASE ELSE`** gab "Erwartet END SELECT".
+  Der Zweig hatte eine eigene Schleife, die an jedem `END` hielt; jetzt geht er
+  wie alle anderen durch `block_until`.
+- **Klassenfeld mit `CONST` als Groesse** (`DIM a[N]`): nur eine nackte Zahl
+  ging, obwohl `[1 TO N]` und Felder von C-Structs laengst ueber `falten`
+  liefen. Nun alle drei. Die Felder einer Klasse reisen als `Stmt` mit ihrer
+  Zeile, damit die Meldung die Zeile des Feldes nennt. Im Namensraum
+  (`IMPORT ... AS kern`) wird auch die Groesse umgeschrieben -- sonst naehme
+  `DIM a[N]` im Modul still das `N` des Hauptprogramms.
+- **`CONTINUE FOR`/`WHILE`/`DO`/`REPEAT`** wie `EXIT FOR`: nur, wenn die Art
+  zur innersten Schleife passt.
+- **`.5` ohne fuehrende Null** (`Lexer::punkt_zahl`): nur, wenn der Punkt nicht
+  an einem Namen, einer Zahl oder einer Klammer klebt. Dieselbe Regel steht in
+  `syntax.rs` und in der VS-Code-Grammatik.
+
+Danach noch ein fuenfter Fund aus derselben Runde:
+
+- **`DIM x, y AS FLOAT` in einer Klasse legte kein Feld an.** Der Parser
+  lieferte die Zeile als `MultiDim`, `register_class` nahm nur `Dim` und
+  uebersprang sie still -- erst der Zugriff brach mit "Feld 'x' existiert
+  nicht" ab. Jetzt zerlegt `feld_dim` die Zeile in ein `Dim` je Name, jedes
+  mit der Zeile; `register_class` meldet alles andere, statt es zu
+  ueberspringen. Ein Startwert in einer solchen Zeile heisst wie bei einem
+  einzelnen Feld "Ein Feld bekommt keinen Startwert". Im Repo nutzte noch
+  kein Programm die Form, darum aendert sich fuer bestehenden Code nichts.
+- **"Methode/Property ... ist mehrfach deklariert"** stand ohne Zeile da.
+  Methoden tragen im Baum keine Zeile; der Parser prueft es darum selbst beim
+  Anhaengen (`methoden_doppelt`) und nennt die Zeile der zweiten, eine
+  Property als `PROPERTY GET x` statt `__get_x`. `register_class` prueft es
+  weiter mit der Zeile des Klassenkopfs.
+- Offen geblieben: zwei Felder gleichen Namens in einer Klasse (`DIM a AS
+  INTEGER` und `DIM a AS STRING`) nimmt die Laufzeit still hin; das galt
+  schon vorher fuer zwei getrennte Zeilen.
