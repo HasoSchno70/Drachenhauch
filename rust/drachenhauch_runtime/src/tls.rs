@@ -7,6 +7,9 @@
 //! `ClientConfig::builder()` geraten: waeren einmal zwei Krypto-Anbieter im
 //! Baum, liefe der Ratepfad in einen Absturz.
 
+// Mit http allein (ohne net/smtp/pg) braucht html.rs nur `anbieter()`.
+#![cfg_attr(not(any(feature = "net", feature = "smtp", feature = "pg")), allow(dead_code, unused_imports))]
+
 #[cfg(any(feature = "net", feature = "smtp"))]
 use std::io::{Read, Write};
 #[cfg(any(feature = "net", feature = "smtp"))]

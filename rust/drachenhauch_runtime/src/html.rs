@@ -187,14 +187,18 @@ fn agent(ca: Option<&str>, timeout_ms: u64) -> Result<ureq::Agent, HttpErr> {
         .http_status_as_error(false)
         .user_agent(USER_AGENT)
         .timeout_global(Some(Duration::from_millis(timeout_ms)));
-    let Some(pfad) = ca else { return Ok(konfig.build().new_agent()) };
+    // Der Anbieter ausdruecklich (ring, wie alle TLS-Verbindungen): ureq ist
+    // ohne eigenen eingebunden (Cargo.toml).
+    let tls = ureq::tls::TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(std::sync::Arc::new(crate::tls::anbieter()));
+    let Some(pfad) = ca else { return Ok(konfig.tls_config(tls.build()).build().new_agent()) };
     #[cfg(feature = "net")]
     {
         let fehler = |msg: String| HttpErr { msg, status: 0, headers: vec![] };
         let wurzeln: Vec<ureq::tls::Certificate<'static>> =
             crate::tls::ca_zertifikate(pfad, "NET_SET_TLS_CA").map_err(fehler)?
                 .iter().map(|z| ureq::tls::Certificate::from_der(z.as_ref()).to_owned()).collect();
-        let tls = ureq::tls::TlsConfig::builder()
+        let tls = tls
             .root_certs(ureq::tls::RootCerts::Specific(std::sync::Arc::new(wurzeln)))
             .build();
         Ok(konfig.tls_config(tls).build().new_agent())
