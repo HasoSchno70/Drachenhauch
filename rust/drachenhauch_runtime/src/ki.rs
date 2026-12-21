@@ -135,7 +135,7 @@ pub(crate) fn liste(woerter: &[String], mit_text: bool) -> (String, usize) {
 
 pub(crate) fn leitfaden() -> String {
     let text = if crate::meldung::englisch() { LEITFADEN_EN } else { LEITFADEN };
-    let fassung = env!("CARGO_PKG_VERSION");
+    let fassung = crate::paket::kennung_anzeigen(&crate::paket::bau_kennung());
     let zeile = if crate::meldung::englisch() {
         format!("<!-- dhrt {} -- created by `dhrt ki`; it fits this version of the runtime. -->\n\n", fassung)
     } else {

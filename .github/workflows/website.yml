@@ -15,11 +15,14 @@
 # stimmen, prueft tests/pruef/werkzeuge/werkzeug_website.dhtest in der
 # normalen CI.
 #
-# Neu gebaut wird bei Aenderungen an Doku, Website und Web-Teil und von
-# Hand (Actions -> Website -> Run workflow) -- nach einer Fassung lohnt der
-# Handgriff, damit die Spielwiese deren Laufzeit bekommt. Ein Lauf fuer das
+# Die Website zeigt die letzte STABILE Fassung (seit 2026-12, Takt in
+# docs/stabilitaet.md): Handbuch und Spielwiese werden aus deren Tag gebaut,
+# nicht aus main -- sonst beschriebe das Handbuch Befehle, die erst in der
+# Vorschau stecken. Ein Lauf am Tag fragt, ob es eine neue Fassung gibt
+# (die Seite traegt ihre in fassung.txt), und baut nur dann; von Hand
+# (Actions -> Website -> Run workflow) baut er immer. Ein Lauf fuer das
 # Ereignis "release" fiele an der Regel von Pages, nur von main zu
-# veroeffentlichen.
+# veroeffentlichen -- darum die Frage am Tag statt des Ereignisses.
 #
 # Voraussetzung: in den Einstellungen des Repositorys steht Pages auf
 # "GitHub Actions" als Quelle.
@@ -27,20 +30,9 @@
 name: Website
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "docs/**"
-      - "tools/website.dh"
-      - "daten/bilder/**"
-      - "examples/screenshots/**"
-      - "examples/webspiel/**"
-      - "web/**"
-      - "rust/build_wasm.py"
-      - "rust/drachenhauch_runtime/Cargo.toml"
-      - "rust/drachenhauch_runtime/Cargo.lock"
-      - "rust/drachenhauch_runtime/src/**"
-      - ".github/workflows/website.yml"
+  schedule:
+    # taeglich 04:41 UTC: neue stabile Fassung? (sonst baut der Lauf nichts)
+    - cron: "41 4 * * *"
   # Auch der Quelltext der Laufzeit: die Spielwiese IST diese Laufzeit, und ein
   # Rust-PR, der nur fuer den Desktop uebersetzt, faellt sonst erst auf, wenn
   # jemand die Website von Hand neu baut.
@@ -69,10 +61,41 @@ env:
   SPIELWIESE_DEMO: examples/webspiel/main.dh
 
 jobs:
+  # Welche Fassung, und ist die Seite schon auf ihr? Ein Pull Request baut
+  # seinen eigenen Stand (nur als Pruefung, ohne Veroeffentlichen).
+  stand:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.s.outputs.ref }}
+      bauen: ${{ steps.s.outputs.bauen }}
+    steps:
+      - name: Letzte stabile Fassung
+        id: s
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EREIGNIS: ${{ github.event_name }}
+        run: |
+          if [ "$EREIGNIS" = "pull_request" ]; then
+            echo "ref=" >> "$GITHUB_OUTPUT"; echo "bauen=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # "Latest" ist nie ein Entwurf und nie die Vorschau (Vorab-Release).
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          seite="$(curl -fsS "https://hasoschno70.github.io/Drachenhauch/fassung.txt" 2>/dev/null | tr -d '[:space:]' || true)"
+          bauen=true
+          if [ "$EREIGNIS" = "schedule" ] && [ "$seite" = "$tag" ]; then bauen=false; fi
+          echo "Fassung $tag, Seite ${seite:-unbekannt}, bauen $bauen"
+          echo "ref=$tag" >> "$GITHUB_OUTPUT"
+          echo "bauen=$bauen" >> "$GITHUB_OUTPUT"
+
   bauen:
+    needs: stand
+    if: ${{ needs.stand.outputs.bauen == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # leer = der ausloesende Stand (Pull Request)
+          ref: ${{ needs.stand.outputs.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -115,7 +138,12 @@ jobs:
           ls -la web
 
       - name: Website bauen
-        run: rust/drachenhauch_runtime/target/release/dhrt run tools/website.dh -- --ziel _site --spielwiese web
+        env:
+          FASSUNG: ${{ needs.stand.outputs.ref }}
+        run: |
+          rust/drachenhauch_runtime/target/release/dhrt run tools/website.dh -- --ziel _site --spielwiese web
+          # Woran der naechste Lauf erkennt, auf welcher Fassung die Seite steht.
+          if [ -n "$FASSUNG" ]; then echo "$FASSUNG" > _site/fassung.txt; fi
 
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'

@@ -928,7 +928,7 @@ A render target is an off-screen surface you draw on just like on the window
 | `RENDERTARGET_FREE(rt)` | release the target and its graphics memory — not while drawing into it (first `RENDERTARGET_END`); releasing twice is silent |
 | `RENDERTARGET_BEGIN(target)` | draw there from now on |
 | `RENDERTARGET_END()` | back to the window -- if it is missing before `FLIP`, FLIP stops with a message (otherwise the whole frame would go into the target) |
-| `RENDERTARGET_DRAW(rt, x, y [, scale [, tint [, mirrored]]])` | stamp the target onto the window like an image |
+| `RENDERTARGET_DRAW(rt, x, y [, scale [, tint [, mirrored]]])` | stamp the target onto the window like an image, or between `RENDERTARGET_BEGIN` and `END` into another target |
 | `RENDERTARGET_CLEAR(rt [, color])` | clear by hand — needed when `behalten` is on |
 | `RENDERTARGET_IMAGE(rt)` → IMAGE | the content as an image — whatever was drawn since `RENDERTARGET_BEGIN` is played back **right away** for this, not only at `FLIP`. This gets a chart into a PDF (`PDF_IMAGE`) or a file (`IMAGE_SAVE`) |
 
@@ -937,8 +937,15 @@ every frame. A trail, by contrast, comes about like this: `behalten = TRUE`,
 and each frame a `BLEND_MODE("mult")` with a dark grey fullscreen `BOX` over
 it — that makes old content fade instead of deleting it.
 
-A target **cannot draw itself**; a `RENDERTARGET_DRAW` inside another target
-does nothing.
+A target can also be drawn into **another target**, such as a minimap into a
+scene that then goes through a shader. The order in which you fill the targets
+does not matter: what shows is this frame's state. If two targets draw each
+other, the one begun first sees the other's previous frame — that is how
+feedback effects come about. (Up to 2026.62, `RENDERTARGET_DRAW` inside another
+target did nothing.)
+
+A target **cannot draw itself**, `RENDERTARGET_END` reports that as an error;
+put a second one in between.
 
 ## Shaders and post-processing
 

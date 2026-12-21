@@ -84,6 +84,12 @@ DIM spieler AS STRING = "Anna"
 Das geht je Zeile für eine Variable; in einer CLASS setzt `SUB Init()` die
 Startwerte der Felder.
 
+Die Felder einer CLASS oder eines STRUCTs legt `DIM` genauso an, auch mehrere
+in einer Zeile (`DIM x, y AS FLOAT`, `DIM werte[4], n AS INTEGER`) -- jeder
+Name wird ein Feld mit dem Typ seiner Gruppe. Nur einen Startwert gibt es in
+einer Feldzeile nicht. (Bis 2026.62 legte eine Feldzeile mit mehreren Namen
+still gar kein Feld an.)
+
 **Ein `DIM` in einer Schleife fängt jede Runde frisch an** -- mit 0, `""`,
 `FALSE`, einem leeren Feld oder einer leeren MAP, wie in FreeBASIC und QBasic.
 Wer einen Wert über die Runden behalten will, schreibt das `DIM` vor die
@@ -186,6 +192,7 @@ okt = &O755               ' Oktal (wie VAL("&O755"))
 DIM f AS FLOAT
 f = 3.14
 f = 1.5e3                 ' Exponent: 1500.0 (auch 2.5E-3, 1e9)
+f = .5                    ' ohne führende Null: 0.5
 ```
 
 Hex und Binary sind nur INTEGER-Konstanten — keine Floats. Alle drei Schreibweisen ergeben denselben INTEGER-Wert.
@@ -622,6 +629,7 @@ END SELECT
 - Subject (`punkte`) wird **einmal** ausgewertet, auch bei Funktionsaufrufen mit Side-Effects.
 - Erster passender CASE gewinnt; danach wird abgebrochen.
 - Funktioniert auch mit STRINGs (`SELECT CASE name CASE "Anna", "Bert" THEN ... END SELECT`).
+- Ein `END` allein auf der Zeile beendet auch hier das Programm, in jedem Zweig, auch direkt vor `END SELECT`.
 
 ## Schleifen: FOR und WHILE
 
@@ -710,6 +718,12 @@ NEXT
 ```
 
 Funktioniert in `FOR`, `FOR EACH`, `WHILE`, `REPEAT/UNTIL` und `DO/LOOP`.
+
+Beide meinen immer die **innerste** Schleife. Wer die Art dazuschreiben will,
+kann das: `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE DO` und
+`CONTINUE REPEAT` (`FOR EACH` zählt als `FOR`), ebenso `EXIT FOR` usw. statt
+`BREAK`. Passt die Art nicht zur innersten Schleife, ist das ein Fehler beim
+Übersetzen.
 
 ## DATA / READ / RESTORE
 
@@ -1240,6 +1254,21 @@ Plätze ab `LBOUND`, und `dhrt --check` warnt bei einem festen Index außerhalb
 fester Grenzen (`tage[0]`). Für Felder von `STRUCT … LAYOUT C` gibt es keine
 eigene Untergrenze (sie liegen wie in C).
 
+**Als Feld einer Klasse oder eines STRUCTs** muss die Größe beim Übersetzen
+feststehen: eine Zahl, eine globale `CONST` oder eine Rechnung daraus. Eine
+Größe, die erst zur Laufzeit bekannt ist, bekommt ein Feld ohne Größe, das in
+`Init` mit `ARRAY_PUSH` wächst:
+
+```basic
+CONST STIMMEN = 4
+
+CLASS Mischer
+    DIM pegel[STIMMEN] AS FLOAT          ' feste Größe, auch [1 TO STIMMEN]
+    DIM verlauf[STIMMEN * 2, 16] AS FLOAT
+    DIM namen AS ARRAY OF STRING         ' wächst mit ARRAY_PUSH
+END CLASS
+```
+
 Array von externen Typen (z.B. SPRITE) ist möglich; Default-Wert ist `NIL`:
 
 ```basic
@@ -1376,8 +1405,7 @@ Mehr unter [Standard-Built-ins → Maps](builtins-core.md#maps).
 
 ```basic
 CLASS Player
-    DIM x AS FLOAT
-    DIM y AS FLOAT
+    DIM x, y AS FLOAT
     DIM hp AS INTEGER
 
     SUB Init(start_x AS FLOAT, start_y AS FLOAT)
@@ -1967,6 +1995,13 @@ END IF
 
 Ohne `OPTIONAL` warnt ein Bau ohne das Modul schon beim Start. Mit `OPTIONAL`
 an einer `.dh`-Datei fällt die Zeile weg, wenn es die Datei nicht gibt.
+
+Auch ein [eigenes Modul](eigene-module.md) darf `OPTIONAL` sein: fehlt seine
+Bibliothek oder lässt sie sich hier nicht laden (gebaut für ein neueres Linux,
+eine fehlende DLL, eine zu alte Laufzeit), läuft das Programm ohne sie, und
+`MODULE_AVAILABLE` ist `FALSE`. Liegt sie da und lädt nicht, nennt eine
+Warnung den Grund. Seine Typen gibt es dann nicht -- ein `DIM x AS COUNTER`
+übersetzt nur mit dem Modul.
 
 ## Fremde Bibliotheken: DECLARE … LIB
 

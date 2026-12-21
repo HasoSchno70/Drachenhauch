@@ -1,0 +1,166 @@
+# Die Vorschau: jede Woche (und von Hand) baut dieser Lauf aus main
+# dieselben Pakete wie eine Fassung und ersetzt damit die Dateien des EINEN
+# Vorab-Releases `vorschau`. Keine neue Fassungsnummer, kein neues Tag --
+# der Tag `vorschau` wandert mit. GitHubs "Latest" bleibt die stabile
+# Fassung (die Vorschau ist als Vorab-Release markiert).
+#
+# Warum (2026-12-10): Fassungen kamen im Schnitt alle zwei Tage, das war
+# fuer Nutzer zu unruhig. Seitdem erscheint eine stabile Fassung je
+# Vierteljahr (release.yml, docs/stabilitaet.md), und wer das Neueste will,
+# nimmt die Vorschau. `dhrt --version` nennt dort Datum und Commit
+# (`dhrt 2026.62 (Vorschau 20261215.a1b2c3d)`), damit ein Fehlerbericht
+# sagt, aus welchem Stand er kommt.
+#
+# Die Dateinamen sind fest (`Drachenhauch-IDE-Setup-vorschau.exe`,
+# `…-vorschau-macos-arm64.dmg` …), die Adressen also auch:
+#   https://github.com/HasoSchno70/Drachenhauch/releases/tag/vorschau
+#
+# Ist main seit der letzten Vorschau unveraendert, baut der Lauf nichts
+# (von Hand mit "erzwingen" doch). Ein Tag, das GITHUB_TOKEN schiebt, stoesst
+# keine anderen Laeufe an -- release.yml hoert ohnehin nur auf v[0-9]*.
+
+name: Vorschau
+
+on:
+  schedule:
+    # sonntags 03:17 UTC (nicht zur vollen Stunde, da drängeln sich die Laeufe)
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      erzwingen:
+        description: "Auch bauen, wenn main seit der letzten Vorschau gleich ist"
+        type: boolean
+        default: false
+
+concurrency:
+  group: vorschau
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  stand:
+    if: ${{ github.repository == 'HasoSchno70/Drachenhauch' }}
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.s.outputs.sha }}
+      kennung: ${{ steps.s.outputs.kennung }}
+      bauen: ${{ steps.s.outputs.bauen }}
+    steps:
+      - name: Stand von main und der letzten Vorschau
+        id: s
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ERZWINGEN: ${{ inputs.erzwingen }}
+        run: |
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          alt="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/vorschau" --jq .object.sha 2>/dev/null || true)"
+          kennung="$(date -u +%Y%m%d).${sha:0:7}"
+          bauen=true
+          if [ "$sha" = "$alt" ] && [ "$ERZWINGEN" != "true" ]; then
+            bauen=false
+            echo "main ist seit der letzten Vorschau unveraendert ($sha) -- nichts zu bauen."
+          fi
+          echo "main $sha, letzte Vorschau ${alt:-keine}, Kennung $kennung, bauen $bauen"
+          {
+            echo "sha=$sha"
+            echo "kennung=$kennung"
+            echo "bauen=$bauen"
+          } >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: stand
+    if: ${{ needs.stand.outputs.bauen == 'true' }}
+    uses: ./.github/workflows/installer-windows.yml
+    with:
+      ref: ${{ needs.stand.outputs.sha }}
+      vorschau: ${{ needs.stand.outputs.kennung }}
+
+  pakete:
+    needs: stand
+    if: ${{ needs.stand.outputs.bauen == 'true' }}
+    uses: ./.github/workflows/package.yml
+    with:
+      ref: ${{ needs.stand.outputs.sha }}
+      vorschau: ${{ needs.stand.outputs.kennung }}
+    secrets: inherit
+
+  veroeffentlichen:
+    needs: [stand, windows, pakete]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SHA: ${{ needs.stand.outputs.sha }}
+      KENNUNG: ${{ needs.stand.outputs.kennung }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.stand.outputs.sha }}
+
+      - name: Pakete einsammeln
+        uses: actions/download-artifact@v8
+        with:
+          pattern: drachenhauch-ide-*
+          path: dist
+          merge-multiple: true
+
+      # Die Pakete tragen die Nummer der letzten Fassung im Namen (2026.62);
+      # hier wird daraus "vorschau", damit die Adressen fest bleiben.
+      - name: Feste Namen, Pruefsummen
+        run: |
+          fassung="$(sed -n 's/^version = "\(.*\)\.0"$/\1/p' rust/drachenhauch_runtime/Cargo.toml)"
+          if [ -z "$fassung" ]; then echo "::error::keine Fassung in Cargo.toml"; exit 1; fi
+          echo "FASSUNG=$fassung" >> "$GITHUB_ENV"
+          cd dist
+          for f in *; do
+            n="${f//-$fassung/-vorschau}"
+            if [ "$f" != "$n" ]; then mv -- "$f" "$n"; fi
+          done
+          ls -l
+          for muster in "Setup-vorschau.exe" "-vorschau-macos-arm64.dmg" "-vorschau-linux-x86_64.tar.gz" "-vorschau-linux-aarch64.tar.gz"; do
+            n=$(ls | grep -c -F -- "$muster" || true)
+            if [ "$n" != "1" ]; then echo "::error::$muster: $n Dateien statt einer"; exit 1; fi
+          done
+          sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Notizen
+        run: |
+          repo="https://github.com/$GITHUB_REPOSITORY"
+          neu="$repo/blob/$SHA/docs/intern/naechste-fassung.md"
+          tag="$(date -u +%Y-%m-%d)"
+          cat > "$RUNNER_TEMP/notizen.md" <<EOF
+          **Preview, not a stable release.** Built $tag from \`main\` at [\`${SHA:0:7}\`]($repo/commit/$SHA), on top of version $FASSUNG. It contains everything merged since then and is replaced every week. \`dhrt --version\` says \`dhrt $FASSUNG (Vorschau $KENNUNG)\`.
+
+          Stable versions come once a quarter: [latest release]($repo/releases/latest). What is new since $FASSUNG: [docs/intern/naechste-fassung.md]($neu).
+
+          ---
+
+          **Vorschau, keine stabile Fassung.** Gebaut am $tag aus \`main\` bei [\`${SHA:0:7}\`]($repo/commit/$SHA), auf Fassung $FASSUNG aufbauend. Sie enthaelt alles, was seitdem gemergt wurde, und wird jede Woche ersetzt. \`dhrt --version\` nennt \`dhrt $FASSUNG (Vorschau $KENNUNG)\`.
+
+          Stabile Fassungen erscheinen vierteljaehrlich: [neueste Fassung]($repo/releases/latest). Was seit $FASSUNG neu ist: [docs/intern/naechste-fassung.md]($neu).
+          EOF
+          cat "$RUNNER_TEMP/notizen.md"
+
+      # Der Tag wandert auf den gebauten Commit; das Release bleibt dasselbe,
+      # nur seine Dateien und Notizen werden ersetzt.
+      - name: Vorab-Release vorschau
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f vorschau "$SHA"
+          git push -f origin refs/tags/vorschau
+          titel="Drachenhauch Vorschau ($KENNUNG)"
+          if gh release view vorschau >/dev/null 2>&1; then
+            # Was nicht mehr gebaut wird, kommt weg; der Rest wird ersetzt.
+            gh release view vorschau --json assets --jq '.assets[].name' | while read -r a; do
+              if [ ! -f "dist/$a" ]; then gh release delete-asset vorschau "$a" -y; fi
+            done
+            gh release upload vorschau dist/* --clobber
+            gh release edit vorschau --prerelease --latest=false --title "$titel" --notes-file "$RUNNER_TEMP/notizen.md"
+          else
+            gh release create vorschau dist/* --prerelease --latest=false --verify-tag \
+              --title "$titel" --notes-file "$RUNNER_TEMP/notizen.md"
+          fi
+          echo "Vorschau $KENNUNG: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/vorschau"

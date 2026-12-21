@@ -404,3 +404,50 @@ END SELECT
 --- fehler
 CASE nach CASE ELSE - ELSE muss letzter Fall sein
 
+=== end als letzte anweisung im case else
+' Gefunden beim Bau der Musikdemo Tiefenlicht (2026-12-20): CASE ELSE hielt
+' das END fuer den Anfang von END SELECT ("Erwartet END SELECT").
+SELECT CASE 1
+    CASE 2
+        PRINT "a"
+    CASE ELSE
+        PRINT "b"
+        END
+END SELECT
+PRINT "nie"
+--- erwartet
+b
+
+=== end im case else, dahinter geht der block weiter
+DIM n AS INTEGER = 1
+SELECT CASE n
+    CASE 1
+        PRINT "eins"
+    CASE ELSE
+        END : PRINT "c"
+        PRINT "d"
+END SELECT
+PRINT "nach"
+--- erwartet
+eins
+nach
+
+=== end als letzte anweisung in einem case
+SELECT CASE 1
+    CASE 1
+        PRINT "a"
+        END
+    CASE ELSE
+        PRINT "b"
+END SELECT
+PRINT "nie"
+--- erwartet
+a
+
+=== case else ohne end select
+SELECT CASE 1
+    CASE ELSE
+        PRINT "b"
+        END
+--- fehler
+END SELECT erwartet

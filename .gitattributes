@@ -24,3 +24,8 @@ examples/assets/player_atlas.json text eol=lf
 
 # Testbilder (rust/drachenhauch_runtime/testdaten) byte fuer byte.
 *.heic binary
+
+# Das Woerterbuch des Moduls grammar
+*.fst binary
+rust/module/grammar/daten/*.bin binary
+rust/module/grammar/daten/*.txt text eol=lf

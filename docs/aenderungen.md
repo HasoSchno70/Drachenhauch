@@ -7,6 +7,25 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.62
+
+* **Fotos stehen nach ihrer EXIF-Ausrichtung aufrecht.** `LOADIMAGE`/
+  `IMAGE_LOAD` und `IMAGE_FROM_BUFFER` drehen und spiegeln ein Foto so, wie
+  es seine EXIF-Angabe `orientation` verlangt -- ein Hochkant-Foto vom
+  Handy lag bis 2026.61 quer. Breite und Höhe sind dann vertauscht. Wer
+  selbst nach `IMAGE_EXIF$(pfad, "orientation")` gedreht hat, dreht jetzt
+  doppelt: die eigene Drehung streichen oder `IMAGE_SET_AUTO_ORIENT(FALSE)`
+  setzen. HEIC ist ausgenommen: Das drehte Windows schon immer selbst (nach
+  der Angabe `irot` im Container); wer es zusätzlich nach EXIF dreht, dreht
+  es doppelt.
+* **Die Release-Seite einer Fassung trägt keine Modul-Zips mehr.** Bis
+  2026.61 hingen dort die eigenen Module (`drachenhauch-modul-*.zip`) noch
+  einmal an. Ihr Zuhause sind die Releases `modul-<name>` mit fester
+  Adresse, auf die Paketverzeichnis, Handbuch und Beispiele schon seit
+  2026.60 zeigen; `dhrt paket hole` ändert sich nicht.
+
+[Alle Notizen zu 2026.62](releases/release-2026.62.md)
+
 ## 2026.61
 
 * **`RANDOMIZE` mit gerader Saat liefert eine andere Folge.** Bisher

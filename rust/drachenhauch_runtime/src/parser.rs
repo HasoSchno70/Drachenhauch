@@ -350,6 +350,27 @@ impl Parser {
         }
     }
 
+    /// `CONTINUE`, auch `CONTINUE FOR` / `WHILE` / `DO` / `REPEAT` wie in
+    /// FreeBASIC und VB. Die Art ist nur eine Zusage: sie muss zur INNERSTEN
+    /// Schleife passen (wie bei `exit_kern`), denn CONTINUE meint immer die.
+    /// Ohne Zeilenabschluss, den verbraucht der Aufrufer.
+    fn continue_kern(&mut self) -> R<Node> {
+        self.expect(Tt::Continue, "")?;
+        let art: &'static str = match self.tt(0) {
+            Tt::For => "for", Tt::While => "while", Tt::Repeat => "repeat",
+            Tt::Ident if sval(self.peek(0)) == "do" => "do",
+            _ => return Ok(Node::Continue),
+        };
+        let wort = art.to_uppercase();
+        match self.bloecke.last().copied() {
+            Some(b) if b == art => { self.pos += 1; Ok(Node::Continue) }
+            Some(b) if matches!(b, "for" | "while" | "repeat" | "do") => self.err(&format!(
+                "CONTINUE {} -- die innerste Schleife ist aber eine {}-Schleife. CONTINUE setzt immer die innerste fort",
+                wort, b.to_uppercase())),
+            _ => self.err(&format!("CONTINUE {} steht in keiner {}-Schleife", wort, wort)),
+        }
+    }
+
     /// `SWAP a, b` -> `(a, b) = (b, a)`. `swap` bleibt ein gewoehnlicher
     /// Bezeichner; als Anweisung zaehlt es nur, wenn danach ein Name steht,
     /// der kein Aufruf und keine Zuweisung ist.
@@ -437,7 +458,7 @@ impl Parser {
             Tt::Const => self.const_stmt(),
             Tt::Enum => self.enum_decl(),
             Tt::Break => { self.expect(Tt::Break, "")?; self.consume_terminator()?; Ok(Node::Break) }
-            Tt::Continue => { self.expect(Tt::Continue, "")?; self.consume_terminator()?; Ok(Node::Continue) }
+            Tt::Continue => { let n = self.continue_kern()?; self.consume_terminator()?; Ok(n) }
             Tt::Try => self.try_stmt(),
             Tt::Throw => self.throw_stmt(),
             Tt::With => self.with_stmt(),
@@ -696,17 +717,31 @@ impl Parser {
 
     /// DIM als FELD einer CLASS/STRUCT: dort gibt es keinen Startwert (der
     /// gehoert in `SUB Init()`), sonst sagte die Zeile etwas, das beim
-    /// Anlegen jeder Instanz nicht passiert.
-    fn feld_dim(&mut self) -> R<Node> {
+    /// Anlegen jeder Instanz nicht passiert. Die Zeile reist mit (`Stmt`):
+    /// eine Groesse, die nicht feststeht, meldet erst der Compiler.
+    ///
+    /// Eine Zeile mit mehreren Namen (`DIM x, y AS FLOAT`) wird zu einem
+    /// Feld je Name, jedes mit der Zeile. Bis 2026-12-20 kam sie als
+    /// `MultiDim` in die Felder, und `register_class` uebersprang sie still:
+    /// die Klasse hatte die Felder nicht, erst der Zugriff brach ab.
+    fn feld_dim(&mut self) -> R<Vec<Node>> {
         let (zeile, spalte) = (self.peek(0).line, self.peek(0).col);
-        let n = self.dim()?;
-        if let Node::MultiDim { dims } = &n {
-            if dims.iter().any(|d| matches!(d, Node::Assign { .. })) {
-                return Err(ParseError { line: zeile, col: spalte, msg:
-                    "Ein Feld bekommt keinen Startwert in der DIM-Zeile -- setze ihn in SUB Init(), z.B. Self.hp = 100".into() });
-            }
+        let startwert = |zeile, spalte| ParseError { line: zeile, col: spalte, msg:
+            "Ein Feld bekommt keinen Startwert in der DIM-Zeile -- setze ihn in SUB Init(), z.B. Self.hp = 100".into() };
+        // `DIM a, b AS INTEGER = 1` meldet `dim` als "ein Startwert gilt fuer
+        // genau eine Variable" -- fuer ein Feld gilt er fuer gar keine.
+        let n = match self.dim() {
+            Err(e) if e.msg.starts_with("Ein Startwert gilt fuer genau eine Variable") => return Err(startwert(zeile, spalte)),
+            r => r?,
+        };
+        let dims = match n {
+            Node::MultiDim { dims } => dims,
+            n => vec![n],
+        };
+        if dims.iter().any(|d| matches!(d, Node::Assign { .. })) {
+            return Err(startwert(zeile, spalte));
         }
-        Ok(n)
+        Ok(dims.into_iter().map(|d| Node::Stmt { line: zeile as u32, body: Box::new(d) }).collect())
     }
 
     fn const_stmt(&mut self) -> R<Node> {
@@ -1181,12 +1216,11 @@ impl Parser {
                 // Ein zweites CASE ELSE ist unerreichbar: der "CASE nach
                 // CASE ELSE"-Check unten erzwingt ELSE als letzten Fall.
                 self.consume_terminator()?;
-                while !self.check(Tt::End) {
-                    if self.check(Tt::Case) {
-                        return self.err("CASE nach CASE ELSE - ELSE muss letzter Fall sein");
-                    }
-                    if self.at_end() { return self.err("END SELECT erwartet"); }
-                    else_block.push(self.statement()?);
+                // Ueber `block_until` wie jeder andere Zweig: ein `END` allein
+                // auf der Zeile beendet das Programm, nicht den Block.
+                else_block = self.block_until(&[Tt::Case, Tt::End], "END SELECT erwartet")?;
+                if self.check(Tt::Case) {
+                    return self.err("CASE nach CASE ELSE - ELSE muss letzter Fall sein");
                 }
                 break;
             }
@@ -1296,7 +1330,7 @@ impl Parser {
                 Ok(Node::Return(value))
             }
             Tt::Break => { self.pos += 1; Ok(Node::Break) }
-            Tt::Continue => { self.pos += 1; Ok(Node::Continue) }
+            Tt::Continue => self.continue_kern(),
             // Einzeiler-Form (`IF ... THEN THROW ...`) -- nimmt den Code
             // genauso wie die Block-Form, sonst gaebe es zwei Wahrheiten.
             Tt::Throw => {
@@ -1965,6 +1999,7 @@ impl Parser {
         while !self.check(Tt::End) {
             if self.at_end() { return self.err("END CLASS erwartet, Programmende erreicht"); }
             if self.check(Tt::Newline) { self.pos += 1; continue; }
+            let (kopf, spalte, vorher) = (self.peek(0).line, self.peek(0).col, methods.len());
             // ABSTRACT ist bewusst KEIN Schluesselwort, sondern ein Identifier
             // mit Vorausschau -- ein neues reserviertes Wort wuerde `DIM
             // abstract AS ...` in bestehendem Code zum Fehler machen.
@@ -1983,7 +2018,7 @@ impl Parser {
                 properties.push(pd);
                 methods.push(internal);
             } else if self.check(Tt::Dim) {
-                fields.push(self.feld_dim()?);
+                fields.extend(self.feld_dim()?);
             } else if self.check(Tt::Sub) {
                 methods.push(self.sub_decl()?);
             } else if self.check(Tt::Function) {
@@ -2003,6 +2038,15 @@ impl Parser {
                     return self.err(&format!("Felder werden mit DIM angelegt: DIM {} AS ...", w));
                 }
                 return self.err("Unerwartet im CLASS-Body (erlaubt: DIM, SUB, FUNCTION, OPERATOR, STATIC CONST, PROPERTY)");
+            }
+            // Eine Methode zweimal: hier, wo die Zeile der zweiten bekannt
+            // ist. `register_class` prueft es auch, kennt aber nur die Zeile
+            // des Klassenkopfs (Methoden tragen keine).
+            if methods.len() > vorher {
+                if let Some(m) = methoden_doppelt(&methods) {
+                    return Err(ParseError { line: kopf, col: spalte, msg: format!(
+                        "Klasse '{}': Methode/Property '{}' ist mehrfach deklariert", name, m) });
+                }
             }
         }
         self.expect(Tt::End, "")?;
@@ -2171,7 +2215,7 @@ impl Parser {
         while !self.check(Tt::End) {
             if self.at_end() { return self.err("END STRUCT erwartet, Programmende erreicht"); }
             if self.check(Tt::Newline) { self.pos += 1; continue; }
-            if self.check(Tt::Dim) { fields.push(self.feld_dim()?); }
+            if self.check(Tt::Dim) { fields.extend(self.feld_dim()?); }
             else { return self.err("Im STRUCT-Body sind nur DIM-Felder erlaubt"); }
         }
         self.expect(Tt::End, "")?;
@@ -2753,4 +2797,22 @@ fn ziel_ist_aufruf(n: &Node) -> bool {
         }
         _ => false,
     }
+}
+
+/// Der Name der zuletzt angehaengten Methode, wenn er schon vorher in der
+/// Klasse steht -- fuer die Meldung so, wie er im Quelltext steht
+/// (`PROPERTY GET x` statt des inneren `__get_x`).
+fn methoden_doppelt(methods: &[Node]) -> Option<String> {
+    fn name(n: &Node) -> Option<&str> {
+        match n {
+            Node::SubDecl { name, .. } | Node::FunctionDecl { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+    let (letzte, davor) = methods.split_last()?;
+    let n = name(letzte)?;
+    if !davor.iter().any(|m| name(m) == Some(n)) { return None; }
+    Some(if let Some(p) = n.strip_prefix("__get_") { format!("PROPERTY GET {}", p) }
+         else if let Some(p) = n.strip_prefix("__set_") { format!("PROPERTY SET {}", p) }
+         else { n.to_string() })
 }

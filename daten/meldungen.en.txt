@@ -80,6 +80,8 @@ EXIT FUNCTION gibt es in Drachenhauch nicht -- eine FUNCTION liefert ihren Wert 
 EXIT {} steht in einer {} -- das passt nicht zusammen	EXIT {} is inside a {} -- that does not fit
 EXIT {} -- die innerste Schleife ist aber eine {}-Schleife. BREAK verlaesst immer die innerste	EXIT {} -- but the innermost loop is a {} loop. BREAK always leaves the innermost one
 EXIT {} steht in keiner {}-Schleife	EXIT {} is not inside a {} loop
+CONTINUE {} -- die innerste Schleife ist aber eine {}-Schleife. CONTINUE setzt immer die innerste fort	CONTINUE {} -- but the innermost loop is a {} loop. CONTINUE always continues the innermost one
+CONTINUE {} steht in keiner {}-Schleife	CONTINUE {} is not inside a {} loop
 SWAP a, b: erwartet ',' zwischen den beiden Variablen	SWAP a, b: expected ',' between the two variables
 IMPORT braucht Anfuehrungszeichen: IMPORT "{}" (eigene Datei mit Endung: IMPORT "{}.dh")	IMPORT needs quotes: IMPORT "{}" (your own file with its extension: IMPORT "{}.dh")
 '=' als Anweisung -- meintest du eine Zuweisung?	'=' as a statement -- did you mean an assignment?
@@ -305,8 +307,11 @@ Ungueltiges Tupel-Assignment-Ziel	Invalid tuple assignment target
 '{}' ist schon in {} deklariert -- eines von beiden umbenennen	'{}' is already declared in {} -- rename one of them
 Klasse '{}' ist schon deklariert	Class '{}' is already declared
 Klasse '{}' ist schon in {} deklariert -- eine von beiden umbenennen	Class '{}' is already declared in {} -- rename one of them
-Array-Feld '{}' braucht konstante INTEGER-Groesse	Array field '{}' needs a constant INTEGER size
+Array-Feld '{}' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST	Array field '{}' needs a constant INTEGER size -- a number or a global CONST
+Array-Feld '{}' braucht konstante INTEGER-Grenzen -- Zahlen oder globale CONSTs	Array field '{}' needs constant INTEGER bounds -- numbers or global CONSTs
+Array-Feld '{}': die Groesse {} ist negativ	Array field '{}': the size {} is negative
 Klasse '{}': Methode/Property '{}' ist mehrfach deklariert	Class '{}': method/property '{}' is declared more than once
+Klasse '{}': diese Feldzeile ist nicht verstanden -- ein Feld je Name, DIM x, y AS FLOAT	Class '{}': this field line is not understood -- one field per name, DIM x, y AS FLOAT
 STATIC CONST {}.{}: doppelt deklariert	STATIC CONST {}.{}: declared twice
 In FUNCTION {} steht eine Zuweisung an '{}' -- in Drachenhauch liefert eine FUNCTION ihren Wert mit RETURN: RETURN ergebnis (statt {} = ergebnis)	FUNCTION {} contains an assignment to '{}' -- in Drachenhauch a FUNCTION returns its value with RETURN: RETURN result (instead of {} = result)
 {}: kein Parameter '{}'	{}: no parameter '{}'
@@ -534,6 +539,8 @@ ASSERT fehlgeschlagen: {}	ASSERT failed: {}
 Bedingung nicht erfuellt	condition not met
 Kein Fenster moeglich[[]] -- das System stellt kein passendes OpenGL (3.3) bereit (Einzelheiten in den GLFW-Warnungen davor, falls es welche gibt).[[]] Ein Fenster brauchen SCREEN und alle Zeichen-, Bild- und gui-Befehle; PRINT, Dateien, Netz und Datenbank gehen ohne.	No window possible -- the system does not provide a suitable OpenGL (3.3) (details in the GLFW warnings before, if there are any). SCREEN and all drawing, image and gui commands need a window; PRINT, files, network and database work without one.
 Kein Fenster moeglich[[]] -- es gibt keinen Bildschirm (weder DISPLAY noch WAYLAND_DISPLAY ist gesetzt). Auf einem Rechner ohne Bildschirm etwa ueber `xvfb-run` starten.[[]] Ein Fenster brauchen SCREEN und alle Zeichen-, Bild- und gui-Befehle; PRINT, Dateien, Netz und Datenbank gehen ohne.	No window possible -- there is no display (neither DISPLAY nor WAYLAND_DISPLAY is set). On a computer without a display, start through `xvfb-run`, for example. SCREEN and all drawing, image and gui commands need a window; PRINT, files, network and database work without one.
+{}: kein Fenster (kein passendes OpenGL oder kein Bildschirm) -- dhrt rechnet die Bilder darum ohne Grafik. So gehen nur {}; SCREEN und alles Zeichnen nicht.	{}: no window (no suitable OpenGL or no display) -- dhrt therefore computes the images without graphics. Only {} work this way; SCREEN and all drawing do not.
+{}: Kein Fenster moeglich -- dhrt rechnet die Bilder hier ohne Grafik, und das kann {} nicht. Ohne Grafik gehen nur {}.	{}: No window possible -- dhrt computes the images here without graphics, and {} cannot do that. Without graphics, only {} work.
 {}: {}	{}: {}
 Hinweis: Das Fenster ist leer geblieben -- es wurde gezeichnet, aber FLIP() fehlt. [[]]dhrt sammelt die Zeichenbefehle und zeigt sie erst beim FLIP(); [[]]in einer Bildschleife steht es am Ende jedes Durchlaufs.	Note: the window stayed empty -- something was drawn, but FLIP() is missing. dhrt collects the drawing commands and only shows them at FLIP(); in a frame loop it goes at the end of every pass.
 # ---------------------------------------------------------------- Kommandozeile
@@ -870,7 +877,6 @@ Action '{}' nicht gebunden	action '{}' is not bound
 {}: die Standardeingabe wurde in diesem Programm schon mit einer anderen Kodierung geoeffnet -- es gibt nur EIN Handle dafuer (sonst laesen zwei Puffer an derselben Leitung)	{}: standard input was already opened with a different encoding in this program -- there is only ONE handle for it (otherwise two buffers would read the same pipe)
 {}: Text konnte nicht in die Zwischenablage gelegt werden -- ein anderes Programm haelt sie offen, oder der Text enthaelt ein Nullbyte	{}: the text could not be put into the clipboard -- another program holds it open, or the text contains a null byte
 {} muss die ERSTE Grafik-Anweisung sein (vor LOADIMAGE/SCREEN/... -- Transparenz kann nicht nachtraeglich gesetzt werden)	{} must be the FIRST graphics statement (before LOADIMAGE/SCREEN/... -- transparency cannot be set afterwards)
-{}: braucht ein Fenster (SCREEN) -- die Vorschau ist ein IMAGE	{}: needs a window (SCREEN) -- the preview is an IMAGE
 {}: CLOUD_CONFIGURE(base_url, api_key) muss zuerst aufgerufen werden	{}: CLOUD_CONFIGURE(base_url, api_key) must be called first
 {}: es liegt keine Anfrage an -- erst HTTPD_ACCEPT abfragen	{}: there is no pending request -- ask HTTPD_ACCEPT first
 {}: Kopfzeilen erwarten MAP OF STRING, erhalten {}	{}: headers expect a MAP OF STRING, got {}
@@ -890,7 +896,8 @@ GUI_FORM_VERSION: '{}' ist an ein Widget gebunden -- die Versionsspalte fuehrt d
 {}: '{}' ist kein Stil -- moeglich sind "ok" (Vorgabe), "janein" oder eigene Knoepfe mit | getrennt ("Speichern|Verwerfen|Abbrechen")	{}: '{}' is not a style -- possible are "ok" (default), "janein" or your own buttons separated by | ("Save|Discard|Cancel")
 {}: '{}' ist kein Zeitpunkt -- erwartet 'JJJJ-MM-TT hh:mm:ss' (auch mit T, ohne Sekunden, nur Datum oder mit Zeitzone) oder 'Sat, 28 Aug 2026 20:30:00 +0200'	{}: '{}' is not a point in time -- expected 'YYYY-MM-DD hh:mm:ss' (also with T, without seconds, just the date or with a time zone) or 'Sat, 28 Aug 2026 20:30:00 +0200'
 {}: 2. Argument ist "hoch" oder "quer"	{}: the 2nd argument is "hoch" (portrait) or "quer" (landscape)
-{}: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal	{}: unknown page size '{}' -- a0 to a6, letter, legal
+{}: Seitengroesse '{}' geht nicht -- Breite und Hoehe duerfen 1 bis 5080 mm sein	{}: page size '{}' is not possible -- width and height may be 1 to 5080 mm
+{}: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal oder ein Mass in mm wie 125x190	{}: unknown page size '{}' -- a0 to a6, letter, legal or a size in mm such as 125x190
 {}: Seite {} gibt es nicht (1..{})	{}: page {} does not exist (1..{})
 {}: Betrag zu gross	{}: amount too large
 {} : GELD und eine gewoehnliche Zahl mischen sich nicht -- genau dafuer gibt es den Typ. Entweder MONEY_NEW(zahl) daraus machen oder mit MONEY_VALUE(betrag) bewusst herausgehen.	{} : GELD and an ordinary number do not mix -- that is exactly what the type is for. Either make one with MONEY_NEW(number) or deliberately leave with MONEY_VALUE(amount).
@@ -1034,11 +1041,12 @@ SMTP_SEND: der Server bietet nur {} an; unterstuetzt werden PLAIN und LOGIN	SMTP
 OPENDOC: '{}' gibt es nicht	OPENDOC: '{}' does not exist
 OPENDOC: '{}' ist ein Programm. Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '{}' is a program. For programs there is SHELL, separate on purpose.
 OPENDOC: '.{}' wird nicht geoeffnet -- erlaubt sind Dokumente und Bilder ({}). Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '.{}' is not opened -- documents and images are allowed ({}). For programs there is SHELL, separate on purpose.
-OPENDOC: Windows konnte '{}' nicht oeffnen (Code {})	OPENDOC: Windows could not open '{}' (code {})
+{}: Windows konnte '{}' nicht oeffnen (Code {})	{}: Windows could not open '{}' (code {})
 PDF_PRINT: Kopien 1..99, nicht {}	PDF_PRINT: copies 1..99, not {}
 PDF_PRINT: kein Drucker -- es gibt keinen Standarddrucker, und keiner wurde genannt (PRINTERS() zeigt, was da ist)	PDF_PRINT: no printer -- there is no default printer, and none was named (PRINTERS() shows what is there)
 PRINTERS: Windows liefert die Druckerliste nicht	PRINTERS: Windows does not return the list of printers
 PDF_PRINT: Drucker '{}' laesst sich nicht oeffnen (PRINTERS() zeigt die Namen)	PDF_PRINT: printer '{}' cannot be opened (PRINTERS() shows the names)
+PDF_PRINT: der Text '{}' liess sich nicht drucken	PDF_PRINT: the text '{}' could not be printed
 PDF_PRINT: der Drucker nimmt den Auftrag nicht an (StartDoc) -- ist er eingeschaltet, und wenn er in eine Datei schreibt: ist der Pfad beschreibbar?	PDF_PRINT: the printer does not accept the job (StartDoc) -- is it switched on, and if it writes to a file: is the path writable?
 PDF_PRINT: 'lp' (CUPS) laesst sich nicht starten: {} -- ohne CUPS gibt es hier keinen Drucker	PDF_PRINT: 'lp' (CUPS) cannot be started: {} -- without CUPS there is no printer here
 die Schrift laesst sich nicht lesen	the font cannot be read
@@ -1074,7 +1082,6 @@ osascript laesst sich nicht starten ({})	osascript cannot be started ({})
 notify-send laesst sich nicht starten ({}) -- unter Debian/Ubuntu im Paket libnotify-bin	notify-send cannot be started ({}) -- on Debian/Ubuntu it is in the package libnotify-bin
 SPEAK_RATE: faktor muss 0.5 .. 2.0 sein (ist {})	SPEAK_RATE: faktor must be 0.5 .. 2.0 (is {})
 SPEAK: die Sprachausgabe lieferte keinen Klang	SPEAK: the speech output returned no sound
-SPEAK: die Sprachausgabe lieferte kein WAV	SPEAK: the speech output returned no WAV
 SPEAK: 'say' nicht gefunden ({})	SPEAK: 'say' not found ({})
 SPEAK: say schrieb keine Datei ({})	SPEAK: say wrote no file ({})
 SPEAK: im Web-Bau keine Sprachausgabe	SPEAK: no speech output in the web build
@@ -1213,6 +1220,15 @@ ATLAS_DRAW: Sprite '{}' nicht im Atlas	ATLAS_DRAW: sprite '{}' is not in the atl
 AUTOMATION_RECORD: Dateiname fehlt	AUTOMATION_RECORD: file name is missing
 AUTOMATION_STOP: '{}' nicht schreibbar	AUTOMATION_STOP: '{}' is not writable
 AUTOMATION_PLAY: laeuft noch eine Aufnahme (erst AUTOMATION_STOP)	AUTOMATION_PLAY: a recording is still running (call AUTOMATION_STOP first)
+AUTOMATION_PLAY: '{}', Ereignis {}: {}	AUTOMATION_PLAY: '{}', event {}: {}
+{} {} gibt es nicht (erlaubt 0 bis {})	{} {} does not exist (allowed: 0 to {})
+Taste {} gibt es nicht -- eine Aufnahme zaehlt wie raylib, dort ist es die {}	key {} does not exist -- a recording counts like raylib, where it is {}
+Taste	key
+Maustaste	mouse button
+Gamepad-Knopf	gamepad button
+Gamepad-Achse	gamepad axis
+Gamepad	gamepad
+Beruehrung	touch
 MOUSE_CURSOR: unbekannte Form '{}' -- erwartet {} oder auto	MOUSE_CURSOR: unknown shape '{}' -- expected {} or auto
 {}: das Bild ist {}x{} gross -- ein Zeiger darf hoechstens 256x256 sein (ueblich sind 32x32)	{}: the image is {}x{} -- a pointer may be at most 256x256 (32x32 is usual)
 {}: der Brennpunkt {},{} liegt nicht im Bild ({}x{})	{}: the hot spot {},{} is not inside the image ({}x{})
@@ -1524,6 +1540,7 @@ Uhrzeit {}:{}:{} gibt es nicht (0..23, 0..59, 0..59)	time {}:{}:{} does not exis
 ZEIT_FORMAT$: '%{}' kennt das Muster nicht -- %Y %y %m %d %H %M %S %a %A %% oder JJJJ MM TT hh mm ss WT WTAG	ZEIT_FORMAT$: '%{}' is not a known pattern -- %Y %y %m %d %H %M %S %a %A %% or JJJJ MM TT hh mm ss WT WTAG
 CHART_X: {} x-Werte fuer {} Punkte -- erst CHART_DATA, dann CHART_X mit gleich vielen	CHART_X: {} x values for {} points -- first CHART_DATA, then CHART_X with as many
 CHART_X: der x-Wert von Punkt {} ist kleiner als der davor -- die Werte muessen aufsteigen	CHART_X: the x value of point {} is smaller than the one before -- the values must ascend
+RENDERTARGET_END: ein RENDERTARGET_DRAW hat das Ziel in sich selbst gezeichnet, das geht nicht -- fuer Schweife und Rueckkopplung ein zweites Ziel dazwischen nehmen	RENDERTARGET_END: a RENDERTARGET_DRAW drew the target into itself, which is not possible -- use a second target in between for trails and feedback
 RENDERTARGET_IMAGE: das Ziel ist noch offen -- erst RENDERTARGET_END	RENDERTARGET_IMAGE: the target is still open -- RENDERTARGET_END first
 PDF_IMAGE: kein Bild geladen -- ein Bild kommt aus LOADIMAGE, IMAGE_NEW oder RENDERTARGET_IMAGE	PDF_IMAGE: no image loaded -- an image comes from LOADIMAGE, IMAGE_NEW or RENDERTARGET_IMAGE
 Strich und Luecke muessen beide groesser als 0 sein (oder beide 0 fuer durchgezogen), nicht {} und {}	dash and gap must both be greater than 0 (or both 0 for solid), not {} and {}
@@ -1548,6 +1565,7 @@ IMAGE_ENHANCE: der Faktor muss eine Zahl ab 0 sein	IMAGE_ENHANCE: the factor mus
 {} liefert nie "{}" -- der Vergleich trifft nie. Moeglich sind: {}.	{} never returns "{}" -- the comparison never matches. Possible are: {}.
 FILE_SAVE_DIALOG: das zweite Argument ist der vorgeschlagene Dateiname, nicht die Endung -- "{}" wird so zum Namen der Datei. Mit Filter: FILE_SAVE_DIALOG(titel, "name.{}", "{}") (anders als FILE_OPEN_DIALOG(titel, endungen)).	FILE_SAVE_DIALOG: the second argument is the suggested file name, not the extension -- "{}" becomes the name of the file. With a filter: FILE_SAVE_DIALOG(title, "name.{}", "{}") (unlike FILE_OPEN_DIALOG(title, extensions)).
 {}: '{}' ist kein Hunspell-Woerterbuch: {}	{}: '{}' is not a Hunspell dictionary: {}
+{}: den Zeichensatz '{}' des Woerterbuchs gibt es nicht	{}: the character set '{}' of the dictionary does not exist
 {}: kein Woerterbuch fuer '{}' -- {}	{}: no dictionary for '{}' -- {}
 {}: keine Rechtschreibung fuer '{}' -- {}	{}: no spell checking for '{}' -- {}
 verfuegbar sind: {}	available are: {}
@@ -1613,6 +1631,7 @@ MIC_START: das Mikrofon liefert das Format {}, das dhrt nicht liest	MIC_START: t
 MIC_START: das Mikrofon laesst sich nicht oeffnen -- {}	MIC_START: the microphone cannot be opened -- {}
 MIC_START: im Browser gibt es noch kein Mikrofon	MIC_START: there is no microphone in the browser yet
 MIC_START: DHRT_MICROPHONE '{}' ist leer	MIC_START: DHRT_MICROPHONE '{}' is empty
+MIC_START: DHRT_MICROPHONE '{}' ist keine lesbare WAV-Datei -- {}	MIC_START: DHRT_MICROPHONE '{}' is not a readable WAV file -- {}
 {}: es laeuft keine Aufnahme -- erst MIC_RECORD_START	{}: no recording is running -- call MIC_RECORD_START first
 MIC_WAVE: hoechstens {} Werte, das Feld hat {}	MIC_WAVE: at most {} values, the array has {}
 {}: erwartet [[keine Argumente]], erhalten {}	{}: expected no arguments, got {}
@@ -2466,6 +2485,7 @@ das Modul '{}' ist schon aus {} geladen, nicht noch einmal aus {}	the module '{}
 {}: die Signatur von {} ('{}') -- erwartet {}(a, b [, c]) mit Namen	{}: the signature of {} ('{}') -- expected {}(a, b [, c]) with names
 Modul "{}" mitkopiert: {}	Module "{}" copied along: {}
 Warnung: Modul "{}" nicht kopiert: {}	Warning: module "{}" not copied: {}
+Warnung: weiter ohne das Modul "{}" (OPTIONAL): {}	Warning: continuing without the module "{}" (OPTIONAL): {}
 Hinweis: Beilage "{}" des Moduls "{}" liegt nicht beim Modul -- der Zielrechner muss sie selbst haben	Note: supplement "{}" of module "{}" is not with the module -- the target computer must have it itself
 Beilage "{}" des Moduls "{}" mitkopiert	Supplement "{}" of module "{}" copied along
 Warnung: Beilage "{}" des Moduls "{}" nicht kopiert: {}	Warning: supplement "{}" of module "{}" not copied: {}

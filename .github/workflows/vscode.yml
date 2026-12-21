@@ -22,6 +22,9 @@
 #
 # Node bringt der Ubuntu-Laeufer mit (vsce 4 und ovsx 1.4 brauchen >= 22); die Werkzeuge
 # (vsce, ovsx) stehen mit fester Fassung in package-lock.json.
+# "overrides" in package.json hebt das minimatch von vsce auf 11: vsce 4.1.1
+# verlangt ^10.2.6, und fuer 10 gibt es keine Korrektur (GHSA-g3hv-75wg-m249,
+# GHSA-c859-jr93-m5j4). Verlangt vsce selbst >= 11.0.8, faellt der Eintrag weg.
 
 name: VS-Code-Erweiterung
 

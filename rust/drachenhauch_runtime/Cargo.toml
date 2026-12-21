@@ -4,7 +4,7 @@ name = "drachenhauch_runtime"
 # pyproject.toml und drachenhauch/__init__.py daneben). `dhrt --version`
 # und VERSION$() geben sie aus, tests/pruef/werkzeugkette/dhrt_werkzeuge.dhtest prueft
 # das. (Cargo verlangt drei Stellen; die Fassung sind die ersten beiden.)
-version = "2026.61.0"
+version = "2026.62.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Drachenhauch runtime (Rust): compiles and runs Drachenhauch programs -- games, GUI applications and command-line tools."
@@ -20,7 +20,9 @@ drachenhauch_modul = { path = "../drachenhauch_modul" }
 # preserve_order: JSON-Objekt-Keys behalten Einfuege-Reihenfolge (wie Python
 # json) -- noetig fuer bit-identisches JSON_STRINGIFY.
 serde = "1"
-serde_json = { version = "1", features = ["preserve_order"] }
+# float_roundtrip: ohne es liest serde_json gut jede zehnte Kommazahl um eine
+# letzte Stelle daneben -- ein Spielstand kam nicht zurueck, wie er war.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 # ZIP (ZIP_*). Pure-Rust (Deflate ueber flate2/miniz_oxide, das ueber ureq
 # ohnehin schon in der Lockfile steht) -- keine C-Toolchain. default-features
 # aus: sonst kaemen bzip2/zstd/AES mit, die niemand angefragt hat.
@@ -29,6 +31,8 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 regex = "1"
 # Rechtschreibung (SPELL_*): Hunspell-Woerterbuecher, reines Rust.
 spellbook = "0.4"
+# ... und deren Zeichensaetze (Zeile SET der .aff: ISO8859-1, KOI8-R ...).
+encoding_rs = "0.8"
 # Rechts-nach-links (schreibrichtung.rs): dieselbe Fassung, die schon im Baum liegt.
 unicode-bidi = "0.3"
 # Schneller Nicht-DoS-Hasher fuer interne Lookup-Maps (Funktionen/Klassen/

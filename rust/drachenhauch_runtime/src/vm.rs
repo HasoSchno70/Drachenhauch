@@ -926,6 +926,11 @@ pub struct Vm<'p> {
     sammeln: bool,
     #[cfg(feature = "graphics")]
     gfx: Option<crate::graphics::Graphics>,
+    /// Ging fuer das erste Bild kein Fenster auf (kein OpenGL, kein
+    /// Bildschirm), rechnet dieses Lager die Bilder ohne Grafik
+    /// (bildlager.rs). Es gibt nur eins von beiden: `gfx` oder dieses.
+    #[cfg(feature = "graphics")]
+    bilder_ohne_gl: Option<crate::bildlager::Bildlager>,
     // Audio-Geraet (lazy bei erstem LOADSOUND/PLAYSOUND/PLAYMUSIC initialisiert).
     #[cfg(feature = "graphics")]
     audio: Option<crate::audio::Audio>,
@@ -1226,6 +1231,8 @@ impl<'p> Vm<'p> {
             depth: 0,
             #[cfg(feature = "graphics")]
             gfx: None,
+            #[cfg(feature = "graphics")]
+            bilder_ohne_gl: None,
             #[cfg(feature = "graphics")]
             audio: None,
             #[cfg(feature = "graphics")]
@@ -4743,9 +4750,10 @@ impl<'p> crate::nachgeladen::Wirt for Vm<'p> {
     #[cfg(feature = "graphics")]
     fn bild(&mut self, nr: i64, kontext: &str, schreiben: bool,
             f: &mut dyn FnMut(&mut [u8], i32, i32)) -> R<()> {
-        // Wie jeder Bildbefehl: ohne SCREEN ein verstecktes Fenster (g!()).
-        if self.gfx.is_none() {
-            self.gfx = Some(crate::graphics::Graphics::new_headless().map_err(|e| format!("{}: {}", kontext, e))?);
+        // Wie jeder Bildbefehl: ohne SCREEN ein verstecktes Fenster -- oder,
+        // geht keins, das Bildlager ohne Grafik (bilder_wecken).
+        if let Some(lager) = self.bilder_wecken(kontext) {
+            return lager.punkte(nr, kontext, f);
         }
         self.gfx.as_mut().expect("eben angelegt").image_punkte_zugriff(nr, kontext, schreiben, f)
     }
@@ -4757,8 +4765,8 @@ impl<'p> crate::nachgeladen::Wirt for Vm<'p> {
 
     #[cfg(feature = "graphics")]
     fn bild_neu(&mut self, w: i32, h: i32, kontext: &str) -> R<i64> {
-        if self.gfx.is_none() {
-            self.gfx = Some(crate::graphics::Graphics::new_headless().map_err(|e| format!("{}: {}", kontext, e))?);
+        if let Some(lager) = self.bilder_wecken(kontext) {
+            return lager.neu_leer(w, h, None);
         }
         self.gfx.as_mut().expect("eben angelegt").image_new(w, h, None)
     }

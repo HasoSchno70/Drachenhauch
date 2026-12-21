@@ -659,6 +659,10 @@ json, xml, html, xlsx, docx, …): `.exe` and the like are an error, not a launc
 A **folder** opens in the file manager (Explorer, Finder).
 For programs there is `SHELL`, deliberately kept separate.
 
+Neither command needs a window, and both work in a runtime without graphics.
+If `DHRT_NO_INPUT` is set (`dhrt test` sets it for every program), they check
+the file or address as usual but open nothing.
+
 ## A second window: `WINDOW_OPEN`
 
 Drachenhauch knows **one OS window per process** (raylib keeps its state

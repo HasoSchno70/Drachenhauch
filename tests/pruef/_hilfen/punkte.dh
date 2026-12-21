@@ -1,0 +1,70 @@
+' Ein PNG Punkt fuer Punkt lesen, ohne Grafik und ohne Fenster: was GTK
+' gezeichnet hat, laesst sich so auch mit einer Laufzeit ohne Grafik pruefen.
+' Acht Bit je Farbe, mit oder ohne Deckkraft, nicht verschachtelt.
+
+DIM pkDaten AS BUFFER
+DIM pkBreit, pkHoch, pkJe AS INTEGER
+
+SUB punkteLaden(datei AS STRING)
+    DIM r AS BUFFER = FILE_READ_BYTES(datei)
+    pkBreit = BUFFER_GET_U32(r, 16, "be")
+    pkHoch = BUFFER_GET_U32(r, 20, "be")
+    pkJe = IIF(BUFFER_GET(r, 25) = 6, 4, 3)
+    ' alle IDAT hintereinander sind ein Strom
+    DIM gepackt AS BUFFER = BUFFER_NEW(0)
+    DIM p AS INTEGER = 8
+    WHILE p < BUFFER_LEN(r)
+        DIM n AS INTEGER = BUFFER_GET_U32(r, p, "be")
+        IF BUFFER_GET_U32(r, p + 4, "be") = 1229209940 THEN gepackt = BUFFER_CONCAT(gepackt, BUFFER_SLICE(r, p + 8, p + 8 + n))
+        p = p + n + 12
+    WEND
+    pkDaten = BUFFER_INFLATE(gepackt)
+    DIM x, y AS INTEGER
+    DIM zeile AS INTEGER = pkBreit * pkJe + 1
+    FOR y = 0 TO pkHoch - 1
+        DIM q AS INTEGER = y * zeile
+        DIM art AS INTEGER = BUFFER_GET(pkDaten, q)
+        FOR x = 1 TO zeile - 1
+            ' die Filter von PNG: links, oben, beides gemittelt, Paeth
+            DIM li, ob, lo, dazu AS INTEGER
+            IF x > pkJe THEN li = BUFFER_GET(pkDaten, q + x - pkJe)
+            IF y > 0 THEN ob = BUFFER_GET(pkDaten, q - zeile + x)
+            IF x > pkJe AND y > 0 THEN lo = BUFFER_GET(pkDaten, q - zeile + x - pkJe)
+            SELECT CASE art
+                CASE 1: dazu = li
+                CASE 2: dazu = ob
+                CASE 3: dazu = (li + ob) \ 2
+                CASE 4
+                    DIM da, db, dc AS INTEGER
+                    da = ABS(ob - lo) : db = ABS(li - lo) : dc = ABS(li + ob - 2 * lo)
+                    dazu = IIF(da <= db AND da <= dc, li, IIF(db <= dc, ob, lo))
+            END SELECT
+            BUFFER_SET(pkDaten, q + x, (BUFFER_GET(pkDaten, q + x) + dazu) BAND 255)
+        NEXT
+    NEXT
+END SUB
+
+' "ff0000", ganz durchsichtig "-"
+FUNCTION punkt$(x AS INTEGER, y AS INTEGER) AS STRING
+    DIM k AS INTEGER = y * (pkBreit * pkJe + 1) + 1 + x * pkJe
+    IF pkJe = 4 THEN
+        IF BUFFER_GET(pkDaten, k + 3) = 0 THEN RETURN "-"
+    END IF
+    DIM aus AS STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        aus = aus + LOWER$(RIGHT$("0" + HEX$(BUFFER_GET(pkDaten, k + i)), 2))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wie viele Punkte von (x, y) an auf `b` mal `h` nicht leer sind
+FUNCTION punkteVoll(x AS INTEGER, y AS INTEGER, b AS INTEGER, h AS INTEGER) AS INTEGER
+    DIM n, i, j AS INTEGER
+    FOR j = y TO y + h - 1
+        FOR i = x TO x + b - 1
+            IF punkt$(i, j) <> "-" THEN n = n + 1
+        NEXT
+    NEXT
+    RETURN n
+END FUNCTION

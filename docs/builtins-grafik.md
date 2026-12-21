@@ -935,7 +935,7 @@ wie auf das Fenster — für Spiegel, Minikarten, Bild-im-Bild oder Nachzieheffe
 | `RENDERTARGET_FREE(rt)` | das Ziel und seinen Grafikspeicher freigeben — nicht, solange hineingezeichnet wird (erst `RENDERTARGET_END`); doppelt freigeben ist still |
 | `RENDERTARGET_BEGIN(target)` | ab jetzt dorthin zeichnen |
 | `RENDERTARGET_END()` | zurück auf das Fenster -- fehlt es vor `FLIP`, hält FLIP mit einer Meldung an (sonst ginge das ganze Bild ins Ziel) |
-| `RENDERTARGET_DRAW(rt, x, y [, scale [, tint [, mirrored]]])` | das Ziel wie ein Bild aufs Fenster stempeln |
+| `RENDERTARGET_DRAW(rt, x, y [, scale [, tint [, mirrored]]])` | das Ziel wie ein Bild aufs Fenster stempeln, oder zwischen `RENDERTARGET_BEGIN` und `END` in ein anderes Ziel |
 | `RENDERTARGET_CLEAR(rt [, color])` | von Hand leeren — nötig, wenn `behalten` an ist |
 | `RENDERTARGET_IMAGE(rt)` → IMAGE | der Inhalt als Bild — was seit `RENDERTARGET_BEGIN` gezeichnet wurde, wird dafür **sofort** abgespielt, nicht erst beim `FLIP`. So kommt ein Diagramm in ein PDF (`PDF_IMAGE`) oder eine Datei (`IMAGE_SAVE`) |
 
@@ -944,8 +944,15 @@ Schweif entsteht dagegen so: `behalten = TRUE`, und pro Bild ein
 `BLEND_MODE("mult")` mit einer dunkelgrauen Vollbild-`BOX` darüber — das lässt
 Altes verblassen, statt es zu löschen.
 
-Ein Ziel kann sich **nicht selbst** zeichnen; ein `RENDERTARGET_DRAW` innerhalb
-eines anderen Ziels tut nichts.
+Ein Ziel lässt sich auch in ein **anderes Ziel** zeichnen, etwa eine Minikarte
+in eine Szene, die danach durch einen Shader geht. In welcher Reihenfolge man
+die Ziele füllt, ist gleich: gezeigt wird der Stand dieses Bildes. Zeichnen
+sich zwei Ziele gegenseitig, sieht das zuerst begonnene vom anderen das Bild
+davor — so entstehen Rückkopplungen. (Bis 2026.62 tat `RENDERTARGET_DRAW` in
+einem anderen Ziel nichts.)
+
+**Sich selbst** kann ein Ziel nicht zeichnen, `RENDERTARGET_END` meldet das als
+Fehler; dafür nimmt man ein zweites dazwischen.
 
 ## Shader und Post-Processing
 

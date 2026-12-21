@@ -117,6 +117,10 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Licht und Schatten in 2D: das Modul glow](modul-glow.md)** — Lampen, Taschenlampen und Wände, die weiche Schatten werfen, eine Lichtkarte für die Szene, die Helligkeit an jedem Punkt für Schleichspiele (ein eigenes Modul)
 - **[Gegenstände: das Modul items](modul-items.md)** — Inventar mit Plätzen und Gewicht, Ausrüstung, Beutetafeln und Rezepte aus einer Textdatei, Stand als Text (ein eigenes Modul)
 - **[Jump-and-Run-Spiele: das Modul hop](modul-hop.md)** — Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser, Gegner, Türen und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (ein eigenes Modul)
+- **[Grammatik prüfen: das Modul grammar](modul-grammar.md)** — deutsche Texte auf Artikel, Fälle, Verben, Satzstellung und leicht Verwechseltes prüfen, mit Vorschlägen, ohne Netz (ein eigenes Modul)
+- **[MP3 und Opus schreiben: das Modul audioenc](modul-audioenc.md)** — Ton als MP3 oder Opus speichern, Stück für Stück, mit Titel, Album und Nummer, oder WAV umwandeln; für Hörbücher aus `SPEAK_SOUND` (ein eigenes Modul)
+- **[Vorlesen fast wie ein Mensch: das Modul narrator](modul-narrator.md)** — lange Texte mit einer Stimme, die eine kurze Aufnahme nachahmt, auf diesem Rechner und ohne Python; für Hörbücher (ein eigenes Modul, am besten mit Grafikkarte)
+- **[Verschlüsselte Dateien: das Modul vault](modul-vault.md)** — Texte, Dateien und Datenbanken hinter einem Passwort, Passwörter erzeugen und kopieren (ein eigenes Modul)
 - **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten
@@ -165,6 +169,7 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: das Modul glow](intern/entwurf-modul-glow.md)** — Licht und Schatten in 2D: eine Schattentafel je Lampenpunkt, weiche Schatten, Wände, die ein Stück mitleuchten, eine Formel für Bild und Frage; gebaut als `rust/module/glow`
 - **[Entwurf: das Modul items](intern/entwurf-modul-items.md)** — Gegenstände aus einer Textdatei: Behälter sind Namen, Befehle sagen, wie viele Stücke es wurden, Gewicht und Beute in ganzen Zahlen; gebaut als `rust/module/items`
 - **[Entwurf: das Modul hop](intern/entwurf-modul-hop.md)** — Jump-and-Run-Spiele: Bewegung in ganzen Pixeln (Schrägen, Durchspringen, bewegte Plattformen), feste Schritte, Figur und Level aus einer Textdatei; gebaut als `rust/module/hop`
+- **[Entwurf: das Modul grammar](intern/entwurf-modul-grammar.md)** — deutsche Grammatik aus Wortformen: alle Lesarten schneiden, im Zweifel still, Vorschläge durch Probieren, gemessen an unabhängigen Sätzen; gebaut als `rust/module/grammar`
 - **[Entwurf: das Modul grid](intern/entwurf-modul-spielfeld.md)** — Spielfelder als eigenes Modul: ein Handle für alle Rasterarten, axiale Koordinaten, Felderlisten als Paare, Regeln für Wege und Sicht; gebaut als `rust/module/spielfeld`
 - **[Entwurf: eigene Module](intern/entwurf-module.md)** — Module in Rust ohne eigenen Bau: C-Schnittstelle, Handles in der Laufzeit, Laden beim IMPORT; gebaut als `drachenhauch_modul`
 - **[Entwurf: Pakete](intern/entwurf-pakete.md)** — Bibliotheken holen und teilen ohne eigenen Server: Quellen, Ablage im Projekt, Sperrdatei mit Prüfsumme; gebaut als `dhrt paket`
@@ -176,6 +181,7 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: Drachenhauch Studio](intern/entwurf-studio.md)** — eine eigenständige IDE für Programme mit Oberfläche im Stil von Xojo: Projekt als Ordner, Fenster als Klasse mit Ereignis-Methoden, Layout-Editor, Bibliothek, Inspektor, Starten und Bauen; fünf Stufen
 - **[Entwurf: Berichte im Studio](intern/entwurf-berichte.md)** — gedruckte Seiten aus den Daten des Projekts (Rechnung, Liste): Bänder mit Gruppen und Summen, Quelle mit Parametern, Entwurf auf einer Seite in mm, PDF/Drucken/Vorschau im Programm; drei Stufen
 - **[Entwurf: Drucken](intern/entwurf-drucken.md)** — kein raylib fuers Papier: geprüfte Bausteine, vier Wege; Empfehlung: die Seite selbst zeichnen (GDI/CUPS als Ziele des pdf-Moduls), dazu ein Befehl, der eine Datei öffnet
+- **[Release 2026.62](releases/release-2026.62.md)** — was in dieser Fassung neu ist
 - **[Release 2026.61](releases/release-2026.61.md)** — was in dieser Fassung neu ist
 - **[Release 2026.60](releases/release-2026.60.md)** — was in dieser Fassung neu ist
 - **[Release 2026.59](releases/release-2026.59.md)** — was in dieser Fassung neu ist

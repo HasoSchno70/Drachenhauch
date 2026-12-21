@@ -22,7 +22,9 @@ Eine Zahl ändern, **Ausführen** drücken -- das ist die erste eigene Änderung
 
 [Drachenhauch herunterladen](https://github.com/HasoSchno70/Drachenhauch/releases/latest):
 unter Windows ein Installer, unter macOS eine `.dmg`, unter Linux ein
-`.tar.gz`. Danach **Drachenhauch** starten; der Startbildschirm fragt
+`.tar.gz`. (Das Neueste aus der Entwicklung, jede Woche gebaut, gibt es als
+[Vorschau](https://github.com/HasoSchno70/Drachenhauch/releases/tag/vorschau) -- für den Anfang
+die stabile Fassung nehmen.) Danach **Drachenhauch** starten; der Startbildschirm fragt
 „Wie möchtest du arbeiten?“ -- für den Anfang **Die IDE** wählen.
 
 ## 3. Das erste eigene Programm

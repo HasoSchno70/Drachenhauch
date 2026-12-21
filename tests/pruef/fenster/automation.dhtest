@@ -252,3 +252,73 @@ DHRT_FRAMES=12
 --- enthaelt
 gleiche zahl TRUE
 wiedergabe genau dann TRUE
+
+=== ungueltige nummern sind ein fehler statt eines absturzes
+' raylib nimmt die Nummer aus der Datei ungeprueft als Feldindex: KEY_RIGHT
+' (1073741903) statt 262 beendete das Programm bis 2026-12 ohne jede Meldung.
+' Die letzte erlaubte Nummer geht weiter, und eine abgelehnte Datei laesst die
+' laufende Wiedergabe in Ruhe.
+SUB versuch(zeile AS STRING)
+    WRITEALL("ev.txt", "c 2" + CHR$(10) + "e 0 7 10 10 0 0" + CHR$(10) + "e 1 " + zeile + CHR$(10))
+    TRY
+        PRINT "geladen " + STR$(AUTOMATION_PLAY("ev.txt"))
+        DIM i AS INTEGER
+        FOR i = 1 TO 4
+            FLIP()
+        NEXT
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+SCREEN(160, 120, "Auto", 1)
+DIM z AS STRING
+FOR EACH z IN ["2 511 0 0 0", "2 1073741903 0 0 0", "2 512 0 0 0", "1 -1 0 0 0", "6 7 0 0 0", "6 8 0 0 0", "12 3 31 0 0", "12 4 0 0 0", "11 0 32 0 0", "13 0 8 0 0", "16 8 5 5 0"]
+    versuch(z)
+NEXT
+WRITEALL("lang.txt", "c 2" + CHR$(10) + "e 0 7 33 44 0 0" + CHR$(10) + "e 900 7 1 1 0 0" + CHR$(10))
+AUTOMATION_PLAY("lang.txt")
+versuch("2 9999 0 0 0")
+FLIP()
+PRINT STR$(AUTOMATION_PLAYING()) + " " + STR$(AUTOMATION_COUNT()) + " " + STR$(MOUSEX())
+--- umgebung
+DHRT_OFFSCREEN=1
+--- erwartet
+geladen 2
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Taste 1073741903 gibt es nicht -- eine Aufnahme zaehlt wie raylib, dort ist es die 262
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Taste 512 gibt es nicht (erlaubt 0 bis 511)
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Taste -1 gibt es nicht (erlaubt 0 bis 511)
+geladen 2
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Maustaste 8 gibt es nicht (erlaubt 0 bis 7)
+geladen 2
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Gamepad 4 gibt es nicht (erlaubt 0 bis 3)
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Gamepad-Knopf 32 gibt es nicht (erlaubt 0 bis 31)
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Gamepad-Achse 8 gibt es nicht (erlaubt 0 bis 7)
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Beruehrung 8 gibt es nicht (erlaubt 0 bis 7)
+AUTOMATION_PLAY: 'ev.txt', Ereignis 2: Taste 9999 gibt es nicht (erlaubt 0 bis 511)
+TRUE 2 33
+
+=== ungueltige sondertaste auf englisch
+SCREEN(160, 120, "Auto", 1)
+AUTOMATION_PLAY("ev.txt")
+--- datei ev.txt
+c 1
+e 0 2 1073741887 0 0 0
+
+--- umgebung
+DHRT_LANG=en
+DHRT_OFFSCREEN=1
+--- fehler
+AUTOMATION_PLAY: 'ev.txt', event 1: key 1073741887 does not exist -- a recording counts like raylib, where it is 295
+
+=== ungueltige maustaste auf englisch
+SCREEN(160, 120, "Auto", 1)
+AUTOMATION_PLAY("ev.txt")
+--- datei ev.txt
+c 1
+e 0 6 9 0 0 0
+
+--- umgebung
+DHRT_LANG=en
+DHRT_OFFSCREEN=1
+--- fehler
+AUTOMATION_PLAY: 'ev.txt', event 1: mouse button 9 does not exist (allowed: 0 to 7)

@@ -640,3 +640,16 @@ END FUNCTION
 
 --- erwartet
 7 14 14 101
+
+=== die groesse eines klassenfeldes nimmt die konstante des moduls
+CONST N = 2
+IMPORT "kern.dh" AS kern
+DIM k AS kern.Kiste = NEW kern.Kiste()
+PRINT LEN(k.a); " "; N
+--- datei kern.dh
+CONST N = 5
+CLASS Kiste
+    DIM a[N] AS INTEGER
+END CLASS
+--- erwartet
+5 2

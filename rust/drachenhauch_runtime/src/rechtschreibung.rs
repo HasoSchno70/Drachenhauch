@@ -65,6 +65,51 @@ pub fn woerter(text: &str) -> Vec<(usize, usize, String)> {
     aus
 }
 
+/// Kennt das Woerterbuch das Wort? Der runde Apostroph gilt wie der gerade.
+fn kennt(d: &spellbook::Dictionary, wort: &str) -> bool {
+    d.check(wort) || (wort.contains('\u{2019}') && d.check(&wort.replace('\u{2019}', "'")))
+}
+
+/// Gehoert die Stelle `a` zu einer Adresse ("https://…", "www.…",
+/// "name@ort")? Was dort steht, ist kein Wort.
+fn in_adresse(z: &[char], a: usize) -> bool {
+    let von = z[..a].iter().rposition(|c| c.is_whitespace()).map_or(0, |i| i + 1);
+    let bis = z[a..].iter().position(|c| c.is_whitespace()).map_or(z.len(), |i| a + i);
+    let t: String = z[von..bis].iter().collect();
+    t.contains("://") || t.contains("www.")
+        || t.split_once('@').is_some_and(|(l, r)| l.ends_with(char::is_alphanumeric) && r.starts_with(char::is_alphanumeric))
+}
+
+/// Die falschen Woerter eines Textes nach einem Hunspell-Woerterbuch. Punkt
+/// und Strich hinter einem Wort koennen dazugehoeren ("bzw.", "Lese- und").
+fn hunspell_fehler(d: &spellbook::Dictionary, text: &str) -> Vec<(usize, usize, String)> {
+    let z: Vec<char> = text.chars().collect();
+    woerter(text).into_iter().filter(|(a, n, w)| {
+        if kennt(d, w) { return false; }
+        if let Some(c) = z.get(a + n).filter(|c| matches!(c, '.' | '-')) {
+            if kennt(d, &format!("{w}{c}")) { return false; }
+        }
+        !in_adresse(&z, *a)
+    }).collect()
+}
+
+/// Der Zeichensatz eines Woerterbuchs: die Zeile `SET` seiner .aff, sonst
+/// UTF-8. Die deutschen von LibreOffice und Debian sind ISO8859-1.
+fn zeichensatz(aff: &[u8], f: &str) -> Result<&'static encoding_rs::Encoding, String> {
+    let name = aff.split(|b| *b == b'\n').find_map(|z| {
+        let z = std::str::from_utf8(z).ok()?.trim_start_matches('\u{feff}');
+        z.strip_prefix("SET").filter(|r| r.starts_with([' ', '\t'])).map(|r| r.trim().to_ascii_lowercase())
+    });
+    let Some(name) = name else { return Ok(encoding_rs::UTF_8) };
+    let kennung = match name.strip_prefix("microsoft-cp") {
+        Some(nr) => format!("windows-{}", nr),
+        None if name.starts_with("tis620") => "tis-620".to_string(),
+        None => name.clone(),
+    };
+    encoding_rs::Encoding::for_label(kennung.as_bytes())
+        .ok_or_else(|| format!("{}: den Zeichensatz '{}' des Woerterbuchs gibt es nicht", f, name.to_uppercase()))
+}
+
 /// Ordner, in denen Hunspell-Woerterbuecher liegen. `DHRT_DICTIONARIES`
 /// geht vor (fuer Pruefungen und eigene Sammlungen) -- dann nimmt auch
 /// Windows die Dateien statt der Systempruefung.
@@ -122,8 +167,10 @@ pub fn laden(dic: &str, aff: &str) -> Result<i64, String> {
     let aff = if aff.is_empty() {
         std::path::Path::new(dic).with_extension("aff").to_string_lossy().into_owned()
     } else { aff.to_string() };
-    let dic_t = crate::builtins::text_lesen(dic, None, f)?;
-    let aff_t = crate::builtins::text_lesen(&aff, None, f)?;
+    let dic_b = crate::builtins::datei_lesen(dic, f)?;
+    let aff_b = crate::builtins::datei_lesen(&aff, f)?;
+    let satz = zeichensatz(&aff_b, f)?;
+    let (dic_t, aff_t) = (satz.decode(&dic_b).0, satz.decode(&aff_b).0);
     let d = spellbook::Dictionary::new(&aff_t, &dic_t).map_err(|e| format!("{}: '{}' ist kein Hunspell-Woerterbuch: {}", f, dic, e))?;
     let sprache = std::path::Path::new(dic).file_stem().map(|s| s.to_string_lossy().replace('_', "-")).unwrap_or_default();
     Ok(ablegen(Woerterbuch { quelle: Quelle::Hunspell(Box::new(d)), sprache, ignoriert: Default::default() }))
@@ -176,7 +223,7 @@ pub fn pruefen(h: i64, wort: &str) -> Result<bool, String> {
     mit(h, "SPELL_CHECK", |w| {
         if w.ignoriert.contains(wort) { return Ok(true); }
         match &w.quelle {
-            Quelle::Hunspell(d) => Ok(d.check(wort)),
+            Quelle::Hunspell(d) => Ok(kennt(d, wort)),
             #[cfg(windows)]
             Quelle::Windows(p) => p.fehler(wort).map(|f| f.is_empty()),
         }
@@ -191,7 +238,8 @@ pub fn vorschlaege(h: i64, wort: &str, max: usize) -> Result<Vec<String>, String
             #[cfg(windows)]
             Quelle::Windows(p) => p.vorschlaege(wort)?,
         };
-        v.retain(|s| s != wort);
+        // "Feuerr" -> "Feuer-": ein halbes Wort ist kein Vorschlag
+        v.retain(|s| s != wort && !s.starts_with('-') && !s.ends_with('-'));
         v.truncate(max);
         Ok(v)
     })
@@ -212,8 +260,8 @@ pub fn ignorieren(h: i64, wort: &str) -> Result<(), String> {
 pub fn fehler(h: i64, text: &str) -> Result<Vec<(usize, usize)>, String> {
     mit(h, "SPELL_ERRORS", |w| {
         match &w.quelle {
-            Quelle::Hunspell(d) => Ok(woerter(text).into_iter()
-                .filter(|(_, _, t)| !w.ignoriert.contains(t) && !d.check(t))
+            Quelle::Hunspell(d) => Ok(hunspell_fehler(d, text).into_iter()
+                .filter(|(_, _, t)| !w.ignoriert.contains(t))
                 .map(|(a, n, _)| (a, n)).collect()),
             #[cfg(windows)]
             Quelle::Windows(p) => {
@@ -312,6 +360,27 @@ mod tests {
         assert_eq!(w, vec!["Der", "Hund's", "Ball", "Äpfel", "Mail"]);
         let w = woerter("ein Grüße");
         assert_eq!((w[1].0, w[1].1), (4, 5));
+    }
+
+    #[test]
+    fn zeichensaetze() {
+        let satz = |t: &[u8]| zeichensatz(t, "X").map(|e| e.name());
+        assert_eq!(satz(b"# SET x\r\nSET ISO8859-1\r\n"), Ok("windows-1252"));
+        assert_eq!(satz(b"\xef\xbb\xbfSET UTF-8\n"), Ok("UTF-8"));
+        assert_eq!(satz(b"SETTING KOI8-R\n"), Ok("UTF-8"));
+        assert_eq!(satz(b"SET microsoft-cp1251\n"), Ok("windows-1251"));
+        assert_eq!(satz(b"SET ISO8859-2\n"), Ok("ISO-8859-2"));
+        assert_eq!(satz(b"SET TIS620-2533\n"), Ok("windows-874"));
+        assert!(satz(b"SET Klingonisch\n").unwrap_err().contains("KLINGONISCH"));
+    }
+
+    #[test]
+    fn was_im_text_kein_fehler_ist() {
+        let d = spellbook::Dictionary::new(AFF, "6\nHaus/S\nusw.\nLese-\nund\ngeht's\nauf\n").unwrap();
+        let f = |t: &str| hunspell_fehler(&d, t).into_iter().map(|x| x.2).collect::<Vec<_>>();
+        assert_eq!(f("Haus usw. usw Lese- und Lese geht\u{2019}s geht's"), vec!["usw", "Lese"]);
+        assert_eq!(f("auf https://abc.de/xy und www.abc.de, ich@abc.de auf"), Vec::<String>::new());
+        assert_eq!(f("abc@ @abc abc"), vec!["abc", "abc", "abc"]);
     }
 
     #[test]

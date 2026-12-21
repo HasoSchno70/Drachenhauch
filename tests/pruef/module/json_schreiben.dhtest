@@ -389,3 +389,11 @@ PRINT JSON_GET_INT(h, "a.b")
 --- erwartet
 1
 2
+
+=== kommazahlen liest json_parse genau
+' Derselbe Leser wie bei SAVE_LOAD (modules_save.dhtest).
+IMPORT "json"
+DIM j AS JSON_HANDLE = JSON_PARSE(!"{\"a\": 13.800000000000265, \"b\": 126.25683333328885}")
+PRINT JSON_GET_FLOAT(j, "a") = 13.800000000000265; " "; JSON_GET_FLOAT(j, "b") = 126.25683333328885
+--- erwartet
+TRUE TRUE

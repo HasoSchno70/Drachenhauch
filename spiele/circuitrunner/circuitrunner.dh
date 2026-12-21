@@ -8,17 +8,22 @@
 '    R               Level neu starten
 '    N               Level ueberspringen (Entwicklung)
 '    P               Passwort eingeben (Level anspringen, im Menue/Intro)
-'    ESC             zurueck / Menue
-'    LEER / ENTER    bestaetigen
+'    C               beim hoechsten erreichten Level weitermachen (im Menue)
 '    T               Feind-Tempo ruhig/original (im Menue)
+'    M, F1..F4       Musik an/aus, Musik und Effekte leiser/lauter
+'    F5 / F6         Loesung aufzeichnen / abspielen
+'    LEER / ENTER    bestaetigen
+'    ESC             zurueck / Menue
 '
-'  Fortschritt + Bestzeiten werden in  circuitrunner.save  gesichert.
+'  Die Regeln folgen dem MS-Regelwerk von Chip's Challenge.
+'
+'  Fortschritt, Bestzeiten und Einstellungen stehen in  circuitrunner.save .
 '
 '  Level liegen als JSON-Sets in  levels/ . Eigene Demos erzeugt
 '  make_demo_levels.dh; echte Fansite-Sets (.dat/.ccl) wandelt
 '  convert_dat.dh um. Tile-Codes 0x00..0x6F = Zellen in assets/tiles.png.
 '
-'  Start:  dhrt run circuitrunner\circuitrunner.dh       (oder F5 in der IDE)
+'  Start:  dhrt run spiele/circuitrunner/circuitrunner.dh       (oder F5 in der IDE)
 ' =====================================================================
 IMPORT "json"
 IMPORT "imgfx"
@@ -95,17 +100,12 @@ CONST T_SUCTION = &H6B
 CONST T_CHIP_N = &H6C
 
 ' Richtungen 0=N 1=W 2=S 3=E (= CC-Codierung)
-DIM dxv[4] AS INTEGER
-DIM dyv[4] AS INTEGER
+DIM dxv AS ARRAY OF INTEGER : dxv = [0, -1, 0, 1]
+DIM dyv AS ARRAY OF INTEGER : dyv = [-1, 0, 1, 0]
+DIM richtungstasten AS ARRAY OF STRING : richtungstasten = ["up", "left", "down", "right"]
 
 ' ----- Weltzustand ---------------------------------------------------
 DIM terr[NCELL] AS INTEGER            ' Terrain/Items/Geraete
-
-' Monster und Bloecke sind Objekte (Klassen Monster/Kiste weiter unten,
-' nach den uebrigen Globalen); hier nur die Obergrenzen.
-CONST MAXMOB = 320
-CONST MAXBLK = 320
-DIM pushed_blk AS INTEGER          ' diesen Tick geschobener Block (kein Sofort-Rutsch)
 
 ' Geraete-Verdrahtung (Falle/Cloner): bx,by -> tx,ty
 ' Ein Draht verbindet einen Knopf mit dem Geraet, das er steuert.
@@ -123,7 +123,6 @@ CLASS Draht
     END SUB
 END CLASS
 
-CONST MAXWIRE = 256
 DIM fallen AS ARRAY OF Draht       ' brauner Knopf -> Falle
 DIM kloner AS ARRAY OF Draht       ' roter Knopf -> Kloner
 
@@ -141,7 +140,9 @@ DIM has_flippers AS BOOLEAN
 DIM has_fireboots AS BOOLEAN
 DIM has_iceskates AS BOOLEAN
 DIM has_suction AS BOOLEAN
-DIM slide_kind AS INTEGER             ' 0 keine, 1 Eis, 2 Force
+DIM spieler_frei AS BOOLEAN           ' die Falle unter ihm gab ihn frei
+DIM stoss_dir AS INTEGER              ' dagegen laeuft er gerade an, -1 = nichts
+DIM slide_kind AS INTEGER             ' 0 keine, 1 Eis/Teleporter, 2 Laufband
 DIM slide_dir AS INTEGER
 DIM on_water AS BOOLEAN                ' fuer Schwimm-Sprite
 
@@ -151,6 +152,12 @@ DIM poy AS INTEGER
 DIM anim_t AS FLOAT
 DIM tick_timer AS FLOAT
 
+' Eingabe
+DIM want_dir AS INTEGER         ' Richtung fuer diesen Spielschritt, -1 = keine
+DIM buf_dir AS INTEGER          ' gepufferter Tap (geht zwischen Ticks nicht verloren)
+DIM held_dir AS INTEGER
+DIM letzte_dir AS INTEGER       ' zuletzt gedrueckte Richtung -- sie gilt, wenn zwei gehalten werden
+
 ' Ablauf
 DIM state AS STRING                    ' menu intro play win dead done
 DIM cur_level AS INTEGER
@@ -159,10 +166,12 @@ DIM lvl_title AS STRING
 DIM lvl_hint AS STRING
 DIM lvl_time AS INTEGER
 DIM death_msg AS STRING
-DIM acc AS FLOAT
 DIM tickcount AS INTEGER
 DIM time_left AS INTEGER
 DIM start_ms AS INTEGER
+
+DIM anim_frame AS INTEGER       ' Tile-Animations-Frame 0..3
+DIM anim_ms AS FLOAT
 
 DIM js AS JSON_HANDLE
 DIM tiles AS IMAGE
@@ -176,6 +185,7 @@ DIM snd_block AS SOUND
 DIM snd_die AS SOUND
 DIM snd_win AS SOUND
 DIM snd_blocked AS SOUND
+DIM klaenge AS STRING          ' was in diesem Bild schon gespielt wurde ("|step|door")
 DIM snd_ok AS BOOLEAN          ' TRUE wenn die WAVs geladen werden konnten
 
 ' Hintergrundmusik (Juhani Junkala, CC0 -- siehe assets/music/CREDITS.txt)
@@ -198,16 +208,20 @@ DIM sl_pctx AS INTEGER
 DIM sl_my AS INTEGER           ' Musik-Slider Mittel-Y
 DIM sl_sy AS INTEGER           ' Effekte-Slider Mittel-Y
 DIM sl_h AS INTEGER            ' Slider-Hoehe / Hit-Toleranz
+DIM sl_zieht AS STRING         ' Bus, dessen Slider die Maus gerade haelt, "" = keiner
 DIM cursor_form AS STRING      ' aktuell gesetzte Mauszeiger-Form
 
 ' --- Loesungen aufzeichnen und wieder abspielen --------------------------
-' AUTOMATION_* schreibt die EINGABE mit und speist sie spaeter wieder ein.
-' Damit dieselbe Eingabe auch dasselbe Ergebnis liefert, muss der Rest
-' gleich sein: derselbe Level-Zustand, dieselbe Zufallsfolge (Zufalls-
-' Laufbaender und Blobs wuerfeln!) und dieselbe Zeitrechnung.
+' Eine Loesung ist eine Zeichenkette mit einem Zeichen je Spielschritt: die
+' Richtung, die der Spieler dort wollte (ZUEGE, "." = keine). Alles andere
+' rechnet das Spiel nach -- derselbe Level, dieselbe Zufallsfolge (Zufalls-
+' Laufbaender und Blobs wuerfeln!) und eine Uhr, die Schritte zaehlt.
 CONST DEMO_SEED AS INTEGER = 1337
+CONST DEMO_KOPF = "circuitrunner-loesung 1"     ' erste Zeile der Datei
+CONST ZUEGE = ".OLUR"          ' Richtung + 1: keine, oben, links, unten, rechts
 DIM demo_mode AS INTEGER       ' 0 = normal, 1 = Aufnahme, 2 = Wiedergabe
-DIM demo_frames AS INTEGER     ' Bilder seit Demo-Start (ersetzt die Wanduhr)
+DIM demo_zuege AS STRING       ' die Loesung, ein Zeichen je Spielschritt
+DIM demo_schritt AS INTEGER    ' Spielschritte seit dem Start (ersetzt die Wanduhr)
 
 ' Bildschirm-Layout (native Aufloesung; Text/Icons scharf, Board pixelig)
 DIM SW AS INTEGER
@@ -247,12 +261,23 @@ CONST MAXSETS = 64
 DIM sets AS ARRAY OF LevelSet
 DIM sel_set AS INTEGER
 
+' Kurze Nachricht, Aufblenden, Programmende
+CONST MELD_S = 2.6
+CONST BLENDE_S = 0.22
+CONST KNAPP_S = 15               ' ab hier wird die Level-Zeit rot
+DIM meld_text AS STRING
+DIM meld_t AS FLOAT : meld_t = MELD_S
+DIM blende_t AS FLOAT
+DIM blende_seite AS STRING
+DIM beenden AS BOOLEAN
+
 ' Persistenz (Bestzeiten + Fortschritt) und Passwort-Eingabe
 DIM sav AS SAVE_HANDLE
 DIM cur_setkey AS STRING        ' Save-Key-Praefix des aktiven Sets
 DIM lvl_best AS INTEGER         ' Bestzeit (Sek.) des aktuellen Levels, -1 = keine
 DIM win_secs AS INTEGER         ' Sekunden fuer den letzten Sieg
 DIM new_record AS BOOLEAN
+CONST PW_MAX = 9
 DIM pw_input AS STRING          ' aktuell getipptes Passwort
 DIM pw_msg AS STRING            ' Rueckmeldung der Passwort-Eingabe
 DIM next_pw AS STRING           ' Passwort des naechsten Levels (im Sieg-Overlay)
@@ -267,12 +292,100 @@ DIM mon_takt AS INTEGER : mon_takt = TAKT_RUHIG
 
 SUB tempo_umschalten()
     mon_takt = IIF(mon_takt = TAKT_RUHIG, TAKT_ORIGINAL, TAKT_RUHIG)
+    einstellungen_sichern()
+END SUB
+
+SUB einstellungen_sichern()
     SAVE_SET_INT(sav, "einstellung/feindtempo", mon_takt)
+    SAVE_SET_INT(sav, "einstellung/musik", INT(music_vol * 100 + 0.5))
+    SAVE_SET_INT(sav, "einstellung/effekte", INT(sfx_vol * 100 + 0.5))
+    SAVE_SET_INT(sav, "einstellung/musik_an", IIF(music_on, 1, 0))
     SAVE_WRITE(sav, SAVEPATH)
 END SUB
 
 FUNCTION tempo_name() AS STRING
     RETURN IIF(mon_takt = TAKT_RUHIG, "ruhig", "original")
+END FUNCTION
+
+' ----------------------------------------------------------------------
+'  REGELN DER KACHELN -- wer darf wohin (MS-Regelwerk)
+' ----------------------------------------------------------------------
+' Fuer alle eine Wand.
+FUNCTION massiv(t AS INTEGER) AS BOOLEAN
+    SELECT CASE t
+        CASE T_WALL, T_INVWALL, T_HIDDEN, T_BLUEBLOCK_W, T_TOGGLE_C, T_CLONER
+            RETURN TRUE
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+' Das betritt nur der Spieler: fuer Bloecke und Monster ist es eine Wand.
+FUNCTION nur_spieler(t AS INTEGER) AS BOOLEAN
+    SELECT CASE t
+        CASE T_DIRT, T_THIEF, T_PASSONCE, T_BLUEBLOCK_F, T_CHIP, T_SOCKET
+            RETURN TRUE
+        CASE T_DOOR_BLUE, T_DOOR_RED, T_DOOR_GREEN, T_DOOR_YELLOW
+            RETURN TRUE
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+' Die Waende AN einer Kachel als Bits (1 SHL Richtung): duenne Waende und
+' die runden Seiten der Eisecken.
+FUNCTION kanten(t AS INTEGER) AS INTEGER
+    SELECT CASE t
+        CASE T_WALLN : RETURN 1
+        CASE T_WALLW : RETURN 2
+        CASE T_WALLS : RETURN 4
+        CASE T_WALLE : RETURN 8
+        CASE T_ICE_NW2 : RETURN 3
+        CASE T_ICE_SW2 : RETURN 6
+        CASE T_ICE_NE2 : RETURN 9
+        CASE T_ICE_SE2, T_WALL_SE : RETURN 12
+    END SELECT
+    RETURN 0
+END FUNCTION
+
+' Steht zwischen (x,y) und der Nachbarzelle in Richtung d eine Wand?
+FUNCTION edge_blocked(x AS INTEGER, y AS INTEGER, d AS INTEGER) AS BOOLEAN
+    IF (kanten(tat(x, y)) BAND (1 SHL d)) <> 0 THEN RETURN TRUE
+    RETURN (kanten(tat(x + dxv[d], y + dyv[d])) BAND (1 SHL turn_back(d))) <> 0
+END FUNCTION
+
+FUNCTION ist_eis(t AS INTEGER) AS BOOLEAN
+    SELECT CASE t
+        CASE T_ICE, T_ICE_NW2, T_ICE_NE2, T_ICE_SE2, T_ICE_SW2
+            RETURN TRUE
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+' Wohin ein Laufband schiebt, -1 = kein Laufband
+FUNCTION force_dir(t AS INTEGER) AS INTEGER
+    SELECT CASE t
+        CASE T_FORCE_N : RETURN 0
+        CASE T_FORCE_W : RETURN 1
+        CASE T_FORCE_S : RETURN 2
+        CASE T_FORCE_E : RETURN 3
+        CASE T_FORCE_RND : RETURN RANDINT(0, 3)
+    END SELECT
+    RETURN -1
+END FUNCTION
+
+' Wer in Richtung d auf die Kachel t kommt, gleitet so weiter: eine Eisecke
+' lenkt an ihrer runden Seite um, sonst geht es geradeaus.
+FUNCTION umlenken(t AS INTEGER, d AS INTEGER) AS INTEGER
+    DIM zu AS INTEGER : zu = kanten(t)
+    IF (zu BAND (1 SHL d)) = 0 THEN RETURN d
+    IF (zu BAND (1 SHL turn_left(d))) = 0 THEN RETURN turn_left(d)
+    RETURN turn_right(d)
+END FUNCTION
+
+' Die Gleitrichtung nach dem Betreten von t in Richtung d, -1 = bleibt stehen
+FUNCTION gleitrichtung(t AS INTEGER, d AS INTEGER) AS INTEGER
+    IF ist_eis(t) THEN RETURN umlenken(t, d)
+    IF t = T_TELEPORT THEN RETURN d
+    RETURN force_dir(t)
 END FUNCTION
 
 ' ----------------------------------------------------------------------
@@ -286,13 +399,18 @@ CLASS Figur
     DIM ox AS INTEGER
     DIM oy AS INTEGER
     DIM lebt AS BOOLEAN
+    DIM frei AS BOOLEAN             ' eine Falle, auf der sie steht, gab sie frei
 
     SUB Init(nx AS INTEGER, ny AS INTEGER)
+        versetzen(nx, ny)
+        lebt = TRUE
+    END SUB
+
+    ' Auf eine Zelle stellen, ohne dorthin zu gleiten.
+    SUB versetzen(nx AS INTEGER, ny AS INTEGER)
         x = nx
         y = ny
-        ox = nx
-        oy = ny
-        lebt = TRUE
+        merken()
     END SUB
 
     ' Vor einem Spielschritt: die jetzige Lage wird die alte.
@@ -304,6 +422,40 @@ CLASS Figur
     FUNCTION steht_auf(zx AS INTEGER, zy AS INTEGER) AS BOOLEAN
         RETURN lebt AND x = zx AND y = zy
     END FUNCTION
+
+    ' Haelt sie eine Falle fest?
+    FUNCTION haengt() AS BOOLEAN
+        RETURN tat(x, y) = T_TRAP AND NOT frei
+    END FUNCTION
+
+    ' Boden, den sie nicht betritt.
+    FUNCTION meidet(t AS INTEGER) AS BOOLEAN
+        RETURN massiv(t) OR nur_spieler(t)
+    END FUNCTION
+
+    ' Kaeme sie von der Zelle (vx,vy) aus einen Schritt in Richtung d?
+    FUNCTION passt(vx AS INTEGER, vy AS INTEGER, d AS INTEGER) AS BOOLEAN
+        DIM nx AS INTEGER : nx = vx + dxv[d]
+        DIM ny AS INTEGER : ny = vy + dyv[d]
+        IF NOT inb(nx, ny) THEN RETURN FALSE
+        IF edge_blocked(vx, vy, d) THEN RETURN FALSE
+        IF meidet(tat(nx, ny)) THEN RETURN FALSE
+        IF block_at(nx, ny) >= 0 THEN RETURN FALSE
+        RETURN mob_at(nx, ny) < 0
+    END FUNCTION
+
+    ' Kann sie JETZT in Richtung d ziehen? (Was auf einem Kloner steht, ist
+    ' nur das Vorbild und bleibt dort.)
+    FUNCTION kann(d AS INTEGER) AS BOOLEAN
+        IF haengt() OR tat(x, y) = T_CLONER THEN RETURN FALSE
+        RETURN passt(x, y, d)
+    END FUNCTION
+
+    ' Am Teleporter: hinueber zum naechsten, aus dem es in Richtung d weitergeht.
+    SUB teleportieren(d AS INTEGER)
+        DIM c AS INTEGER : c = teleport_ziel(x, y, d, Self.passt)
+        versetzen(c MOD GW, c \ GW)
+    END SUB
 
     ' Lage im Bild, t = 0 (alte Zelle) .. 1 (neue Zelle)
     FUNCTION bild_x(t AS FLOAT) AS FLOAT
@@ -318,10 +470,62 @@ END CLASS
 ' Ein schiebbarer Block. Auf Eis und Laufband rutscht er weiter.
 CLASS Kiste EXTENDS Figur
     DIM rutscht AS INTEGER          ' Rutsch-Richtung, -1 = ruht
+    DIM richtung AS INTEGER         ' wohin ein Kloner ihn schickt
+    DIM geschoben AS BOOLEAN        ' in diesem Schritt geschoben: rutscht erst im naechsten
 
-    SUB Init(nx AS INTEGER, ny AS INTEGER)
+    SUB Init(nx AS INTEGER, ny AS INTEGER, r AS INTEGER)
         SUPER.Init(nx, ny)
         rutscht = -1
+        richtung = r
+        geschoben = FALSE
+    END SUB
+
+    ' Einen Schritt in Richtung d ziehen -- vorher fragen (kann / passt).
+    SUB schritt(d AS INTEGER)
+        x = x + dxv[d]
+        y = y + dyv[d]
+        frei = FALSE
+        rutscht = -1
+        IF x = px AND y = py THEN
+            player_die("Von einem Block zerquetscht!")
+            RETURN
+        END IF
+        SELECT CASE tat(x, y)
+            CASE T_WATER
+                terr[cidx(x, y)] = T_DIRT
+                lebt = FALSE
+                sfx_block()
+                funken(x, y, RGB(120, 190, 255), 14)
+                RETURN
+            CASE T_BOMB
+                explosion(x, y)
+                lebt = FALSE
+                RETURN
+            CASE T_TELEPORT
+                teleportieren(d)
+            CASE T_TRAP
+                frei = falle_offen(x, y)
+            CASE ELSE
+                knopf_druecken(x, y)
+        END SELECT
+        rutscht = gleitrichtung(tat(x, y), d)
+    END SUB
+
+    ' Von selbst weiterrutschen (eine Zelle je Spielschritt).
+    SUB rutschen()
+        IF NOT lebt OR rutscht < 0 OR geschoben THEN RETURN
+        IF kann(rutscht) THEN
+            schritt(rutscht)
+            RETURN
+        END IF
+        DIM hier AS INTEGER : hier = tat(x, y)
+        IF ist_eis(hier) THEN
+            ' auf Eis prallt er ab; auf dem Laufband drueckt er weiter
+            DIM zurueck AS INTEGER : zurueck = umlenken(hier, turn_back(rutscht))
+            IF kann(zurueck) THEN schritt(zurueck)
+        ELSEIF hier = T_FORCE_RND THEN
+            rutscht = force_dir(hier)
+        END IF
     END SUB
 END CLASS
 
@@ -329,12 +533,13 @@ END CLASS
 ' gleich; WOHIN es von sich aus zieht, sagt jede Art selbst (waehlen).
 CLASS Monster EXTENDS Figur
     DIM richtung AS INTEGER         ' 0=N 1=W 2=S 3=E
-    DIM gefangen AS BOOLEAN
+    DIM geboren AS INTEGER          ' Spielschritt, in dem ein Kloner es machte (zieht erst im naechsten)
+    DIM phase AS FLOAT              ' Versatz beim Schweben, nur fuers Auge
 
     SUB Init(nx AS INTEGER, ny AS INTEGER, r AS INTEGER)
         SUPER.Init(nx, ny)
         richtung = r
-        gefangen = FALSE
+        phase = nx * 1.7 + ny * 2.3
     END SUB
 
     ' Nummer der Art = Zeile im Kachelsatz (&H40 + art * 4 + richtung).
@@ -347,39 +552,52 @@ CLASS Monster EXTENDS Figur
         RETURN 1
     END FUNCTION
 
+    ' Ueberlebt es Wasser bzw. Feuer? Sonst ist es sein Ende.
+    FUNCTION ertraegt(t AS INTEGER) AS BOOLEAN
+        RETURN FALSE
+    END FUNCTION
+
     FUNCTION kachel() AS INTEGER
         RETURN &H40 + art() * 4 + richtung
     END FUNCTION
 
-    ' Ist der Boden t fuer diese Art eine Wand?
     FUNCTION meidet(t AS INTEGER) AS BOOLEAN
-        IF t = T_WALL OR t = T_INVWALL OR t = T_HIDDEN OR t = T_WALL_SE THEN RETURN TRUE
-        IF t = T_WALLN OR t = T_WALLW OR t = T_WALLS OR t = T_WALLE THEN RETURN TRUE
-        IF t = T_BLUEBLOCK_W OR t = T_BLUEBLOCK_F THEN RETURN TRUE
-        IF t = T_TOGGLE_C THEN RETURN TRUE
-        IF t = T_SOCKET OR t = T_EXIT OR t = T_CLONER THEN RETURN TRUE
-        IF t = T_DOOR_BLUE OR t = T_DOOR_RED OR t = T_DOOR_GREEN OR t = T_DOOR_YELLOW THEN RETURN TRUE
-        IF t = T_CHIP OR t = T_DIRT THEN RETURN TRUE
-        IF t = T_KEY_BLUE OR t = T_KEY_RED OR t = T_KEY_GREEN OR t = T_KEY_YELLOW THEN RETURN TRUE
-        IF t = T_FLIPPERS OR t = T_FIREBOOTS OR t = T_ICESKATES OR t = T_SUCTION THEN RETURN TRUE
-        IF t = T_THIEF OR t = T_HINT THEN RETURN TRUE
-        RETURN t = T_WATER OR t = T_FIRE
+        SELECT CASE t
+            CASE T_GRAVEL, T_EXIT, T_FORCE_RND, T_FLIPPERS, T_FIREBOOTS, T_ICESKATES, T_SUCTION
+                RETURN TRUE
+        END SELECT
+        RETURN SUPER.meidet(t)
     END FUNCTION
 
-    FUNCTION kann(zx AS INTEGER, zy AS INTEGER, d AS INTEGER) AS BOOLEAN
-        IF NOT inb(zx, zy) THEN RETURN FALSE
-        IF edge_blocked(x, y, d) THEN RETURN FALSE
-        IF meidet(terr[cidx(zx, zy)]) THEN RETURN FALSE
-        IF block_at(zx, zy) >= 0 THEN RETURN FALSE
-        RETURN mob_at(zx, zy) < 0
-    END FUNCTION
-
-    ' Einen Schritt in Richtung d versuchen. TRUE = gezogen.
-    FUNCTION versuche(d AS INTEGER) AS BOOLEAN
-        IF NOT kann(x + dxv[d], y + dyv[d], d) THEN RETURN FALSE
+    ' Einen Schritt in Richtung d ziehen -- vorher fragen (kann / passt).
+    SUB schritt(d AS INTEGER)
         x = x + dxv[d]
         y = y + dyv[d]
         richtung = d
+        frei = FALSE
+        SELECT CASE tat(x, y)
+            CASE T_BOMB
+                explosion(x, y)
+                lebt = FALSE
+            CASE T_WATER
+                lebt = ertraegt(T_WATER)
+                IF NOT lebt THEN funken(x, y, RGB(120, 190, 255), 14)
+            CASE T_FIRE
+                lebt = ertraegt(T_FIRE)
+                IF NOT lebt THEN funken(x, y, RGB(255, 150, 60), 14)
+            CASE T_TRAP
+                frei = falle_offen(x, y)
+            CASE T_TELEPORT
+                teleportieren(d)
+            CASE ELSE
+                knopf_druecken(x, y)
+        END SELECT
+    END SUB
+
+    ' Einen Schritt in Richtung d versuchen. TRUE = gezogen.
+    FUNCTION versuche(d AS INTEGER) AS BOOLEAN
+        IF NOT kann(d) THEN RETURN FALSE
+        schritt(d)
         RETURN TRUE
     END FUNCTION
 
@@ -391,48 +609,27 @@ CLASS Monster EXTENDS Figur
         RETURN versuche(e)
     END FUNCTION
 
-    ' Ein Zug: Laufband und Eis bestimmen, sonst die Art.
+    ' Ein Zug: Laufband, Eis und Teleporter bestimmen, sonst die Art.
     SUB ziehen()
-        DIM hier AS INTEGER : hier = terr[cidx(x, y)]
-        DIM fdir AS INTEGER : fdir = force_dir(hier)
-        IF fdir >= 0 THEN
-            versuche(fdir)
-            RETURN
-        END IF
-        IF ist_eis(hier) THEN
-            ' gleiten; Ecken lenken um, an der Wand kehrt es um
-            DIM sd AS INTEGER : sd = richtung
-            IF hier <> T_ICE THEN sd = corner_redirect(hier, sd)
-            richtung = sd
-            IF NOT versuche(sd) THEN
-                richtung = turn_back(sd)
-                versuche(richtung)
-            END IF
-            RETURN
-        END IF
-        waehlen()
-    END SUB
-
-    ' Was der Boden mit einem Monster macht, das ihn betritt.
-    SUB betreten()
-        DIM t AS INTEGER : t = terr[cidx(x, y)]
-        IF t = T_BOMB THEN
-            terr[cidx(x, y)] = T_FLOOR
-            lebt = FALSE
-        ELSEIF t = T_TRAP THEN
-            gefangen = TRUE
-        ELSEIF t = T_BTN_GREEN THEN
-            toggle_walls()
-        ELSEIF t = T_BTN_BLUE THEN
-            reverse_tanks()
+        merken()
+        DIM hier AS INTEGER : hier = tat(x, y)
+        IF haengt() OR hier = T_CLONER THEN RETURN
+        DIM gleiten AS INTEGER : gleiten = gleitrichtung(hier, richtung)
+        IF gleiten < 0 THEN
+            waehlen()
+        ELSEIF NOT versuche(gleiten) AND ist_eis(hier) THEN
+            versuche(umlenken(hier, turn_back(gleiten)))
         END IF
     END SUB
 END CLASS
 
-' Kaefer: haelt sich an die linke Wand.
+' Kaefer: haelt sich an die linke Wand. Feuer meidet er.
 CLASS Kaefer EXTENDS Monster
     FUNCTION art() AS INTEGER
         RETURN 0
+    END FUNCTION
+    FUNCTION meidet(t AS INTEGER) AS BOOLEAN
+        RETURN t = T_FIRE OR SUPER.meidet(t)
     END FUNCTION
     SUB waehlen()
         der_reihe_nach(turn_left(richtung), richtung, turn_right(richtung), turn_back(richtung))
@@ -444,9 +641,8 @@ CLASS Feuerball EXTENDS Monster
     FUNCTION art() AS INTEGER
         RETURN 1
     END FUNCTION
-    FUNCTION meidet(t AS INTEGER) AS BOOLEAN
-        IF t = T_FIRE THEN RETURN FALSE
-        RETURN SUPER.meidet(t)
+    FUNCTION ertraegt(t AS INTEGER) AS BOOLEAN
+        RETURN t = T_FIRE
     END FUNCTION
     SUB waehlen()
         der_reihe_nach(richtung, turn_right(richtung), turn_left(richtung), turn_back(richtung))
@@ -478,9 +674,8 @@ CLASS Gleiter EXTENDS Monster
     FUNCTION art() AS INTEGER
         RETURN 4
     END FUNCTION
-    FUNCTION meidet(t AS INTEGER) AS BOOLEAN
-        IF t = T_WATER THEN RETURN FALSE
-        RETURN SUPER.meidet(t)
+    FUNCTION ertraegt(t AS INTEGER) AS BOOLEAN
+        RETURN t = T_WATER
     END FUNCTION
     SUB waehlen()
         der_reihe_nach(richtung, turn_left(richtung), turn_right(richtung), turn_back(richtung))
@@ -498,30 +693,29 @@ CLASS Zahn EXTENDS Monster
     SUB waehlen()
         DIM dx AS INTEGER : dx = px - x
         DIM dy AS INTEGER : dy = py - y
-        DIM dh AS INTEGER : dh = IIF(dx < 0, 1, 3)
-        DIM dv AS INTEGER : dv = IIF(dy < 0, 0, 2)
+        DIM quer AS INTEGER : quer = IIF(dx = 0, -1, IIF(dx < 0, 1, 3))
+        DIM hoch AS INTEGER : hoch = IIF(dy = 0, -1, IIF(dy < 0, 0, 2))
         IF ABS(dx) >= ABS(dy) THEN
-            IF dx <> 0 THEN
-                IF versuche(dh) THEN RETURN
-            END IF
-            IF dy <> 0 THEN
-                IF versuche(dv) THEN RETURN
-            END IF
+            IF NOT jagen(quer) THEN jagen(hoch)
         ELSE
-            IF dy <> 0 THEN
-                IF versuche(dv) THEN RETURN
-            END IF
-            IF dx <> 0 THEN
-                IF versuche(dh) THEN RETURN
-            END IF
+            IF NOT jagen(hoch) THEN jagen(quer)
         END IF
     END SUB
+    ' Wie versuche, aber d = -1 heisst: auf dieser Achse ist er schon da.
+    FUNCTION jagen(d AS INTEGER) AS BOOLEAN
+        IF d < 0 THEN RETURN FALSE
+        RETURN versuche(d)
+    END FUNCTION
 END CLASS
 
-' Laeufer: geradeaus; an der Wand wuerfelt er eine neue Richtung.
+' Laeufer: geradeaus; an der Wand wuerfelt er eine neue Richtung. Feuer
+' meidet er.
 CLASS Laeufer EXTENDS Monster
     FUNCTION art() AS INTEGER
         RETURN 6
+    END FUNCTION
+    FUNCTION meidet(t AS INTEGER) AS BOOLEAN
+        RETURN t = T_FIRE OR SUPER.meidet(t)
     END FUNCTION
     SUB waehlen()
         IF versuche(richtung) THEN RETURN
@@ -660,15 +854,6 @@ FUNCTION tat(x AS INTEGER, y AS INTEGER) AS INTEGER
     RETURN terr[cidx(x, y)]
 END FUNCTION
 
-FUNCTION hexnib(ch AS STRING) AS INTEGER
-    DIM a AS INTEGER
-    a = ASC(ch)
-    IF a >= 48 AND a <= 57 THEN RETURN a - 48
-    IF a >= 65 AND a <= 70 THEN RETURN a - 55
-    IF a >= 97 AND a <= 102 THEN RETURN a - 87
-    RETURN 0
-END FUNCTION
-
 FUNCTION turn_left(d AS INTEGER) AS INTEGER
     RETURN (d + 1) MOD 4
 END FUNCTION
@@ -696,33 +881,6 @@ FUNCTION block_at(x AS INTEGER, y AS INTEGER) AS INTEGER
         IF kisten[i].steht_auf(x, y) THEN RETURN i
     NEXT
     RETURN -1
-END FUNCTION
-
-FUNCTION ist_eis(t AS INTEGER) AS BOOLEAN
-    RETURN t = T_ICE OR t = T_ICE_NW2 OR t = T_ICE_NE2 OR t = T_ICE_SE2 OR t = T_ICE_SW2
-END FUNCTION
-
-' Blockiert eine duenne Wand die Bewegung von (x,y) in Richtung d?
-FUNCTION edge_blocked(x AS INTEGER, y AS INTEGER, d AS INTEGER) AS BOOLEAN
-    DIM here AS INTEGER
-    here = tat(x, y)
-    DIM nx AS INTEGER
-    DIM ny AS INTEGER
-    nx = x + dxv[d]
-    ny = y + dyv[d]
-    DIM there AS INTEGER
-    there = tat(nx, ny)
-
-    ' Wand auf der Austritts-Kante der Quelle
-    IF d = 0 AND (here = T_WALLN OR there = T_WALLS) THEN RETURN TRUE
-    IF d = 2 AND (here = T_WALLS OR there = T_WALLN) THEN RETURN TRUE
-    IF d = 1 AND (here = T_WALLW OR there = T_WALLE) THEN RETURN TRUE
-    IF d = 3 AND (here = T_WALLE OR there = T_WALLW) THEN RETURN TRUE
-
-    ' Eck-Wand SE (blockiert S und E)
-    IF here = T_WALL_SE AND (d = 2 OR d = 3) THEN RETURN TRUE
-    IF there = T_WALL_SE AND (d = 0 OR d = 1) THEN RETURN TRUE
-    RETURN FALSE
 END FUNCTION
 
 ' ----------------------------------------------------------------------
@@ -791,6 +949,11 @@ FUNCTION best_key(idx AS INTEGER) AS STRING
     RETURN cur_setkey + "/" + STR$(idx) + "/best"
 END FUNCTION
 
+' Wie viele Level eines Sets geschafft sind (das hoechste zaehlt)
+FUNCTION fortschritt(si AS INTEGER) AS INTEGER
+    RETURN MIN(sets[si].anzahl, SAVE_GET_INT_OR(sav, set_key(sets[si].name) + "/max", 0))
+END FUNCTION
+
 ' Bestwert des Levels, oder -1 wenn noch nie geschafft.
 ' Getimte Level: hoechste verbliebene Zeit (CC-Zeitbonus). Ungetimte: kuerzeste
 ' verbrauchte Zeit. Welche Lesart gilt, sagt lvl_time des Levels.
@@ -800,14 +963,13 @@ END FUNCTION
 
 ' Bestwert/Sieg-Wert als Text -- getimt = "… übrig", ungetimt = verbrauchte Zeit
 FUNCTION score_label(v AS INTEGER) AS STRING
-    IF lvl_time > 0 THEN RETURN fmt_time(v) + " uebrig"
+    IF lvl_time > 0 THEN RETURN fmt_time(v) + " übrig"
     RETURN fmt_time(v)
 END FUNCTION
 
 ' Sieg verbuchen: Bestwert aktualisieren, Fortschritt sichern, Datei schreiben
 SUB record_win()
-    DIM elapsed AS INTEGER
-    elapsed = (now_ms() - start_ms) \ 1000
+    DIM elapsed AS INTEGER : elapsed = level_sekunden()
     IF lvl_time > 0 THEN
         win_secs = lvl_time - elapsed       ' CC-Zeitbonus: verbliebene Zeit
         IF win_secs < 0 THEN win_secs = 0
@@ -872,7 +1034,7 @@ SUB update_password()
     WHILE LEN(ch) > 0
         DIM ca AS INTEGER
         ca = ASC(UPPER$(ch))
-        IF ((ca >= 65 AND ca <= 90) OR (ca >= 48 AND ca <= 57)) AND LEN(pw_input) < 9 THEN
+        IF ((ca >= 65 AND ca <= 90) OR (ca >= 48 AND ca <= 57)) AND LEN(pw_input) < PW_MAX THEN
             pw_input = pw_input + UPPER$(ch)
             pw_msg = ""
         END IF
@@ -889,9 +1051,7 @@ SUB update_password()
         DIM hit AS INTEGER
         hit = find_password(pw_input)
         IF hit >= 0 THEN
-            cur_level = hit
-            load_level(cur_level)
-            state = "intro"
+            level_zeigen(hit)
         ELSE
             pw_msg = "Unbekanntes Passwort"
         END IF
@@ -922,12 +1082,8 @@ SUB load_level(idx AS INTEGER)
     lvl_title = JSON_GET_STRING(js, base + "title")
     lvl_hint = JSON_GET_STRING(js, base + "hint")
     lvl_time = JSON_GET_INT(js, base + "time")
-    DIM want_chips AS INTEGER
-    want_chips = JSON_GET_INT(js, base + "chips")
-    DIM up AS STRING
-    DIM lo AS STRING
-    up = JSON_GET_STRING(js, base + "upper")
-    lo = JSON_GET_STRING(js, base + "lower")
+    DIM oben AS BUFFER : oben = BUFFER_FROM_HEX(JSON_GET_STRING(js, base + "upper"))
+    DIM unten AS BUFFER : unten = BUFFER_FROM_HEX(JSON_GET_STRING(js, base + "lower"))
 
     mobs = []
     kisten = []
@@ -939,43 +1095,36 @@ SUB load_level(idx AS INTEGER)
 
     DIM i AS INTEGER
     FOR i = 0 TO NCELL - 1
-        DIM uc AS INTEGER
-        DIM lc AS INTEGER
-        uc = hexnib(MID$(up, i * 2, 1)) * 16 + hexnib(MID$(up, i * 2 + 1, 1))
-        lc = hexnib(MID$(lo, i * 2, 1)) * 16 + hexnib(MID$(lo, i * 2 + 1, 1))
-        DIM cx AS INTEGER
-        DIM cy AS INTEGER
-        cx = i MOD GW
-        cy = i \ GW
-        IF uc >= &H40 AND uc <= &H63 THEN
-            ' Monster
-            IF LEN(mobs) < MAXMOB THEN ARRAY_PUSH(mobs, neues_monster((uc - &H40) \ 4, cx, cy, (uc - &H40) MOD 4))
-
-            terr[i] = lc
-        ELSEIF uc = T_BLOCK OR (uc >= &H0E AND uc <= &H11) THEN
-            ' Block (auch Clone-Block)
-            IF LEN(kisten) < MAXBLK THEN ARRAY_PUSH(kisten, NEW Kiste(cx, cy))
-
-            terr[i] = lc
-        ELSEIF uc >= T_CHIP_N AND uc <= &H6F THEN
-            ' Spieler-Start
-            px = cx
-            py = cy
-            pdir = uc - T_CHIP_N
-            terr[i] = lc
-        ELSEIF uc >= &H3C AND uc <= &H3F THEN
-            ' Chip schwimmend = Spieler-Start im Wasser
-            px = cx
-            py = cy
-            pdir = uc - &H3C
-            terr[i] = T_WATER
-        ELSE
-            terr[i] = uc
-            IF uc = T_CHIP THEN chips_left = chips_left + 1
-        END IF
+        DIM uc AS INTEGER : uc = BUFFER_GET(oben, i)
+        DIM cx AS INTEGER : cx = i MOD GW
+        DIM cy AS INTEGER : cy = i \ GW
+        ' Steht oben eine Figur, ist ihr Boden die untere Schicht.
+        terr[i] = BUFFER_GET(unten, i)
+        SELECT CASE uc
+            CASE &H40 TO &H63                       ' Monster
+                ARRAY_PUSH(mobs, neues_monster((uc - &H40) \ 4, cx, cy, (uc - &H40) MOD 4))
+            CASE T_BLOCK
+                ARRAY_PUSH(kisten, NEW Kiste(cx, cy, 2))
+            CASE &H0E TO &H11                       ' Block auf einem Kloner, mit Richtung
+                ARRAY_PUSH(kisten, NEW Kiste(cx, cy, uc - &H0E))
+            CASE T_CHIP_N TO T_CHIP_N + 3           ' Spieler-Start
+                px = cx
+                py = cy
+                pdir = uc - T_CHIP_N
+            CASE &H3C TO &H3F                       ' Spieler-Start im Wasser
+                px = cx
+                py = cy
+                pdir = uc - &H3C
+                terr[i] = T_WATER
+            CASE ELSE
+                terr[i] = uc
+                IF uc = T_CHIP THEN chips_left = chips_left + 1
+        END SELECT
     NEXT
 
-    IF want_chips > 0 THEN chips_left = want_chips
+    ' Wie viele Chips der Sockel verlangt, sagt das Level (auch 0); auf der
+    ' Karte duerfen mehr liegen.
+    IF JSON_HAS(js, base + "chips") THEN chips_left = JSON_GET_INT(js, base + "chips")
     chips_total = chips_left
 
     ' Verdrahtung laden
@@ -994,17 +1143,23 @@ SUB load_level(idx AS INTEGER)
     has_suction = FALSE
     slide_kind = 0
     slide_dir = pdir
-    on_water = FALSE
+    stoss_dir = -1
+    buf_dir = -1
+    on_water = tat(px, py) = T_WATER
+    spieler_frei = falle_offen(px, py)
     tickcount = 0
-    acc = 0.0
     time_left = lvl_time
-    start_ms = MILLIS()
+    start_ms = now_ms()
     pox = px
     poy = py
     anim_t = 1.0
     tick_timer = 0.0
-    pushed_blk = -1
     lvl_best = best_for(idx)
+    ' Knoepfe, auf denen schon jemand steht, halten ihre Fallen offen.
+    DIM d AS Draht
+    FOR EACH d IN fallen
+        IF besetzt(d.knopf_x, d.knopf_y) THEN fallen_loesen(d.knopf_x, d.knopf_y)
+    NEXT
 END SUB
 
 SUB load_wires(idx AS INTEGER)
@@ -1020,7 +1175,7 @@ FUNCTION draehte_lesen(text AS STRING) AS ARRAY OF Draht
     DIM rec AS STRING
     FOR EACH rec IN SPLIT$(text, ";")
         DIM p AS ARRAY OF STRING : p = SPLIT$(rec, ",")
-        IF LEN(p) >= 4 AND LEN(liste) < MAXWIRE THEN ARRAY_PUSH(liste, NEW Draht(VAL(p[0]), VAL(p[1]), VAL(p[2]), VAL(p[3])))
+        IF LEN(p) >= 4 THEN ARRAY_PUSH(liste, NEW Draht(VAL(p[0]), VAL(p[1]), VAL(p[2]), VAL(p[3])))
     NEXT
     RETURN liste
 END FUNCTION
@@ -1056,62 +1211,46 @@ END SUB
 ' ----------------------------------------------------------------------
 '  AUDIO
 ' ----------------------------------------------------------------------
-' Kenney-WAVs mit angepasster Lautstaerke; ohne sie Synth-Toene als Fallback.
-SUB sfx_step()
-    IF snd_ok THEN
-        PLAYSOUND(snd_step, 0, 0.30)        ' leise -- spielt bei jedem Zug
-    ELSE
-        AUDIO_PLAY(AUDIO_TONE(220.0, 25, "sine", 0.05))
-    END IF
+' Einen Effekt spielen, jeden hoechstens einmal je Bild -- in vollen Leveln
+' druecken Dutzende Monster im selben Schritt Knoepfe, und die Soundkarte
+' hat nicht beliebig viele Stimmen. FALSE = die WAV fehlt, dann nimmt der
+' Aufrufer einen Synth-Ton.
+FUNCTION klang(name AS STRING, snd AS SOUND, laut AS FLOAT) AS BOOLEAN
+    IF INSTR(klaenge, "|" + name) >= 0 THEN RETURN TRUE
+    klaenge = klaenge + "|" + name
+    IF snd_ok THEN PLAYSOUND(snd, 0, laut)
+    RETURN snd_ok
+END FUNCTION
+
+SUB sfx_step()                              ' leise -- spielt bei jedem Zug
+    IF NOT klang("step", snd_step, 0.30) THEN AUDIO_PLAY(AUDIO_TONE(220.0, 25, "sine", 0.05))
 END SUB
 
 SUB sfx_chip()
-    IF snd_ok THEN
-        PLAYSOUND(snd_chip, 0, 0.7)
-    ELSE
-        AUDIO_PLAY(AUDIO_TONE(880.0, 70, "sine", 0.18))
-    END IF
+    IF NOT klang("chip", snd_chip, 0.7) THEN AUDIO_PLAY(AUDIO_TONE(880.0, 70, "sine", 0.18))
 END SUB
 
 SUB sfx_door()
-    IF snd_ok THEN
-        PLAYSOUND(snd_door, 0, 0.6)
-    ELSE
-        AUDIO_PLAY(AUDIO_SFX("square", 320.0, 460.0, 2, 60, 120, 0.0, 0.0, 0.2))
-    END IF
+    IF NOT klang("door", snd_door, 0.6) THEN AUDIO_PLAY(AUDIO_SFX("square", 320.0, 460.0, 2, 60, 120, 0.0, 0.0, 0.2))
 END SUB
 
 SUB sfx_block()
-    IF snd_ok THEN
-        PLAYSOUND(snd_block, 0, 0.6)
-    ELSE
-        AUDIO_PLAY(AUDIO_TONE(120.0, 50, "square", 0.12))
-    END IF
+    IF NOT klang("push", snd_block, 0.6) THEN AUDIO_PLAY(AUDIO_TONE(120.0, 50, "square", 0.12))
 END SUB
 
 SUB sfx_die()
-    IF snd_ok THEN
-        PLAYSOUND(snd_die, 0, 0.85)
-    ELSE
-        AUDIO_PLAY(AUDIO_SFX("noise", 220.0, -200.0, 3, 120, 260, 0.0, 0.0, 0.3))
-    END IF
+    IF NOT klang("die", snd_die, 0.85) THEN AUDIO_PLAY(AUDIO_SFX("noise", 220.0, -200.0, 3, 120, 260, 0.0, 0.0, 0.3))
 END SUB
 
 SUB sfx_win()
-    IF snd_ok THEN
-        PLAYSOUND(snd_win, 0, 0.85)
-    ELSE
+    IF NOT klang("win", snd_win, 0.85) THEN
         AUDIO_PLAY(AUDIO_SFX("square", 440.0, 660.0, 4, 160, 240, 4.0, 4.0, 0.28))
         AUDIO_PLAY(AUDIO_TONE(990.0, 240, "sine", 0.2))
     END IF
 END SUB
 
 SUB sfx_blocked()
-    IF snd_ok THEN
-        PLAYSOUND(snd_blocked, 0, 0.45)
-    ELSE
-        AUDIO_PLAY(AUDIO_TONE(90.0, 40, "square", 0.1))
-    END IF
+    IF NOT klang("blocked", snd_blocked, 0.45) THEN AUDIO_PLAY(AUDIO_TONE(90.0, 40, "square", 0.1))
 END SUB
 
 ' Spiel-Track fuer das aktuelle Level (level1..3 rotierend)
@@ -1130,17 +1269,15 @@ END SUB
 
 ' Lautstaerke per Tastatur aendern (F1/F2 Musik, F3/F4 Effekte)
 SUB adjust_music(d AS FLOAT)
-    music_vol = music_vol + d
-    IF music_vol < 0.0 THEN music_vol = 0.0
-    IF music_vol > 1.0 THEN music_vol = 1.0
+    music_vol = CLAMP(music_vol + d, 0.0, 1.0)
     AUDIO_BUS_VOLUME("music", music_vol)
+    einstellungen_sichern()
 END SUB
 
 SUB adjust_sfx(d AS FLOAT)
-    sfx_vol = sfx_vol + d
-    IF sfx_vol < 0.0 THEN sfx_vol = 0.0
-    IF sfx_vol > 1.0 THEN sfx_vol = 1.0
+    sfx_vol = CLAMP(sfx_vol + d, 0.0, 1.0)
     AUDIO_BUS_VOLUME("sfx", sfx_vol)
+    einstellungen_sichern()
     sfx_chip()                ' kurzes Feedback auf dem neuen Effekt-Pegel
 END SUB
 
@@ -1152,50 +1289,41 @@ SUB set_cursor(form AS STRING)
     MOUSE_CURSOR(form)
 END SUB
 
-' Lautstaerke-Slider per Maus bedienen (nur wenn das HUD sichtbar ist)
+' Lautstaerke-Slider per Maus bedienen (nur wenn das HUD sichtbar ist). Ein
+' einmal gefasster Slider folgt der Maus, bis die Taste losgelassen wird.
 SUB update_volume()
-    DIM mx AS INTEGER
-    DIM my AS INTEGER
-    mx = MOUSEX()
-    my = MOUSEY()
-    ' Zeigt der Zeiger auf eine der beiden Leisten? Die Antwort steuert die
-    ' Zeigerform -- was man anfassen kann, soll auch so aussehen.
-    DIM auf_leiste AS BOOLEAN
-    auf_leiste = mx >= sl_x0 - sl_h AND mx <= sl_x1 + sl_h AND (ABS(my - sl_my) <= sl_h OR ABS(my - sl_sy) <= sl_h)
-    IF auf_leiste THEN
-        set_cursor("hand")
-    ELSE
-        set_cursor("default")
+    DIM mx AS INTEGER : mx = MOUSEX()
+    DIM my AS INTEGER : my = MOUSEY()
+    DIM drauf AS STRING : drauf = ""
+    IF mx >= sl_x0 - sl_h AND mx <= sl_x1 + sl_h THEN
+        IF ABS(my - sl_my) <= sl_h THEN drauf = "music"
+        IF ABS(my - sl_sy) <= sl_h THEN drauf = "sfx"
     END IF
+    ' Was man anfassen kann, soll auch so aussehen.
+    set_cursor(IIF(drauf <> "" OR sl_zieht <> "", "hand", "default"))
 
-    IF NOT MOUSEBUTTON(0) THEN RETURN
-    IF mx < sl_x0 - sl_h OR mx > sl_x1 + sl_h THEN RETURN
-    DIM v AS FLOAT
-    v = (mx - sl_x0) * 1.0 / (sl_x1 - sl_x0)
-    IF v < 0.0 THEN v = 0.0
-    IF v > 1.0 THEN v = 1.0
-    IF ABS(my - sl_my) <= sl_h THEN
-        music_vol = v
-        AUDIO_BUS_VOLUME("music", music_vol)
-    ELSEIF ABS(my - sl_sy) <= sl_h THEN
-        sfx_vol = v
-        AUDIO_BUS_VOLUME("sfx", sfx_vol)
+    IF NOT MOUSEBUTTON(0) THEN
+        IF sl_zieht <> "" THEN einstellungen_sichern()
+        sl_zieht = ""
+        RETURN
     END IF
+    IF sl_zieht = "" THEN sl_zieht = drauf
+    IF sl_zieht = "" THEN RETURN
+    DIM v AS FLOAT : v = CLAMP((mx - sl_x0) / (sl_x1 - sl_x0), 0.0, 1.0)
+    IF sl_zieht = "music" THEN music_vol = v ELSE sfx_vol = v
+    AUDIO_BUS_VOLUME(sl_zieht, v)
 END SUB
 
 ' Musik an/aus schalten (Taste M)
 SUB toggle_music()
     music_on = NOT music_on
-    IF music_on THEN
-        cur_music = ""          ' erzwingt Neustart des passenden Tracks
-    ELSE
-        STOPMUSIC()
-        cur_music = ""
-    END IF
+    IF NOT music_on THEN STOPMUSIC()
+    cur_music = ""              ' erzwingt den Neustart des passenden Tracks
+    einstellungen_sichern()
 END SUB
 
 ' ----------------------------------------------------------------------
-'  SPIELER-BEWEGUNG + MECHANIK
+'  UHR UND LOESUNGS-AUFZEICHNUNG
 ' ----------------------------------------------------------------------
 ' Kurzer Ruettler im Gamepad -- nur wenn ueberhaupt eins angeschlossen ist,
 ' sonst meldet JOYSTICK_RUMBLE einen ungueltigen Index. Dauer in SEKUNDEN.
@@ -1203,42 +1331,88 @@ SUB rumble(staerke AS FLOAT, dauer_s AS FLOAT)
     IF JOYSTICK_COUNT() > 0 THEN JOYSTICK_RUMBLE(0, staerke, staerke, dauer_s)
 END SUB
 
-' Spiel-Uhr. Normal die Wanduhr -- waehrend Aufnahme/Wiedergabe aber aus der
-' Bildzaehlung abgeleitet. Die Wanduhr schwankt von Lauf zu Lauf um
-' Millisekunden; ein einziger dadurch anders gesetzter Zug reicht, damit eine
-' aufgezeichnete Loesung nicht mehr passt.
+' Spiel-Uhr: die Wanduhr, waehrend Aufnahme und Wiedergabe die Spielschritte.
+' Sonst liefe die Zeit des Levels bei der Wiedergabe um Bruchteile anders ab
+' als bei der Aufnahme.
 FUNCTION now_ms() AS INTEGER
-    IF demo_mode > 0 THEN RETURN start_ms + demo_frames * 1000 \ 60
+    IF demo_mode > 0 THEN RETURN demo_schritt * TICK_MS
     RETURN MILLIS()
 END FUNCTION
 
-' Dateiname der Loesung zum aktuellen Level -- eine Datei je Set und Level.
-FUNCTION demo_file() AS STRING
-    RETURN "loesung_" + cur_setkey + "_" + STR$(cur_level + 1) + ".txt"
+' Sekunden seit Levelbeginn
+FUNCTION level_sekunden() AS INTEGER
+    RETURN (now_ms() - start_ms) \ 1000
 END FUNCTION
 
-SUB demo_stop()
-    IF AUTOMATION_RECORDING() OR AUTOMATION_PLAYING() THEN AUTOMATION_STOP()
+' Dateiname der Loesung zum aktuellen Level -- eine Datei je Set, Level und
+' Feind-Tempo (mit anderem Tempo kaemen die Roboter zu anderer Zeit).
+FUNCTION demo_file() AS STRING
+    RETURN "loesung_" + cur_setkey + "_" + STR$(cur_level + 1) + IIF(mon_takt = TAKT_RUHIG, "", "_original") + ".txt"
+END FUNCTION
+
+' Aufnahme oder Wiedergabe beenden. Gespeichert wird eine Aufnahme nur mit
+' behalten = TRUE (am Ausgang) -- ein gescheiterter Versuch darf eine fruehere
+' Loesung nicht ueberschreiben.
+SUB demo_stop(behalten AS BOOLEAN = FALSE)
+    IF demo_mode = 0 THEN RETURN
+    IF demo_mode = 1 THEN
+        IF behalten THEN WRITEALL(demo_file(), DEMO_KOPF + CHR$(10) + demo_zuege + CHR$(10))
+        meldung(IIF(behalten, "Lösung gespeichert", "Aufnahme verworfen"))
+    END IF
+    ' zurueck zur Wanduhr, ohne dass die Level-Zeit springt
+    DIM gelaufen AS INTEGER : gelaufen = now_ms() - start_ms
     demo_mode = 0
+    start_ms = now_ms() - gelaufen
 END SUB
+
+' Die Loesung zum aktuellen Level, "" = es gibt keine (lesbare).
+FUNCTION demo_lesen() AS STRING
+    IF NOT FILEEXISTS(demo_file()) THEN RETURN ""
+    DIM zeilen AS ARRAY OF STRING : zeilen = READLINES(demo_file())
+    IF LEN(zeilen) < 2 THEN RETURN ""
+    IF zeilen[0] <> DEMO_KOPF THEN RETURN ""
+    RETURN zeilen[1]
+END FUNCTION
 
 ' modus: 1 = aufnehmen, 2 = abspielen. Beide starten den Level neu, damit
 ' Aufnahme und Wiedergabe vom exakt gleichen Punkt aus laufen.
 SUB demo_start(modus AS INTEGER)
     demo_stop()
+    DIM loesung AS STRING : loesung = ""
+    IF modus = 2 THEN
+        loesung = demo_lesen()
+        IF loesung = "" THEN
+            meldung("Für dieses Level gibt es noch keine Lösung (F5 nimmt auf)")
+            RETURN
+        END IF
+    END IF
     RANDOMIZE(DEMO_SEED)
+    demo_mode = modus
+    demo_zuege = loesung
+    demo_schritt = 0
     load_level(cur_level)
     state = "play"
-    demo_frames = 0
-    demo_mode = modus
-    IF modus = 1 THEN
-        AUTOMATION_RECORD(demo_file())
-    ELSEIF AUTOMATION_PLAY(demo_file()) = 0 THEN
-        demo_mode = 0              ' leere/fehlende Aufnahme -> normal spielen
-    END IF
 END SUB
 
+' Vor jedem Spielschritt: den Zug mitschreiben oder aus der Loesung nehmen.
+SUB demo_zug()
+    IF demo_mode = 1 THEN
+        demo_zuege = demo_zuege + MID$(ZUEGE, want_dir + 1, 1)
+    ELSEIF demo_mode = 2 THEN
+        IF demo_schritt >= LEN(demo_zuege) THEN
+            demo_stop()           ' zu Ende, ohne den Ausgang zu erreichen
+            RETURN
+        END IF
+        want_dir = INSTR(ZUEGE, MID$(demo_zuege, demo_schritt, 1)) - 1
+    END IF
+    demo_schritt = demo_schritt + 1
+END SUB
+
+' ----------------------------------------------------------------------
+'  SPIELER-BEWEGUNG
+' ----------------------------------------------------------------------
 SUB player_die(msg AS STRING)
+    IF state <> "play" THEN RETURN
     state = "dead"
     death_msg = msg
     schreck_t = 0.0
@@ -1248,155 +1422,46 @@ SUB player_die(msg AS STRING)
     demo_stop()               ' eine gescheiterte Runde ist keine Loesung
 END SUB
 
-' Kann der Spieler von (px,py) nach (nx,ny) in Richtung d?
-' Behandelt Tueren/Sockel/Bloecke direkt (Seiteneffekte beim Betreten via land_on).
-FUNCTION player_can_enter(nx AS INTEGER, ny AS INTEGER, d AS INTEGER) AS BOOLEAN
+' Kaeme der Spieler von (vx,vy) aus einen Schritt in Richtung d? Fragt nur --
+' was beim Betreten geschieht, steht in land_on.
+FUNCTION spieler_passt(vx AS INTEGER, vy AS INTEGER, d AS INTEGER) AS BOOLEAN
+    DIM nx AS INTEGER : nx = vx + dxv[d]
+    DIM ny AS INTEGER : ny = vy + dyv[d]
     IF NOT inb(nx, ny) THEN RETURN FALSE
-    IF edge_blocked(px, py, d) THEN RETURN FALSE
-    DIM t AS INTEGER
-    t = terr[cidx(nx, ny)]
-    IF t = T_WALL OR t = T_INVWALL OR t = T_HIDDEN OR t = T_WALL_SE THEN RETURN FALSE
-    IF t = T_WALLN OR t = T_WALLW OR t = T_WALLS OR t = T_WALLE THEN RETURN FALSE
-    IF t = T_BLUEBLOCK_W THEN RETURN FALSE
-    IF t = T_TOGGLE_C THEN RETURN FALSE
-    IF t = T_CLONER THEN RETURN FALSE
-    IF t = T_DOOR_BLUE AND keys_blue <= 0 THEN RETURN FALSE
-    IF t = T_DOOR_RED AND keys_red <= 0 THEN RETURN FALSE
-    IF t = T_DOOR_GREEN AND keys_green <= 0 THEN RETURN FALSE
-    IF t = T_DOOR_YELLOW AND keys_yellow <= 0 THEN RETURN FALSE
-    IF t = T_SOCKET AND chips_left > 0 THEN RETURN FALSE
-
-    ' Block davor -> nur wenn schiebbar
-    DIM bi AS INTEGER
-    bi = block_at(nx, ny)
-    IF bi >= 0 THEN
-        DIM tx AS INTEGER
-        DIM ty AS INTEGER
-        tx = nx + dxv[d]
-        ty = ny + dyv[d]
-        IF NOT block_can_move(nx, ny, tx, ty, d) THEN RETURN FALSE
-    END IF
-
-    RETURN TRUE
+    IF edge_blocked(vx, vy, d) THEN RETURN FALSE
+    DIM t AS INTEGER : t = tat(nx, ny)
+    IF massiv(t) THEN RETURN FALSE
+    SELECT CASE t
+        CASE T_DOOR_BLUE
+            IF keys_blue <= 0 THEN RETURN FALSE
+        CASE T_DOOR_RED
+            IF keys_red <= 0 THEN RETURN FALSE
+        CASE T_DOOR_GREEN
+            IF keys_green <= 0 THEN RETURN FALSE
+        CASE T_DOOR_YELLOW
+            IF keys_yellow <= 0 THEN RETURN FALSE
+        CASE T_SOCKET
+            IF chips_left > 0 THEN RETURN FALSE
+    END SELECT
+    ' Block davor -> nur wenn er sich schieben laesst
+    DIM bi AS INTEGER : bi = block_at(nx, ny)
+    IF bi < 0 THEN RETURN TRUE
+    RETURN kisten[bi].kann(d)
 END FUNCTION
 
-FUNCTION block_can_move(fx AS INTEGER, fy AS INTEGER, tx AS INTEGER, ty AS INTEGER, d AS INTEGER) AS BOOLEAN
-    IF NOT inb(tx, ty) THEN RETURN FALSE
-    IF edge_blocked(fx, fy, d) THEN RETURN FALSE
-    IF block_at(tx, ty) >= 0 THEN RETURN FALSE
-    IF mob_at(tx, ty) >= 0 THEN RETURN FALSE
-    DIM t AS INTEGER
-    t = terr[cidx(tx, ty)]
-    IF t = T_WALL OR t = T_INVWALL OR t = T_HIDDEN OR t = T_WALL_SE THEN RETURN FALSE
-    IF t = T_WALLN OR t = T_WALLW OR t = T_WALLS OR t = T_WALLE THEN RETURN FALSE
-    IF t = T_BLUEBLOCK_W OR t = T_BLUEBLOCK_F THEN RETURN FALSE
-    IF t = T_TOGGLE_C OR t = T_CLONER OR t = T_SOCKET OR t = T_EXIT THEN RETURN FALSE
-    IF t = T_CHIP THEN RETURN FALSE
-    IF t = T_DOOR_BLUE OR t = T_DOOR_RED OR t = T_DOOR_GREEN OR t = T_DOOR_YELLOW THEN RETURN FALSE
-    IF t = T_KEY_BLUE OR t = T_KEY_RED OR t = T_KEY_GREEN OR t = T_KEY_YELLOW THEN RETURN FALSE
-    IF t = T_FLIPPERS OR t = T_FIREBOOTS OR t = T_ICESKATES OR t = T_SUCTION THEN RETURN FALSE
-    RETURN TRUE
+FUNCTION spieler_haengt() AS BOOLEAN
+    RETURN tat(px, py) = T_TRAP AND NOT spieler_frei
 END FUNCTION
 
-' Block bi nach (tx,ty) schieben (inkl. Wasser->Dreck, Bombe).
-SUB push_block(bi AS INTEGER, tx AS INTEGER, ty AS INTEGER)
-    DIM k AS Kiste : k = kisten[bi]
-    DIM t AS INTEGER : t = terr[cidx(tx, ty)]
-    IF t = T_WATER THEN
-        terr[cidx(tx, ty)] = T_DIRT
-        k.lebt = FALSE
-        sfx_block()
-        funken(tx, ty, RGB(120, 190, 255), 14)
-        RETURN
-    END IF
-
-    IF t = T_BOMB THEN
-        terr[cidx(tx, ty)] = T_FLOOR
-        k.lebt = FALSE
-        sfx_die()
-        funken(tx, ty, RGB(255, 160, 60), 28)
-        RETURN
-    END IF
-
-    DIM d AS INTEGER
-    IF tx > k.x THEN
-        d = 3
-    ELSEIF tx < k.x THEN
-        d = 1
-    ELSEIF ty < k.y THEN
-        d = 0
-    ELSE
-        d = 2
-    END IF
-
-    k.x = tx
-    k.y = ty
-    IF t = T_DIRT THEN terr[cidx(tx, ty)] = T_FLOOR
-    pushed_blk = bi
-    set_block_slide(k, d)
-    sfx_block()
-
-    ' Block toggelt gruenen Knopf
-    IF t = T_BTN_GREEN THEN toggle_walls()
-END SUB
-
-' Rutsch-Richtung eines Blocks aus seiner aktuellen Kachel bestimmen
-SUB set_block_slide(k AS Kiste, d AS INTEGER)
-    DIM t AS INTEGER : t = terr[cidx(k.x, k.y)]
-    DIM fdir AS INTEGER : fdir = force_dir(t)
-    IF t = T_ICE THEN
-        k.rutscht = d
-    ELSEIF ist_eis(t) THEN
-        k.rutscht = corner_redirect(t, d)
-    ELSEIF fdir >= 0 THEN
-        k.rutscht = fdir
-    ELSE
-        k.rutscht = -1
-    END IF
-END SUB
-
-' Rutschende Bloecke einen Schritt weiterbewegen (1 Zelle/Tick)
-SUB advance_blocks()
-    DIM i AS INTEGER
-    FOR i = 0 TO LEN(kisten) - 1
-        DIM k AS Kiste : k = kisten[i]
-        IF k.lebt AND k.rutscht >= 0 AND i <> pushed_blk THEN
-            DIM d AS INTEGER : d = k.rutscht
-            DIM here AS INTEGER : here = terr[cidx(k.x, k.y)]
-            IF ist_eis(here) AND here <> T_ICE THEN
-                d = corner_redirect(here, d)
-            ELSE
-                DIM fd2 AS INTEGER : fd2 = force_dir(here)
-                IF fd2 >= 0 THEN d = fd2
-            END IF
-
-            k.rutscht = d
-            DIM tx AS INTEGER : tx = k.x + dxv[d]
-            DIM ty AS INTEGER : ty = k.y + dyv[d]
-            DIM tt AS INTEGER : tt = tat(tx, ty)
-            IF tt = T_WATER THEN
-                terr[cidx(tx, ty)] = T_DIRT
-                k.lebt = FALSE
-                funken(tx, ty, RGB(120, 190, 255), 14)
-            ELSEIF tt = T_BOMB THEN
-                terr[cidx(tx, ty)] = T_FLOOR
-                k.lebt = FALSE
-                sfx_die()
-                funken(tx, ty, RGB(255, 160, 60), 28)
-            ELSEIF tx = px AND ty = py THEN
-                k.x = tx
-                k.y = ty
-                player_die("Von einem Block zerquetscht!")
-            ELSEIF block_can_move(k.x, k.y, tx, ty, d) THEN
-                k.x = tx
-                k.y = ty
-                IF tt = T_DIRT THEN terr[cidx(tx, ty)] = T_FLOOR
-                set_block_slide(k, d)
-            ELSE
-                k.rutscht = -1
-            END IF
-        END IF
-    NEXT
+' Wer gegen eine verdeckte oder blaue Wand laeuft, sieht sie danach.
+SUB aufdecken(d AS INTEGER)
+    DIM nx AS INTEGER : nx = px + dxv[d]
+    DIM ny AS INTEGER : ny = py + dyv[d]
+    IF edge_blocked(px, py, d) THEN RETURN
+    SELECT CASE tat(nx, ny)
+        CASE T_BLUEBLOCK_W, T_HIDDEN
+            terr[cidx(nx, ny)] = T_WALL
+    END SELECT
 END SUB
 
 ' Etwas Aufsammelbares unter dem Spieler: weg vom Boden, Ton, Funken.
@@ -1414,16 +1479,14 @@ END SUB
 
 ' Effekte beim Betreten von (px,py)
 SUB land_on()
-    DIM t AS INTEGER : t = terr[cidx(px, py)]
     on_water = FALSE
-    SELECT CASE t
-        CASE T_DIRT
+    spieler_frei = FALSE
+    SELECT CASE tat(px, py)
+        CASE T_DIRT, T_BLUEBLOCK_F         ' eine blaue Scheinwand verschwindet
             terr[cidx(px, py)] = T_FLOOR
         CASE T_CHIP
-            terr[cidx(px, py)] = T_FLOOR
             IF chips_left > 0 THEN chips_left = chips_left - 1
-            sfx_chip()
-            funken(px, py, RGB(80, 255, 160), 16)
+            aufheben(RGB(80, 255, 160))
         CASE T_KEY_BLUE
             keys_blue = keys_blue + 1
             aufheben(RGB(80, 140, 255))
@@ -1468,12 +1531,6 @@ SUB land_on()
             has_iceskates = FALSE
             has_suction = FALSE
             sfx_blocked()
-        CASE T_BTN_GREEN
-            toggle_walls()
-        CASE T_BTN_BLUE
-            reverse_tanks()
-        CASE T_BTN_RED
-            fire_cloners(px, py)
         CASE T_EXIT
             state = "win"
             sieg_t = 0.0
@@ -1482,154 +1539,77 @@ SUB land_on()
             record_win()
             sfx_win()
             rumble(0.4, 0.18)     ' kurzer Erfolgs-Stups, schwaecher als der Tod
-            demo_stop()           ' hier endet die Aufnahme: DAS ist die Loesung
+            demo_stop(TRUE)       ' hier endet die Aufnahme: DAS ist die Loesung
         CASE T_WATER
-            IF has_flippers THEN
-                on_water = TRUE
-            ELSE
-                player_die("Ertrunken!")
-            END IF
+            on_water = has_flippers
+            IF NOT has_flippers THEN player_die("Ertrunken!")
         CASE T_FIRE
             IF NOT has_fireboots THEN player_die("Verbrannt!")
         CASE T_BOMB
             terr[cidx(px, py)] = T_FLOOR
             player_die("In die Luft gesprengt!")
+        CASE T_TRAP
+            spieler_frei = falle_offen(px, py)
+            IF NOT spieler_frei THEN sfx_blocked()
         CASE T_TELEPORT
-            do_teleport()
+            DIM c AS INTEGER : c = teleport_ziel(px, py, pdir, spieler_passt)
+            px = c MOD GW
+            py = c \ GW
+            pox = px
+            poy = py
         CASE T_PASSONCE
             terr[cidx(px, py)] = T_WALL    ' wird hinter dir zur Wand
+        CASE ELSE
+            knopf_druecken(px, py)
     END SELECT
 END SUB
 
-' Eis-/Force-Rutschzustand nach dem Landen bestimmen
+' Rutschzustand nach dem Landen: Eis und Teleporter (1) lassen nicht
+' steuern, ein Laufband (2) schon. Schlittschuhe und Saugstiefel heben es auf.
 SUB update_slide()
-    DIM t AS INTEGER
-    t = terr[cidx(px, py)]
+    DIM t AS INTEGER : t = tat(px, py)
     slide_kind = 0
-    IF t = T_ICE AND NOT has_iceskates THEN
+    IF ist_eis(t) THEN
+        IF has_iceskates THEN RETURN
         slide_kind = 1
-        slide_dir = pdir
-    ELSEIF (t = T_ICE_NW2 OR t = T_ICE_NE2 OR t = T_ICE_SE2 OR t = T_ICE_SW2) AND NOT has_iceskates THEN
+    ELSEIF t = T_TELEPORT THEN
         slide_kind = 1
-        slide_dir = corner_redirect(t, pdir)
-        pdir = slide_dir
-    ELSEIF t = T_FORCE_N AND NOT has_suction THEN
-        slide_kind = 2
-        slide_dir = 0
-    ELSEIF t = T_FORCE_W AND NOT has_suction THEN
-        slide_kind = 2
-        slide_dir = 1
-    ELSEIF t = T_FORCE_S AND NOT has_suction THEN
-        slide_kind = 2
-        slide_dir = 2
-    ELSEIF t = T_FORCE_E AND NOT has_suction THEN
-        slide_kind = 2
-        slide_dir = 3
-    ELSEIF t = T_FORCE_RND AND NOT has_suction THEN
-        slide_kind = 2
-        slide_dir = RANDINT(0, 3)
+    ELSEIF has_suction THEN
+        RETURN
     END IF
-END SUB
-
-FUNCTION force_dir(t AS INTEGER) AS INTEGER
-    IF t = T_FORCE_N THEN RETURN 0
-    IF t = T_FORCE_W THEN RETURN 1
-    IF t = T_FORCE_S THEN RETURN 2
-    IF t = T_FORCE_E THEN RETURN 3
-    IF t = T_FORCE_RND THEN RETURN RANDINT(0, 3)
-    RETURN -1
-END FUNCTION
-
-FUNCTION corner_redirect(t AS INTEGER, m AS INTEGER) AS INTEGER
-    ' offene Richtungen je Eck-Tile
-    ' offene Kanten je CC-Code (1A=SE,1B=SW,1C=NW,1D=NE); 0=N 1=W 2=S 3=E
-    DIM oa AS INTEGER
-    DIM ob AS INTEGER
-    IF t = T_ICE_NW2 THEN
-        oa = 2
-        ob = 3
-    ELSEIF t = T_ICE_NE2 THEN
-        oa = 2
-        ob = 1
-    ELSEIF t = T_ICE_SE2 THEN
-        oa = 0
-        ob = 1
+    DIM d AS INTEGER : d = gleitrichtung(t, pdir)
+    IF d < 0 THEN RETURN
+    slide_dir = d
+    IF slide_kind = 1 THEN
+        pdir = d
     ELSE
-        oa = 0
-        ob = 3
+        slide_kind = 2
     END IF
-
-    IF m = turn_back(oa) THEN RETURN ob
-    IF m = turn_back(ob) THEN RETURN oa
-    RETURN m
-END FUNCTION
-
-SUB do_teleport()
-    ' naechsten Teleporter in Rueckwaerts-Lesereihenfolge suchen, von dem aus
-    ' in pdir ausgetreten werden kann
-    DIM start AS INTEGER
-    start = cidx(px, py)
-    DIM c AS INTEGER
-    c = start - 1
-    DIM guard AS INTEGER
-    guard = 0
-    WHILE guard < NCELL
-        IF c < 0 THEN c = NCELL - 1
-        IF terr[c] = T_TELEPORT AND c <> start THEN
-            DIM tx2 AS INTEGER
-            DIM ty2 AS INTEGER
-            tx2 = c MOD GW
-            ty2 = c \ GW
-            DIM ex AS INTEGER
-            DIM ey AS INTEGER
-            ex = tx2 + dxv[pdir]
-            ey = ty2 + dyv[pdir]
-
-            ' Spieler dorthin setzen (Austritt versucht der naechste Tick)
-            px = tx2
-            py = ty2
-            pox = tx2
-            poy = ty2
-            RETURN
-        END IF
-
-        c = c - 1
-        guard = guard + 1
-    WEND
 END SUB
 
 ' Ein Schritt des Spielers in Richtung d
 SUB player_step(d AS INTEGER)
     pdir = d
-    DIM nx AS INTEGER
-    DIM ny AS INTEGER
-    nx = px + dxv[d]
-    ny = py + dyv[d]
-    IF NOT player_can_enter(nx, ny, d) THEN
-        ' blockiert: blaue Schein-Bloecke aufdecken
-        DIM t0 AS INTEGER
-        t0 = tat(nx, ny)
-        IF t0 = T_BLUEBLOCK_F THEN terr[cidx(nx, ny)] = T_FLOOR
-        IF t0 = T_BLUEBLOCK_W THEN terr[cidx(nx, ny)] = T_WALL
-        IF t0 = T_HIDDEN THEN terr[cidx(nx, ny)] = T_WALL
-        slide_kind = 0
-        sfx_blocked()
+    IF NOT spieler_passt(px, py, d) THEN
+        aufdecken(d)
+        ' einmal anstossen genuegt -- wer die Taste haelt, hoert kein Rattern
+        IF d <> stoss_dir THEN sfx_blocked()
+        stoss_dir = d
         RETURN
     END IF
+    stoss_dir = -1
 
-    ' evtl. Block schieben
-    DIM bi AS INTEGER
-    bi = block_at(nx, ny)
+    px = px + dxv[d]
+    py = py + dyv[d]
+    DIM bi AS INTEGER : bi = block_at(px, py)
     IF bi >= 0 THEN
-        push_block(bi, nx + dxv[d], ny + dyv[d])
+        kisten[bi].geschoben = TRUE
+        kisten[bi].schritt(d)
+        sfx_block()
     END IF
 
-    px = nx
-    py = ny
     land_on()
     IF state <> "play" THEN RETURN
-
-    ' Kollision mit Monster?
     IF mob_at(px, py) >= 0 THEN
         player_die("Von einem Roboter erwischt!")
         RETURN
@@ -1639,9 +1619,70 @@ SUB player_step(d AS INTEGER)
     IF slide_kind = 0 THEN sfx_step()
 END SUB
 
+' Der Zug des Spielers in diesem Spielschritt: Rutschen geht vor Steuern.
+SUB spieler_zug()
+    IF want_dir < 0 THEN stoss_dir = -1
+    IF spieler_haengt() THEN
+        IF want_dir >= 0 THEN pdir = want_dir
+        RETURN
+    END IF
+    DIM offen AS BOOLEAN : offen = slide_kind > 0
+    IF offen THEN offen = spieler_passt(px, py, slide_dir)
+
+    IF slide_kind = 1 THEN
+        ' Eis: kein Steuern; an einem Hindernis prallt er ab und rutscht zurueck
+        IF NOT offen THEN
+            aufdecken(slide_dir)
+            sfx_blocked()
+            slide_dir = umlenken(tat(px, py), turn_back(slide_dir))
+            offen = spieler_passt(px, py, slide_dir)
+        END IF
+        IF offen THEN
+            player_step(slide_dir)
+            RETURN
+        END IF
+        slide_kind = 0                ' eingeklemmt: dann darf er steuern
+    ELSEIF slide_kind = 2 THEN
+        ' Laufband: seitlich steuerbar, gegen die Kraft nur, wenn es klemmt
+        DIM ov AS INTEGER : ov = want_dir
+        IF offen AND ov = turn_back(slide_dir) THEN ov = -1
+        IF ov >= 0 THEN
+            IF NOT spieler_passt(px, py, ov) THEN
+                aufdecken(ov)
+                ov = -1
+            END IF
+        END IF
+        IF ov >= 0 THEN
+            player_step(ov)
+        ELSEIF offen THEN
+            player_step(slide_dir)
+        ELSEIF tat(px, py) = T_FORCE_RND THEN
+            slide_dir = force_dir(T_FORCE_RND)
+        END IF
+        RETURN
+    END IF
+    IF want_dir >= 0 THEN player_step(want_dir)
+END SUB
+
 ' ----------------------------------------------------------------------
-'  GERAETE
+'  GERAETE -- Knoepfe, Fallen, Kloner, Teleporter, Bomben
 ' ----------------------------------------------------------------------
+' Wer auch immer (x,y) betritt -- Spieler, Block oder Monster --, drueckt
+' einen Knopf, der dort liegt.
+SUB knopf_druecken(x AS INTEGER, y AS INTEGER)
+    SELECT CASE tat(x, y)
+        CASE T_BTN_GREEN
+            toggle_walls()
+        CASE T_BTN_BLUE
+            reverse_tanks()
+        CASE T_BTN_RED
+            fire_cloners(x, y)
+        CASE T_BTN_BROWN
+            fallen_loesen(x, y)
+            sfx_door()
+    END SELECT
+END SUB
+
 SUB toggle_walls()
     DIM i AS INTEGER
     FOR i = 0 TO NCELL - 1
@@ -1651,14 +1692,14 @@ SUB toggle_walls()
             terr[i] = T_TOGGLE_C
         END IF
     NEXT
-
     sfx_door()
 END SUB
 
+' Alle Panzer wenden -- ausser den Vorbildern auf den Klonern.
 SUB reverse_tanks()
     DIM m AS Monster
     FOR EACH m IN mobs
-        IF m.lebt AND m IS Panzer THEN m.richtung = turn_back(m.richtung)
+        IF m.lebt AND m IS Panzer AND tat(m.x, m.y) <> T_CLONER THEN m.richtung = turn_back(m.richtung)
     NEXT
     sfx_door()
 END SUB
@@ -1666,121 +1707,151 @@ END SUB
 SUB fire_cloners(bx AS INTEGER, by AS INTEGER)
     DIM d AS Draht
     FOR EACH d IN kloner
-        IF d.knopf_x = bx AND d.knopf_y = by THEN clone_one(d.ziel_x, d.ziel_y)
+        IF d.knopf_x = bx AND d.knopf_y = by THEN klonen(d.ziel_x, d.ziel_y)
     NEXT
+    sfx_door()
 END SUB
 
-' Das Monster auf dem Kloner schickt eine Kopie in seine Blickrichtung.
-SUB clone_one(mx AS INTEGER, my AS INTEGER)
-    DIM src AS INTEGER : src = mob_at(mx, my)
-    IF src < 0 OR LEN(mobs) >= MAXMOB THEN RETURN
-    DIM vorbild AS Monster : vorbild = mobs[src]
-    DIM d AS INTEGER : d = vorbild.richtung
-    DIM nx AS INTEGER : nx = mx + dxv[d]
-    DIM ny AS INTEGER : ny = my + dyv[d]
-    IF vorbild.kann(nx, ny, d) THEN ARRAY_PUSH(mobs, neues_monster(vorbild.art(), nx, ny, d))
+' Das Vorbild auf dem Kloner (Monster oder Block) schickt eine Kopie in
+' seine Richtung -- wenn dort Platz ist.
+SUB klonen(kx AS INTEGER, ky AS INTEGER)
+    DIM i AS INTEGER : i = mob_at(kx, ky)
+    IF i >= 0 THEN
+        DIM m AS Monster : m = mobs[i]
+        IF NOT m.passt(kx, ky, m.richtung) THEN RETURN
+        DIM m2 AS Monster : m2 = neues_monster(m.art(), kx, ky, m.richtung)
+        ARRAY_PUSH(mobs, m2)
+        m2.geboren = tickcount
+        m2.schritt(m.richtung)
+        RETURN
+    END IF
+    i = block_at(kx, ky)
+    IF i < 0 THEN RETURN
+    DIM k AS Kiste : k = kisten[i]
+    IF NOT k.passt(kx, ky, k.richtung) THEN RETURN
+    DIM k2 AS Kiste : k2 = NEW Kiste(kx, ky, k.richtung)
+    k2.geschoben = TRUE
+    ARRAY_PUSH(kisten, k2)
+    k2.schritt(k.richtung)
 END SUB
 
-' ----------------------------------------------------------------------
-'  MONSTER
-' ----------------------------------------------------------------------
-SUB update_traps()
-    ' Falle offen, solange ihr brauner Knopf belegt ist (Spieler/Block/Monster)
+' Steht jemand auf (x,y)?
+FUNCTION besetzt(x AS INTEGER, y AS INTEGER) AS BOOLEAN
+    IF px = x AND py = y THEN RETURN TRUE
+    IF block_at(x, y) >= 0 THEN RETURN TRUE
+    RETURN mob_at(x, y) >= 0
+END FUNCTION
+
+' Haelt gerade jemand einen der Knoepfe dieser Falle? Dann schnappt sie nicht zu.
+FUNCTION falle_offen(x AS INTEGER, y AS INTEGER) AS BOOLEAN
     DIM d AS Draht
     FOR EACH d IN fallen
-        DIM held AS BOOLEAN
-        held = (px = d.knopf_x AND py = d.knopf_y)
-        IF block_at(d.knopf_x, d.knopf_y) >= 0 THEN held = TRUE
-        IF mob_at(d.knopf_x, d.knopf_y) >= 0 THEN held = TRUE
-        DIM m AS INTEGER : m = mob_at(d.ziel_x, d.ziel_y)
-        IF m >= 0 THEN mobs[m].gefangen = NOT held
+        IF d.ziel_x = x AND d.ziel_y = y THEN
+            IF besetzt(d.knopf_x, d.knopf_y) THEN RETURN TRUE
+        END IF
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Der braune Knopf auf (kx,ky): wer in seinen Fallen steckt, kommt frei.
+SUB fallen_loesen(kx AS INTEGER, ky AS INTEGER)
+    DIM d AS Draht
+    FOR EACH d IN fallen
+        IF d.knopf_x = kx AND d.knopf_y = ky THEN
+            IF px = d.ziel_x AND py = d.ziel_y THEN spieler_frei = TRUE
+            DIM i AS INTEGER : i = mob_at(d.ziel_x, d.ziel_y)
+            IF i >= 0 THEN mobs[i].frei = TRUE
+            i = block_at(d.ziel_x, d.ziel_y)
+            IF i >= 0 THEN kisten[i].frei = TRUE
+        END IF
     NEXT
 END SUB
 
+' Der Teleporter, auf dem herauskommt, wer den auf (vx,vy) in Richtung d
+' betritt: rueckwaerts in Lesereihenfolge der erste freie, von dem aus es
+' weitergeht (darf). Gibt es keinen, bleibt es beim eigenen.
+FUNCTION teleport_ziel(vx AS INTEGER, vy AS INTEGER, d AS INTEGER, darf AS FUNCREF) AS INTEGER
+    DIM start AS INTEGER : start = cidx(vx, vy)
+    DIM i AS INTEGER
+    FOR i = 1 TO NCELL - 1
+        DIM c AS INTEGER : c = (start - i + NCELL) MOD NCELL
+        IF terr[c] = T_TELEPORT THEN
+            IF NOT besetzt(c MOD GW, c \ GW) THEN
+                IF darf(c MOD GW, c \ GW, d) THEN RETURN c
+            END IF
+        END IF
+    NEXT
+    RETURN start
+END FUNCTION
+
+' Die Bombe auf (x,y) geht hoch.
+SUB explosion(x AS INTEGER, y AS INTEGER)
+    terr[cidx(x, y)] = T_FLOOR
+    sfx_die()
+    funken(x, y, RGB(255, 160, 60), 28)
+END SUB
+
+' ----------------------------------------------------------------------
+'  WELT-TICK
+' ----------------------------------------------------------------------
 ' Zieht ein Monster in diesem Spielschritt? Grundtakt (Feind-Tempo) mal
 ' der Traegheit der Art.
 FUNCTION zieht_jetzt(m AS Monster) AS BOOLEAN
     RETURN (tickcount MOD (mon_takt * m.traegheit())) = 0
 END FUNCTION
 
+' Beide Schleifen zaehlen bis zur Anzahl am ANFANG: ein Kloner haengt neue
+' Figuren hinten an. Auch was der Spieler eben geklont hat, zieht erst im
+' naechsten Schritt (geboren, geschoben).
+SUB move_blocks()
+    DIM n AS INTEGER : n = LEN(kisten)
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        kisten[i].rutschen()
+    NEXT
+END SUB
+
 SUB move_monsters()
-    ' Ein Kloner haengt neue Monster hinten an -- sie ziehen erst im naechsten
-    ' Schritt (bis hier wie mit der festen Anzahl vom Schleifenbeginn).
     DIM n AS INTEGER : n = LEN(mobs)
     DIM i AS INTEGER
     FOR i = 0 TO n - 1
         DIM m AS Monster : m = mobs[i]
-        IF m.lebt AND NOT m.gefangen AND zieht_jetzt(m) THEN
-            m.merken()
-            m.ziehen()
-            m.betreten()
-        END IF
+        IF m.lebt AND m.geboren <> tickcount AND zieht_jetzt(m) THEN m.ziehen()
     NEXT
-
-    ' Kollision Monster-auf-Spieler
-    IF mob_at(px, py) >= 0 AND state = "play" THEN
-        player_die("Von einem Roboter erwischt!")
-    END IF
+    IF mob_at(px, py) >= 0 THEN player_die("Von einem Roboter erwischt!")
 END SUB
 
-' ----------------------------------------------------------------------
-'  WELT-TICK
-' ----------------------------------------------------------------------
-DIM want_dir AS INTEGER
-DIM anim_frame AS INTEGER       ' Tile-Animations-Frame 0..3
-DIM anim_ms AS FLOAT
-DIM buf_dir AS INTEGER          ' gepufferter Tap (geht zwischen Ticks nicht verloren)
-DIM held_dir AS INTEGER
+' Was nicht mehr lebt, aus den Listen nehmen -- sonst wuechsen sie mit
+' jedem Klon.
+SUB tote_entfernen()
+    DIM i AS INTEGER
+    FOR i = LEN(mobs) - 1 TO 0 STEP -1
+        IF NOT mobs[i].lebt THEN ARRAY_REMOVE_AT(mobs, i)
+    NEXT
+    FOR i = LEN(kisten) - 1 TO 0 STEP -1
+        IF NOT kisten[i].lebt THEN ARRAY_REMOVE_AT(kisten, i)
+    NEXT
+END SUB
 
 SUB world_tick()
     tickcount = tickcount + 1
-    pushed_blk = -1
     pox = px
     poy = py
     DIM k AS Kiste
     FOR EACH k IN kisten
         k.merken()
+        k.geschoben = FALSE
     NEXT
 
-    ' --- Spieler ---
-    IF slide_kind = 1 THEN
-        ' Eis: kein Steuern, weiter in slide_dir bis blockiert
-        IF player_can_enter(px + dxv[slide_dir], py + dyv[slide_dir], slide_dir) THEN
-            player_step(slide_dir)
-        ELSE
-            slide_kind = 0
-            IF want_dir >= 0 THEN player_step(want_dir)
-        END IF
-    ELSEIF slide_kind = 2 THEN
-        ' Force: seitlich steuerbar, aber NICHT gegen die Kraftrichtung
-        DIM ov AS INTEGER
-        ov = want_dir
-        IF ov = turn_back(slide_dir) THEN ov = -1
-        IF ov >= 0 AND player_can_enter(px + dxv[ov], py + dyv[ov], ov) THEN
-            player_step(ov)
-        ELSEIF player_can_enter(px + dxv[slide_dir], py + dyv[slide_dir], slide_dir) THEN
-            player_step(slide_dir)
-        ELSE
-            slide_kind = 0
-        END IF
-    ELSE
-        IF want_dir >= 0 THEN player_step(want_dir)
-    END IF
-
-    advance_blocks()
+    spieler_zug()
+    IF state = "play" THEN move_blocks()
+    IF state = "play" THEN move_monsters()
+    tote_entfernen()
     IF state <> "play" THEN RETURN
 
-    ' --- Monster ---
-    update_traps()
-    move_monsters()
-
-    ' --- Zeitlimit ---
     IF lvl_time > 0 THEN
-        time_left = lvl_time - ((now_ms() - start_ms) \ 1000)
-        IF time_left <= 0 THEN
-            time_left = 0
-            player_die("Zeit abgelaufen!")
-        END IF
+        time_left = MAX(0, lvl_time - level_sekunden())
+        IF time_left = 0 THEN player_die("Zeit abgelaufen!")
     END IF
 END SUB
 
@@ -1880,34 +1951,45 @@ END FUNCTION
 
 ' Weicher Schein um die Zellmitte (additiv; vorher BLEND_MODE("add"))
 SUB schein(fx AS FLOAT, fy AS FLOAT, farbe AS INTEGER, radius AS FLOAT, staerke AS INTEGER)
-    DIM r AS INTEGER : r = (farbe SHR 16) BAND 255
-    DIM g AS INTEGER : g = (farbe SHR 8) BAND 255
-    DIM b AS INTEGER : b = farbe BAND 255
-    CIRCLE_GRADIENT(INT((fx + 0.5) * ts), INT((fy + 0.5) * ts), INT(radius * ts), RGBA(r, g, b, MAX(1, MIN(255, staerke))), RGBA(r, g, b, 0))
+    CIRCLE_GRADIENT(INT((fx + 0.5) * ts), INT((fy + 0.5) * ts), INT(radius * ts), mit_deck(farbe, MAX(1, MIN(255, staerke))), mit_deck(farbe, 0))
 END SUB
 
-DIM camx AS INTEGER
-DIM camy AS INTEGER
+' Ragt die Kachel auf? Dann wirft sie einen Schatten auf ihre Nachbarn. Was
+' der Spieler nicht sehen soll (unsichtbare Wand), verraet auch kein Schatten.
+FUNCTION ragt_auf(t AS INTEGER) AS BOOLEAN
+    SELECT CASE t
+        CASE T_WALL, T_TOGGLE_C, T_BLUEBLOCK_F, T_BLUEBLOCK_W
+            RETURN TRUE
+        CASE T_DOOR_BLUE, T_DOOR_RED, T_DOOR_GREEN, T_DOOR_YELLOW
+            RETURN TRUE
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+' Schlagschatten der Nachbarn oben und links auf die Kachel (x,y) -- das
+' Licht kommt von links oben, so bekommt das Brett Tiefe.
+SUB wandschatten(x AS INTEGER, y AS INTEGER, fx AS FLOAT, fy AS FLOAT)
+    IF ragt_auf(tat(x, y)) THEN RETURN
+    DIM x0 AS INTEGER : x0 = kante(fx)
+    DIM y0 AS INTEGER : y0 = kante(fy)
+    DIM tief AS INTEGER : tief = INT(ts * 0.30)
+    IF ragt_auf(tat(x, y - 1)) THEN GRADIENTV(x0, y0, kante(fx + 1.0), y0 + tief, RGBA(0, 0, 0, 150), RGBA(0, 0, 0, 0))
+    IF ragt_auf(tat(x - 1, y)) THEN GRADIENTH(x0, y0, x0 + tief, kante(fy + 1.0), RGBA(0, 0, 0, 120), RGBA(0, 0, 0, 0))
+END SUB
+
+' Ist die Zelle (fx, fy) relativ zur Kamera wenigstens teilweise zu sehen?
+FUNCTION im_bild(fx AS FLOAT, fy AS FLOAT) AS BOOLEAN
+    RETURN fx > -1.0 AND fy > -1.0 AND fx < VIEW AND fy < VIEW
+END FUNCTION
 
 SUB draw_board()
-    DIM ease AS FLOAT
-    ease = anim_t
-    DIM pfx AS FLOAT
-    DIM pfy AS FLOAT
-    pfx = pox + (px - pox) * ease
-    pfy = poy + (py - poy) * ease
-    DIM camfx AS FLOAT
-    DIM camfy AS FLOAT
-    camfx = pfx - (VIEW - 1) / 2.0
-    camfy = pfy - (VIEW - 1) / 2.0
-    IF camfx < 0.0 THEN camfx = 0.0
-    IF camfy < 0.0 THEN camfy = 0.0
-    IF camfx > GW - VIEW THEN camfx = GW - VIEW
-    IF camfy > GH - VIEW THEN camfy = GH - VIEW
-    DIM bcx AS INTEGER
-    DIM bcy AS INTEGER
-    bcx = INT(camfx)
-    bcy = INT(camfy)
+    DIM ease AS FLOAT : ease = anim_t
+    DIM pfx AS FLOAT : pfx = pox + (px - pox) * ease
+    DIM pfy AS FLOAT : pfy = poy + (py - poy) * ease
+    DIM camfx AS FLOAT : camfx = CLAMP(pfx - (VIEW - 1) / 2.0, 0.0, GW - VIEW)
+    DIM camfy AS FLOAT : camfy = CLAMP(pfy - (VIEW - 1) / 2.0, 0.0, GH - VIEW)
+    DIM bcx AS INTEGER : bcx = INT(camfx)
+    DIM bcy AS INTEGER : bcy = INT(camfy)
 
     ' --- Boden und Gelaende ---
     CLS(RGB(10, 13, 20))
@@ -1921,6 +2003,7 @@ SUB draw_board()
                 draw_tile(T_FLOOR, cx - camfx, cy - camfy)
                 DIM t AS INTEGER : t = terr[cidx(cx, cy)]
                 IF t <> T_FLOOR THEN draw_tile(t, cx - camfx, cy - camfy)
+                wandschatten(cx, cy, cx - camfx, cy - camfy)
             ELSE
                 draw_tile(T_WALL, cx - camfx, cy - camfy)
             END IF
@@ -1944,31 +2027,34 @@ SUB draw_board()
     NEXT
     BLEND_MODE("alpha")
 
-    ' --- Schatten ---
+    ' --- Bloecke und Monster: erst alle Schatten, dann die Figuren ---
     DIM k AS Kiste
-    FOR EACH k IN kisten
-        IF k.lebt THEN draw_schatten(k.bild_x(ease) - camfx, k.bild_y(ease) - camfy, 0.40, 120)
-    NEXT
     DIM m AS Monster
+    DIM fx AS FLOAT
+    DIM fy AS FLOAT
+    FOR EACH k IN kisten
+        fx = k.bild_x(ease) - camfx
+        fy = k.bild_y(ease) - camfy
+        IF im_bild(fx, fy) THEN draw_schatten(fx, fy, 0.40, 120)
+    NEXT
     FOR EACH m IN mobs
-        IF m.lebt THEN draw_schatten(m.bild_x(zug_anteil(m, ease)) - camfx, m.bild_y(zug_anteil(m, ease)) - camfy, 0.30, 100)
+        fx = m.bild_x(zug_anteil(m, ease)) - camfx
+        fy = m.bild_y(zug_anteil(m, ease)) - camfy
+        IF im_bild(fx, fy) THEN draw_schatten(fx, fy, 0.30, 100)
     NEXT
     draw_schatten(pfx - camfx, pfy - camfy, 0.28, 110)
 
-    ' --- Bloecke ---
     FOR EACH k IN kisten
-        IF k.lebt THEN draw_tile(T_BLOCK, k.bild_x(ease) - camfx, k.bild_y(ease) - camfy)
+        fx = k.bild_x(ease) - camfx
+        fy = k.bild_y(ease) - camfy
+        IF im_bild(fx, fy) THEN draw_tile(T_BLOCK, fx, fy)
     NEXT
-
-    ' --- Monster: gleiten ueber ihren ganzen Zugtakt, schweben ein wenig ---
-    DIM mi AS INTEGER : mi = 0
+    ' Monster gleiten ueber ihren ganzen Zugtakt und schweben ein wenig; wer
+    ' in einer Falle steckt, ist blass.
     FOR EACH m IN mobs
-        IF m.lebt THEN
-            DIM mph AS FLOAT : mph = zug_anteil(m, ease)
-            DIM schweb AS FLOAT : schweb = 0.025 + 0.025 * SIN(fx_zeit * 5.0 + mi * 1.7)
-            draw_sprite(m.kachel(), m.bild_x(mph) - camfx, m.bild_y(mph) - camfy, 1.0, schweb, IIF(m.gefangen, RGB(150, 150, 170), -1))
-        END IF
-        mi = mi + 1
+        fx = m.bild_x(zug_anteil(m, ease)) - camfx
+        fy = m.bild_y(zug_anteil(m, ease)) - camfy
+        IF im_bild(fx, fy) THEN draw_sprite(m.kachel(), fx, fy, 1.0, 0.025 + 0.025 * SIN(fx_zeit * 5.0 + m.phase), IIF(m.haengt(), RGB(150, 150, 170), -1))
     NEXT
 
     ' --- Spieler: eigenes Licht, Geh-Frame je Tick, in Ruhe atmet er ---
@@ -1987,6 +2073,7 @@ SUB draw_board()
     DIM atem AS FLOAT : atem = 0.0
     IF NOT moving AND NOT on_water THEN atem = 0.02 + 0.02 * SIN(fx_zeit * 3.0)
     DIM ptint AS INTEGER : ptint = -1
+    IF spieler_haengt() THEN ptint = RGB(170, 170, 190)
     IF state = "dead" THEN ptint = RGB(255, 120, 120)
     draw_sprite(pc, pfx - camfx, pfy - camfy, 1.0, atem, ptint)
 
@@ -1996,12 +2083,9 @@ SUB draw_board()
         DIM f AS Funke
         FOR EACH f IN funkenflug
             DIM rest AS FLOAT : rest = 1.0 - f.alter / f.dauer
-            DIM fr AS INTEGER : fr = (f.farbe SHR 16) BAND 255
-            DIM fg AS INTEGER : fg = (f.farbe SHR 8) BAND 255
-            DIM fb AS INTEGER : fb = f.farbe BAND 255
             DIM rr AS INTEGER : rr = MAX(2, INT(f.groesse * ts * (0.4 + rest)))
-            CIRCLE_GRADIENT(INT((f.x - camfx) * ts), INT((f.y - camfy) * ts), rr * 3, RGBA(fr, fg, fb, INT(120 * rest) + 1), RGBA(fr, fg, fb, 0))
-            CIRCLE(INT((f.x - camfx) * ts), INT((f.y - camfy) * ts), rr, RGBA(MIN(255, fr + 80), MIN(255, fg + 80), MIN(255, fb + 80), INT(230 * rest) + 1))
+            CIRCLE_GRADIENT(INT((f.x - camfx) * ts), INT((f.y - camfy) * ts), rr * 3, mit_deck(f.farbe, INT(120 * rest) + 1), mit_deck(f.farbe, 0))
+            CIRCLE(INT((f.x - camfx) * ts), INT((f.y - camfy) * ts), rr, mit_deck(aufhellen(f.farbe, 80), INT(230 * rest) + 1))
         NEXT
         BLEND_MODE("alpha")
     END IF
@@ -2028,9 +2112,7 @@ END SUB
 ' mon_takt * traegheit-ten Spielschritt und gleitet ueber diese ganze Zeit.
 FUNCTION zug_anteil(m AS Monster, ease AS FLOAT) AS FLOAT
     DIM mp AS INTEGER : mp = mon_takt * m.traegheit()
-    DIM a AS FLOAT : a = ((tickcount MOD mp) + ease) / mp
-    IF a > 1.0 THEN a = 1.0
-    RETURN a
+    RETURN MIN(1.0, ((tickcount MOD mp) + ease) / mp)
 END FUNCTION
 
 ' Hintergrund des ganzen Schirms: dunkler Verlauf, darin ziehen zwei
@@ -2063,13 +2145,84 @@ SUB brett_rahmen(x AS INTEGER, y AS INTEGER)
     RECTROUND(x - 1, y - 1, x + bsize + 1, y + bsize + 1, 8, RGB(70, 170, 190))
 END SUB
 
+' Eine Farbe mit eigener Deckkraft (0..255)
+FUNCTION mit_deck(farbe AS INTEGER, a AS INTEGER) AS INTEGER
+    RETURN RGBA((farbe SHR 16) BAND 255, (farbe SHR 8) BAND 255, farbe BAND 255, a)
+END FUNCTION
+
+' Jeden Farbkanal um plus anheben
+FUNCTION aufhellen(farbe AS INTEGER, plus AS INTEGER) AS INTEGER
+    RETURN RGB(MIN(255, ((farbe SHR 16) BAND 255) + plus), MIN(255, ((farbe SHR 8) BAND 255) + plus), MIN(255, (farbe BAND 255) + plus))
+END FUNCTION
+
+' Text mittig um (cx, cy)
 SUB ct(cx AS INTEGER, cy AS INTEGER, scale AS FLOAT, s AS STRING, col AS INTEGER)
     TEXTROT(cx, cy, s, 0, scale, col)
 END SUB
 
-' HUD-Icon direkt aus dem Tileset skaliert zeichnen (weich gefiltert)
-SUB draw_icon(code AS INTEGER, x AS INTEGER, y AS INTEGER)
-    DRAWIMAGEPARTEX(tiles, (code MOD 16) * KP, (code \ 16) * KP, KP, KP, x, y, ic_sz, ic_sz)
+' Text linksbuendig ab x, senkrecht mittig um cy
+SUB lt(x AS INTEGER, cy AS INTEGER, scale AS FLOAT, s AS STRING, col AS INTEGER)
+    ct(x + INT(TEXT_WIDTH(s) * scale / 2), cy, scale, s, col)
+END SUB
+
+' Die Skala, mit der s in die Breite b passt (hoechstens skala)
+FUNCTION passend(s AS STRING, skala AS FLOAT, b AS FLOAT) AS FLOAT
+    DIM w AS FLOAT : w = TEXT_WIDTH(s) * skala
+    IF w <= b THEN RETURN skala
+    RETURN skala * b / w
+END FUNCTION
+
+' Fortschrittsbalken, anteil 0..1
+SUB balken(x0 AS INTEGER, y AS INTEGER, x1 AS INTEGER, h AS INTEGER, anteil AS FLOAT, farbe AS INTEGER)
+    BOXROUND(x0, y, x1, y + h, h \ 2, RGB(24, 34, 50))
+    DIM b AS INTEGER : b = INT((x1 - x0) * CLAMP(anteil, 0.0, 1.0))
+    IF b > h THEN BOXROUND(x0, y, x0 + b, y + h, h \ 2, farbe)
+END SUB
+
+' Eine Zeile Tastenkappen mit Beschriftung, mittig um (cx, cy):
+' paare = [Taste, Wirkung, Taste, Wirkung, ...]
+SUB tasten(cx AS INTEGER, cy AS INTEGER, skala AS FLOAT, paare AS ARRAY OF STRING)
+    DIM luft AS INTEGER : luft = INT(BASEH * skala * 0.36)
+    DIM h AS INTEGER : h = INT(BASEH * skala * 0.58)
+    ' Kappe: Innenrand links und rechts + Luft; Wirkung: Abstand zur naechsten
+    DIM breite AS INTEGER : breite = -luft * 3
+    DIM s AS STRING
+    FOR EACH s IN paare
+        breite = breite + INT(TEXT_WIDTH(s) * skala) + luft * 3
+    NEXT
+    DIM x AS INTEGER : x = cx - breite \ 2
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(paare) - 2 STEP 2
+        DIM kb AS INTEGER : kb = INT(TEXT_WIDTH(paare[i]) * skala) + luft * 2
+        BOXROUND(x, cy - h, x + kb, cy + h + 3, 5, RGB(24, 34, 52))
+        BOXROUND(x, cy - h, x + kb, cy + h, 5, RGB(50, 66, 92))
+        RECTROUND(x, cy - h, x + kb, cy + h, 5, RGB(96, 124, 158))
+        ct(x + kb \ 2, cy, skala, paare[i], RGB(226, 236, 250))
+        x = x + kb + luft
+        lt(x, cy, skala, paare[i + 1], RGB(160, 174, 200))
+        x = x + INT(TEXT_WIDTH(paare[i + 1]) * skala) + luft * 3
+    NEXT
+END SUB
+
+' Kurze Nachricht am unteren Rand (Loesung gespeichert ...)
+SUB meldung(s AS STRING)
+    meld_text = s
+    meld_t = 0.0
+END SUB
+
+SUB draw_meldung()
+    IF meld_t >= MELD_S THEN RETURN
+    DIM b AS INTEGER : b = INT(TEXT_WIDTH(meld_text) * sc_sm / 2) + INT(SH * 0.03)
+    DIM y AS INTEGER : y = INT(SH * 0.94) + INT(MAX(0.0, 0.2 - meld_t) * SH * 0.3)
+    DIM h AS INTEGER : h = INT(SH * 0.028)
+    glas_karte(SW \ 2 - b, y - h, SW \ 2 + b, y + h, RGB(244, 222, 120))
+    ct(SW \ 2, y, sc_sm, meld_text, RGB(250, 238, 190))
+END SUB
+
+' HUD-Icon direkt aus dem Tileset skaliert zeichnen (weich gefiltert);
+' deck < 255 = nur angedeutet (was man noch nicht hat)
+SUB draw_icon(code AS INTEGER, x AS INTEGER, y AS INTEGER, deck AS INTEGER = 255)
+    DRAWIMAGEPARTEX(tiles, (code MOD 16) * KP, (code \ 16) * KP, KP, KP, x, y, ic_sz, ic_sz, RGBA(255, 255, 255, deck))
 END SUB
 
 ' Vertikale HUD-Position als Bruchteil der Panel-Hoehe
@@ -2088,26 +2241,19 @@ SUB hud_label(cx AS INTEGER, y AS INTEGER, s AS STRING)
     ct(cx, y, sc_sm * 0.82, s, RGB(98, 156, 174))
 END SUB
 
-' Schluessel-Zelle: Icon + Anzahl (gedimmt bei 0)
+' Schluessel-Zelle: Icon + Anzahl (nur angedeutet bei 0)
 SUB hud_keycell(cx AS INTEGER, y AS INTEGER, code AS INTEGER, n AS INTEGER)
-    draw_icon(code, cx - ic_sz \ 2, y)
-    DIM col AS INTEGER
-    col = RGB(214, 222, 236)
-    IF n = 0 THEN col = RGB(78, 90, 114)
-    ct(cx, y + ic_sz + INT(BASEH * sc_sm * 0.55), sc_sm, "x" + STR$(n), col)
+    draw_icon(code, cx - ic_sz \ 2, y, IIF(n > 0, 255, 60))
+    ct(cx, y + ic_sz + INT(BASEH * sc_sm * 0.55), sc_sm, "x" + STR$(n), IIF(n > 0, RGB(214, 222, 236), RGB(78, 90, 114)))
 END SUB
 
-' Ausruestungs-Slot: Icon wenn vorhanden, sonst leerer Slot
+' Ausruestungs-Slot: das Icon leuchtet, sobald man das Stueck hat
 SUB hud_slot(cx AS INTEGER, y AS INTEGER, code AS INTEGER, have AS BOOLEAN)
-    DIM h AS INTEGER
-    h = (ic_sz \ 2) + INT(SH * 0.006)
-    BOXROUND(cx - h, y - INT(SH * 0.005), cx + h, y + ic_sz + INT(SH * 0.005), 6, RGB(20, 27, 40))
-    IF have THEN
-        RECTROUND(cx - h, y - INT(SH * 0.005), cx + h, y + ic_sz + INT(SH * 0.005), 6, RGB(70, 160, 150))
-        draw_icon(code, cx - ic_sz \ 2, y)
-    ELSE
-        RECTROUND(cx - h, y - INT(SH * 0.005), cx + h, y + ic_sz + INT(SH * 0.005), 6, RGB(36, 48, 64))
-    END IF
+    DIM rand AS INTEGER : rand = INT(SH * 0.006)
+    DIM h AS INTEGER : h = ic_sz \ 2 + rand
+    BOXROUND(cx - h, y - rand, cx + h, y + ic_sz + rand, 6, IIF(have, RGB(22, 52, 56), RGB(20, 27, 40)))
+    RECTROUND(cx - h, y - rand, cx + h, y + ic_sz + rand, 6, IIF(have, RGB(96, 226, 206), RGB(36, 48, 64)))
+    draw_icon(code, cx - ic_sz \ 2, y, IIF(have, 255, 45))
 END SUB
 
 ' Lautstaerke-Slider: Label + Schiene + Fuellung + Knopf + Prozent
@@ -2122,122 +2268,88 @@ SUB draw_slider(y AS INTEGER, label AS STRING, vol AS FLOAT)
 END SUB
 
 SUB draw_hud()
-    DIM pad AS INTEGER
-    pad = INT(SH * 0.018)
-    DIM x0 AS INTEGER
-    DIM x1 AS INTEGER
-    DIM cxp AS INTEGER
-    DIM ix0 AS INTEGER
-    DIM ix1 AS INTEGER
-    x0 = hud_x
-    x1 = hud_x + hud_w
-    cxp = hud_x + hud_w \ 2
-    ix0 = x0 + pad
-    ix1 = x1 - pad
-    DIM kw AS INTEGER
-    kw = (ix1 - ix0) \ 4
+    DIM pad AS INTEGER : pad = INT(SH * 0.018)
+    DIM cxp AS INTEGER : cxp = hud_x + hud_w \ 2
+    DIM ix0 AS INTEGER : ix0 = hud_x + pad
+    DIM ix1 AS INTEGER : ix1 = hud_x + hud_w - pad
+    DIM kw AS INTEGER : kw = (ix1 - ix0) \ 4          ' Breite je Schluessel/Slot
+    DIM sx AS INTEGER : sx = ix0 + kw \ 2
 
     ' --- Aussen-Panel (Glas + Neon-Rahmen) ---
-    glas_karte(x0, board_y, x1, board_y + bsize, RGB(58, 150, 170))
+    glas_karte(hud_x, board_y, hud_x + hud_w, board_y + bsize, RGB(58, 150, 170))
 
-    ' --- Header ---
+    ' --- Titel + Level ---
     GRADIENTV(ix0, hb(0.012), ix1, hb(0.068), RGB(16, 60, 66), RGB(13, 28, 40))
     RECTROUND(ix0, hb(0.012), ix1, hb(0.068), 8, RGB(64, 158, 154))
-    glow_text(cxp, hb(0.040), sc_med, "CIRCUIT RUNNER", RGB(122, 246, 234))
+    glow_text(cxp, hb(0.040), passend(lvl_title, sc_med, (ix1 - ix0) * 0.94), lvl_title, RGB(122, 246, 234))
+    ct(cxp, hb(0.092), sc_sm, "LEVEL " + STR$(cur_level + 1) + " / " + STR$(nlevels), RGB(216, 224, 238))
+    balken(ix0, hb(0.116), ix1, INT(SH * 0.010), (cur_level + 1) / MAX(1, nlevels), RGB(92, 222, 162))
 
-    ' --- Level + Fortschrittsbalken ---
-    ct(cxp, hb(0.090), sc_sm, "LEVEL " + STR$(cur_level + 1) + " / " + STR$(nlevels), RGB(216, 224, 238))
-    DIM pb0 AS INTEGER
-    DIM pbh AS INTEGER
-    pb0 = hb(0.114)
-    pbh = INT(SH * 0.012)
-    BOXROUND(ix0, pb0, ix1, pb0 + pbh, 4, RGB(24, 34, 50))
-    DIM frac AS FLOAT
-    frac = 0.0
-    IF nlevels > 0 THEN frac = (cur_level + 1) * 1.0 / nlevels
-    IF frac > 1.0 THEN frac = 1.0
-    IF frac > 0.02 THEN BOXROUND(ix0, pb0, ix0 + INT((ix1 - ix0) * frac), pb0 + pbh, 4, RGB(92, 222, 162))
-    ct(cxp, hb(0.150), sc_sm, lvl_title, RGB(150, 200, 240))
+    ' --- Chips ---
+    hud_panel(ix0, hb(0.145), ix1, hb(0.275))
+    hud_label(cxp, hb(0.166), "DATEN-CHIPS")
+    draw_icon(T_CHIP, ix0 + pad, hb(0.192))
+    lt(ix0 + pad * 2 + ic_sz, hb(0.192) + ic_sz \ 2, sc_med, IIF(chips_left > 0, "noch " + STR$(chips_left), "Sockel offen"), RGB(122, 246, 152))
+    balken(ix0 + pad, hb(0.254), ix1 - pad, INT(SH * 0.008), IIF(chips_left > 0, (chips_total - chips_left) / MAX(1, chips_total), 1.0), RGB(80, 210, 130))
 
-    ' --- Chips-Panel ---
-    hud_panel(ix0, hb(0.172), ix1, hb(0.282))
-    hud_label(cxp, hb(0.192), "DATEN-CHIPS")
-    draw_icon(T_CHIP, ix0 + pad, hb(0.210))
-    ct(ix0 + pad + ic_sz + INT(ic_sz * 1.2), hb(0.210) + ic_sz \ 2, sc_med, "x " + STR$(chips_left), RGB(122, 246, 152))
-    DIM cb0 AS INTEGER
-    cb0 = hb(0.262)
-    BOXROUND(ix0 + pad, cb0, ix1 - pad, cb0 + INT(SH * 0.010), 3, RGB(22, 32, 46))
-    IF chips_total > 0 THEN
-        DIM got AS FLOAT
-        got = (chips_total - chips_left) * 1.0 / chips_total
-        IF got > 0.02 THEN BOXROUND(ix0 + pad, cb0, ix0 + pad + INT((ix1 - ix0 - 2 * pad) * got), cb0 + INT(SH * 0.010), 3, RGB(80, 210, 130))
-    END IF
+    ' --- Schluessel ---
+    hud_panel(ix0, hb(0.290), ix1, hb(0.424))
+    hud_label(cxp, hb(0.311), "SCHLÜSSEL")
+    hud_keycell(sx, hb(0.336), T_KEY_BLUE, keys_blue)
+    hud_keycell(sx + kw, hb(0.336), T_KEY_RED, keys_red)
+    hud_keycell(sx + kw * 2, hb(0.336), T_KEY_GREEN, keys_green)
+    hud_keycell(sx + kw * 3, hb(0.336), T_KEY_YELLOW, keys_yellow)
 
-    ' --- Schluessel-Panel ---
-    hud_panel(ix0, hb(0.298), ix1, hb(0.428))
-    hud_label(cxp, hb(0.317), "SCHLUESSEL")
-    DIM ky AS INTEGER
-    ky = hb(0.342)
-    hud_keycell(ix0 + kw \ 2, ky, T_KEY_BLUE, keys_blue)
-    hud_keycell(ix0 + kw \ 2 + kw, ky, T_KEY_RED, keys_red)
-    hud_keycell(ix0 + kw \ 2 + kw * 2, ky, T_KEY_GREEN, keys_green)
-    hud_keycell(ix0 + kw \ 2 + kw * 3, ky, T_KEY_YELLOW, keys_yellow)
+    ' --- Ausruestung ---
+    hud_panel(ix0, hb(0.439), ix1, hb(0.560))
+    hud_label(cxp, hb(0.460), "AUSRÜSTUNG")
+    hud_slot(sx, hb(0.489), T_FLIPPERS, has_flippers)
+    hud_slot(sx + kw, hb(0.489), T_FIREBOOTS, has_fireboots)
+    hud_slot(sx + kw * 2, hb(0.489), T_ICESKATES, has_iceskates)
+    hud_slot(sx + kw * 3, hb(0.489), T_SUCTION, has_suction)
 
-    ' --- Ausruestung-Panel ---
-    hud_panel(ix0, hb(0.444), ix1, hb(0.574))
-    hud_label(cxp, hb(0.463), "AUSRUESTUNG")
-    DIM sy AS INTEGER
-    sy = hb(0.490)
-    hud_slot(ix0 + kw \ 2, sy, T_FLIPPERS, has_flippers)
-    hud_slot(ix0 + kw \ 2 + kw, sy, T_FIREBOOTS, has_fireboots)
-    hud_slot(ix0 + kw \ 2 + kw * 2, sy, T_ICESKATES, has_iceskates)
-    hud_slot(ix0 + kw \ 2 + kw * 3, sy, T_SUCTION, has_suction)
-
-    ' --- Zeit/Best-Panel ---
-    hud_panel(ix0, hb(0.590), ix1, hb(0.718))
-    hud_label(cxp, hb(0.608), "ZEIT")
-    IF lvl_time > 0 THEN
-        ct(cxp, hb(0.652), sc_big, fmt_time(time_left), RGB(244, 222, 120))
+    ' --- Zeit: die letzten Sekunden pulsieren rot ---
+    hud_panel(ix0, hb(0.575), ix1, hb(0.706))
+    hud_label(cxp, hb(0.596), "ZEIT")
+    IF lvl_time <= 0 THEN
+        ct(cxp, hb(0.640), sc_med, "frei", RGB(184, 194, 214))
+    ELSEIF time_left <= KNAPP_S THEN
+        glow_text(cxp, hb(0.640), sc_big * (1.0 + 0.06 * ABS(SIN(fx_zeit * PI))), fmt_time(time_left), RGB(255, 104, 92))
     ELSE
-        ct(cxp, hb(0.652), sc_med, "frei", RGB(184, 194, 214))
+        ct(cxp, hb(0.640), sc_big, fmt_time(time_left), RGB(244, 222, 120))
     END IF
-
     IF lvl_best >= 0 THEN
-        ct(cxp, hb(0.700), sc_sm, "Bestzeit  " + score_label(lvl_best), RGB(180, 200, 214))
+        ct(cxp, hb(0.686), sc_sm, "Bestzeit  " + score_label(lvl_best), RGB(180, 200, 214))
     ELSE
-        ct(cxp, hb(0.700), sc_sm, "noch keine Bestzeit", RGB(108, 122, 148))
+        ct(cxp, hb(0.686), sc_sm, "noch keine Bestzeit", RGB(108, 122, 148))
     END IF
 
-    ' --- Audio-Panel (Lautstaerke-Slider: Maus oder F1-F4) ---
-    hud_panel(ix0, hb(0.728), ix1, hb(0.900))
-    hud_label(cxp, hb(0.747), "LAUTSTAERKE")
+    ' --- Lautstaerke (Maus oder F1-F4) ---
+    hud_panel(ix0, hb(0.721), ix1, hb(0.886))
+    hud_label(cxp, hb(0.742), "LAUTSTÄRKE")
     draw_slider(sl_my, "Musik", music_vol)
     draw_slider(sl_sy, "Effekte", sfx_vol)
-    ct(cxp, hb(0.886), sc_sm * 0.70, "Maus  -  F1/F2 Musik  -  F3/F4 Effekte", RGB(98, 112, 140))
+    ct(cxp, hb(0.872), sc_sm * 0.70, "Maus  ·  F1/F2 Musik  ·  F3/F4 Effekte", RGB(98, 112, 140))
 
-    ' --- Loesungs-Aufzeichnung ---
+    ' --- Fusszeile: Aufnahme/Wiedergabe oder Steuerung ---
     IF demo_mode = 1 THEN
-        ct(cxp, hb(0.912), sc_sm * 0.78, "* AUFNAHME  (F5 beendet)", RGB(240, 110, 110))
+        IF INT(fx_zeit * 2.0) MOD 2 = 0 THEN CIRCLE(ix0 + pad, hb(0.914), INT(SH * 0.006), RGB(240, 80, 80))
+        ct(cxp, hb(0.914), sc_sm * 0.85, "AUFNAHME  ·  F5 bricht ab", RGB(240, 110, 110))
     ELSEIF demo_mode = 2 THEN
-        ct(cxp, hb(0.912), sc_sm * 0.78, "> WIEDERGABE  (Taste uebernimmt)", RGB(120, 220, 160))
+        ct(cxp, hb(0.914), sc_sm * 0.85, "WIEDERGABE  ·  eine Taste übernimmt", RGB(120, 220, 160))
+    ELSE
+        ct(cxp, hb(0.914), sc_sm * 0.85, "Pfeile / WASD bewegen", RGB(122, 136, 162))
     END IF
-
-    ' --- Footer (Steuerung) ---
-    ct(cxp, hb(0.928), sc_sm * 0.78, "Pfeile / WASD bewegen", RGB(122, 136, 162))
-    ct(cxp, hb(0.962), sc_sm * 0.78, "R neu  -  P Passwort  -  M Musik  -  ESC Menue", RGB(110, 124, 150))
+    tasten(cxp, hb(0.960), sc_sm * 0.85, ["R", "neu", "M", "Musik", "F6", "Lösung", "ESC", "Menü"])
 END SUB
 
 ' Hinweis-Banner, wenn der Spieler auf einem Fragezeichen-Stein steht
 SUB draw_hint()
     IF LEN(lvl_hint) = 0 THEN RETURN
-    DIM bx0 AS INTEGER
-    DIM bx1 AS INTEGER
-    DIM by0 AS INTEGER
-    DIM by1 AS INTEGER
-    bx0 = board_x
-    bx1 = board_x + bsize
-    by1 = board_y + bsize
-    by0 = by1 - INT(SH * 0.20)
+    DIM bx0 AS INTEGER : bx0 = board_x
+    DIM bx1 AS INTEGER : bx1 = board_x + bsize
+    DIM by1 AS INTEGER : by1 = board_y + bsize
+    DIM by0 AS INTEGER : by0 = by1 - INT(SH * 0.20)
     glas_karte(bx0 + 10, by0, bx1 - 10, by1 - 10, RGB(80, 200, 220))
     glow_text((bx0 + bx1) \ 2, by0 + INT(SH * 0.035), sc_sm, "HINWEIS", RGB(110, 238, 226))
     draw_wrapped(lvl_hint, bx0 + INT(SW * 0.02), by0 + INT(SH * 0.08), bx1 - INT(SW * 0.02), RGB(206, 220, 236))
@@ -2245,28 +2357,23 @@ END SUB
 
 ' Glas-Karte: halbdurchsichtig, abgerundet, Neon-Rand mit weichem Schein.
 SUB glas_karte(x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, y1 AS INTEGER, rand AS INTEGER)
-    DIM r AS INTEGER : r = (rand SHR 16) BAND 255
-    DIM g AS INTEGER : g = (rand SHR 8) BAND 255
-    DIM b AS INTEGER : b = rand BAND 255
     DIM i AS INTEGER
     FOR i = 1 TO 5
-        RECTROUND(x0 - i * 2, y0 - i * 2, x1 + i * 2, y1 + i * 2, 14 + i * 2, RGBA(r, g, b, 40 - i * 7))
+        RECTROUND(x0 - i * 2, y0 - i * 2, x1 + i * 2, y1 + i * 2, 14 + i * 2, mit_deck(rand, 40 - i * 7))
     NEXT
     BOXROUND(x0, y0, x1, y1, 14, RGBA(10, 14, 24, 236))
-    RECTROUND(x0, y0, x1, y1, 14, RGBA(r, g, b, 210))
+    RECTROUND(x0, y0, x1, y1, 14, mit_deck(rand, 210))
 END SUB
 
 ' Leuchtschrift: ein weicher Schein in der Farbe, darueber die Schrift.
 SUB glow_text(cx AS INTEGER, cy AS INTEGER, scale AS FLOAT, s AS STRING, col AS INTEGER)
-    DIM r AS INTEGER : r = (col SHR 16) BAND 255
-    DIM g AS INTEGER : g = (col SHR 8) BAND 255
-    DIM b AS INTEGER : b = col BAND 255
+    DIM hof AS INTEGER : hof = mit_deck(col, 60)
     DIM d AS INTEGER : d = MAX(2, INT(SH * 0.0025))
     BLEND_MODE("add")
-    TEXTROT(cx - d, cy, s, 0, scale, RGBA(r, g, b, 60))
-    TEXTROT(cx + d, cy, s, 0, scale, RGBA(r, g, b, 60))
-    TEXTROT(cx, cy - d, s, 0, scale, RGBA(r, g, b, 60))
-    TEXTROT(cx, cy + d, s, 0, scale, RGBA(r, g, b, 60))
+    TEXTROT(cx - d, cy, s, 0, scale, hof)
+    TEXTROT(cx + d, cy, s, 0, scale, hof)
+    TEXTROT(cx, cy - d, s, 0, scale, hof)
+    TEXTROT(cx, cy + d, s, 0, scale, hof)
     BLEND_MODE("alpha")
     TEXTROT(cx, cy, s, 0, scale, col)
 END SUB
@@ -2298,133 +2405,120 @@ SUB parade(y AS INTEGER)
 END SUB
 
 SUB draw_menu()
-    DIM cx AS INTEGER
-    cx = SW \ 2
-    glow_text(cx, INT(SH * 0.13), sc_big * 1.25, "CIRCUIT RUNNER", RGB(110, 238, 226))
-    ct(cx, INT(SH * 0.215), sc_sm, "waehle ein Level-Set", RGB(150, 162, 184))
-    parade(INT(SH * 0.70))
+    DIM cx AS INTEGER : cx = SW \ 2
+    glow_text(cx, INT(SH * 0.13), sc_big * 1.4, "CIRCUIT RUNNER", RGB(110, 238, 226))
+    ct(cx, INT(SH * 0.205), sc_sm, "Sammle alle Daten-Chips, öffne den Sockel, erreiche den Ausgang.", RGB(150, 162, 184))
+    parade(INT(SH * 0.73))
     IF LEN(sets) = 0 THEN
-        ct(cx, SH \ 2, sc_med, "Keine Sets in levels/", RGB(245, 130, 130))
+        ct(cx, SH \ 2, sc_med, "Keine Level-Sets in levels/", RGB(245, 130, 130))
+        tasten(cx, INT(SH * 0.90), sc_sm, ["ESC", "Ende"])
         RETURN
     END IF
 
-    DIM lo AS INTEGER
-    lo = sel_set - 3
-    IF lo < 0 THEN lo = 0
-    DIM hi AS INTEGER
-    hi = lo + 6
-    IF hi > LEN(sets) - 1 THEN hi = LEN(sets) - 1
-    DIM yy AS INTEGER
-    yy = INT(SH * 0.34)
-    DIM lh AS INTEGER
-    lh = INT(BASEH * sc_med * 1.7)
+    ' Hoechstens fuenf Sets auf einmal, das gewaehlte bleibt im Blick
+    DIM lo AS INTEGER : lo = MAX(0, MIN(sel_set - 2, LEN(sets) - 5))
+    DIM hi AS INTEGER : hi = MIN(lo + 4, LEN(sets) - 1)
+    DIM lh AS INTEGER : lh = INT(SH * 0.074)
+    DIM rand AS INTEGER : rand = INT(SH * 0.012)
     DIM kb AS INTEGER : kb = INT(SW * 0.21)
-    glas_karte(cx - kb, yy - lh, cx + kb, yy + (hi - lo) * lh + lh, RGB(70, 190, 210))
+    DIM y0 AS INTEGER : y0 = INT(SH * 0.27)
+    DIM y1 AS INTEGER : y1 = y0 + (hi - lo + 1) * lh + 2 * rand
+    glas_karte(cx - kb, y0, cx + kb, y1, RGB(70, 190, 210))
+    IF lo > 0 THEN TRIANGLE(cx - 8, y0 - 12, cx + 8, y0 - 12, cx, y0 - 22, RGB(110, 238, 226))
+    IF hi < LEN(sets) - 1 THEN TRIANGLE(cx - 8, y1 + 12, cx + 8, y1 + 12, cx, y1 + 22, RGB(110, 238, 226))
     DIM si AS INTEGER
     FOR si = lo TO hi
-        DIM lab AS STRING
-        lab = sets[si].name + "    " + STR$(sets[si].anzahl) + " Level"
-        DIM col AS INTEGER
-        col = RGB(160, 172, 196)
-        IF si = sel_set THEN
-            BOXROUND(cx - kb + 12, yy - lh \ 2 + 4, cx + kb - 12, yy + lh \ 2 - 4, 10, RGBA(80, 230, 170, 40))
-            RECTROUND(cx - kb + 12, yy - lh \ 2 + 4, cx + kb - 12, yy + lh \ 2 - 4, 10, RGBA(110, 244, 170, 150))
-            col = RGB(140, 250, 180)
-        END IF
-
-        ct(cx, yy, sc_med, lab, col)
-        yy = yy + lh
+        draw_set(si, cx - kb + rand, y0 + rand + (si - lo) * lh, cx + kb - rand, lh)
     NEXT
 
-    DIM mx AS INTEGER
-    mx = SAVE_GET_INT_OR(sav, set_key(sets[sel_set].name) + "/max", 0)
-    DIM hint AS STRING
-    hint = "Pfeile waehlen   LEER = Start   P = Passwort   ESC = Ende"
-    IF mx > 0 THEN
-        DIM nx AS INTEGER
-        nx = mx + 1
-        IF nx > sets[sel_set].anzahl THEN nx = sets[sel_set].anzahl
-        ct(cx, INT(SH * 0.82), sc_sm, "Fortschritt: Level " + STR$(mx) + " / " + STR$(sets[sel_set].anzahl), RGB(150, 200, 240))
-        hint = "LEER = Start   C = Weiter ab Level " + STR$(nx) + "   P = Passwort   ESC = Ende"
+    DIM geschafft AS INTEGER : geschafft = fortschritt(sel_set)
+    IF geschafft > 0 THEN
+        tasten(cx, INT(SH * 0.90), sc_sm, ["LEER", "von vorn", "C", "weiter ab Level " + STR$(MIN(geschafft + 1, sets[sel_set].anzahl)), "P", "Passwort", "ESC", "Ende"])
+    ELSE
+        tasten(cx, INT(SH * 0.90), sc_sm, ["LEER", "Start", "P", "Passwort", "ESC", "Ende"])
     END IF
+    tasten(cx, INT(SH * 0.955), sc_sm, ["M", IIF(music_on, "Musik aus", "Musik an"), "T", "Feind-Tempo: " + tempo_name()])
+END SUB
 
-    ct(cx, INT(SH * 0.90), sc_sm, hint, RGB(170, 182, 206))
-    DIM mhint AS STRING
-    mhint = "M = Musik an"
-    IF music_on THEN mhint = "M = Musik aus"
-    mhint = mhint + "      T = Feind-Tempo: " + tempo_name()
-    ct(cx, INT(SH * 0.95), sc_sm, mhint, RGB(120, 134, 160))
+' Eine Zeile der Set-Auswahl: Name, Anzahl und wie weit man schon ist.
+SUB draw_set(si AS INTEGER, x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, h AS INTEGER)
+    DIM gewaehlt AS BOOLEAN : gewaehlt = (si = sel_set)
+    IF gewaehlt THEN
+        BOXROUND(x0, y0 + 3, x1, y0 + h - 3, 10, RGBA(80, 230, 170, 40))
+        RECTROUND(x0, y0 + 3, x1, y0 + h - 3, 10, RGBA(110, 244, 170, 150))
+    END IF
+    DIM rand AS INTEGER : rand = INT(SH * 0.022)
+    DIM ym AS INTEGER : ym = y0 + INT(h * 0.40)
+    DIM zahl AS STRING : zahl = STR$(fortschritt(si)) + " / " + STR$(sets[si].anzahl)
+    lt(x0 + rand, ym, sc_med, sets[si].name, IIF(gewaehlt, RGB(140, 250, 180), RGB(170, 182, 206)))
+    lt(x1 - rand - INT(TEXT_WIDTH(zahl) * sc_sm), ym, sc_sm, zahl, IIF(gewaehlt, RGB(200, 244, 220), RGB(122, 136, 162)))
+    balken(x0 + rand, y0 + INT(h * 0.74), x1 - rand, INT(SH * 0.006), fortschritt(si) / sets[si].anzahl, RGB(92, 222, 162))
 END SUB
 
 SUB draw_intro()
-    DIM cx AS INTEGER
-    cx = SW \ 2
-    glas_karte(INT(SW * 0.14), INT(SH * 0.14), INT(SW * 0.86), INT(SH * 0.66), RGB(70, 190, 210))
-    ct(cx, INT(SH * 0.22), sc_med, "Level " + STR$(cur_level + 1), RGB(110, 238, 226))
-    glow_text(cx, INT(SH * 0.33), sc_big, lvl_title, RGB(232, 238, 248))
-    DIM eckdaten AS STRING
-    eckdaten = STR$(chips_total) + " Daten-Chips     Zeit: " + IIF(lvl_time > 0, fmt_time(lvl_time), "frei")
-    ct(cx, INT(SH * 0.40), sc_sm, eckdaten, RGB(150, 200, 240))
-    parade(INT(SH * 0.74))
-    IF lvl_best >= 0 THEN
-        ct(cx, INT(SH * 0.45), sc_sm, "Bestzeit  " + score_label(lvl_best), RGB(244, 222, 120))
-    END IF
+    DIM cx AS INTEGER : cx = SW \ 2
+    DIM x0 AS INTEGER : x0 = INT(SW * 0.22)
+    DIM x1 AS INTEGER : x1 = SW - x0
+    glas_karte(x0, INT(SH * 0.13), x1, INT(SH * 0.64), RGB(70, 190, 210))
+    ct(cx, INT(SH * 0.19), sc_sm, sets[sel_set].name + "  ·  Level " + STR$(cur_level + 1) + " von " + STR$(nlevels), RGB(110, 238, 226))
+    glow_text(cx, INT(SH * 0.265), passend(lvl_title, sc_big, (x1 - x0) * 0.9), lvl_title, RGB(232, 238, 248))
 
-    IF LEN(lvl_hint) > 0 THEN
-        draw_wrapped(lvl_hint, INT(SW * 0.16), INT(SH * 0.52), INT(SW * 0.84), RGB(184, 196, 216))
-    END IF
+    ' Drei Eckdaten nebeneinander: Chips, Zeit, Bestzeit
+    DIM rand AS INTEGER : rand = INT(SH * 0.04)
+    DIM b AS INTEGER : b = (x1 - x0 - 2 * rand) \ 3
+    eckdatum(x0 + rand, b, "DATEN-CHIPS", STR$(chips_total), RGB(122, 246, 152))
+    eckdatum(x0 + rand + b, b, "ZEIT", IIF(lvl_time > 0, fmt_time(lvl_time), "frei"), RGB(150, 200, 240))
+    eckdatum(x0 + rand + 2 * b, b, "BESTZEIT", IIF(lvl_best >= 0, score_label(lvl_best), "–"), RGB(244, 222, 120))
 
-    ct(cx, INT(SH * 0.85), sc_med, "LEER = los", RGB(200, 214, 232))
-    ct(cx, INT(SH * 0.91), sc_sm, "P = Passwort      ESC = Menue", RGB(150, 162, 184))
+    IF LEN(lvl_hint) > 0 THEN draw_wrapped(lvl_hint, x0 + rand, INT(SH * 0.50), x1 - rand, RGB(184, 196, 216))
+    parade(INT(SH * 0.73))
+    tasten(cx, INT(SH * 0.90), sc_sm * 1.15, ["LEER", "los", "P", "Passwort", "ESC", "Menü"])
+END SUB
+
+SUB eckdatum(x AS INTEGER, b AS INTEGER, titel AS STRING, wert AS STRING, farbe AS INTEGER)
+    DIM luft AS INTEGER : luft = INT(SH * 0.008)
+    hud_panel(x + luft, INT(SH * 0.335), x + b - luft, INT(SH * 0.445))
+    hud_label(x + b \ 2, INT(SH * 0.360), titel)
+    ct(x + b \ 2, INT(SH * 0.407), sc_med, wert, farbe)
 END SUB
 
 SUB draw_password()
-    DIM cx AS INTEGER
-    cx = SW \ 2
-    glow_text(cx, INT(SH * 0.22), sc_med, "PASSWORT", RGB(110, 238, 226))
-    ct(cx, INT(SH * 0.31), sc_sm, "Set: " + sets[sel_set].name, RGB(150, 162, 184))
+    DIM cx AS INTEGER : cx = SW \ 2
+    glow_text(cx, INT(SH * 0.22), sc_big, "PASSWORT", RGB(110, 238, 226))
+    ct(cx, INT(SH * 0.30), sc_sm, "Level-Set: " + sets[sel_set].name, RGB(150, 162, 184))
 
-    ' Eingabefeld
-    DIM disp AS STRING
-    disp = pw_input
-
-    ' blinkender Cursor
-    IF (INT(MILLIS() / 400) MOD 2) = 0 AND LEN(pw_input) < 9 THEN disp = disp + "_"
-    IF LEN(disp) = 0 THEN disp = " "
-    DIM by0 AS INTEGER
-    by0 = INT(SH * 0.40)
-    DIM bw AS INTEGER
-    bw = INT(SW * 0.30)
-    glas_karte(cx - bw \ 2, by0, cx + bw \ 2, by0 + INT(SH * 0.10), RGB(80, 200, 220))
-    ct(cx, by0 + INT(SH * 0.05), sc_big, disp, RGB(232, 238, 248))
-    IF LEN(pw_msg) > 0 THEN
-        ct(cx, INT(SH * 0.60), sc_med, pw_msg, RGB(245, 130, 130))
+    DIM y0 AS INTEGER : y0 = INT(SH * 0.40)
+    DIM b AS INTEGER : b = INT(SW * 0.30)
+    glas_karte(cx - b \ 2, y0, cx + b \ 2, y0 + INT(SH * 0.10), RGB(80, 200, 220))
+    ct(cx, y0 + INT(SH * 0.05), sc_big, pw_input, RGB(232, 238, 248))
+    IF INT(fx_zeit * 2.5) MOD 2 = 0 AND LEN(pw_input) < PW_MAX THEN
+        DIM mx AS INTEGER : mx = cx + INT(TEXT_WIDTH(pw_input) * sc_big / 2) + 4
+        BOX(mx, y0 + INT(SH * 0.028), mx + MAX(2, SH \ 360), y0 + INT(SH * 0.072), RGB(110, 238, 226))
     END IF
-
-    ct(cx, INT(SH * 0.85), sc_sm, "tippen      ENTER = los      ESC = zurueck", RGB(170, 182, 206))
+    IF LEN(pw_msg) > 0 THEN ct(cx, INT(SH * 0.58), sc_med, pw_msg, RGB(245, 130, 130))
+    tasten(cx, INT(SH * 0.90), sc_sm, ["ENTER", "los", "ESC", "zurück"])
 END SUB
 
 SUB draw_done()
-    DIM cx AS INTEGER
-    cx = SW \ 2
-    glow_text(cx, INT(SH * 0.34), sc_big, "ALLE LEVEL GESCHAFFT!", RGB(120, 244, 160))
-    parade(INT(SH * 0.76))
-    ct(cx, INT(SH * 0.50), sc_med, "Gut gemacht, Runner.", RGB(224, 230, 240))
-    ct(cx, INT(SH * 0.64), sc_med, "LEER = Menue", RGB(200, 214, 232))
+    DIM cx AS INTEGER : cx = SW \ 2
+    glow_text(cx, INT(SH * 0.34), sc_big * 1.2, "ALLE LEVEL GESCHAFFT!", RGB(120, 244, 160))
+    ct(cx, INT(SH * 0.46), sc_med, "Gut gemacht, Runner.", RGB(224, 230, 240))
+    parade(INT(SH * 0.70))
+    tasten(cx, INT(SH * 0.90), sc_sm, ["LEER", "Menü"])
 END SUB
 
-' Sieg/Tod: eine Glas-Karte mitten ueber dem Brett -- das Brett bleibt
-' darunter zu sehen.
+' Sieg/Tod: eine Glas-Karte mitten ueber dem Brett, die von unten
+' hereingleitet -- das Brett bleibt darunter zu sehen.
 SUB draw_overlay(kind AS STRING)
+    DIM her AS FLOAT : her = 1.0 - MIN(1.0, IIF(kind = "win", sieg_t, schreck_t) / 0.28)
     DIM cx AS INTEGER : cx = board_x + bsize \ 2
-    DIM cy AS INTEGER : cy = board_y + bsize \ 2
-    DIM hb2 AS INTEGER : hb2 = INT(bsize * 0.40)
-    DIM x0 AS INTEGER : x0 = cx - hb2
-    DIM x1 AS INTEGER : x1 = cx + hb2
+    DIM cy AS INTEGER : cy = board_y + bsize \ 2 + INT(her * her * SH * 0.06)
+    DIM x0 AS INTEGER : x0 = cx - INT(bsize * 0.40)
+    DIM x1 AS INTEGER : x1 = cx + INT(bsize * 0.40)
     DIM zl AS INTEGER : zl = INT(BASEH * sc_sm * 1.7)
     IF kind = "win" THEN
-        DIM y0 AS INTEGER : y0 = cy - INT(bsize * 0.17)
-        DIM y1 AS INTEGER : y1 = cy + INT(bsize * 0.17)
+        DIM y0 AS INTEGER : y0 = cy - INT(bsize * 0.18)
+        DIM y1 AS INTEGER : y1 = cy + INT(bsize * 0.18)
         glas_karte(x0, y0, x1, y1, RGB(80, 222, 142))
         DIM yy AS INTEGER : yy = y0 + INT(bsize * 0.065)
         glow_text(cx, yy, sc_big, "GESCHAFFT!", RGB(120, 244, 160))
@@ -2440,67 +2534,271 @@ SUB draw_overlay(kind AS STRING)
         IF LEN(next_pw) > 0 THEN
             ct(cx, yy, sc_sm, "Passwort Level " + STR$(cur_level + 2) + ":  " + next_pw, RGB(110, 238, 226))
         END IF
-        ct(cx, y1 - INT(zl * 0.9), sc_med, "LEER = weiter", RGB(204, 224, 214))
+        tasten(cx, y1 - INT(zl * 0.9), sc_sm, ["LEER", "weiter", "ESC", "Menü"])
     ELSE
         DIM ty0 AS INTEGER : ty0 = cy - INT(bsize * 0.11)
         DIM ty1 AS INTEGER : ty1 = cy + INT(bsize * 0.11)
         glas_karte(x0, ty0, x1, ty1, RGB(224, 92, 92))
-        glow_text(cx, cy - zl \ 2, sc_med, death_msg, RGB(250, 140, 140))
-        ct(cx, cy + INT(zl * 0.9), sc_sm, "R / LEER = nochmal", RGB(232, 204, 204))
+        glow_text(cx, cy - INT(zl * 0.8), sc_med * 1.15, death_msg, RGB(250, 140, 140))
+        tasten(cx, cy + zl, sc_sm, ["LEER", "nochmal", "ESC", "Menü"])
     END IF
 END SUB
 
 SUB draw_wrapped(s AS STRING, x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, col AS INTEGER)
-    DIM words AS ARRAY OF STRING
-    words = SPLIT$(s, " ")
-    DIM line AS STRING
-    line = ""
-    DIM yy AS INTEGER
-    yy = y0
-    DIM maxw AS FLOAT
-    maxw = (x1 - x0) * 1.0
-    DIM lh AS INTEGER
-    lh = INT(BASEH * sc_sm * 1.5)
-    DIM cxm AS INTEGER
-    cxm = (x0 + x1) \ 2
-    DIM i AS INTEGER
-    FOR i = 0 TO LEN(words) - 1
-        DIM cand AS STRING
-        IF LEN(line) = 0 THEN
-            cand = words[i]
-        ELSE
-            cand = line + " " + words[i]
-        END IF
-
-        IF TEXT_WIDTH(cand) * sc_sm > maxw AND LEN(line) > 0 THEN
-            ct(cxm, yy, sc_sm, line, col)
+    DIM maxw AS FLOAT : maxw = x1 - x0
+    DIM lh AS INTEGER : lh = INT(BASEH * sc_sm * 1.5)
+    DIM cxm AS INTEGER : cxm = (x0 + x1) \ 2
+    DIM yy AS INTEGER : yy = y0
+    DIM zeile AS STRING : zeile = ""
+    DIM wort AS STRING
+    FOR EACH wort IN SPLIT$(s, " ")
+        DIM laenger AS STRING : laenger = IIF(zeile = "", wort, zeile + " " + wort)
+        IF zeile <> "" AND TEXT_WIDTH(laenger) * sc_sm > maxw THEN
+            ct(cxm, yy, sc_sm, zeile, col)
             yy = yy + lh
-            line = words[i]
+            zeile = wort
         ELSE
-            line = cand
+            zeile = laenger
         END IF
     NEXT
-
-    IF LEN(line) > 0 THEN ct(cxm, yy, sc_sm, line, col)
+    IF zeile <> "" THEN ct(cxm, yy, sc_sm, zeile, col)
 END SUB
 
 ' ----------------------------------------------------------------------
 '  EINGABE
 ' ----------------------------------------------------------------------
+' Ein kurzer Druck bleibt bis zum naechsten Tick gepuffert, damit einzelne
+' Schritte nicht zwischen den Ticks verloren gehen. Sind zwei Richtungen
+' gehalten, gilt die zuletzt gedrueckte.
 SUB read_intent()
-    ' Tastendruck (Tap) puffern -- bleibt bis zum naechsten Tick erhalten,
-    ' damit einzelne Schritte/Kistenschuebe nicht zwischen den Ticks verloren gehen.
-    IF INPUT_PRESSED("up") THEN buf_dir = 0
-    IF INPUT_PRESSED("left") THEN buf_dir = 1
-    IF INPUT_PRESSED("down") THEN buf_dir = 2
-    IF INPUT_PRESSED("right") THEN buf_dir = 3
-
-    ' aktuell gehaltene Richtung (fuer Dauerlauf)
+    DIM d AS INTEGER
     held_dir = -1
-    IF INPUT_HELD("up") THEN held_dir = 0
-    IF INPUT_HELD("left") THEN held_dir = 1
-    IF INPUT_HELD("down") THEN held_dir = 2
-    IF INPUT_HELD("right") THEN held_dir = 3
+    FOR d = 0 TO 3
+        IF INPUT_PRESSED(richtungstasten[d]) THEN
+            buf_dir = d
+            letzte_dir = d
+        END IF
+        IF INPUT_HELD(richtungstasten[d]) THEN held_dir = d
+    NEXT
+    IF INPUT_HELD(richtungstasten[letzte_dir]) THEN held_dir = letzte_dir
+END SUB
+
+' ----------------------------------------------------------------------
+'  ABLAUF -- je Zustand eine SUB, die Hauptschleife verteilt nur
+' ----------------------------------------------------------------------
+' Level idx laden und sein Intro zeigen; hinter dem letzten ist Schluss.
+SUB level_zeigen(idx AS INTEGER)
+    cur_level = idx
+    IF cur_level >= nlevels THEN
+        state = "done"
+        RETURN
+    END IF
+    load_level(cur_level)
+    state = "intro"
+END SUB
+
+SUB passwort_fragen()
+    pw_input = ""
+    pw_msg = ""
+    state = "password"
+END SUB
+
+' Zurueck ins Menue; eine laufende Aufnahme endet hier.
+SUB zum_menue()
+    demo_stop()
+    state = "menu"
+END SUB
+
+SUB update_menu()
+    IF INPUT_PRESSED("back") THEN beenden = TRUE
+    IF INPUT_PRESSED("tempo") THEN tempo_umschalten()
+    IF LEN(sets) = 0 THEN RETURN
+    IF INPUT_PRESSED("up") AND sel_set > 0 THEN sel_set = sel_set - 1
+    IF INPUT_PRESSED("down") AND sel_set < LEN(sets) - 1 THEN sel_set = sel_set + 1
+    IF INPUT_PRESSED("confirm") THEN
+        set_laden()
+        level_zeigen(0)
+    ELSEIF INPUT_PRESSED("password") THEN
+        set_laden()
+        passwort_fragen()
+    ELSEIF INPUT_PRESSED("continue") AND fortschritt(sel_set) > 0 THEN
+        set_laden()
+        level_zeigen(MIN(fortschritt(sel_set), nlevels - 1))
+    END IF
+END SUB
+
+SUB update_intro()
+    IF INPUT_PRESSED("back") THEN
+        zum_menue()
+    ELSEIF INPUT_PRESSED("password") THEN
+        passwort_fragen()
+    ELSEIF INPUT_PRESSED("confirm") THEN
+        ' Die Uhr laeuft erst ab hier, nicht schon beim Lesen des Hinweises.
+        start_ms = now_ms()
+        state = "play"
+    END IF
+END SUB
+
+SUB update_spiel()
+    IF INPUT_PRESSED("back") THEN
+        zum_menue()
+        RETURN
+    END IF
+    IF INPUT_PRESSED("skip") THEN
+        demo_stop()
+        level_zeigen(cur_level + 1)
+        RETURN
+    END IF
+    IF INPUT_PRESSED("restart") THEN
+        ' Die Aufnahme beginnt mit dem Level von vorn.
+        IF demo_mode = 1 THEN demo_start(1) ELSE load_level(cur_level)
+    END IF
+
+    read_intent()
+    ' Echte Eingabe uebernimmt eine laufende Wiedergabe.
+    IF demo_mode = 2 AND (buf_dir >= 0 OR KEY_ANY_HIT() <> -1) THEN demo_stop()
+    tick_timer = tick_timer + DELTA() * 1000.0
+    IF tick_timer > TICK_MS * 3.0 THEN tick_timer = TICK_MS
+    IF tick_timer >= TICK_MS THEN
+        tick_timer = tick_timer - TICK_MS
+        want_dir = IIF(buf_dir >= 0, buf_dir, held_dir)
+        buf_dir = -1
+        demo_zug()
+        world_tick()
+    END IF
+    anim_t = MIN(1.0, tick_timer / TICK_MS)
+END SUB
+
+SUB update_sieg()
+    IF INPUT_PRESSED("back") THEN
+        zum_menue()
+    ELSEIF INPUT_PRESSED("confirm") THEN
+        level_zeigen(cur_level + 1)
+    END IF
+END SUB
+
+SUB update_tod()
+    IF INPUT_PRESSED("back") THEN
+        zum_menue()
+    ELSEIF INPUT_PRESSED("confirm") OR INPUT_PRESSED("restart") THEN
+        load_level(cur_level)
+        state = "play"
+    END IF
+END SUB
+
+' Ist das Brett samt Anzeige zu sehen?
+FUNCTION im_spiel() AS BOOLEAN
+    RETURN state = "play" OR state = "win" OR state = "dead"
+END FUNCTION
+
+' Musik und Lautstaerke -- gilt in jedem Zustand, nur beim Tippen eines
+' Passworts ist M ein Buchstabe.
+SUB update_ton()
+    IF INPUT_PRESSED("mute") AND state <> "password" THEN toggle_music()
+    IF INPUT_PRESSED("mus_down") THEN adjust_music(-0.1)
+    IF INPUT_PRESSED("mus_up") THEN adjust_music(0.1)
+    IF INPUT_PRESSED("sfx_down") THEN adjust_sfx(-0.1)
+    IF INPUT_PRESSED("sfx_up") THEN adjust_sfx(0.1)
+    SELECT CASE state
+        CASE "done" : set_music(MUS_ENDING)
+        CASE "menu", "password" : set_music(MUS_TITLE)
+        CASE ELSE : set_music(music_for_level())
+    END SELECT
+    IF im_spiel() THEN
+        update_volume()
+    ELSE
+        set_cursor("default")   ' ohne HUD gibt es nichts zum Anfassen
+    END IF
+END SUB
+
+SUB update_demo()
+    IF NOT im_spiel() AND state <> "intro" THEN RETURN
+    IF INPUT_PRESSED("demo_rec") THEN
+        IF demo_mode = 1 THEN demo_stop() ELSE demo_start(1)
+    ELSEIF INPUT_PRESSED("demo_play") AND demo_mode <> 2 THEN
+        demo_start(2)
+    END IF
+END SUB
+
+' Pause, solange das Fenster nicht im Vordergrund ist. Wichtig ist nicht nur
+' das Anhalten: die Level-Uhr rechnet mit der Wanduhr und liefe sonst weiter.
+' Darum rueckt der Levelbeginn danach um die Dauer der Pause nach.
+SUB pausieren()
+    DIM von_ms AS INTEGER : von_ms = now_ms()
+    WHILE NOT WINDOW_FOCUSED() AND NOT QUITREQUESTED()
+        hintergrund()
+        glow_text(SW \ 2, SH \ 2, sc_big, "PAUSE", RGB(244, 222, 120))
+        FLIP()
+    WEND
+    start_ms = start_ms + (now_ms() - von_ms)
+END SUB
+
+SUB zeichnen()
+    IF im_spiel() THEN
+        RENDERTARGET_BEGIN(rtb)
+        draw_board()
+        RENDERTARGET_END()
+    END IF
+
+    hintergrund()
+    SELECT CASE state
+        CASE "menu" : draw_menu()
+        CASE "password" : draw_password()
+        CASE "intro" : draw_intro()
+        CASE "done" : draw_done()
+        CASE ELSE : draw_spiel()
+    END SELECT
+    draw_meldung()
+
+    ' Eine neue Seite blendet kurz aus dem Dunkeln auf (Sieg und Tod nicht:
+    ' dort bleibt das Brett stehen).
+    DIM seite AS STRING : seite = IIF(im_spiel(), "spiel", state)
+    IF seite <> blende_seite THEN blende_t = 0.0
+    blende_seite = seite
+    IF blende_t < BLENDE_S THEN BOX(0, 0, SW, SH, RGBA(6, 8, 14, INT(254 * (1.0 - blende_t / BLENDE_S)) + 1))
+    blende_t = blende_t + DELTA()
+END SUB
+
+SUB draw_spiel()
+    ' Beim Tod wackelt das Brett kurz.
+    DIM wx AS INTEGER : wx = 0
+    DIM wy AS INTEGER : wy = 0
+    IF state = "dead" AND schreck_t < 0.35 THEN
+        DIM wst AS FLOAT : wst = (0.35 - schreck_t) * SH * 0.03
+        wx = INT(SIN(schreck_t * 90.0) * wst)
+        wy = INT(COS(schreck_t * 70.0) * wst)
+    END IF
+    brett_rahmen(board_x + wx, board_y + wy)
+    RENDERTARGET_DRAW(rtb, board_x + wx, board_y + wy, 1)
+    draw_hud()
+    IF state = "play" AND tat(px, py) = T_HINT THEN draw_hint()
+    IF state <> "play" THEN draw_overlay(state)
+END SUB
+
+' Ein Bild: Eingabe, Rechnen, Zeichnen.
+SUB ein_bild()
+    INPUT_UPDATE()
+    klaenge = ""
+    funken_weiter(MIN(DELTA(), 0.1))
+    meld_t = meld_t + DELTA()
+    anim_ms = anim_ms + DELTA() * 1000.0
+    anim_frame = INT(anim_ms / 130.0) MOD 4
+
+    update_ton()
+    update_demo()
+    SELECT CASE state
+        CASE "menu" : update_menu()
+        CASE "password" : update_password()
+        CASE "intro" : update_intro()
+        CASE "play" : update_spiel()
+        CASE "win" : update_sieg()
+        CASE "dead" : update_tod()
+        CASE "done"
+            IF INPUT_PRESSED("confirm") OR INPUT_PRESSED("back") THEN zum_menue()
+    END SELECT
+
+    zeichnen()
+    FLIP()
 END SUB
 
 ' ======================================================================
@@ -2520,8 +2818,9 @@ WINDOW_ESC_QUIT(FALSE)
 ' Kachelgroesse im Blatt aus tiles.json (make_tiles.dh schreibt sie mit)
 DIM kachel_js AS JSON_HANDLE : kachel_js = JSON_LOAD("assets/tiles.json")
 KP = JSON_GET_INT(kachel_js, "tile")
-DIM icon_sheet AS IMAGE : icon_sheet = LOADIMAGE("assets/tiles.png")
-WINDOW_ICON(IMAGE_CROP(icon_sheet, T_CHIP * KP, 0, KP, KP))
+tiles = LOADIMAGE("assets/tiles.png")
+WINDOW_ICON(IMAGE_CROP(tiles, T_CHIP * KP, 0, KP, KP))
+IMAGE_MIPMAPS(tiles)          ' weich verkleinern statt Pixeltreppe
 
 SW = SCREENWIDTH()
 SH = SCREENHEIGHT()
@@ -2537,18 +2836,7 @@ board_y = (SH - bsize) \ 2
 hud_x = board_x + bsize + INT(SW * 0.03)
 hud_w = SW - hud_x - INT(SW * 0.04)
 
-dxv[0] = 0
-dyv[0] = -1
-dxv[1] = -1
-dyv[1] = 0
-dxv[2] = 0
-dyv[2] = 1
-dxv[3] = 1
-dyv[3] = 0
-
 rtb = RENDERTARGET_NEW(bsize, bsize)
-tiles = LOADIMAGE("assets/tiles.png")
-IMAGE_MIPMAPS(tiles)          ' weich verkleinern statt Pixeltreppe
 
 ' Soundeffekte laden (fehlt der Ordner, faellt sfx_* auf Synth-Toene zurueck)
 snd_ok = FALSE
@@ -2567,14 +2855,7 @@ END TRY
 
 ' Hintergrundmusik vorhanden? (streamt via PLAYMUSIC, kein Preload)
 music_ok = FILEEXISTS(MUS_TITLE) AND FILEEXISTS("assets/music/level1.ogg")
-music_on = TRUE
 cur_music = ""
-
-' Lautstaerken (Bus-Pegel) -- per HUD-Slider einstellbar
-music_vol = 0.5
-sfx_vol = 0.9
-AUDIO_BUS_VOLUME("music", music_vol)
-AUDIO_BUS_VOLUME("sfx", sfx_vol)
 
 ' Slider-Geometrie im Audio-Panel (einmalig, Layout ist statisch)
 sl_h = INT(SH * 0.015)
@@ -2586,8 +2867,8 @@ sl_lblx = hud_x + INT(SH * 0.018) + sl_lw \ 2
 sl_x0 = hud_x + INT(SH * 0.018) + sl_lw
 sl_x1 = hud_x + hud_w - INT(SH * 0.018) - sl_pw
 sl_pctx = hud_x + hud_w - INT(SH * 0.018) - sl_pw \ 2
-sl_my = hb(0.793)
-sl_sy = hb(0.850)
+sl_my = hb(0.783)
+sl_sy = hb(0.835)
 
 ' Font (eine TTF; Skalierung via TEXTROT, da LOADFONT-Groesse fix)
 gfont = LOADFONT("assets/font.ttf", 64)
@@ -2607,10 +2888,12 @@ sav = SAVE_LOAD_OR_NEW(SAVEPATH)
 SAVE_SET_VERSION(sav, 1)
 mon_takt = SAVE_GET_INT_OR(sav, "einstellung/feindtempo", TAKT_RUHIG)
 IF mon_takt <> TAKT_ORIGINAL THEN mon_takt = TAKT_RUHIG
-cur_setkey = ""
+music_on = SAVE_GET_INT_OR(sav, "einstellung/musik_an", 1) = 1
+music_vol = CLAMP(SAVE_GET_INT_OR(sav, "einstellung/musik", 50) / 100, 0.0, 1.0)
+sfx_vol = CLAMP(SAVE_GET_INT_OR(sav, "einstellung/effekte", 90) / 100, 0.0, 1.0)
+AUDIO_BUS_VOLUME("music", music_vol)
+AUDIO_BUS_VOLUME("sfx", sfx_vol)
 lvl_best = -1
-pw_input = ""
-pw_msg = ""
 
 ' Tastatur UND Gamepad auf dieselben Aktionen -- das input-Modul nimmt beide
 ' Sorten Codes in einem Aufruf, die Spiellogik merkt keinen Unterschied.
@@ -2639,199 +2922,12 @@ cur_level = 0
 want_dir = -1
 buf_dir = -1
 held_dir = -1
-anim_frame = 0
-anim_ms = 0.0
 
 ' ======================================================================
 '  HAUPTSCHLEIFE
 ' ======================================================================
-WHILE NOT QUITREQUESTED()
-    ' --- Pause, wenn das Fenster nicht im Vordergrund ist ---------------
-    ' Wichtig ist hier nicht nur das Anhalten: Die Level-Uhr rechnet mit
-    ' MILLIS() -- der Wanduhr. Ohne Korrektur laeuft die Zeit weiter, waehrend
-    ' der Spieler in einem anderen Fenster ist, und er kommt in ein
-    ' abgelaufenes Level zurueck. Deshalb merken wir uns den Beginn der Pause
-    ' und schieben den Level-Startzeitpunkt anschliessend um dieselbe Dauer.
-    IF NOT WINDOW_FOCUSED() THEN
-        DIM pause_ms AS INTEGER : pause_ms = MILLIS()
-        WHILE NOT WINDOW_FOCUSED() AND NOT QUITREQUESTED()
-            hintergrund()
-            ct(SCREENWIDTH() \ 2, SCREENHEIGHT() \ 2, 3.0, "PAUSE", RGB(244, 222, 120))
-            FLIP()
-        WEND
-        start_ms = start_ms + (MILLIS() - pause_ms)
-    END IF
+WHILE NOT QUITREQUESTED() AND NOT beenden
+    IF NOT WINDOW_FOCUSED() THEN pausieren()
 
-    INPUT_UPDATE()
-    funken_weiter(MIN(DELTA(), 0.1))
-    anim_ms = anim_ms + DELTA() * 1000.0
-    IF anim_ms >= 520.0 THEN anim_ms = anim_ms - 520.0
-    anim_frame = INT(anim_ms / 130.0) MOD 4
-
-    ' Hintergrundmusik: Titel im Menue, rotierende Level-Loops im Spiel, Ending am Ziel
-    IF INPUT_PRESSED("mute") THEN toggle_music()
-    IF INPUT_PRESSED("mus_down") THEN adjust_music(-0.1)
-    IF INPUT_PRESSED("mus_up") THEN adjust_music(0.1)
-    IF INPUT_PRESSED("sfx_down") THEN adjust_sfx(-0.1)
-    IF INPUT_PRESSED("sfx_up") THEN adjust_sfx(0.1)
-    IF state = "done" THEN
-        set_music(MUS_ENDING)
-    ELSEIF state = "intro" OR state = "play" OR state = "win" OR state = "dead" THEN
-        set_music(music_for_level())
-    ELSE
-        set_music(MUS_TITLE)
-    END IF
-
-    ' Lautstaerke-Slider sind nur sichtbar, wenn das HUD gezeichnet wird
-    IF state = "play" OR state = "win" OR state = "dead" THEN
-        update_volume()
-    ELSE
-        set_cursor("default")   ' ohne HUD gibt es nichts zum Anfassen
-    END IF
-
-    ' --- Loesungs-Aufzeichnung ------------------------------------------
-    IF demo_mode > 0 THEN demo_frames = demo_frames + 1
-    IF demo_mode = 2 AND NOT AUTOMATION_PLAYING() THEN demo_mode = 0
-    ' Echte Eingabe uebernimmt: KEY_ANY_HIT meldet bewusst NUR echte Tasten,
-    ' die von der Wiedergabe eingespeisten blendet die Laufzeit aus -- sonst
-    ' braeche die Wiedergabe an ihrem eigenen ersten Zug ab.
-    IF demo_mode = 2 AND KEY_ANY_HIT() <> -1 THEN demo_stop()
-    IF state = "play" OR state = "intro" OR state = "dead" OR state = "win" THEN
-        IF INPUT_PRESSED("demo_rec") THEN
-            IF demo_mode = 1 THEN demo_stop() ELSE demo_start(1)
-        ELSEIF INPUT_PRESSED("demo_play") AND demo_mode <> 2 THEN
-            demo_start(2)
-        END IF
-    END IF
-
-    IF state = "menu" THEN
-        IF INPUT_PRESSED("back") THEN BREAK
-        IF INPUT_PRESSED("tempo") THEN tempo_umschalten()
-        IF INPUT_PRESSED("up") AND sel_set > 0 THEN sel_set = sel_set - 1
-        IF INPUT_PRESSED("down") AND sel_set < LEN(sets) - 1 THEN sel_set = sel_set + 1
-        IF INPUT_PRESSED("confirm") AND LEN(sets) > 0 THEN
-            set_laden()
-            cur_level = 0
-            load_level(cur_level)
-            state = "intro"
-        END IF
-
-        IF INPUT_PRESSED("password") AND LEN(sets) > 0 THEN
-            set_laden()
-            pw_input = ""
-            pw_msg = ""
-            state = "password"
-        END IF
-
-        IF INPUT_PRESSED("continue") AND LEN(sets) > 0 THEN
-            cur_setkey = set_key(sets[sel_set].name)
-            IF SAVE_GET_INT_OR(sav, cur_setkey + "/max", 0) > 0 THEN
-                set_laden()
-                cur_level = SAVE_GET_INT_OR(sav, cur_setkey + "/max", 0)
-                IF cur_level > nlevels - 1 THEN cur_level = nlevels - 1
-                IF cur_level < 0 THEN cur_level = 0
-                load_level(cur_level)
-                state = "intro"
-            END IF
-        END IF
-    ELSEIF state = "password" THEN
-        update_password()
-    ELSEIF state = "intro" THEN
-        IF INPUT_PRESSED("back") THEN state = "menu"
-        IF INPUT_PRESSED("confirm") THEN state = "play"
-        IF INPUT_PRESSED("password") THEN
-            pw_input = ""
-            pw_msg = ""
-            state = "password"
-        END IF
-    ELSEIF state = "play" THEN
-        IF INPUT_PRESSED("back") THEN state = "menu"
-        IF INPUT_PRESSED("restart") THEN load_level(cur_level)
-        IF INPUT_PRESSED("skip") THEN
-            cur_level = cur_level + 1
-            IF cur_level >= nlevels THEN
-                state = "done"
-            ELSE
-                load_level(cur_level)
-                state = "intro"
-            END IF
-        END IF
-
-        IF state = "play" THEN
-            read_intent()
-            ' Waehrend Aufnahme/Wiedergabe zaehlt das Spiel BILDER statt
-            ' Sekunden -- sonst faellt ein Zug je nach Bildrate mal in den
-            ' einen, mal in den naechsten Spielschritt.
-            IF demo_mode > 0 THEN
-                tick_timer = tick_timer + 1000.0 / 60.0
-            ELSE
-                tick_timer = tick_timer + DELTA() * 1000.0
-            END IF
-            IF tick_timer > TICK_MS * 3.0 THEN tick_timer = TICK_MS
-            IF tick_timer >= TICK_MS AND state = "play" THEN
-                tick_timer = tick_timer - TICK_MS
-                want_dir = buf_dir
-                IF want_dir < 0 THEN want_dir = held_dir
-                buf_dir = -1
-                world_tick()
-            END IF
-
-            anim_t = tick_timer / TICK_MS
-            IF anim_t > 1.0 THEN anim_t = 1.0
-        END IF
-    ELSEIF state = "win" THEN
-        IF INPUT_PRESSED("confirm") THEN
-            cur_level = cur_level + 1
-            IF cur_level >= nlevels THEN
-                state = "done"
-            ELSE
-                load_level(cur_level)
-                state = "intro"
-            END IF
-        END IF
-    ELSEIF state = "dead" THEN
-        IF INPUT_PRESSED("confirm") OR INPUT_PRESSED("restart") THEN
-            load_level(cur_level)
-            state = "play"
-        END IF
-
-        IF INPUT_PRESSED("back") THEN state = "menu"
-    ELSEIF state = "done" THEN
-        IF INPUT_PRESSED("confirm") THEN state = "menu"
-    END IF
-
-    ' --- Render ---
-    IF state = "play" OR state = "win" OR state = "dead" THEN
-        RENDERTARGET_BEGIN(rtb)
-        draw_board()
-        RENDERTARGET_END()
-    END IF
-
-    hintergrund()
-    IF state = "menu" THEN
-        draw_menu()
-    ELSEIF state = "password" THEN
-        draw_password()
-    ELSEIF state = "intro" THEN
-        draw_intro()
-    ELSEIF state = "done" THEN
-        draw_done()
-    ELSE
-        ' Beim Tod wackelt das Brett kurz.
-        DIM wx AS INTEGER : wx = 0
-        DIM wy AS INTEGER : wy = 0
-        IF state = "dead" AND schreck_t < 0.35 THEN
-            DIM wst AS FLOAT : wst = (0.35 - schreck_t) * SH * 0.03
-            wx = INT(SIN(schreck_t * 90.0) * wst)
-            wy = INT(COS(schreck_t * 70.0) * wst)
-        END IF
-        brett_rahmen(board_x + wx, board_y + wy)
-        RENDERTARGET_DRAW(rtb, board_x + wx, board_y + wy, 1)
-        draw_hud()
-        IF state = "play" AND tat(px, py) = T_HINT THEN draw_hint()
-        IF state = "win" THEN draw_overlay("win")
-        IF state = "dead" THEN draw_overlay("dead")
-    END IF
-
-    FLIP()
+    ein_bild()
 WEND

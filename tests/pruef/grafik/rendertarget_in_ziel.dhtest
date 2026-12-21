@@ -1,0 +1,190 @@
+' Ein Render-Ziel in ein anderes zeichnen. Bis 2026.62 zeichnete
+' RENDERTARGET_DRAW zwischen BEGIN und END still nichts (gefunden am Spiel
+' "Die letzte Laterne", 2026-12-20). Format: docs/werkzeuge.md, dhrt test.
+
+=== ein ziel im anderen, beim flip
+' Das aeussere Ziel ist zuerst angelegt: die Reihenfolge des Anlegens darf
+' nicht entscheiden. RENDERTARGET_IMAGE nach dem FLIP liest nur noch aus.
+SCREEN(64, 64, "rt", 1)
+DIM gross AS INTEGER = RENDERTARGET_NEW(40, 40)
+DIM klein AS INTEGER = RENDERTARGET_NEW(8, 8)
+RENDERTARGET_BEGIN(klein)
+BOX(0, 0, 7, 3, &HFF0000)
+BOX(0, 4, 7, 7, &H00FF00)
+RENDERTARGET_END()
+RENDERTARGET_BEGIN(gross)
+CLS(&H000080)
+RENDERTARGET_DRAW(klein, 10, 10)
+RENDERTARGET_DRAW(klein, 20, 20, 2)
+RENDERTARGET_DRAW(klein, 0, 30, 1, &HFFFFFF, TRUE)
+RENDERTARGET_END()
+CLS(0)
+RENDERTARGET_DRAW(gross, 0, 0)
+FLIP()
+DIM b AS IMAGE = RENDERTARGET_IMAGE(gross)
+PRINT "oben "; HEX$(IMAGE_GET_PIXEL(b, 11, 11)); " unten "; HEX$(IMAGE_GET_PIXEL(b, 11, 16)); " daneben "; HEX$(IMAGE_GET_PIXEL(b, 9, 11)); " "; HEX$(IMAGE_GET_PIXEL(b, 18, 11))
+PRINT "doppelt "; HEX$(IMAGE_GET_PIXEL(b, 35, 27)); " "; HEX$(IMAGE_GET_PIXEL(b, 35, 28))
+PRINT "gespiegelt "; HEX$(IMAGE_GET_PIXEL(b, 1, 31)); " "; HEX$(IMAGE_GET_PIXEL(b, 1, 36))
+--- umgebung
+DHRT_FRAMES=3
+--- erwartet
+oben FF0000 unten FF00 daneben 80 80
+doppelt FF0000 FF00
+gespiegelt FF00 FF0000
+
+=== jedes bild zeigt das innere ziel von jetzt
+' Drei Ziele in einer Kette, das aeusserste zuerst angelegt und zuerst
+' gezeichnet: ein Bild Verzug je Stufe waere hier sichtbar.
+SCREEN(64, 64, "rt", 1)
+DIM a AS INTEGER = RENDERTARGET_NEW(8, 8)
+DIM b AS INTEGER = RENDERTARGET_NEW(8, 8)
+DIM c AS INTEGER = RENDERTARGET_NEW(8, 8)
+DIM i AS INTEGER
+FOR i = 1 TO 3
+    RENDERTARGET_BEGIN(a)
+    RENDERTARGET_DRAW(b, 0, 0)
+    RENDERTARGET_END()
+    RENDERTARGET_BEGIN(b)
+    RENDERTARGET_DRAW(c, 0, 0)
+    RENDERTARGET_END()
+    RENDERTARGET_BEGIN(c)
+    CLS(RGB(i * 10, 0, 0))
+    RENDERTARGET_END()
+    FLIP()
+    PRINT i; " "; HEX$(IMAGE_GET_PIXEL(RENDERTARGET_IMAGE(a), 3, 3))
+NEXT
+--- umgebung
+DHRT_FRAMES=9
+--- erwartet
+1 A0000
+2 140000
+3 1E0000
+
+=== rendertarget_image spielt auch das innere ab
+' Ohne FLIP dazwischen. Das innere Ziel ist nicht behalten: was nach dem
+' Bild noch hineinkommt, darf das Fruehere nicht verdraengen.
+SCREEN(64, 64, "rt", 1)
+DIM gross AS INTEGER = RENDERTARGET_NEW(16, 16)
+DIM klein AS INTEGER = RENDERTARGET_NEW(16, 16)
+RENDERTARGET_BEGIN(klein)
+BOX(0, 0, 7, 15, &HFF0000)
+RENDERTARGET_END()
+RENDERTARGET_BEGIN(gross)
+CLS(&H000080)
+RENDERTARGET_DRAW(klein, 0, 0)
+RENDERTARGET_END()
+DIM b AS IMAGE = RENDERTARGET_IMAGE(gross)
+PRINT HEX$(IMAGE_GET_PIXEL(b, 3, 3)); " "; HEX$(IMAGE_GET_PIXEL(b, 12, 3))
+RENDERTARGET_BEGIN(klein)
+BOX(8, 0, 15, 15, &H00FF00)
+RENDERTARGET_END()
+FLIP()
+DIM k AS IMAGE = RENDERTARGET_IMAGE(klein)
+PRINT HEX$(IMAGE_GET_PIXEL(k, 3, 3)); " "; HEX$(IMAGE_GET_PIXEL(k, 12, 3))
+--- umgebung
+DHRT_FRAMES=3
+--- erwartet
+FF0000 80
+FF0000 FF00
+
+=== ein behaltenes inneres wird dabei nicht zweimal gezeichnet
+' Multiplizieren zweimal waere dunkler.
+SCREEN(64, 64, "rt", 1)
+DIM gross AS INTEGER = RENDERTARGET_NEW(8, 8)
+DIM klein AS INTEGER = RENDERTARGET_NEW(8, 8, TRUE)
+RENDERTARGET_BEGIN(klein)
+CLS(RGB(200, 200, 200))
+RENDERTARGET_END()
+FLIP()
+RENDERTARGET_BEGIN(klein)
+BLEND_MODE("mult")
+BOX(0, 0, 7, 7, RGB(128, 128, 128))
+BLEND_MODE("alpha")
+RENDERTARGET_END()
+RENDERTARGET_BEGIN(gross)
+RENDERTARGET_DRAW(klein, 0, 0)
+RENDERTARGET_END()
+DIM vorher AS INTEGER = IMAGE_GET_PIXEL(RENDERTARGET_IMAGE(gross), 3, 3)
+FLIP()
+DIM danach AS INTEGER = IMAGE_GET_PIXEL(RENDERTARGET_IMAGE(klein), 3, 3)
+PRINT vorher = danach; " "; (vorher BAND 255) > 90 AND (vorher BAND 255) < 110
+--- umgebung
+DHRT_FRAMES=4
+--- erwartet
+TRUE TRUE
+
+=== zwei ziele zeichnen sich gegenseitig
+' Rueckkopplung ueber zwei Ziele in EINEM Bild: das zuerst begonnene sieht
+' vom anderen das vorige Bild -- gleich, welches zuerst angelegt ist.
+SCREEN(64, 64, "rt", 1)
+DIM weg AS INTEGER
+FOR weg = 0 TO 1
+    DIM p AS INTEGER = RENDERTARGET_NEW(20, 4, TRUE)
+    DIM q AS INTEGER = RENDERTARGET_NEW(20, 4, TRUE)
+    DIM x AS INTEGER = IIF(weg = 0, p, q)
+    DIM y AS INTEGER = IIF(weg = 0, q, p)
+    DIM i AS INTEGER
+    FOR i = 1 TO 3
+        RENDERTARGET_BEGIN(x)
+        CLS(&H000000)
+        ' das Bild von eben, um zwei nach rechts geschoben
+        RENDERTARGET_DRAW(y, 2, 0)
+        BOX(0, 0, 1, 3, RGB(i * 16, 0, 0))
+        RENDERTARGET_END()
+        RENDERTARGET_BEGIN(y)
+        CLS(&H000000)
+        RENDERTARGET_DRAW(x, 0, 0)
+        RENDERTARGET_END()
+        FLIP()
+    NEXT
+    DIM b AS IMAGE = RENDERTARGET_IMAGE(y)
+    PRINT HEX$(IMAGE_GET_PIXEL(b, 0, 1)); " "; HEX$(IMAGE_GET_PIXEL(b, 2, 1)); " "; HEX$(IMAGE_GET_PIXEL(b, 4, 1)); " "; HEX$(IMAGE_GET_PIXEL(b, 6, 1))
+NEXT
+--- umgebung
+DHRT_FRAMES=12
+--- erwartet
+300000 200000 100000 0
+300000 200000 100000 0
+
+=== die kamera gilt im ziel nicht
+IMPORT "camera"
+SCREEN(64, 64, "rt", 1)
+DIM gross AS INTEGER = RENDERTARGET_NEW(32, 32)
+DIM klein AS INTEGER = RENDERTARGET_NEW(8, 8)
+CAMERA_SET(100, 100, 2)
+RENDERTARGET_BEGIN(klein)
+CLS(&HFF0000)
+RENDERTARGET_END()
+RENDERTARGET_BEGIN(gross)
+CLS(&H000080)
+RENDERTARGET_DRAW(klein, 4, 4)
+RENDERTARGET_END()
+FLIP()
+DIM b AS IMAGE = RENDERTARGET_IMAGE(gross)
+PRINT HEX$(IMAGE_GET_PIXEL(b, 5, 5)); " "; HEX$(IMAGE_GET_PIXEL(b, 11, 11)); " "; HEX$(IMAGE_GET_PIXEL(b, 13, 13))
+--- umgebung
+DHRT_FRAMES=3
+--- erwartet
+FF0000 FF0000 80
+
+=== sich selbst zeichnen meldet rendertarget_end
+' Erst dort: ohne END sagt FLIP, dass es fehlt (rendertarget_persistenz).
+' Danach ist das Ziel zu, und das naechste Mal ist ein neues.
+SCREEN(64, 64, "rt", 1)
+DIM rt AS INTEGER = RENDERTARGET_NEW(8, 8, TRUE)
+TRY
+    RENDERTARGET_BEGIN(rt)
+    RENDERTARGET_DRAW(rt, 1, 0)
+    RENDERTARGET_END()
+CATCH e
+    PRINT e
+END TRY
+RENDERTARGET_BEGIN(rt)
+RENDERTARGET_END()
+FLIP()
+PRINT "weiter"
+--- umgebung
+DHRT_FRAMES=3
+--- enthaelt
+RENDERTARGET_END: ein RENDERTARGET_DRAW hat das Ziel in sich selbst gezeichnet
+weiter

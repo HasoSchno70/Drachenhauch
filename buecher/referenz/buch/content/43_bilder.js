@@ -6,7 +6,7 @@ module.exports = (H) => [
 
   H.h2("Laden & Größe"),
   H.cmd("LOADIMAGE", 'LOADIMAGE(pfad$)',
-    "Lädt eine Bilddatei (PNG, JPG, BMP …) und liefert ein IMAGE. Das Ergebnis wird zwischengespeichert – ein zweiter Aufruf mit demselben Pfad lädt nicht erneut von der Platte.",
+    "Lädt eine Bilddatei (PNG, JPG, BMP …) und liefert ein IMAGE. Das Ergebnis wird zwischengespeichert – ein zweiter Aufruf mit demselben Pfad lädt nicht erneut von der Platte. Ein Foto steht nach seiner EXIF-Ausrichtung aufrecht (ein Hochkant-Foto vom Handy hat dann vertauschte Breite und Höhe); IMAGE_SET_AUTO_ORIENT(FALSE) schaltet das ab.",
     [
       'DIM held AS IMAGE',
       'held = LOADIMAGE("assets/hero.png")',

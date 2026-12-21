@@ -268,7 +268,7 @@ impl<'p> Vm<'p> {
         if !(name.starts_with("shell_") || name.starts_with("db_query_")
              || name.starts_with("task_") || name.starts_with("window_") || name.starts_with("parent_")
              || name.starts_with("process_") || name.starts_with("code_") || name == "syntax_spans"
-             || name == "opendoc" || name.starts_with("printer")) { return Ok(None); }
+             || name == "opendoc" || name == "openurl" || name.starts_with("printer")) { return Ok(None); }
         let v = match name {
             // ===== Kindprozesse mit laufender Ausgabe (prozess.rs, fuer die IDE) =====
             "process_start" | "process_start_detached" => {
@@ -497,6 +497,7 @@ impl<'p> Vm<'p> {
             }
             // ===== Drucken + Oeffnen (docs/intern/entwurf-drucken.md) =====
             "opendoc" => { crate::drucken::oeffnen(a_text(a, 0, "OPENDOC")?)?; Value::Nil }
+            "openurl" => { crate::drucken::adresse_oeffnen(a_text(a, 0, "OPENURL")?)?; Value::Nil }
             "printers" => {
                 let namen = crate::drucken::drucker_liste()?;
                 let n = namen.len() as i64;

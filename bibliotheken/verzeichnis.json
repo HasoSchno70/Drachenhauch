@@ -125,6 +125,38 @@
       "description": "platform games: slopes, one-way floors, moving platforms, ladders, water, enemies, doors and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own in Rust)",
       "stichworte": ["hop", "jump", "jump and run", "jump'n'run", "platformer", "plattformer", "springen", "laufen", "run", "plattform", "platform", "schräge", "slope", "leiter", "ladder", "level", "tiled", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "grammar",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-grammar/drachenhauch-modul-grammar.zip",
+      "beschreibung": "Deutsche Grammatik prüfen: Artikel, Fälle, Verben, Satzstellung, leicht Verwechseltes, mit Vorschlägen, ohne Netz und ohne weitere Dateien (eigenes Modul in Rust, Wörterbuch CC BY-SA 4.0)",
+      "description": "checks German grammar: agreement, cases, verbs, word order, common mix-ups, with suggestions, offline and without further files (a module of its own in Rust, dictionary CC BY-SA 4.0)",
+      "stichworte": ["grammar", "grammatik", "deutsch", "german", "sprache", "language", "korrektur", "proofreading", "rechtschreibung", "prüfen", "check", "languagetool", "schreiben", "writing", "text", "artikel", "dativ", "modul", "module"],
+      "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "audioenc",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-audioenc/drachenhauch-modul-audioenc.zip",
+      "beschreibung": "Ton als MP3 oder Opus speichern, Stück für Stück, mit Titel, Album und Nummer, oder WAV umwandeln – für Hörbücher aus SPEAK_SOUND (eigenes Modul in Rust, enthält LAME unter LGPL)",
+      "description": "saves sound as MP3 or Opus, piece by piece, with title, album and track, or converts WAV -- for audio books from SPEAK_SOUND (a module of its own in Rust, contains LAME under the LGPL)",
+      "stichworte": ["audioenc", "mp3", "opus", "ogg", "wav", "audio", "ton", "sound", "hörbuch", "audiobook", "podcast", "speak", "vorlesen", "kodieren", "encode", "umwandeln", "convert", "id3", "tags", "modul", "module"],
+      "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "narrator",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-narrator/drachenhauch-modul-narrator.zip",
+      "beschreibung": "liest lange Texte mit einer Stimme vor, die fast wie ein Mensch klingt – nach einer kurzen Aufnahme, auf diesem Rechner, ohne Python; für Hörbücher (eigenes Modul in Rust, mit Qwen3-TTS und einer Grafikkarte)",
+      "description": "reads long texts aloud in a voice that sounds almost human -- after a short recording, on this computer, without Python; for audio books (a module of its own in Rust, with Qwen3-TTS and a graphics card)",
+      "stichworte": ["narrator", "tts", "vorlesen", "speak", "speech", "stimme", "voice", "hörbuch", "audiobook", "sprache", "sprechen", "qwen", "ki", "ai", "klonen", "clone", "audio", "vulkan", "modul", "module"],
+      "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "vault",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-vault/drachenhauch-modul-vault.zip",
+      "beschreibung": "Texte, Dateien und Datenbanken hinter einem Passwort verschlüsseln, Passwörter erzeugen und am Verlauf der Zwischenablage vorbei kopieren (eigenes Modul in Rust, Argon2id und XChaCha20-Poly1305)",
+      "description": "encrypts texts, files and databases behind a password, generates passwords and copies them past the clipboard history (a module of its own in Rust, Argon2id and XChaCha20-Poly1305)",
+      "stichworte": ["vault", "tresor", "verschlüsseln", "encrypt", "encryption", "passwort", "password", "geheim", "secret", "sicherheit", "security", "krypto", "crypto", "argon2", "chacha20", "zwischenablage", "clipboard", "zugangsdaten", "login", "modul", "module"],
+      "dhrt": ">= 2026.60"
     }
   ]
 }

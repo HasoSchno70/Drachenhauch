@@ -82,6 +82,34 @@ END FUNCTION
 --- erwartet
 aus da.dh
 
+=== optional an einem modul, das sich nicht laden laesst: weiter ohne es
+' Bis 2026.62 half OPTIONAL nur, wenn die Bibliothek fehlte. Lag sie da und
+' lud nicht (ein Modul fuer ein neueres glibc), brach der IMPORT trotzdem ab,
+' und MODULE_AVAILABLE sagte TRUE, weil die Datei ja da war. Ohne OPTIONAL
+' bleibt es ein Fehler. "kaputt" ist keine Bibliothek, sondern Text.
+IMPORT "helfer.dh"
+DIM name AS STRING
+FOR EACH name IN ["kaputt.dll", "libkaputt.so", "libkaputt.dylib"]
+    WRITEALL(name, "keine Bibliothek")
+NEXT
+dlStarten(["run", CWD$() + "/prog.dh"])
+PRINT "aus "; TRIM$(dlAus); " code "; dlCode
+PRINT "gesagt "; LEN(SPLIT$(dlErr, "weiter ohne das Modul " + CHR$(34) + "kaputt" + CHR$(34))) - 1; "-mal, warum "; INSTR(dlErr, "laesst sich nicht laden") >= 0
+dlStarten(["run", CWD$() + "/streng.dh"])
+PRINT "ohne OPTIONAL: aus ["; TRIM$(dlAus); "] code "; dlCode
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei prog.dh
+IMPORT "kaputt" OPTIONAL
+PRINT "weiter "; MODULE_AVAILABLE("kaputt"); " "; MODULE_AVAILABLE("KAPUTT")
+--- datei streng.dh
+IMPORT "kaputt"
+PRINT "weiter"
+--- erwartet
+aus weiter FALSE FALSE code 0
+gesagt 1-mal, warum TRUE
+ohne OPTIONAL: aus [] code 2
+
 === ohne optional ist eine fehlende datei weiter ein fehler
 IMPORT "fehlt.dh"
 PRINT 1

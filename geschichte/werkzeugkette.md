@@ -260,3 +260,23 @@ Der Tag `vscode-2.1.0` startete neben `vscode.yml` auch `release.yml`: dessen
 Filter `tags: ["v*"]` trifft jeden Tag, der mit "v" beginnt. Der Lauf brach
 im Windows-Job an "Fassung passt zum Tag" ab (kein Release angelegt), drei
 Jobs liefen umsonst. Jetzt `v[0-9]*`.
+
+## Takt und Vorschau (2026-12-10)
+
+Von 2026.50 (15.11.) bis 2026.61 (09.12.) kam im Schnitt alle zwei Tage eine
+Fassung -- fuer Nutzer zu unruhig. Der Nutzer wollte eine Fassung, die sich
+vierteljaehrlich aendert, und dazwischen Bauten ohne neue Nummer. Beschluss:
+stabile Fassung je Vierteljahr, je Jahr neu gezaehlt (2027.1 .. 2027.4,
+`paket::fassung_lesen` vergleicht als Tripel, Test `neues_jahr_ist_neuer`);
+dazwischen `vorschau.yml`: sonntags (und von Hand) aus main, dieselben
+Pakete, umbenannt auf `-vorschau`, ein Vorab-Release `vorschau`, dessen Tag
+mitwandert. Artefakte von Actions allein haetten nicht gereicht (90 Tage,
+nur mit Anmeldung). `DHRT_VORSCHAU=<datum>.<commit>` beim Bau setzt die
+Kennung (`paket::vorschau`, `build.rs` baut bei Aenderung neu); sie steht in
+`--version` HINTER der Nummer (release.yml liest die zweite Spalte) und im
+Stempel der .dhc, weil zwei Vorschauen derselben Nummer verschiedenen
+Bytecode haben koennen. `VERSION$()` bleibt die Nummer. Der Windows-Job
+wanderte als Baustein nach `installer-windows.yml`. Die Website baut aus
+dem Tag der letzten stabilen Fassung; ein taeglicher Lauf vergleicht ihn mit
+`fassung.txt` auf der Seite (ein Lauf fuer das Ereignis "release" fiele an
+der Regel von Pages, nur von main zu veroeffentlichen).

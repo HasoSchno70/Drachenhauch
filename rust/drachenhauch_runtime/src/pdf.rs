@@ -107,7 +107,24 @@ impl SchriftDaten {
     }
 }
 
-/// Seitengroesse aus einem Namen -- in Millimetern.
+/// So gross darf eine Seite in jeder Richtung sein: 200 Zoll ist die Grenze
+/// der PDF-Leser, und unter einem Millimeter meint niemand eine Seite.
+pub const SEITE_MM: std::ops::RangeInclusive<f64> = 1.0..=5080.0;
+
+/// Ein freies Mass, Breite mal Hoehe in mm: "125x190", auch "152.4 x 228.6 mm".
+/// Nur Ziffern und ein Punkt -- `parse` naehme sonst auch "inf" und "1e9".
+fn freies_mass(name: &str) -> Option<(f64, f64)> {
+    let zahl = |s: &str| -> Option<f64> {
+        let s = s.trim();
+        if !s.chars().all(|c| c.is_ascii_digit() || c == '.') { return None; }
+        s.parse().ok()
+    };
+    let ohne = name.trim();
+    let (b, h) = ohne.strip_suffix("mm").unwrap_or(ohne).split_once(['x', '\u{d7}'])?;
+    Some((zahl(b)?, zahl(h)?))
+}
+
+/// Seitengroesse aus einem Namen oder einem freien Mass -- in Millimetern.
 pub fn seitenmass(name: &str, quer: bool) -> Option<(f64, f64)> {
     let (b, h) = match name.to_lowercase().as_str() {
         "a0" => (841.0, 1189.0),
@@ -119,7 +136,7 @@ pub fn seitenmass(name: &str, quer: bool) -> Option<(f64, f64)> {
         "a6" => (105.0, 148.0),
         "letter" => (215.9, 279.4),
         "legal" => (215.9, 355.6),
-        _ => return None,
+        andere => freies_mass(andere)?,
     };
     Some(if quer { (h, b) } else { (b, h) })
 }
@@ -206,8 +223,8 @@ impl Dokument {
                      meinen sans, serif und mono); eine eigene laedt PDF_FONT_LOAD", name, self.schriftliste()))
     }
 
-    /// Die Datei hinter einer Schrift-Nummer, fuer PDF_PREVIEW -- damit die
-    /// Vorschau mit derselben Schrift setzt wie das PDF. Der Name dient als
+    /// Die Datei hinter einer Schrift-Nummer, fuer PDF_PREVIEW und den Druck --
+    /// damit beide mit derselben Schrift setzen wie das PDF. Der Name dient als
     /// Schluessel fuer den Zwischenspeicher der Vorschau.
     pub fn schrift_quelle(&self, i: usize) -> Option<(String, SchriftDaten)> {
         if i < EINGEBAUT.len() {
@@ -232,8 +249,7 @@ impl Dokument {
         Ok(())
     }
 
-    /// Der Name einer Schrift, wie das Programm sie nennt -- fuer die
-    /// Abbildung auf GDI-Schriften beim Drucken.
+    /// Der Name einer Schrift, wie das Programm sie nennt -- fuer Meldungen.
     pub fn schrift_name(&self, index: usize) -> String {
         match EINGEBAUT.get(index) {
             Some((s, _)) => s.to_string(),
@@ -510,6 +526,17 @@ mod tests {
         assert_eq!(seitenmass("gibtsnicht", false), None);
         assert_eq!(seitenmass("A0", false), Some((841.0, 1189.0)));
         assert_eq!(seitenmass("a2", true), Some((594.0, 420.0)));
+    }
+
+    #[test]
+    fn freie_masse() {
+        assert_eq!(seitenmass("125x190", false), Some((125.0, 190.0)));
+        assert_eq!(seitenmass("125x190", true), Some((190.0, 125.0)));
+        assert_eq!(seitenmass(" 152.4 X 228.6 mm ", false), Some((152.4, 228.6)));
+        assert_eq!(seitenmass("135\u{d7}215", false), Some((135.0, 215.0)));
+        for falsch in ["125", "125x", "x190", "125x190x3", "infxinf", "1e3x100", "-5x10", "12,5x19", "12.5x19cm", "1.2.3x5"] {
+            assert_eq!(seitenmass(falsch, false), None, "{}", falsch);
+        }
     }
 
     #[test]

@@ -125,6 +125,39 @@ pub fn diese_fassung() -> String {
     v.strip_suffix(".0").unwrap_or(v).to_string()
 }
 
+/// Ist dieser Bau eine Vorschau, steht hier `<datum>.<commit>`
+/// (`20261215.a1b2c3d`): `.github/workflows/vorschau.yml` setzt
+/// `DHRT_VORSCHAU` beim Bauen. Eine Vorschau traegt die Nummer der letzten
+/// stabilen Fassung und enthaelt alles von ihr und mehr -- fuer
+/// Mindestfassungen zaehlt darum die Nummer allein.
+pub fn vorschau() -> Option<&'static str> {
+    option_env!("DHRT_VORSCHAU").filter(|v| !v.trim().is_empty())
+}
+
+/// Die Kennung dieses Baus: die Fassung aus Cargo.toml (`2026.62.0`), bei
+/// einer Vorschau mit Datum und Commit (`2026.62.0-vorschau.20261215.a1b2c3d`).
+/// Sie stempelt die .dhc -- zwei Vorschauen derselben Nummer koennen
+/// verschiedenen Bytecode haben.
+pub fn bau_kennung() -> String {
+    kennung_aus(env!("CARGO_PKG_VERSION"), vorschau())
+}
+
+fn kennung_aus(fassung: &str, vorschau: Option<&str>) -> String {
+    match vorschau {
+        Some(v) => format!("{}-vorschau.{}", fassung, v.trim()),
+        None => fassung.to_string(),
+    }
+}
+
+/// Eine Kennung, wie ein Mensch sie liest: ohne die `.0`, die Cargo verlangt
+/// (`2026.62-vorschau.20261215.a1b2c3d`).
+pub fn kennung_anzeigen(k: &str) -> String {
+    match k.split_once("-vorschau.") {
+        Some((f, v)) => format!("{}-vorschau.{}", f.strip_suffix(".0").unwrap_or(f), v),
+        None => k.strip_suffix(".0").unwrap_or(k).to_string(),
+    }
+}
+
 /// `"dhrt": ">= 2026.60"` lesen. Erlaubt ist nur die kleinste Fassung
 /// (`>=` oder die blosse Nummer) -- Bereiche gibt es ohne Verzeichnis der
 /// Fassungen nicht (docs/intern/entwurf-pakete.md).
@@ -779,6 +812,25 @@ mod tests {
         for schlecht in ["^2026.60", "< 2026.60", ">= neu", "2026.60 - 2027.1"] {
             assert!(mindestfassung_lesen(schlecht).is_err(), "{}", schlecht);
         }
+    }
+
+    /// Ab 2027 zaehlt jedes Jahr neu (2027.1 .. 2027.4, docs/stabilitaet.md):
+    /// die erste Fassung eines Jahres muss neuer sein als die letzte des alten.
+    #[test]
+    fn neues_jahr_ist_neuer() {
+        assert!(fassung_lesen("2027.1") > fassung_lesen("2026.62"));
+        assert!(mindestfassung_lesen(">= 2026.62").map(|b| fassung_lesen("2027.1.0").unwrap() >= b) == Ok(true));
+    }
+
+    #[test]
+    fn vorschau_kennung() {
+        assert_eq!(kennung_aus("2026.62.0", None), "2026.62.0");
+        assert_eq!(kennung_aus("2026.62.0", Some("20261215.a1b2c3d")), "2026.62.0-vorschau.20261215.a1b2c3d");
+        assert_eq!(kennung_anzeigen("2026.62.0-vorschau.20261215.a1b2c3d"), "2026.62-vorschau.20261215.a1b2c3d");
+        assert_eq!(kennung_anzeigen("2026.62.0"), "2026.62");
+        // Fuer Mindestfassungen zaehlt die Nummer: eine Vorschau auf 2026.62
+        // erfuellt ">= 2026.62".
+        assert_eq!(fassung_lesen("2026.62.0"), Some((2026, 62, 0)));
     }
 
     #[test]

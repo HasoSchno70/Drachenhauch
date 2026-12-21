@@ -638,12 +638,14 @@ fn knoten(l: &mut Lauf, n: &mut Node) {
             if let Some(pa) = parent { l.typ(pa); }
             // `IMPLEMENTS kern.Zeichenbar` wie `EXTENDS kern.Knoten`.
             for s in interfaces.iter_mut() { l.typ(s); }
-            // Felder: nur die Typen, nicht die Feldnamen -- die gehoeren der
+            // Felder: nur die Typen und die Groessen (`DIM a[N]` mit einer
+            // CONST des Moduls), nicht die Feldnamen -- die gehoeren der
             // Klasse und haben mit dem Modul-Namensraum nichts zu tun.
             for f in fields.iter_mut() {
-                if let Dim { type_name, .. } = f { l.typ(type_name); }
-                if let Stmt { body, .. } = f {
-                    if let Dim { type_name, .. } = body.as_mut() { l.typ(type_name); }
+                let Stmt { body, .. } = f else { continue };
+                if let Dim { type_name, array_dims, .. } = body.as_mut() {
+                    l.typ(type_name);
+                    for d in array_dims.iter_mut().flatten() { knoten(l, d); }
                 }
             }
             let vorher = l.lokal.clone();

@@ -148,8 +148,11 @@ pub fn spans(src: &str) -> Vec<(usize, usize, Art)> {
             continue;
         }
 
-        // Zahl -- auch `&H1F` / `&B1010`, die Drachenhauch-Schreibweise.
-        if c.is_ascii_digit() || (c == '&' && i + 1 < n && matches!(z[i + 1], 'h' | 'H' | 'b' | 'B')) {
+        // Zahl -- auch `&H1F` / `&B1010`, die Drachenhauch-Schreibweise, und
+        // `.5` ohne fuehrende Null (wie `Lexer::punkt_zahl`).
+        let punkt_zahl = c == '.' && i + 1 < n && z[i + 1].is_ascii_digit()
+            && (i == 0 || !(z[i - 1].is_alphanumeric() || matches!(z[i - 1], '_' | '$' | '.' | ')' | ']' | '}' | '"')));
+        if c.is_ascii_digit() || punkt_zahl || (c == '&' && i + 1 < n && matches!(z[i + 1], 'h' | 'H' | 'b' | 'B')) {
             let start = i;
             if c == '&' {
                 i += 2;
@@ -362,6 +365,11 @@ mod tests {
                    vec!["zahl", "zahl", "zahl", "zahl"]);
         assert_eq!(a[2].1, "&H1F");
         assert_eq!(a[3].1, "1e3");
+        // Ohne fuehrende Null -- aber nicht, wenn der Punkt an etwas klebt.
+        let b = arten("x = .5 + .25e2");
+        assert_eq!(b[2], ("zahl", ".5".into()));
+        assert_eq!(b[4], ("zahl", ".25e2".into()));
+        assert_eq!(arten("a.5")[1], ("operator", ".".into()));
     }
 
     #[test]

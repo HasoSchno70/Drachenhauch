@@ -395,9 +395,49 @@ DHRT_PAKETVERZEICHNIS=neu.json
 menu  -- ein Titel- oder Pausenmenü
     dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu
 zwei woerter: 1 highscores
-alle: 16
+alle: 20
 als: TRUE TRUE
 grid: 1 TRUE
-nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 16 Pakete)
+nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 20 Pakete)
 schlecht: 1 TRUE
 umgebung: TRUE TRUE
+
+=== wer ein modul zu holen raet, nennt --als
+' Das ZIP eines Moduls heisst drachenhauch-modul-<name>.zip. Ohne --als <name>
+' laege es in pakete/drachenhauch-modul-<name>, und IMPORT "<name>" faende es
+' nicht -- so stand der Befehl bis 2026-12-20 in der Notiz jedes
+' Modul-Releases (modul-release.yml) und im Handbuch.
+DIM W AS STRING : W = ARG$(0) + "/"
+DIM gesehen AS INTEGER, falsch AS INTEGER
+FUNCTION pruefen(datei AS STRING) AS INTEGER
+    DIM n AS INTEGER, zeile AS STRING
+    FOR EACH zeile IN READLINES(datei)
+        DIM a AS INTEGER : a = INSTR(zeile, "/drachenhauch-modul-")
+        IF INSTR(zeile, "dhrt paket hole ") >= 0 AND a >= 0 THEN
+            DIM rest AS STRING : rest = MID$(zeile, a + LEN("/drachenhauch-modul-"))
+            DIM name AS STRING : name = LEFT$(rest, INSTR(rest, ".zip"))
+            n = n + 1
+            IF NOT STARTSWITH(rest, name + ".zip --als " + name) THEN
+                falsch = falsch + 1
+                PRINT "ohne --als: "; BASENAME(datei); ": "; TRIM$(zeile)
+            END IF
+        END IF
+    NEXT
+    gesehen = gesehen + n
+    RETURN n
+END FUNCTION
+PRINT "notiz: "; pruefen(W + ".github/workflows/modul-release.yml")
+DIM ordner AS STRING, datei AS STRING
+FOR EACH ordner IN ["docs", "rust/module"]
+    FOR EACH datei IN DIRLIST_REC(W + ordner, "*.md")
+        pruefen(W + ordner + "/" + datei)
+    NEXT
+NEXT
+PRINT "handbuch: "; pruefen(W + "docs/eigene-module.md"); " "; pruefen(W + "docs/en/eigene-module.md")
+PRINT "genug gesehen: "; gesehen > 20; ", falsch: "; falsch
+--- argumente
+{sammlung}/../../..
+--- erwartet
+notiz: 1
+handbuch: 1 1
+genug gesehen: TRUE, falsch: 0

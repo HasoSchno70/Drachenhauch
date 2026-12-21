@@ -226,7 +226,7 @@ fbStart()
 fbSenden("F0 79 02 05 53 00 74 00 F7")
 SLEEP(30)
 PRINT FIRMATA_FIRMWARE$(fbH)
-PRINT "gefragt: [" + fbEmpfangen$() + "]"
+PRINT "gefragt: [" + fbEmpfangen$(200) + "]"
 --- datei board.dh
 IMPORT "{sammlung}/../_hilfen/firmataboard.dh"
 

@@ -309,3 +309,209 @@ PRINT MAPSIZE(c.zahl); " "; c.zahl["k3"]
 1 0
 typ geprueft
 1 3
+
+=== ein feld nimmt eine konstante als groesse
+' Gefunden beim Bau der Musikdemo Tiefenlicht (2026-12-20): nur eine nackte
+' Zahl ging, obwohl die Bereichsform [1 TO N] die CONST laengst kannte. Die
+' CONST darf auch hinter der Klasse stehen.
+CONST N = 4
+CLASS K
+    DIM a[N] AS FLOAT
+    DIM b[N * 2 - 1, REIHEN] AS INTEGER
+    DIM c[1 TO N] AS STRING
+    SUB setze(i AS INTEGER, w AS FLOAT)
+        a[i] = w
+    END SUB
+END CLASS
+STRUCT S
+    DIM w[REIHEN] AS INTEGER
+END STRUCT
+CONST REIHEN AS INTEGER = 3
+DIM k AS K = NEW K()
+DIM t AS S
+k.setze(N - 1, 2.5)
+k.b[6, 2] = 7
+PRINT LEN(k.a); " "; k.a[3]; " "; k.b[6, 2]; " "; LBOUND(k.c); " "; UBOUND(k.c); " "; LEN(t.w)
+TRY
+    k.setze(N, 1)
+CATCH m
+    PRINT "ausserhalb"
+END TRY
+--- erwartet
+4 2.5 7 1 4 3
+ausserhalb
+
+=== eine groesse die nicht feststeht nennt die zeile des feldes
+DIM n AS INTEGER = 4
+CLASS K
+    DIM x AS FLOAT
+    DIM a[n] AS FLOAT
+END CLASS
+--- fehler
+:4: Compile-Fehler: Array-Feld 'a' braucht konstante INTEGER-Groesse -- eine Zahl oder eine globale CONST
+
+=== eine kommazahl ist keine groesse
+CONST N = 4.0
+CLASS K
+    DIM a[N] AS FLOAT
+END CLASS
+--- fehler
+:3: Compile-Fehler: Array-Feld 'a' braucht konstante INTEGER-Groesse
+
+=== eine negative groesse nennt die zahl
+CONST N = 4
+CLASS K
+    DIM a[N - 6] AS FLOAT
+END CLASS
+--- fehler
+:3: Compile-Fehler: Array-Feld 'a': die Groesse -2 ist negativ
+
+=== feste grenzen nennen die zeile des feldes
+DIM n AS INTEGER
+CLASS K
+    DIM x AS FLOAT
+    DIM a[1 TO n] AS FLOAT
+END CLASS
+--- fehler
+:4: Compile-Fehler: Array-Feld 'a' braucht konstante INTEGER-Grenzen
+
+=== mehrere namen in einer feldzeile werden je ein feld
+' Bis 2026-12-20 (Musikdemo Tiefenlicht) legte `DIM x, y AS FLOAT` in einer
+' CLASS still gar kein Feld an -- erst der Zugriff brach mit "Feld 'x'
+' existiert nicht" ab. Jetzt wird jeder Name ein Feld mit dem Typ seiner
+' Gruppe, wie bei DIM ausserhalb einer Klasse.
+CLASS Punkt
+    DIM x, y AS FLOAT
+    DIM name, art AS STRING
+    DIM werte[3], b[1 TO 2] AS INTEGER, an AS BOOLEAN
+    SUB schieben(dx AS FLOAT)
+        x = x + dx
+        Self.y = Self.y + 1
+        werte[2] = werte[2] + 1
+    END SUB
+    FUNCTION text() AS STRING
+        RETURN name + art + " " + STR$(x) + " " + STR$(y)
+    END FUNCTION
+END CLASS
+DIM p AS Punkt = NEW Punkt()
+p.x = 1.5 : p.name = "a" : p.art = "b" : p.b[2] = 9 : p.an = TRUE
+p.schieben(2)
+PRINT p.text(); " "; p.werte[2]; " "; p.b[2]; " "; p.an; " "; LBOUND(p.b); UBOUND(p.b)
+PRINT TYPEOF(p.x); " "; TYPEOF(p.y); " "; TYPEOF(p.name); " "; TYPEOF(p.an)
+--- erwartet
+ab 3.5 1.0 1 9 TRUE 12
+FLOAT FLOAT STRING BOOLEAN
+
+=== mehrere namen in einer feldzeile ohne maschinencode
+CLASS Punkt
+    DIM x, y AS FLOAT
+    DIM werte[3], n AS INTEGER
+    SUB schieben()
+        DIM i AS INTEGER
+        FOR i = 1 TO 1000
+            x = x + 0.5
+            y = y + 1
+            n = n + 1
+            werte[i MOD 3] = werte[i MOD 3] + 1
+        NEXT
+    END SUB
+END CLASS
+DIM p AS Punkt = NEW Punkt()
+p.schieben()
+PRINT p.x; " "; p.y; " "; p.n; " "; p.werte[0]; p.werte[1]; p.werte[2]
+--- umgebung
+DHRT_JIT=aus
+--- erwartet
+500.0 1000.0 1000 333334333
+
+=== mehrere namen in einer feldzeile mit maschinencode
+CLASS Punkt
+    DIM x, y AS FLOAT
+    DIM werte[3], n AS INTEGER
+    SUB schieben()
+        DIM i AS INTEGER
+        FOR i = 1 TO 1000
+            x = x + 0.5
+            y = y + 1
+            n = n + 1
+            werte[i MOD 3] = werte[i MOD 3] + 1
+        NEXT
+    END SUB
+END CLASS
+DIM p AS Punkt = NEW Punkt()
+p.schieben()
+PRINT p.x; " "; p.y; " "; p.n; " "; p.werte[0]; p.werte[1]; p.werte[2]
+--- erwartet
+500.0 1000.0 1000 333334333
+
+=== mehrere namen in einer feldzeile werden vererbt
+CLASS Tier
+    DIM name, laut AS STRING
+    DIM beine, alter AS INTEGER
+END CLASS
+CLASS Hund EXTENDS Tier
+    DIM groesse, gewicht AS FLOAT
+    SUB Init(n AS STRING)
+        name = n : laut = "wuff" : beine = 4 : alter = 3
+        groesse = 0.5 : gewicht = 12
+    END SUB
+END CLASS
+DIM h AS Hund = NEW Hund("Rex")
+DIM t AS Tier = h
+PRINT t.name; " "; t.laut; " "; t.beine; " "; t.alter; " "; h.groesse; " "; h.gewicht
+--- erwartet
+Rex wuff 4 3 0.5 12.0
+
+=== mehrere namen in einem struct
+STRUCT Pos
+    DIM sx, sy AS INTEGER
+    DIM etikett, art AS STRING
+END STRUCT
+DIM a AS Pos
+a.sx = 3 : a.sy = 4 : a.etikett = "e" : a.art = "f"
+PRINT a.sx + a.sy; " "; a.etikett; a.art
+--- erwartet
+7 ef
+
+=== ein startwert in einer feldzeile mit mehreren namen nennt die zeile
+CLASS K
+    DIM x AS FLOAT
+    DIM a, b AS INTEGER = 1
+END CLASS
+--- fehler
+:3: Parse-Fehler (5): Ein Feld bekommt keinen Startwert in der DIM-Zeile
+
+=== eine groesse die nicht feststeht nennt die zeile auch neben anderen namen
+DIM n AS INTEGER = 4
+CLASS K
+    DIM x AS FLOAT
+    DIM a, b[n] AS FLOAT
+END CLASS
+--- fehler
+:4: Compile-Fehler: Array-Feld 'b' braucht konstante INTEGER-Groesse
+
+=== eine doppelte methode nennt die zeile der zweiten
+CLASS K
+    SUB f()
+    END SUB
+
+    FUNCTION F() AS INTEGER
+        RETURN 1
+    END FUNCTION
+END CLASS
+' Der Parser meldet es mit der Zeile der zweiten Methode (bis 2026-12-20
+' nur der Compiler, ohne Zeile).
+--- fehler
+:5: Parse-Fehler (5): Klasse 'k': Methode/Property 'f' ist mehrfach deklariert
+
+=== eine doppelte property nennt sich so wie im quelltext
+CLASS K
+    PROPERTY GET x() AS INTEGER
+        RETURN 1
+    END PROPERTY
+    PROPERTY GET X() AS INTEGER
+        RETURN 2
+    END PROPERTY
+END CLASS
+--- fehler
+:5: Parse-Fehler (5): Klasse 'k': Methode/Property 'PROPERTY GET x' ist mehrfach deklariert

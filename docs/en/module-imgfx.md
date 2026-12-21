@@ -272,6 +272,20 @@ Complete window demo with all the new operations: [examples/122_imgfx.dh](../../
 
 All functions need the native graphics runtime (`dhrt` with the `graphics` feature). The image pipeline is initialised by a preceding `LOADIMAGE` or `SCREEN`.
 
+## Without OpenGL
+
+Without `SCREEN` the first image creates a hidden window, only for the
+graphics context. If that is not possible -- no suitable OpenGL (virtual
+machine, remote desktop, a CI runner) or no display --, `dhrt` goes on
+computing the images in memory without graphics and says so once with a
+warning. `IMAGE_NEW`, `IMAGE_LOAD`, `IMAGE_FROM_BUFFER`, `IMAGE_LOAD_SVG`, `IMAGE_FROM_SVG`, `IMAGE_SAVE`, `IMAGE_TO_BUFFER`, `IMAGE_FREE`, `IMAGE_WIDTH`, `IMAGE_HEIGHT`, `IMAGE_SCALE`, `IMAGE_CROP`, `IMAGE_COPY`, `IMAGE_GET_PIXEL`, `IMAGE_GET_ALPHA` work this way, as do `PDF_PREVIEW`, `PDF_IMAGE` and
+the images of your own modules (the module `gtk` draws them). They are
+computed with the same functions as with graphics: a PDF preview is the same
+image, pixel for pixel. Everything else -- filters, drawing into an image,
+`SCREEN` -- remains a catchable "Kein Fenster moeglich" (no window possible)
+error. A program with another user interface (module `gtk`) can set its
+reports there too; up to 2026.62 every image was an error there.
+
 ## Example
 
 ```basic

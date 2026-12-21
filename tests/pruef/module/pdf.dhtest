@@ -208,7 +208,57 @@ IMPORT "pdf"
 DIM p AS PDF
 p = PDF_NEW("din a4")
 --- fehler
-PDF_NEW: Seitengroesse 'din a4' kenne ich nicht -- a0 bis a6, letter, legal
+PDF_NEW: Seitengroesse 'din a4' kenne ich nicht -- a0 bis a6, letter, legal oder ein Mass in mm wie 125x190
+
+=== ein freies seitenmass in mm
+' Breite x Hoehe; Leerraum, Gross/klein, "mm" und das Malzeichen zaehlen nicht
+IMPORT "pdf"
+SUB zeig(mass AS STRING, lage AS STRING)
+    DIM p AS PDF
+    TRY
+        p = PDF_NEW(mass, lage)
+        PRINT mass; " "; lage; ": "; PDF_PAGE_WIDTH(p); " x "; PDF_PAGE_HEIGHT(p)
+        PDF_FREE(p)
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+zeig("125x190", "hoch")
+zeig("125x190", "quer")
+zeig(" 152.4 X 228.6 MM ", "hoch")
+zeig("135×215", "hoch")
+zeig("1x5080", "hoch")
+zeig("0.5x190", "hoch")
+zeig("125x5081", "hoch")
+zeig("12,5x19", "hoch")
+zeig("infx190", "hoch")
+zeig("125x190x3", "hoch")
+--- erwartet
+125x190 hoch: 125.0 x 190.0
+125x190 quer: 190.0 x 125.0
+ 152.4 X 228.6 MM  hoch: 152.4 x 228.6
+135×215 hoch: 135.0 x 215.0
+1x5080 hoch: 1.0 x 5080.0
+PDF_NEW: Seitengroesse '0.5x190' geht nicht -- Breite und Hoehe duerfen 1 bis 5080 mm sein
+PDF_NEW: Seitengroesse '125x5081' geht nicht -- Breite und Hoehe duerfen 1 bis 5080 mm sein
+PDF_NEW: Seitengroesse '12,5x19' kenne ich nicht -- a0 bis a6, letter, legal oder ein Mass in mm wie 125x190
+PDF_NEW: Seitengroesse 'infx190' kenne ich nicht -- a0 bis a6, letter, legal oder ein Mass in mm wie 125x190
+PDF_NEW: Seitengroesse '125x190x3' kenne ich nicht -- a0 bis a6, letter, legal oder ein Mass in mm wie 125x190
+
+=== das freie mass steht in der datei
+' 125 mm sind 354.33 Punkt, 190 mm 538.58; es gilt fuer jede Seite
+IMPORT "pdf"
+IMPORT "regex"
+DIM p AS PDF
+p = PDF_NEW("125x190")
+PDF_TEXT(p, 20, 25, "eins")
+PDF_PAGE(p)
+PDF_TEXT(p, 20, 25, "zwei")
+PDF_SAVE(p, "a.pdf")
+DIM roh AS STRING = READALL("a.pdf", "latin1")
+PRINT JOIN$(REGEX_FIND_ALL(roh, "/MediaBox\[[^\]]*\]"), " | ")
+--- erwartet
+/MediaBox[0 0 354.33072 538.5827] | /MediaBox[0 0 354.33072 538.5827]
 
 === ein zeichen das die schrift nicht hat
 ' Kein stilles leeres Kaestchen: auf einer Rechnung ist ein verschwundenes

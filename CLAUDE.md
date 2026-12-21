@@ -252,6 +252,13 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   Beenden ab). Render-Ziele legt `render_ziel` selbst an (Linux/GLES).
 - Farbe: Deckkraft 0 im obersten Byte heißt DECKEND; `RGBA(..., 255)` ist
   deckend.
+- Bilder ohne Fenster: geht für das erste Bild ohne `SCREEN` kein Fenster
+  auf (kein OpenGL, kein Bildschirm), rechnet `bildlager.rs` die Befehle in
+  `bildlager::BEFEHLE` (dazu PDF_PREVIEW/PDF_IMAGE, Bilder eigener Module)
+  mit den freien Bildfunktionen aus `graphics.rs` -- wer dort eine Regel
+  ändert, ändert sie für beide. raylib misst eine Schrift ohne Textur als
+  leer (`OHNE_TEXTUR`). Die Warnung darf nicht „Kein Fenster moeglich“
+  sagen, sonst überspringt `dhrt test` jeden falschen Bild-Fall.
 - Kamera: nach `CAMERA_SET` sind alle Zeichenkoordinaten Welt-Koordinaten;
   `TEXT` wird nur verschoben, für scharfen HUD-Text vorher `CAMERA_RESET()`.
 
@@ -422,6 +429,11 @@ Einzelheiten stehen in der Geschichte des Bereichs.
 - Ein serieller Port öffnet über `serial::oeffnen` (DTR und RTS an, wie
   Linux/macOS von selbst). Die Crate schaltet DTR unter Windows sonst aus,
   und ein UNO R4 oder Leonardo schickt dann keine Antwort.
+- Was für Linux ausgeliefert wird (dhrt, Module), baut auf einem festen
+  Ubuntu, nie auf `ubuntu-latest`: eine neuere glibc des Läufers macht die
+  Datei auf älteren Systemen unladbar (audioenc, 2026-12). `GLIBC` in
+  `modul.yml` und `package.yml` ist die zugesagte Grenze, der Bau bricht
+  darüber ab.
 - Ein eigenes Modul, das eine Bibliothek samt ihren DLLs erst zur Laufzeit
   lädt (`rust/module/gtk`), setzt unter Windows deren Ordner mit
   `SetDllDirectoryW` -- was die Bibliothek selbst nachlädt (GTKs Bildlader),
@@ -476,6 +488,17 @@ was nicht brechen darf) und Büchern; nach dem Merge
 Installer, Pakete und Prüfsummen und legt einen Release-**Entwurf** an, den der
 Nutzer veröffentlicht.
 
+**Takt (ab 2027):** eine Fassung je Vierteljahr, je Jahr neu gezählt (2027.1
+bis 2027.4; außer der Reihe nur bei Sicherheitslücke oder schwerem Fehler) --
+keine Fassung „zwischendurch“ vorschlagen. Was auf `main` landet, erscheint
+in der **Vorschau**: `vorschau.yml` baut sonntags (und von Hand) die Pakete
+und ersetzt die Dateien des Vorab-Releases `vorschau`; `DHRT_VORSCHAU` beim
+Bau gibt `dhrt --version` und dem Stempel der .dhc Datum und Commit
+(`paket::vorschau`). Den Windows-Installer bauen beide über
+`installer-windows.yml`. Die Website baut aus dem Tag der letzten stabilen
+Fassung (`website.yml`, `fassung.txt`); ein Modul, das Neues aus der Laufzeit
+braucht, erscheint erst nach der Fassung (`docs/stabilitaet.md`).
+
 Ein Modul aus `rust/module/` braucht keine Fassung: ein Tag
 `modul-<name>-<n>` (nur auf Zuruf des Nutzers) startet
 `.github/workflows/modul-release.yml`, das Release `modul-<name>` trägt den
@@ -520,7 +543,10 @@ rust\drachenhauch_runtime\target\release\dhrt pruef      # Doku, Namen, Pfade, M
   alles. `dhrt test` läuft bis zu 8 Dateien nebeneinander, `--- seriell` danach
   allein; jeder Fall hat eine Zeitgrenze (Vorgabe 300 s).
 - Die CI fährt dasselbe auf Windows (mit Grafik), Linux und macOS (ohne
-  Grafik, `DHRT_NO_GRAPHICS=1`), dazu `cargo check`/`cargo test` je System.
+  Grafik, `DHRT_NO_GRAPHICS=1`), dazu `cargo check`/`cargo test` je System;
+  die Rust-Tests MIT Grafik fährt nur `rust-check` auf Windows (lokal
+  `python rust/build_runtime.py --test`) -- sie dürfen weder ein Fenster
+  noch eine Soundkarte brauchen.
   `DHRT_NO_AUDIO=1` (alte Namen `DHRT_OHNE_AUDIO`, `DH_OHNE_AUDIO`) rechnet den Ton stumm in
   Echtzeit -- Ton-Faelle laufen dann auch ohne Soundkarte (`AUDIO_IS_SILENT`).
 - **Headless prüfen:** `DHRT_FRAMES=n DHRT_SCREENSHOT=p.png dhrt run x.dh`

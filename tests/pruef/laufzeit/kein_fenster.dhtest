@@ -44,9 +44,11 @@ danach geht es weiter
 IMPORT "imgfx"
 ' Bildbefehle legen ohne SCREEN ein verstecktes Fenster an -- scheitert das,
 ' ist es ein Fehler DIESES Befehls, nicht von einem SCREEN, das es nie gab.
+' (GENTEX_COLOR rechnet das Bildlager ohne Grafik nicht, s. u.; IMAGE_NEW
+' geht dort seit 2026-12-16.)
 DIM gefangen AS STRING : gefangen = ""
 TRY
-    DIM b AS IMAGE : b = IMAGE_NEW(4, 4)
+    DIM b AS IMAGE : b = GENTEX_COLOR(4, 4, RGB(1, 2, 3))
 CATCH e
     gefangen = e
 END TRY
@@ -54,7 +56,7 @@ IF INSTR(gefangen, "gibt es in dieser Laufzeit nicht") >= 0 OR INSTR(gefangen, "
     PRINT "UEBERSPRINGEN: Laufzeit ohne Grafik"
     EXIT(0)
 END IF
-PRINT "nennt IMAGE_NEW "; (LEFT$(gefangen, 11) = "IMAGE_NEW: ")
+PRINT "nennt GENTEX_COLOR "; (LEFT$(gefangen, 14) = "GENTEX_COLOR: ")
 PRINT "sagt kein fenster "; (INSTR(gefangen, "Kein Fenster moeglich") >= 0)
 ' Ein zweiter Versuch scheitert genauso -- nicht anders, nicht mit Absturz.
 DIM zweiter AS STRING : zweiter = ""
@@ -67,7 +69,7 @@ PRINT "zweiter versuch ebenso "; (INSTR(zweiter, "Kein Fenster moeglich") >= 0)
 --- umgebung
 DHRT_NO_WINDOW=1
 --- erwartet
-nennt IMAGE_NEW TRUE
+nennt GENTEX_COLOR TRUE
 sagt kein fenster TRUE
 zweiter versuch ebenso TRUE
 
@@ -118,3 +120,153 @@ PRINT "rechnet "; 6 * 7
 DHRT_NO_WINDOW=1
 --- erwartet
 rechnet 42
+
+=== ohne fenster rechnet das bildlager die bilder
+' Ein Rechner ohne passendes OpenGL (virtuelle Maschine, Remotedesktop, der
+' Windows-Laeufer von GitHub): bis 2026.62 war dort jedes Bild ein Fehler,
+' auch fuer ein Programm ohne raylib-Fenster (gtk-Oberflaeche mit PDF-
+' Berichten, Ahnenglut). Jetzt rechnet das Bildlager (bildlager.rs) die
+' Grundbefehle ohne Grafik; was eine Textur braucht, bleibt ein Fehler.
+IMPORT "imgfx"
+DIM probe AS STRING : probe = ""
+TRY
+    DIM leer AS IMAGE : leer = IMAGE_NEW(1, 1)
+CATCH e
+    probe = e
+END TRY
+IF INSTR(probe, "gibt es in dieser Laufzeit nicht") >= 0 THEN
+    PRINT "UEBERSPRINGEN: Laufzeit ohne Grafik"
+    EXIT(0)
+END IF
+' Scheitert schon das erste Bild, ist der Fall FALSCH -- nicht „ohne
+' Fenster nicht pruefbar“: die Meldung bleibt darum in der Variablen.
+IF probe <> "" THEN
+    PRINT "das erste bild scheitert"
+    EXIT(0)
+END IF
+DIM b AS IMAGE : b = IMAGE_NEW(6, 4, RGB(255, 0, 0))
+PRINT "neu "; IMAGE_WIDTH(b); "x"; IMAGE_HEIGHT(b); " "; GETPIXEL(b, 2, 2)
+IMAGE_SAVE(b, "rot.png")
+DIM c AS IMAGE : c = LOADIMAGE("rot.png")
+PRINT "geladen "; IMAGE_WIDTH(c); " "; GETPIXEL(c, 5, 3); " "; GETALPHA(c, 0, 0)
+PRINT "derselbe pfad dasselbe bild "; (LOADIMAGE("rot.png") = c)
+DIM d AS IMAGE : d = IMAGE_SCALE(c, 12, 8)
+DIM f AS IMAGE : f = IMAGE_SCALE(c, 3, 2, "lanczos")
+DIM z AS IMAGE : z = IMAGE_CROP(d, 2, 2, 3, 3)
+PRINT "skaliert "; IMAGE_WIDTH(d); " "; IMAGE_WIDTH(f); " zugeschnitten "; IMAGE_WIDTH(z); "x"; IMAGE_HEIGHT(z)
+DIM k AS IMAGE : k = IMAGE_FROM_BUFFER(IMAGE_TO_BUFFER(IMAGE_COPY(z)))
+PRINT "puffer "; IMAGE_WIDTH(k); " "; GETPIXEL(k, 1, 1)
+DIM s AS IMAGE : s = IMAGE_FROM_SVG("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='5'><rect width='10' height='5' fill='#0000ff'/></svg>")
+PRINT "svg "; IMAGE_WIDTH(s); " "; GETPIXEL(s, 4, 2)
+IMAGE_FREE(b)
+IMAGE_FREE(b)
+DIM fehler AS STRING : fehler = ""
+TRY
+    PRINT IMAGE_WIDTH(b)
+CATCH e
+    fehler = e
+END TRY
+PRINT "freigegeben "; (INSTR(fehler, "IMAGE_FREE") >= 0)
+PRINT "ausserhalb "; GETPIXEL(c, 99, 0); " ungueltig "; GETPIXEL(42, 0, 0)
+' Was eine Textur braucht, ist ein Fehler, der sich nennt ...
+fehler = ""
+TRY
+    IMAGE_DRAW_RECT(c, 0, 0, 2, 2, RGB(0, 0, 0))
+CATCH e
+    fehler = e
+END TRY
+PRINT "zeichnen nennt sich "; (LEFT$(fehler, 17) = "IMAGE_DRAW_RECT: "); " "; (INSTR(fehler, "ohne Grafik") >= 0)
+' ... und SCREEN bleibt ein abfangbarer Fehler.
+fehler = ""
+TRY
+    SCREEN(64, 64)
+CATCH e
+    fehler = e
+END TRY
+PRINT "screen bleibt ein fehler "; (LEFT$(fehler, 8) = "SCREEN: ")
+--- umgebung
+DHRT_NO_WINDOW=1
+--- erwartet
+neu 6x4 16711680
+geladen 6 16711680 255
+derselbe pfad dasselbe bild TRUE
+skaliert 12 3 zugeschnitten 3x3
+puffer 3 16711680
+svg 10 255
+freigegeben TRUE
+ausserhalb -1 ungueltig -1
+zeichnen nennt sich TRUE TRUE
+screen bleibt ein fehler TRUE
+
+=== die pdf-vorschau ohne fenster ist dasselbe bild wie mit
+' Dieselbe Seite einmal mit Grafik (verstecktes Fenster) und einmal ohne
+' (DHRT_NO_WINDOW: das Bildlager) -- Punkt fuer Punkt dasselbe PNG. Ohne
+' vorheriges Bild: PDF_PREVIEW weckt die Bilder selbst (Ahnenglut brauchte
+' davor IMAGE_FREE(IMAGE_NEW(1, 1))). Auf einem Rechner ohne OpenGL rechnen
+' beide Kinder im Lager; der Vergleich gilt dann trotzdem.
+FUNCTION lauf$(p AS INTEGER) AS STRING
+    DIM aus AS STRING : aus = ""
+    DIM leer AS INTEGER : leer = 0
+    WHILE leer < 5
+        DIM teil AS STRING : teil = PROCESS_READ$(p) + PROCESS_ERR$(p)
+        IF teil <> "" THEN
+            aus = aus + teil
+            leer = 0
+        ELSEIF NOT PROCESS_RUNNING(p) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(20)
+    WEND
+    RETURN REPLACE$(aus, CHR$(13), "")
+END FUNCTION
+FUNCTION kind$(ohne AS STRING, ziel AS STRING) AS STRING
+    SETENV("DHRT_NO_WINDOW", ohne)
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", CWD$() + "/seite.dh", "--", ziel)
+    DIM aus AS STRING : aus = lauf$(p)
+    IF PROCESS_CODE(p) <> 0 THEN aus = aus + "rueckgabe " + STR$(PROCESS_CODE(p))
+    RETURN aus
+END FUNCTION
+DIM mit AS STRING : mit = kind$("0", "mit.png")
+IF INSTR(mit, "gibt es in dieser Laufzeit nicht") >= 0 THEN
+    PRINT "UEBERSPRINGEN: Laufzeit ohne Grafik"
+    EXIT(0)
+END IF
+DIM ohne AS STRING : ohne = kind$("1", "ohne.png")
+PRINT "beide liefen "; (INSTR(mit, "rueckgabe") < 0); " "; (INSTR(ohne, "rueckgabe") < 0)
+PRINT "ohne grafik gewarnt "; (INSTR(ohne, "dhrt rechnet die Bilder darum ohne Grafik") >= 0)
+PRINT "nur einmal "; (INSTR(ohne, "ohne Grafik") = INSTRREV(ohne, "ohne Grafik"))
+PRINT "mit tinte "; (INSTR(ohne, "tinte TRUE") >= 0)
+PRINT "gleich gross "; (INSTR(mit, "groesse 600 849") >= 0); " "; (INSTR(ohne, "groesse 600 849") >= 0)
+DIM gleich AS BOOLEAN : gleich = FALSE
+IF FILEEXISTS("mit.png") AND FILEEXISTS("ohne.png") THEN gleich = (SHA256_FILE$("mit.png") = SHA256_FILE$("ohne.png"))
+PRINT "dasselbe bild "; gleich
+--- datei seite.dh
+IMPORT "pdf"
+IMPORT "imgfx"
+DIM p AS PDF : p = PDF_NEW()
+PDF_FONT(p, "serif", 30)
+PDF_TEXT(p, 20, 30, "Hoffmann in Köln")
+PDF_TEXT(p, 100, 150, "gedreht", 30)
+PDF_RECT_FILL(p, 20, 60, 40, 10)
+PDF_CIRCLE(p, 120, 100, 15)
+DIM b AS IMAGE : b = PDF_PREVIEW(p, 1, 600)
+DIM foto AS IMAGE : foto = IMAGE_NEW(8, 8, RGB(200, 30, 30))
+PDF_IMAGE(p, foto, 150, 200, 30)
+DIM b2 AS IMAGE : b2 = PDF_PREVIEW(p, 1, 600)
+IMAGE_SAVE(b2, ARG$(0))
+PRINT "groesse "; IMAGE_WIDTH(b2); " "; IMAGE_HEIGHT(b2)
+' Tinte im Text "Hoffmann in Koeln": 20/30 mm bei 600/210 Punkt je mm
+DIM n AS INTEGER, x AS INTEGER, y AS INTEGER
+FOR y = 80 TO 125
+    FOR x = 50 TO 450
+        IF (GETPIXEL(b, x, y) BAND 255) < 128 THEN n = n + 1
+    NEXT
+NEXT
+PRINT "tinte "; (n > 500)
+--- erwartet
+beide liefen TRUE TRUE
+ohne grafik gewarnt TRUE
+nur einmal TRUE
+mit tinte TRUE
+gleich gross TRUE TRUE
+dasselbe bild TRUE

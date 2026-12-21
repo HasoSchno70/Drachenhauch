@@ -1,0 +1,99 @@
+# Der Windows-Installer als Baustein: release.yml baut ihn fuer eine
+# Fassung (mit `tag`, dann muss dhrt dieselbe Nummer nennen), vorschau.yml
+# fuer die woechentliche Vorschau (mit `vorschau`, dann nennt dhrt Datum und
+# Commit, paket::vorschau). Bis 2026.62 stand der Job in release.yml selbst.
+#
+# Der Windows-Installer entstand bis 2026-11 nur auf dem Rechner des Autors
+# (Inno Setup fehlt den Laeufern); hier holt choco es. Signiert wird nicht --
+# installer/bauen.dh signiert nur mit DH_SIGN_CERT, und dafuer gibt es (noch)
+# kein Zertifikat.
+
+name: Installer (Windows)
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Tag oder Commit, aus dem gebaut wird"
+        type: string
+        required: true
+      tag:
+        description: "Fassungs-Tag (v2026.62): dhrt muss dieselbe Nummer nennen"
+        type: string
+        required: false
+        default: ""
+      vorschau:
+        description: "Kennung einer Vorschau (<datum>.<commit>), sonst leer"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      CFLAGS: -DMAX_CHAR_PRESSED_QUEUE=256
+      DHRT_VORSCHAU: ${{ inputs.vorschau }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust-Abhaengigkeiten cachen
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/drachenhauch_runtime
+
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      # Wie fuer eine Fassung von Hand: mit Hardware-Modulen und den kleinen
+      # Laufzeiten (sonst fehlten seriell/usb/bt/wlan/midi, und dhrt-konsole
+      # und dhrt-spiel stuenden auf einer alten Fassung).
+      - name: dhrt bauen
+        run: python rust/build_runtime.py --hardware --laufzeiten
+
+      - name: Fassung passt zum Tag
+        if: ${{ inputs.tag != '' }}
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          fassung="$(rust/drachenhauch_runtime/target/release/dhrt.exe --version | head -n 1 | awk '{print $2}')"
+          echo "dhrt $fassung, Tag $TAG"
+          if [ "v$fassung" != "$TAG" ]; then
+            echo "::error::Tag $TAG passt nicht zur Fassung $fassung in Cargo.toml"
+            exit 1
+          fi
+
+      - name: Vorschau-Kennung
+        if: ${{ inputs.vorschau != '' }}
+        shell: bash
+        run: |
+          zeile="$(rust/drachenhauch_runtime/target/release/dhrt.exe --version | head -n 1)"
+          echo "$zeile"
+          case "$zeile" in
+            *"(Vorschau ${{ inputs.vorschau }})"*) ;;
+            *) echo "::error::dhrt nennt die Vorschau nicht: $zeile"; exit 1 ;;
+          esac
+
+      - name: Installer bauen
+        run: rust/drachenhauch_runtime/target/release/dhrt.exe run installer/bauen.dh
+
+      - name: Sammlung werkzeug_installer
+        env:
+          DH_OHNE_AUDIO: "1"
+        run: rust/drachenhauch_runtime/target/release/dhrt.exe test tests/pruef/werkzeuge/werkzeug_installer.dhtest
+
+      - name: Installer hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: drachenhauch-ide-windows
+          path: installer/output/*.exe
+          if-no-files-found: error
+          retention-days: 14

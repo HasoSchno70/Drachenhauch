@@ -137,7 +137,8 @@ Ziele abspielen:
    Standarddrucker oder gewählter, `StartDoc`, je Seite `StartPage`,
    Millimeter → Geräteeinheiten über `GetDeviceCaps`, Text mit den GDI-
    Entsprechungen der Standardschriften (Helvetica → Arial, Times → Times
-   New Roman, Courier → Courier New), Linien und Rechtecke; unter macOS und
+   New Roman, Courier → Courier New; seit 2026-12-13 in der Schrift des PDFs,
+   was Windows nicht kennt als Umriss), Linien und Rechtecke; unter macOS und
    Linux die PDF an `lp`. Dazu eine Druckerliste und der Standarddrucker.
 3. **Vorschau** — die Seite als `IMAGE` gerendert, damit ein Programm sie in
    einem gui-Fenster zeigt (Fall c), mit den Mitteln, die `graphics.rs`

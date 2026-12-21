@@ -72,7 +72,7 @@ module.exports = (H) => [
       'FLIP()',
     ]),
   H.cmd("POLYGON · POLYGONOUTLINE", "POLYGON(punkte[, farbe])   POLYGONOUTLINE(...)",
-    "Zeichnet ein Vieleck. punkte ist ein ARRAY OF INTEGER mit abwechselnd x- und y-Werten ([x1, y1, x2, y2, …], mindestens 3 Punkte). POLYGON füllt, POLYGONOUTLINE zeichnet nur die Kanten.",
+    "Zeichnet ein Vieleck. punkte ist ein Feld mit abwechselnd x- und y-Werten ([x1, y1, x2, y2, …]) oder mit Punkten ([(x1, y1), (x2, y2), …], auch VEC2), mindestens 3 Punkte; Kommazahlen werden wie bei jedem Zeichenbefehl abgeschnitten. POLYGON füllt, POLYGONOUTLINE zeichnet nur die Kanten.",
     [
       'DIM p[8] AS INTEGER          \' 4 Punkte (Raute)',
       'p[0]=160 : p[1]=60',

@@ -164,6 +164,20 @@ fn nur_optional(modul: &str) -> bool {
     NUR_OPTIONAL.with(|o| { let o = o.borrow(); o.0.contains(modul) && !o.1.contains(modul) })
 }
 
+// Eigene Module, die ein `IMPORT ... OPTIONAL` fand, aber nicht laden konnte:
+// MODULE_AVAILABLE sagt dann FALSE, obwohl die Datei da ist. Fuer den ganzen
+// Prozess -- gefragt wird zur Laufzeit, womoeglich aus einem anderen Faden.
+static NICHT_LADBAR: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// TRUE beim ersten Mal (dann wird gewarnt).
+fn nicht_ladbar_merken(name: &str) -> bool {
+    let mut n = NICHT_LADBAR.lock().unwrap_or_else(|e| e.into_inner());
+    let low = name.to_lowercase();
+    if n.contains(&low) { return false; }
+    n.push(low);
+    true
+}
+
 /// Ist das Modul in diesem Bau benutzbar? Fuer MODULE_AVAILABLE: ein
 /// eingebautes Modul, dessen Feature (bei den Hardware-Modulen) einkompiliert
 /// ist. Dazu ein eigenes Modul: geladen, oder eines, das `IMPORT` vom
@@ -174,6 +188,7 @@ pub fn modul_verfuegbar(name: &str) -> bool {
     if crate::nachgeladen::ist_modul(name) { return true; }
     let low = name.to_lowercase();
     if is_known_module(&low) { return hardware_module_compiled(&low); }
+    if NICHT_LADBAR.lock().unwrap_or_else(|e| e.into_inner()).contains(&low) { return false; }
     cfg!(feature = "ffi")
         && !low.is_empty()
         && low.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
@@ -538,6 +553,18 @@ fn process_inner(
                         continue;
                     }
                     Ok(None) => {}
+                    // Da, aber nicht zu laden (ein anderes glibc, eine fehlende
+                    // DLL, zu alte Laufzeit): mit OPTIONAL geht es ohne weiter,
+                    // aber gesagt wird es -- die Datei liegt ja da.
+                    Err(msg) if optional => {
+                        if nicht_ladbar_merken(&rel) {
+                            eprintln!("{}", crate::meldung::t(&format!(
+                                "Warnung: weiter ohne das Modul \"{}\" (OPTIONAL): {}", rel, msg)));
+                        }
+                        out.push(format!("' [IMPORT OPTIONAL nicht ladbar: {}]", rel));
+                        herkunft.push(Herkunft { datei: datei.to_string(), zeile: line_idx as u32, pfad: pfad.to_string() });
+                        continue;
+                    }
                     Err(msg) => return Err(PreprocessError { line: line_idx, msg: format!("IMPORT {}: {}", rel, msg) }),
                 }
             }

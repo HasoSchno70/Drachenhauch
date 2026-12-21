@@ -37,16 +37,37 @@ SLEEP(200)
 DIM sp AS FLOAT : sp = MIC_LEVEL()
 PRINT "spitze "; ABS(sp - 0.5) < 0.01
 PRINT "effektivwert "; ABS(MIC_RMS() - 0.5 / SQR(2.0)) < 0.01
-' Die Spitze gilt seit der letzten Frage -- gleich danach ist sie klein.
-PRINT "danach "; MIC_LEVEL() < 0.5
 PRINT "werte "; MIC_SAMPLES() > 48000 \ 10
 --- datei ton.dh
 IMPORT "{sammlung}/../_hilfen/tonwav.dh"
 --- erwartet
 spitze TRUE
 effektivwert TRUE
-danach TRUE
 werte TRUE
+
+=== die spitze gilt seit der letzten frage
+' Ein kurzer Ton am Anfang, dann vier Sekunden Stille: was nach der ersten
+' Frage kommt, ist still. Mit einem Sinus durchweg brachte jeder neue Block
+' (alle 10 ms) die Spitze zurueck -- auf einem langsamen Laeufer fiel der
+' Fall, wenn einer zwischen die beiden Fragen geriet.
+IMPORT "audio"
+IMPORT "ton.dh"
+tonWav("ton.wav", "anfang", 440.0, 4.0, 0.5, 48000)
+SETENV("DHRT_MICROPHONE", "ton.wav")
+MIC_START()
+' bis der Ton (0,1 s) ganz da ist
+DIM frist AS FLOAT : frist = TIMER() + 5.0
+WHILE MIC_SAMPLES() < 48000 \ 5 AND TIMER() < frist
+    SLEEP(10)
+WEND
+DIM erste AS FLOAT : erste = MIC_LEVEL()
+PRINT "erste "; ABS(erste - 0.5) < 0.01
+PRINT "danach still "; MIC_LEVEL() = 0.0
+--- datei ton.dh
+IMPORT "{sammlung}/../_hilfen/tonwav.dh"
+--- erwartet
+erste TRUE
+danach still TRUE
 
 === die tonhoehe von sinus und saege
 ' Die Saege hat starke Obertoene; gemeint ist trotzdem der Grundton. Auf
@@ -226,6 +247,15 @@ MIC_START("Studiomikrofon")
 IMPORT "{sammlung}/../_hilfen/tonwav.dh"
 --- fehler
 MIC_START: kein Eingang 'Studiomikrofon' -- es gibt: Datei: ton.wav
+
+=== eine kaputte datei nennt das mikrofon und nicht die sprachausgabe
+IMPORT "audio"
+SETENV("DHRT_MICROPHONE", "kaputt.wav")
+MIC_START()
+--- datei kaputt.wav
+das ist kein wav, nur Text
+--- fehler
+MIC_START: DHRT_MICROPHONE 'kaputt.wav' ist keine lesbare WAV-Datei -- kein RIFF/WAVE-Kopf
 
 === eine aufnahme ohne start ist ein fehler
 IMPORT "audio"

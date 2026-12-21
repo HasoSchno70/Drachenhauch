@@ -65,7 +65,7 @@ fn bildformat(b: &[u8]) -> Option<&'static str> {
 /// erkennt, bekommt raylib mit der Endung der Datei (so wie frueher
 /// `LoadImage`, das nur nach der Endung ging). Ein Foto mit
 /// EXIF-Ausrichtung steht danach aufrecht (`IMAGE_SET_AUTO_ORIENT`).
-fn bild_dekodieren(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image, String> {
+pub(crate) fn bild_dekodieren(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image, String> {
     let mut img = bild_dekodieren_roh(bytes, fn_, pfad)?;
     // HEIC/AVIF tragen die Drehung im Container (`irot`/`imir`), und die
     // gilt -- EXIF ist dort nach der Norm nur Auskunft. Der Leser (WIC)
@@ -122,10 +122,255 @@ fn bild_dekodieren_roh(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Im
 }
 
 /// RGBA-Punkte (Zeile fuer Zeile) als raylib-Bild.
-fn rgba_bild(px: &[u8], w: u32, h: u32) -> Image {
+pub(crate) fn rgba_bild(px: &[u8], w: u32, h: u32) -> Image {
     let img = Image::gen_image_color(w as i32, h as i32, Color::new(0, 0, 0, 0));
     unsafe { std::ptr::copy_nonoverlapping(px.as_ptr(), img.data as *mut u8, px.len().min((w as usize) * (h as usize) * 4)); }
     img
+}
+
+// --- Bilder auf der CPU ----------------------------------------------------
+//
+// Was ein Bild nur im Speicher braucht, steht hier als freie Funktion. Die
+// Grafik (mit einer GL-Textur daneben) und das Bildlager ohne OpenGL
+// (bildlager.rs) rechnen mit denselben -- nie eine zweite Regel. raylibs
+// Bildbefehle (`Image*`, `GenImage*`, `LoadFontFromMemory`) laufen ohne
+// Fenster; nur Texturen brauchen den GL-Kontext.
+
+/// IMAGE_NEW: ein neues Bild. Ohne Farbe vollstaendig DURCHSICHTIG (siehe
+/// `Graphics::image_new`).
+pub(crate) fn bild_leer(w: i32, h: i32, farbe: Option<i64>) -> Result<Image, String> {
+    let (w, h) = Graphics::check_gentex_dims("IMAGE_NEW", w, h)?;
+    let c = match farbe { Some(v) => col(v), None => Color::new(0, 0, 0, 0) };
+    Ok(Image::gen_image_color(w, h, c))
+}
+
+/// LOADIMAGE: eine Bilddatei lesen (`path` schon aufgeloest). Liefert das
+/// Bild und die Bytes (ein SVG braucht sie spaeter zum Neurastern).
+pub(crate) fn bild_datei_laden(path: &str) -> Result<(Image, Vec<u8>), String> {
+    // Vorher pruefen: raylib sagt sonst nur "image data is null, either
+    // the file doesnt exist or the image type is unsupported".
+    crate::builtins::datei_da(path, "LOADIMAGE")?;
+    // Die Bytes liest Rust (`std::fs` kann jeden Pfad), nicht raylib: dessen
+    // `fopen` scheiterte unter Windows an Umlauten im Pfad und meldete dann
+    // "beschaedigt" (Bildzwilling, Befund 6).
+    let bytes = crate::builtins::datei_lesen(path, "LOADIMAGE")?;
+    let img = bild_dekodieren(&bytes, "LOADIMAGE", Some(path))?;
+    Ok((img, bytes))
+}
+
+/// IMAGE_SAVE: die Endung entscheidet ueber das Format.
+pub(crate) fn bild_speichern(img: &Image, pfad: &str, ohne_alpha: bool) -> Result<(), String> {
+    if ohne_alpha {
+        // Ohne Deckkraft-Kanal (RGB): Druckdienste lehnen ein PNG mit
+        // Alphakanal ab, auch wenn jeder Punkt deckend ist. Die Deckkraft
+        // wird dabei WEGGELASSEN, nicht verrechnet -- wer einen Grund will,
+        // legt das Bild vorher mit IMAGE_DRAW_IMAGE auf ein deckendes.
+        let mut kopie = img.clone();
+        kopie.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
+        bild_schreiben(&kopie, pfad, "IMAGE_SAVE")
+    } else {
+        bild_schreiben(img, pfad, "IMAGE_SAVE")
+    }
+}
+
+/// IMAGE_TO_BUFFER: das Bild als PNG-Bytes (raylib schreibt in den Speicher
+/// nur PNG). `ohne_alpha` wie bei IMAGE_SAVE.
+pub(crate) fn bild_als_png(mut img: Image, ohne_alpha: bool) -> Result<Vec<u8>, String> {
+    let ziel = if ohne_alpha { raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8 }
+               else { raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
+    // ExportImageToMemory kennt nur die unkomprimierten 8-Bit-Formate.
+    img.set_format(ziel);
+    let daten = img.export_image_to_memory(".png")
+        .map_err(|e| format!("IMAGE_TO_BUFFER: {}", e))?;
+    if daten.is_empty() { return Err("IMAGE_TO_BUFFER: raylib hat nichts geschrieben".into()); }
+    Ok(daten.to_vec())
+}
+
+/// Die Punkte eines Bildes als RGBA (Zeile fuer Zeile) -- fuer PDF_IMAGE.
+pub(crate) fn bild_rgba(mut img: Image, fn_: &str) -> Result<(Vec<u8>, u32, u32), String> {
+    img.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    let (w, h) = (img.width.max(0) as usize, img.height.max(0) as usize);
+    if w == 0 || h == 0 { return Err(format!("{}: das Bild ist leer", fn_)); }
+    let px = unsafe { std::slice::from_raw_parts(img.data as *const u8, w * h * 4) }.to_vec();
+    Ok((px, w as u32, h as u32))
+}
+
+/// Die Masse von IMAGE_SCALE pruefen -- vor dem Handle, wie bisher.
+pub(crate) fn skalier_mass_pruefen(w: i32, h: i32) -> Result<(), String> {
+    if w <= 0 || h <= 0 { return Err("IMAGE_SCALE: w und h muessen > 0 sein".into()); }
+    // Dieselbe Grenze wie IMAGE_NEW: IMAGE_SCALE(b, 50000, 50000) war ein
+    // Speicherzugriffsfehler in raylib (0xC0000005).
+    Graphics::check_gentex_dims("IMAGE_SCALE", w, h).map(|_| ())
+}
+
+/// IMAGE_SCALE: ohne Filter raylibs Glaetten, mit Filter wie Pillow
+/// (resample.rs).
+pub(crate) fn bild_skaliert(mut img: Image, w: i32, h: i32, filter: Option<crate::resample::Filter>) -> Result<Image, String> {
+    skalier_mass_pruefen(w, h)?;
+    match filter {
+        None => { img.resize(w, h); Ok(img) }
+        Some(f) => {
+            let (px, b, hh) = bild_rgba(img, "IMAGE_SCALE")?;
+            let neu = crate::resample::skalieren(&px, b as usize, hh as usize, w as usize, h as usize, f);
+            Ok(rgba_bild(&neu, w as u32, h as u32))
+        }
+    }
+}
+
+/// IMAGE_CROP: ein Ausschnitt.
+pub(crate) fn bild_zugeschnitten(mut img: Image, x: i32, y: i32, w: i32, h: i32) -> Result<Image, String> {
+    if w <= 0 || h <= 0 { return Err("IMAGE_CROP: w und h muessen > 0 sein".into()); }
+    img.crop(Rectangle::new(x as f32, y as f32, w as f32, h as f32));
+    Ok(img)
+}
+
+/// GETPIXEL (0xRRGGBB) bzw. GETALPHA (0..255); -1 ausserhalb des Bildes.
+pub(crate) fn bild_punkt(img: &mut Image, x: i32, y: i32, alpha: bool) -> i64 {
+    if x < 0 || y < 0 || x >= img.width || y >= img.height { return -1; }
+    let c = img.get_color(x, y);
+    if alpha { c.a as i64 } else { ((c.r as i64) << 16) | ((c.g as i64) << 8) | (c.b as i64) }
+}
+
+/// Die Schriften der PDF-Vorschau, je (Name, Pixelgroesse) mit den Zeichen,
+/// die sie schon kennen.
+#[cfg(feature = "pdf")]
+pub(crate) type VorschauSchriften = HashMap<(String, i32), (Font, String)>;
+
+/// Eine Schrift aus TTF-Bytes in `groesse` Pixeln, mit den Zeichen von
+/// `zeichen`. Ueber raylibs C-Aufruf statt `RaylibHandle::load_font_from_memory`:
+/// der will ein Fenster, und ohne OpenGL (bildlager.rs) gibt es keins. raylib
+/// legt dann keine Textur an (seine GL-Aufrufe fragen `isGpuReady`), die
+/// Zeichenbilder fuer ImageDrawTextEx entstehen trotzdem.
+#[cfg(feature = "pdf")]
+fn schrift_aus_speicher(daten: &[u8], groesse: i32, zeichen: &str) -> Option<Font> {
+    let text = std::ffi::CString::new(zeichen).ok()?;
+    let art = std::ffi::CString::new(".ttf").ok()?;
+    let laenge = i32::try_from(daten.len()).ok()?;
+    let f = ohne_warnungen(|| unsafe {
+        let mut n = 0;
+        let cps = raylib::ffi::LoadCodepoints(text.as_ptr(), &mut n);
+        let f = raylib::ffi::LoadFontFromMemory(art.as_ptr(), daten.as_ptr(), laenge, groesse, cps, n);
+        raylib::ffi::UnloadCodepoints(cps);
+        f
+    });
+    if f.glyphs.is_null() { return None; }
+    let mut f = f;
+    // Ohne GL keine Textur -- und raylibs MeasureTextEx misst eine Schrift
+    // ohne Textur als leer, ImageDrawTextEx setzte nichts (gemessen: die
+    // Vorschau ohne Fenster blieb ohne Text). Die Kennung sagt nur
+    // „geladen“; eine Textur braucht ohne Fenster niemand, und
+    // sola-raylib gibt ohne Fenster nur die Zeichendaten frei.
+    if f.texture.id == 0 { f.texture.id = OHNE_TEXTUR; }
+    Some(unsafe { Font::from_raw(f) })
+}
+
+/// Die Kennung einer Schrift ohne Textur (siehe `schrift_aus_speicher`).
+#[cfg(feature = "pdf")]
+const OHNE_TEXTUR: u32 = u32::MAX;
+
+/// raylibs eingebaute Pixelschrift bereithalten. InitWindow laedt sie; ohne
+/// Fenster (bildlager.rs) fehlt sie, und ImageText griffe in leere Zeichen.
+/// ImageDrawText laedt sie selbst nach -- einmal angestossen, bleibt sie.
+#[cfg(feature = "pdf")]
+fn standardschrift_sichern() {
+    unsafe {
+        if !raylib::ffi::GetFontDefault().glyphs.is_null() { return; }
+        let mut leer = raylib::ffi::GenImageColor(1, 1, Color::BLANK.into());
+        ohne_warnungen(|| raylib::ffi::ImageDrawText(&mut leer, c" ".as_ptr(), 0, 0, 10, Color::BLANK.into()));
+        raylib::ffi::UnloadImage(leer);
+    }
+}
+
+/// raylibs Pixelschrift fuer Text in Bildern, und ob sie ohne Textur ist
+/// (ohne Fenster). Dann traegt die Kopie die Kennung `OHNE_TEXTUR`, sonst
+/// misst raylib jeden Text als leer (siehe `schrift_aus_speicher`).
+#[cfg(feature = "pdf")]
+fn standardschrift() -> (raylib::ffi::Font, bool) {
+    standardschrift_sichern();
+    let mut f = unsafe { raylib::ffi::GetFontDefault() };
+    let ohne = f.texture.id == 0;
+    if ohne { f.texture.id = OHNE_TEXTUR; }
+    (f, ohne)
+}
+
+/// raylibs ImageTextEx in der Pixelschrift, ohne Fenster. raylib setzt den
+/// Text in der Grundgroesse und vergroessert ihn dann; seine Pixelschrift
+/// erkennt es an der Textur und nimmt fuer sie ResizeNN (Punkt fuer Punkt).
+/// Die Kopie mit Kennung hielte es fuer eine fremde Schrift und glaettete --
+/// darum hier derselbe Weg von Hand, damit das Bild dasselbe ist wie mit
+/// Fenster.
+#[cfg(feature = "pdf")]
+fn text_bild_ohne_textur(f: raylib::ffi::Font, text: &str, groesse: f32, abstand: f32, farbe: Color) -> Option<Image> {
+    use raylib::ffi;
+    let t = std::ffi::CString::new(text).ok()?;
+    unsafe {
+        let basis = f.baseSize as f32;
+        let im_mass = ffi::MeasureTextEx(f, t.as_ptr(), basis, abstand);
+        let text_mass = ffi::MeasureTextEx(f, t.as_ptr(), groesse, abstand);
+        let mut im = ffi::ImageTextEx(f, t.as_ptr(), basis, abstand, farbe.into());
+        if text_mass.y != im_mass.y {
+            let faktor = text_mass.y / im_mass.y;
+            ffi::ImageResizeNN(&mut im, (im_mass.x * faktor) as i32, (im_mass.y * faktor) as i32);
+        }
+        Some(Image::from_raw(im))
+    }
+}
+
+/// Text in raylibs Pixelschrift in ein Bild -- ImageDrawText. Ohne Fenster
+/// derselbe Weg von Hand (`text_bild_ohne_textur`); ImageDrawText selbst
+/// hielte die Schrift dort bei jedem Aufruf fuer ungeladen und laede sie neu.
+#[cfg(feature = "pdf")]
+fn bild_text_standard(img: &mut Image, text: &str, x: i32, y: i32, groesse: i32, farbe: Color) {
+    let (f, ohne) = standardschrift();
+    if !ohne {
+        img.draw_text(text, x, y, groesse, farbe);
+        return;
+    }
+    // ImageDrawText = ImageDrawTextEx(Pixelschrift, Groesse, Abstand 1)
+    let Some(t) = text_bild_ohne_textur(f, text, groesse as f32, 1.0, farbe) else { return };
+    let (w, h) = (t.width as f32, t.height as f32);
+    unsafe {
+        raylib::ffi::ImageDrawImagePro(img.as_mut(), *t.as_ref(), Rectangle::new(0.0, 0.0, w, h).into(),
+            Rectangle::new(x as f32, y as f32, w, h).into(), Vector2::new(0.0, 0.0).into(), 0.0, Color::WHITE.into());
+    }
+}
+
+/// Text in raylibs Pixelschrift als eigenes Bild -- ImageText (gedrehter
+/// Text der PDF-Vorschau). Ohne Fenster wie `bild_text_standard`.
+#[cfg(feature = "pdf")]
+fn text_bild_standard(text: &str, groesse: i32, farbe: Color) -> Image {
+    let (f, ohne) = standardschrift();
+    if !ohne { return Image::image_text(text, groesse, farbe); }
+    // ImageText: mindestens 10 Punkte, Abstand Groesse/10 (ganzzahlig)
+    let g = groesse.max(10);
+    text_bild_ohne_textur(f, text, g as f32, (g / 10) as f32, farbe)
+        .unwrap_or_else(|| Image::gen_image_color(1, 1, Color::BLANK))
+}
+
+#[cfg(test)]
+mod ziel_folge_tests {
+    use super::ziel_folge;
+    fn folge(w: &[usize], kanten: &[(usize, usize)]) -> Vec<usize> {
+        ziel_folge(w, |i| kanten.iter().filter(|k| k.0 == i).map(|k| k.1).collect())
+    }
+    #[test]
+    fn gezeigtes_kommt_zuerst() {
+        assert_eq!(folge(&[0, 1, 2], &[(0, 1), (1, 2)]), [2, 1, 0]);
+        assert_eq!(folge(&[2, 1, 0], &[(0, 1), (1, 2)]), [2, 1, 0]);
+        // Zweimal gezeigt, einmal gespielt
+        assert_eq!(folge(&[0], &[(0, 1), (0, 2), (1, 3), (2, 3), (0, 3)]), [3, 1, 2, 0]);
+    }
+    #[test]
+    fn im_kreis_kommt_die_vorderste_wurzel_zuletzt() {
+        assert_eq!(folge(&[1, 0], &[(0, 1), (1, 0)]), [0, 1]);
+        assert_eq!(folge(&[0, 1], &[(0, 1), (1, 0)]), [1, 0]);
+        assert_eq!(folge(&[0], &[(0, 0)]), [0]);
+    }
+    #[test]
+    fn eine_lange_kette_braucht_keinen_stapel() {
+        let n = 200_000;
+        assert_eq!(ziel_folge(&[0], |i| if i < n { vec![i + 1] } else { vec![] }).len(), n + 1);
+    }
 }
 
 #[cfg(test)]
@@ -400,9 +645,122 @@ struct RenderTarget {
     /// Abspiel-Versatz in Punkten: das Ziel zeigt die Flaeche ab dieser
     /// Stelle (ein Popup-Fenster zeigt einen Ausschnitt seines Eigners).
     versatz: (f32, f32),
+    /// Der wievielte begonnene ist es (RENDERTARGET_BEGIN, zaehlt durch)?
+    /// Entscheidet nur, wenn sich zwei Ziele gegenseitig zeichnen.
+    begonnen: u64,
 }
 impl RenderTarget {
-    fn neu(rt: RenderTexture2D, behalten: bool) -> Self { RenderTarget { rt, cmds: Vec::new(), behalten, mass: 1.0, versatz: (0.0, 0.0) } }
+    fn neu(rt: RenderTexture2D, behalten: bool) -> Self { RenderTarget { rt, cmds: Vec::new(), behalten, mass: 1.0, versatz: (0.0, 0.0), begonnen: 0 } }
+    /// Ein Platz ohne Ziel (id 0): raylib zeichnet es nicht und gibt es
+    /// nicht frei.
+    fn leer() -> Self {
+        let roh: raylib::ffi::RenderTexture2D = unsafe { std::mem::zeroed() };
+        Self::neu(unsafe { RenderTexture2D::from_raw(roh) }, false)
+    }
+    /// Die Ziele, die seine anstehenden Befehle zeigen.
+    fn braucht(&self) -> Vec<usize> {
+        self.cmds.iter().filter_map(|c| match c {
+            Cmd::RtDraw(i, ..) | Cmd::RtDrawTeil(i, ..) => Some(*i),
+            _ => None,
+        }).collect()
+    }
+}
+
+/// In welcher Reihenfolge Ziele abzuspielen sind, damit jedes nach denen
+/// kommt, die es zeigt. `wurzeln` und alles, was sie ueber `braucht`
+/// erreichen, steht genau einmal darin. Zeichnen sich Ziele im Kreis, kommt
+/// die vorderste Wurzel zuletzt; das erste in der Folge zeigt dann
+/// notgedrungen ein voriges Bild.
+fn ziel_folge(wurzeln: &[usize], braucht: impl Fn(usize) -> Vec<usize>) -> Vec<usize> {
+    let mut gesehen = std::collections::HashSet::new();
+    let mut folge = Vec::new();
+    for &w in wurzeln {
+        if !gesehen.insert(w) { continue; }
+        // Ein eigener Stapel statt Rekursion: eine lange Kette von Zielen
+        // soll nicht am Stapel des Systems enden.
+        let mut stapel = vec![(w, braucht(w), 0usize)];
+        while let Some((i, naechste, k)) = stapel.last_mut() {
+            match naechste.get(*k).copied() {
+                Some(n) => {
+                    *k += 1;
+                    if gesehen.insert(n) { stapel.push((n, braucht(n), 0)); }
+                }
+                None => { folge.push(*i); stapel.pop(); }
+            }
+        }
+    }
+    folge
+}
+
+/// Was beim Abspielen eines Ziels mit hineinspielt -- die Vorraete, aus
+/// denen seine Befehle zeichnen.
+struct ZielVorrat<'a> {
+    textures: &'a [Tex],
+    fonts: &'a [Font],
+    ausweich: &'a [Ausweich],
+    font_glyphs: &'a [std::collections::HashSet<u32>],
+    cam: Camera3D,
+}
+
+/// Die anstehenden Befehle eines Render-Ziels auf seine Textur zeichnen.
+/// 2D-only: eine eigene Szene mit einem Layer, transparent geleert (ausser
+/// ein behaltenes), kein 3D und kein Licht. `nochmal`: die Befehle eines
+/// nicht behaltenen Ziels bleiben stehen und werden beim FLIP noch einmal
+/// gezeichnet -- es wird dann ohnehin geleert, und was bis dahin dazukommt,
+/// soll das Fruehere nicht verdraengen.
+fn ziel_abspielen(rl: &mut RaylibHandle, thread: &RaylibThread, ziele: &mut [RenderTarget], i: usize, v: &ZielVorrat, nochmal: bool) {
+    if ziele[i].cmds.is_empty() { return; }
+    // Herausgenommen, damit die uebrigen Ziele lesbar sind; an seinem Platz
+    // steht solange eines, das nichts zeichnet.
+    let mut ziel = std::mem::replace(&mut ziele[i], RenderTarget::leer());
+    let synth = [Layer { z: 0, cmds: std::mem::take(&mut ziel.cmds) }];
+    let empty_set = std::collections::HashSet::new();
+    let empty_map = std::collections::HashMap::new();
+    let empty_emis = std::collections::HashMap::new();
+    let m = ziel.mass;
+    let (vx, vy) = ziel.versatz;
+    let abbild = m != 1.0 || vx != 0.0 || vy != 0.0;
+    // Glas darf aus diesem Ziel zuruecklesen (echte Fenster,
+    // Renderziele des Programms) -- in seiner Groesse.
+    let (rw, rh) = (ziel.rt.texture.width, ziel.rt.texture.height);
+    let roh: raylib::ffi::RenderTexture2D = *ziel.rt;
+    // Ein behaltenes Target wird NICHT geleert -- der neue Inhalt
+    // legt sich ueber den alten. Das ist der ganze Trick hinter
+    // Rueckkopplung/Nachzieheffekten.
+    let clear = if ziel.behalten { None } else { Some(Color::new(0, 0, 0, 0)) };
+    {
+        let mut tx = rl.begin_texture_mode(thread, &mut ziel.rt);
+        UNSCHAERFE_ZIEL.with(|z| z.set(Some((rw, rh))));
+        SCHICHT_ZIEL.with(|z| z.set(Some((rw, rh, Some(roh)))));
+        // Maßstab 1, NICHT der Fenster-Maßstab `s`: ein Render-Target
+        // hat seine EIGENE Pixelgroesse. Mit `s` wurde der Inhalt im
+        // Vollbild (s=2) doppelt so gross in ein Ziel fester Groesse
+        // gezeichnet -- alles rechts/unten davon fiel weg, und in einem
+        // behaltenen Target blieben die abgeschnittenen Raender stehen
+        // ("die Kurven kleben am rechten Rand"). Hochskaliert wird beim
+        // Stempeln (Cmd::RtDraw rechnet dort mit `s`), nicht hier.
+        // Ein natives Fenster auf einem Schirm anderer Dichte: die
+        // Matrix vergroessert die Geometrie (glatt, ohne Rundung je
+        // Ecke), Text und Scissor lesen `RT_MASS`.
+        // Ein Popup-Fenster zeigt seinen Eigner ab dem Versatz.
+        if abbild {
+            RT_MASS.with(|c| c.set(m));
+            RT_VERSATZ.with(|c| c.set((vx, vy)));
+            unsafe { raylib::ffi::rlPushMatrix(); raylib::ffi::rlScalef(m, m, 1.0); raylib::ffi::rlTranslatef(-vx, -vy, 0.0); }
+        }
+        render_scene(&mut tx, 1, clear, &synth, &[0], v.textures, v.fonts, v.ausweich, v.font_glyphs,
+            &[], v.cam, &[], None, (-1, -1, -1, -1), &empty_set, &empty_map, &empty_emis,
+            (false, 0, 0, 0), ziele, None, None, None, None);
+        schicht_abschliessen();
+        if abbild { unsafe { raylib::ffi::rlPopMatrix(); } RT_MASS.with(|c| c.set(1.0)); RT_VERSATZ.with(|c| c.set((0.0, 0.0))); }
+        UNSCHAERFE_ZIEL.with(|z| z.set(None));
+        SCHICHT_ZIEL.with(|z| z.set(None));
+    }
+    if nochmal && !ziel.behalten {
+        let [l] = synth;
+        ziel.cmds = l.cmds;
+    }
+    ziele[i] = ziel;
 }
 
 thread_local! {
@@ -1428,6 +1786,11 @@ pub struct Graphics {
     rt_eigene: std::collections::HashSet<usize>,
     rt_frei: std::collections::HashSet<usize>,
     rt_abraeumen: Vec<usize>,
+    /// Zaehlt die RENDERTARGET_BEGIN durch (`RenderTarget::begonnen`).
+    rt_begonnen: u64,
+    /// Seit dem BEGIN hat sich das Ziel selbst gezeichnet (RENDERTARGET_END
+    /// meldet es).
+    rt_selbst: bool,
     /// Hat das PROGRAMM ein Render-Ziel begonnen (RENDERTARGET_BEGIN) und noch
     /// nicht beendet? Getrennt von `active_rt`, das auch native Fenster und
     /// die Lupe setzen -- FLIP fragt nur nach dem, was das Programm vergass.
@@ -2263,7 +2626,7 @@ pub(crate) fn ohne_warnungen<T>(f: impl FnOnce() -> T) -> T {
 /// zeigt alles, was raylib beim Anlegen sagt (OpenGL-Fassung und -Treiber,
 /// Framebuffer, Shader) -- fuer die Fehlersuche auf fremder Hardware wie dem
 /// Raspberry Pi.
-fn raylib_meldestufe() -> raylib::consts::TraceLogLevel {
+pub(crate) fn raylib_meldestufe() -> raylib::consts::TraceLogLevel {
     use raylib::consts::TraceLogLevel;
     match crate::umgebung::var("DHRT_RAYLIB_LOG").as_deref() {
         Ok("info") | Ok("alles") => TraceLogLevel::LOG_INFO,
@@ -2499,6 +2862,8 @@ impl Graphics {
             zoom_rt: None,
             zoom_vorher: None,
             active_rt: None,
+            rt_begonnen: 0,
+            rt_selbst: false,
             rt_eigene: std::collections::HashSet::new(),
             rt_frei: std::collections::HashSet::new(),
             rt_abraeumen: Vec::new(),
@@ -3075,9 +3440,7 @@ impl Graphics {
     /// Den Platz mit einem genullten Ziel belegen: raylibs Freigabe
     /// ueberspringt es (id 0), und gezeichnet wird nur, wo Befehle anstehen.
     fn rt_abraeumen_jetzt(&mut self, i: usize) {
-        let leer: raylib::ffi::RenderTexture2D = unsafe { std::mem::zeroed() };
-        let neu = RenderTarget::neu(unsafe { RenderTexture2D::from_raw(leer) }, false);
-        let alt = std::mem::replace(&mut self.render_targets[i], neu);
+        let alt = std::mem::replace(&mut self.render_targets[i], RenderTarget::leer());
         drop(alt);
     }
 
@@ -3110,9 +3473,21 @@ impl Graphics {
         let i = self.check_rt(idx, "RENDERTARGET_BEGIN")?;
         self.active_rt = Some(i);
         self.rt_vom_programm = true;
+        // Nur der erste Beginn im Bild zaehlt: ab da steht etwas an.
+        if self.render_targets[i].cmds.is_empty() {
+            self.rt_begonnen += 1;
+            self.render_targets[i].begonnen = self.rt_begonnen;
+        }
         Ok(())
     }
-    pub fn rendertarget_end(&mut self) { self.active_rt = None; self.rt_vom_programm = false; }
+    pub fn rendertarget_end(&mut self) -> Result<(), String> {
+        self.active_rt = None;
+        self.rt_vom_programm = false;
+        if std::mem::take(&mut self.rt_selbst) {
+            return Err("RENDERTARGET_END: ein RENDERTARGET_DRAW hat das Ziel in sich selbst gezeichnet, das geht nicht -- fuer Schweife und Rueckkopplung ein zweites Ziel dazwischen nehmen".into());
+        }
+        Ok(())
+    }
 
     /// RENDERTARGET_IMAGE(rt): der Inhalt eines Render-Targets als IMAGE --
     /// was seit RENDERTARGET_BEGIN aufgezeichnet ist, wird dafuer SOFORT
@@ -3130,20 +3505,11 @@ impl Graphics {
         if !self.render_targets[i].cmds.is_empty() {
             self.ausweich_nachladen();
             let Graphics { rl, thread, textures, fonts, ausweich, font_glyphs, render_targets, cam3d, .. } = self;
-            let cmds = std::mem::take(&mut render_targets[i].cmds);
-            let synth = [Layer { z: 0, cmds }];
-            let clear = if render_targets[i].behalten { None } else { Some(Color::new(0, 0, 0, 0)) };
-            let empty_set = std::collections::HashSet::new();
-            let empty_map = std::collections::HashMap::new();
-            let empty_emis = std::collections::HashMap::new();
-            let ausweich: &[Ausweich] = ausweich.as_slice();
-            let font_glyphs: &[std::collections::HashSet<u32>] = font_glyphs.as_slice();
-            let mut tx = rl.begin_texture_mode(thread, &mut render_targets[i].rt);
-            // Dieselben Argumente wie beim FLIP: Massstab 1, keine 3D-Szene.
-            render_scene(&mut tx, 1, clear, &synth, &[0], textures, fonts, ausweich, font_glyphs,
-                &[], *cam3d, &[], None,
-                (-1, -1, -1, -1), &empty_set, &empty_map, &empty_emis,
-                (false, 0, 0, 0), &[], None, None, None, None);
+            let v = ZielVorrat { textures, fonts, ausweich, font_glyphs, cam: *cam3d };
+            // Erst, was dieses Ziel zeigt -- sonst stuende dort das vorige Bild.
+            for k in ziel_folge(&[i], |k| render_targets[k].braucht()) {
+                ziel_abspielen(rl, thread, render_targets, k, &v, k != i);
+            }
         }
         let mut img = self.render_targets[i].rt.texture().load_image()
             .map_err(|e| format!("RENDERTARGET_IMAGE: {}", e))?;
@@ -3550,9 +3916,15 @@ impl Graphics {
     /// Zeichnet das Target (seine Textur) an Position x,y, skaliert + getoent.
     pub fn rendertarget_draw(&mut self, idx: i64, x: i32, y: i32, scale: f64, tint: Option<i64>, flip_v: bool) -> Result<(), String> {
         let i = self.check_rt(idx, "RENDERTARGET_DRAW")?;
+        // Sich selbst zeichnen geht nicht. Gemeldet wird es erst beim
+        // RENDERTARGET_END: meist ist naemlich genau das vergessen, und dann
+        // sagt FLIP, was fehlt.
+        if self.active_rt == Some(i) { self.rt_selbst = true; return Ok(()); }
         let (x, y) = self.w2s(x, y);
         let tcol = match tint { Some(c) => col(c), None => Color::WHITE };
-        self.emit(Cmd::RtDraw(i, x, y, (scale * self.cam_zoom).max(0.0) as f32, tcol, flip_v));
+        // Wie w2s/ssize: in einem Ziel gilt die Kamera nicht.
+        let zoom = if self.active_rt.is_some() { 1.0 } else { self.cam_zoom };
+        self.emit(Cmd::RtDraw(i, x, y, (scale * zoom).max(0.0) as f32, tcol, flip_v));
         Ok(())
     }
 
@@ -4340,10 +4712,7 @@ impl Graphics {
     /// Pixelfarbe eines geladenen Bildes lesen -> 0xRRGGBB, -1 wenn ungueltig.
     pub fn get_pixel(&mut self, idx: i64, x: i32, y: i32) -> i64 {
         if !self.tex_ok(idx) { return -1; }
-        let img = &mut self.textures[idx as usize].img;
-        if x < 0 || y < 0 || x >= img.width || y >= img.height { return -1; }
-        let c = img.get_color(x, y);
-        ((c.r as i64) << 16) | ((c.g as i64) << 8) | (c.b as i64)
+        bild_punkt(&mut self.textures[idx as usize].img, x, y, false)
     }
 
     // --- Beleuchtung (Blinn-Phong via rlights-Shader) ---
@@ -5252,15 +5621,8 @@ impl Graphics {
     /// IMAGE_TO_BUFFER: das Bild als PNG-Bytes (raylib schreibt in den
     /// Speicher nur PNG). `ohne_alpha` wie bei IMAGE_SAVE.
     pub fn image_to_buffer(&mut self, idx: i64, ohne_alpha: bool) -> Result<Vec<u8>, String> {
-        let mut img = self.src_image(idx, "IMAGE_TO_BUFFER")?;
-        let ziel = if ohne_alpha { raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8 }
-                   else { raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
-        // ExportImageToMemory kennt nur die unkomprimierten 8-Bit-Formate.
-        img.set_format(ziel);
-        let daten = img.export_image_to_memory(".png")
-            .map_err(|e| format!("IMAGE_TO_BUFFER: {}", e))?;
-        if daten.is_empty() { return Err("IMAGE_TO_BUFFER: raylib hat nichts geschrieben".into()); }
-        Ok(daten.to_vec())
+        let img = self.src_image(idx, "IMAGE_TO_BUFFER")?;
+        bild_als_png(img, ohne_alpha)
     }
 
     // --- Blend-Modes (Batch 2) ---
@@ -5293,7 +5655,7 @@ impl Graphics {
         Self::check_gentex_dims(fn_, eng(breit * s), eng(zeilen * s)).map(|_| ())
     }
 
-    fn check_gentex_dims(fn_: &str, w: i32, h: i32) -> Result<(i32, i32), String> {
+    pub(crate) fn check_gentex_dims(fn_: &str, w: i32, h: i32) -> Result<(i32, i32), String> {
         let w = w.max(1);
         let h = h.max(1);
         match (w as i64).checked_mul(h as i64) {
@@ -6120,15 +6482,8 @@ impl Graphics {
                 _ => return Ok(h),
             }
         }
-        // Vorher pruefen: raylib sagt sonst nur "image data is null, either
-        // the file doesnt exist or the image type is unsupported".
-        crate::builtins::datei_da(path, "LOADIMAGE")?;
-        // CPU-Image laden (fuer imgfx) + GPU-Textur daraus. Die Bytes liest
-        // Rust (`std::fs` kann jeden Pfad), nicht raylib: dessen `fopen`
-        // scheiterte unter Windows an Umlauten im Pfad und meldete dann
-        // "beschaedigt" (Bildzwilling, Befund 6).
-        let bytes = std::fs::read(path).map_err(|e| crate::builtins::datei_fehler("LOADIMAGE", path, &e))?;
-        let img = bild_dekodieren(&bytes, "LOADIMAGE", Some(path))?;
+        // CPU-Image laden (fuer imgfx) + GPU-Textur daraus.
+        let (img, bytes) = bild_datei_laden(path)?;
         let tex = self.rl.load_texture_from_image(&self.thread, &img).map_err(|e| format!("LOADIMAGE: {}", e))?;
         self.textures.push(Tex { tex, img });
         self.tex_frei.push(false);
@@ -6273,12 +6628,7 @@ impl Graphics {
 
     /// Die Punkte eines Bildes als RGBA (Zeile fuer Zeile) -- fuer PDF_IMAGE.
     pub fn image_rgba(&self, idx: i64, fn_: &str) -> Result<(Vec<u8>, u32, u32), String> {
-        let mut img = self.src_image(idx, fn_)?;
-        img.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-        let (w, h) = (img.width.max(0) as usize, img.height.max(0) as usize);
-        if w == 0 || h == 0 { return Err(format!("{}: das Bild ist leer", fn_)); }
-        let px = unsafe { std::slice::from_raw_parts(img.data as *const u8, w * h * 4) }.to_vec();
-        Ok((px, w as u32, h as u32))
+        bild_rgba(self.src_image(idx, fn_)?, fn_)
     }
 
     fn src_image(&self, idx: i64, fn_: &str) -> Result<Image, String> {
@@ -6288,12 +6638,8 @@ impl Graphics {
 
     // --- imgfx (immutable: liefern neues IMAGE-Handle) ---
     pub fn image_scale(&mut self, idx: i64, w: i32, h: i32) -> Result<i64, String> {
-        if w <= 0 || h <= 0 { return Err("IMAGE_SCALE: w und h muessen > 0 sein".into()); }
-        // Dieselbe Grenze wie IMAGE_NEW: IMAGE_SCALE(b, 50000, 50000) war ein
-        // Speicherzugriffsfehler in raylib (0xC0000005).
-        Self::check_gentex_dims("IMAGE_SCALE", w, h)?;
-        let mut img = self.src_image(idx, "IMAGE_SCALE")?;
-        img.resize(w, h);
+        skalier_mass_pruefen(w, h)?;
+        let img = bild_skaliert(self.src_image(idx, "IMAGE_SCALE")?, w, h, None)?;
         self.push_tex_from_image(img)
     }
     /// IMAGE_SCALE mit Filter (`lanczos`, `bikubisch`, `box`, `hamming`,
@@ -6301,11 +6647,9 @@ impl Graphics {
     /// mit raylibs stb_image_resize -- ein Muster aus einem Foto haengt an
     /// diesen Zahlen. Ohne Filter bleibt es bei raylibs Glaetten.
     pub fn image_scale_filter(&mut self, idx: i64, w: i32, h: i32, filter: crate::resample::Filter) -> Result<i64, String> {
-        if w <= 0 || h <= 0 { return Err("IMAGE_SCALE: w und h muessen > 0 sein".into()); }
-        Self::check_gentex_dims("IMAGE_SCALE", w, h)?;
-        let (px, b, hh) = self.image_rgba(idx, "IMAGE_SCALE")?;
-        let neu = crate::resample::skalieren(&px, b as usize, hh as usize, w as usize, h as usize, filter);
-        self.bild_aus_rgba(&neu, w, h, "IMAGE_SCALE")
+        skalier_mass_pruefen(w, h)?;
+        let img = bild_skaliert(self.src_image(idx, "IMAGE_SCALE")?, w, h, Some(filter))?;
+        self.push_tex_from_image(img)
     }
     /// IMAGE_ENHANCE: Helligkeit, Kontrast, Saettigung wie Pillows
     /// `ImageEnhance` (1.0 = unveraendert, 0.0 = schwarz / grau / Graustufen).
@@ -6391,8 +6735,7 @@ impl Graphics {
     }
     pub fn image_crop(&mut self, idx: i64, x: i32, y: i32, w: i32, h: i32) -> Result<i64, String> {
         if w <= 0 || h <= 0 { return Err("IMAGE_CROP: w und h muessen > 0 sein".into()); }
-        let mut img = self.src_image(idx, "IMAGE_CROP")?;
-        img.crop(Rectangle::new(x as f32, y as f32, w as f32, h as f32));
+        let img = bild_zugeschnitten(self.src_image(idx, "IMAGE_CROP")?, x, y, w, h)?;
         self.push_tex_from_image(img)
     }
     pub fn image_resize_canvas(&mut self, idx: i64, w: i32, h: i32, offx: i32, offy: i32, fill: i64) -> Result<i64, String> {
@@ -6792,8 +7135,11 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// `zeichen`. Gemerkt je (Schrift, Groesse); fehlt ein Zeichen, wird mit
     /// der Vereinigung neu geladen. Liefert (raylib-Groesse, Abstand der
     /// Oberkante ueber der Grundlinie) in Pixeln.
+    ///
+    /// Ohne `self`: das Bildlager ohne OpenGL (bildlager.rs) rechnet die
+    /// Vorschau mit seinem eigenen Vorrat an Schriften.
     #[cfg(feature = "pdf")]
-    fn vorschau_schrift(&mut self, name: &str, daten: &[u8], geviert_px: f64, zeichen: &str) -> Option<(i32, f64)> {
+    fn vorschau_schrift(vorrat: &mut VorschauSchriften, name: &str, daten: &[u8], geviert_px: f64, zeichen: &str) -> Option<(i32, f64)> {
         let face = ttf_parser::Face::parse(daten, 0).ok()?;
         let hhea = face.tables().hhea;
         let hoehe = (hhea.ascender as f64 - hhea.descender as f64).max(1.0);
@@ -6801,17 +7147,17 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let groesse = ((geviert_px * hoehe / em).round() as i32).max(4);
         let oben = hhea.ascender as f64 * geviert_px / em;
         let schluessel = (name.to_string(), groesse);
-        let fehlt = match self.vorschau_schriften.get(&schluessel) {
+        let fehlt = match vorrat.get(&schluessel) {
             Some((_, da)) => zeichen.chars().any(|c| !da.contains(c)),
             None => true,
         };
         if fehlt {
-            let mut alle: String = self.vorschau_schriften.get(&schluessel).map(|(_, d)| d.clone()).unwrap_or_else(|| {
+            let mut alle: String = vorrat.get(&schluessel).map(|(_, d)| d.clone()).unwrap_or_else(|| {
                 (32u8..127).map(|b| b as char).collect::<String>() + "äöüÄÖÜß€§°²³µ½–—„“”‚‘’…·×÷"
             });
             for c in zeichen.chars() { if !alle.contains(c) { alle.push(c); } }
-            let font = ohne_warnungen(|| self.rl.load_font_from_memory(&self.thread, ".ttf", daten, groesse, Some(&alle))).ok()?;
-            self.vorschau_schriften.insert(schluessel, (font, alle));
+            let font = schrift_aus_speicher(daten, groesse, &alle)?;
+            vorrat.insert(schluessel, (font, alle));
         }
         Some((groesse, oben))
     }
@@ -6824,10 +7170,18 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// anders als auf dem Papier. Ohne Schriftdaten bleibt es die Pixelschrift.
     #[cfg(feature = "pdf")]
     pub fn pdf_vorschau(&mut self, ops: &[crate::pdf::Op], breite_mm: f64, hoehe_mm: f64, breite_px: i32, schriften: &[Option<(String, crate::pdf::SchriftDaten)>]) -> Result<i64, String> {
+        let img = Self::pdf_vorschau_bild(ops, breite_mm, hoehe_mm, breite_px, schriften, &mut self.vorschau_schriften);
+        self.push_tex_from_image(img)
+    }
+
+    /// Die Vorschau als Bild, ohne Fenster und ohne GL: alles hier rechnet
+    /// raylib auf der CPU (die Schriften ueber ihre Zeichenbilder).
+    #[cfg(feature = "pdf")]
+    pub(crate) fn pdf_vorschau_bild(ops: &[crate::pdf::Op], breite_mm: f64, hoehe_mm: f64, breite_px: i32, schriften: &[Option<(String, crate::pdf::SchriftDaten)>], vorrat: &mut VorschauSchriften) -> Image {
         use crate::pdf::Op;
         let breite_px = breite_px.clamp(32, 4096);
         let f = breite_px as f64 / breite_mm.max(1.0);
-        // Erst die Schriften laden (das braucht &mut self), dann zeichnen.
+        // Erst die Schriften laden (das braucht den Vorrat veraenderlich), dann zeichnen.
         let mut je_op: Vec<Option<(String, i32, f64)>> = Vec::with_capacity(ops.len());
         for op in ops {
             let mut e = None;
@@ -6835,7 +7189,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                 if *winkel == 0.0 {
                     if let Some(Some((name, daten))) = schriften.get(*schrift) {
                         let geviert = groesse_pt * 25.4 / 72.0 * f;
-                        if let Some((g, oben)) = self.vorschau_schrift(name, daten.bytes(), geviert, text) {
+                        if let Some((g, oben)) = Self::vorschau_schrift(vorrat, name, daten.bytes(), geviert, text) {
                             e = Some((name.clone(), g, geviert - oben));
                         }
                     }
@@ -6865,7 +7219,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                         // ab; ein rechtsbuendiger Betrag endete so 12 Punkte
                         // zu frueh.
                         let daten = match op { Op::Text { schrift, .. } => schriften.get(*schrift).and_then(|s| s.as_ref()), _ => None };
-                        if let (Some((font, _)), Some((_, d))) = (self.vorschau_schriften.get(&(name.clone(), *g)), daten) {
+                        if let (Some((font, _)), Some((_, d))) = (vorrat.get(&(name.clone(), *g)), daten) {
                             let ytop = (*y * f + *versatz) as f32;
                             let col = farbe(*c, *deck);
                             match rustybuzz::Face::from_slice(d.bytes(), 0) {
@@ -6874,13 +7228,27 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                                     let mut puffer = rustybuzz::UnicodeBuffer::new();
                                     puffer.push_str(text);
                                     let geformt = rustybuzz::shape(&face, &[], puffer);
+                                    // Je Cluster der GANZE Teiltext bis zum
+                                    // naechsten Cluster: eine Ligatur ("ff",
+                                    // "ffl" in Serif) ist EINE Glyphe fuer
+                                    // mehrere Zeichen. Bis 2026.62 stand hier
+                                    // nur das erste Zeichen -- "Hoffmann" kam
+                                    // als "Hof mann". Mehrere Glyphen eines
+                                    // Clusters (Grundzeichen + Akzent) setzen
+                                    // den Teiltext nur an der ersten.
+                                    let infos = geformt.glyph_infos();
+                                    let mut grenzen: Vec<usize> = infos.iter().map(|i| i.cluster as usize).collect();
+                                    grenzen.sort_unstable();
+                                    grenzen.dedup();
                                     let mut stift = 0.0f64;
-                                    for (info, lage) in geformt.glyph_infos().iter().zip(geformt.glyph_positions()) {
-                                        if let Some(ch) = text.get(info.cluster as usize..).and_then(|r| r.chars().next()) {
-                                            if !ch.is_whitespace() {
+                                    for (k, (info, lage)) in infos.iter().zip(geformt.glyph_positions()).enumerate() {
+                                        let anfang = info.cluster as usize;
+                                        let erste = k == 0 || infos[k - 1].cluster != info.cluster;
+                                        let ende = grenzen.iter().copied().find(|&c| c > anfang).unwrap_or(text.len());
+                                        if let Some(teil) = text.get(anfang..ende) {
+                                            if erste && !teil.chars().all(char::is_whitespace) {
                                                 let gx = *x * f + (stift + lage.x_offset as f64) * mass;
-                                                let mut z = [0u8; 4];
-                                                img.draw_text_ex(font, ch.encode_utf8(&mut z), Vector2::new(gx as f32, ytop - (lage.y_offset as f64 * mass) as f32), *g as f32, 0.0, col);
+                                                img.draw_text_ex(font, teil, Vector2::new(gx as f32, ytop - (lage.y_offset as f64 * mass) as f32), *g as f32, 0.0, col);
                                             }
                                         }
                                         stift += lage.x_advance as f64;
@@ -6892,13 +7260,13 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                         }
                     }
                     if *winkel == 0.0 {
-                        img.draw_text(text, px(*x), px(*y), groesse, farbe(*c, *deck));
+                        bild_text_standard(&mut img, text, px(*x), px(*y), groesse, farbe(*c, *deck));
                         continue;
                     }
                     // gedreht: den Text als Bild setzen und Punkt fuer Punkt
                     // um (x, y) gedreht hineinmischen (gegen den Uhrzeigersinn;
                     // y zeigt nach unten)
-                    let mut t = Image::image_text(text, groesse, farbe(*c, *deck));
+                    let mut t = text_bild_standard(text, groesse, farbe(*c, *deck));
                     t.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
                     let (tw, th) = (t.width, t.height);
                     let quelle = unsafe { std::slice::from_raw_parts(t.data as *const u8, (tw * th * 4).max(0) as usize) };
@@ -6992,7 +7360,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                 }
             }
         }
-        self.push_tex_from_image(img)
+        img
     }
 
     /// Ein neues Bild anlegen (IMAGE_NEW). Ohne Farbe: vollstaendig DURCHSICHTIG.
@@ -7004,9 +7372,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// es braucht einen eigenen Weg. Fuer eine leere Ebene ist genau das der
     /// Normalfall.
     pub fn image_new(&mut self, w: i32, h: i32, farbe: Option<i64>) -> Result<i64, String> {
-        let (w, h) = Self::check_gentex_dims("IMAGE_NEW", w, h)?;
-        let c = match farbe { Some(v) => col(v), None => Color::new(0, 0, 0, 0) };
-        self.push_tex_from_image(Image::gen_image_color(w, h, c))
+        let img = bild_leer(w, h, farbe)?;
+        self.push_tex_from_image(img)
     }
 
     /// Einen Bereich vollstaendig durchsichtig machen (IMAGE_CLEAR) -- der
@@ -7067,9 +7434,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// Schwarz zurueck. Deshalb ein eigener Getter statt eines vierten Bytes.
     pub fn get_alpha(&mut self, idx: i64, x: i32, y: i32) -> i64 {
         if !self.tex_ok(idx) { return -1; }
-        let img = &mut self.textures[idx as usize].img;
-        if x < 0 || y < 0 || x >= img.width || y >= img.height { return -1; }
-        img.get_color(x, y).a as i64
+        bild_punkt(&mut self.textures[idx as usize].img, x, y, true)
     }
 
     /// Mehrere Bilder als animiertes GIF schreiben (IMAGE_SAVE_GIF).
@@ -7108,17 +7473,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// sichert den BILDSCHIRM, nicht ein Bild.
     pub fn image_save(&mut self, idx: i64, pfad: &str, ohne_alpha: bool) -> Result<(), String> {
         let img = self.src_image(idx, "IMAGE_SAVE")?;
-        if ohne_alpha {
-            // Ohne Deckkraft-Kanal (RGB): Druckdienste lehnen ein PNG mit
-            // Alphakanal ab, auch wenn jeder Punkt deckend ist. Die Deckkraft
-            // wird dabei WEGGELASSEN, nicht verrechnet -- wer einen Grund will,
-            // legt das Bild vorher mit IMAGE_DRAW_IMAGE auf ein deckendes.
-            let mut kopie = img.clone();
-            kopie.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
-            bild_schreiben(&kopie, pfad, "IMAGE_SAVE")
-        } else {
-            bild_schreiben(&img, pfad, "IMAGE_SAVE")
-        }
+        bild_speichern(&img, pfad, ohne_alpha)
     }
 
     fn cache_image_alias(&mut self, alias: &str, handle: i64) {
@@ -7954,7 +8309,14 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         // waehrend einer laufenden Aufnahme -- und eine solche schliesst der
         // Wachtposten oben aus. Jede neue Aufnahme setzt den Zeiger neu.
         let list = Box::new(self.rl.load_automation_event_list(Some(path.into())));
-        self.auto_events = list.events();
+        let ereignisse = list.events();
+        // Erst alle pruefen, dann uebernehmen: eine abgelehnte Datei laesst
+        // eine laufende Wiedergabe in Ruhe.
+        for (i, e) in ereignisse.iter().enumerate() {
+            ereignis_pruefen(e.get_type(), e.params())
+                .map_err(|m| format!("AUTOMATION_PLAY: '{}', Ereignis {}: {}", path, i + 1, m))?;
+        }
+        self.auto_events = ereignisse;
         // Aufsteigend nach Frame -- die Wiedergabe laeuft strikt vorwaerts.
         self.auto_events.sort_by_key(|e| e.frame());
         // Weg E, Stufe 4: Zeilen `n Bild Flaeche Art a b` fuer native Fenster.
@@ -8659,23 +9021,6 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.uhr_jetzt()
     }
 
-    /// OPENURL(adresse$): Adresse im Standardbrowser oeffnen (Itch-Seite,
-    /// Anleitung, Mitmach-Link aus dem Spiel heraus).
-    ///
-    /// Absichtlich auf http/https begrenzt: raylibs OpenURL reicht die
-    /// Zeichenkette an die Shell weiter, und ein `file:`- oder gar
-    /// Programm-Schema waere damit ein Weg, aus einem harmlos wirkenden
-    /// DH-Programm heraus Beliebiges zu starten.
-    pub fn open_url(&self, url: &str) -> Result<(), String> {
-        let low = url.trim().to_ascii_lowercase();
-        if !(low.starts_with("http://") || low.starts_with("https://")) {
-            return Err(format!(
-                "OPENURL: nur http:// und https:// erlaubt (bekam '{}')", url));
-        }
-        raylib::misc::open_url(url.trim());
-        Ok(())
-    }
-
     // --- Monitore / Display-Infos (raylib GetMonitor*) ---
     // Alle Monitor-Masse sind ECHTE OS-Pixel (kein Screen-Scale), denn sie
     // beschreiben die Hardware, nicht das logische SCREEN-Raster. Monitor-Index
@@ -9249,55 +9594,18 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let emis_ref: &std::collections::HashMap<usize, (f32, f32, f32, f32)> = emissive;
         let cam = *cam3d;
         // Render-Targets zuerst auf ihre Texturen rendern (nur die, in die dieser
-        // Frame gezeichnet wurde -- leere behalten ihren Inhalt). 2D-only: eigene
-        // synthetische Ein-Layer-Szene, transparent gecleart, kein 3D/Licht/RtDraw.
+        // Frame gezeichnet wurde -- leere behalten ihren Inhalt), und jedes nach
+        // denen, die es selbst zeigt. Bis 2026.62 gab es fuer RENDERTARGET_DRAW
+        // in einem Ziel gar keine anderen Ziele: es zeichnete still nichts.
         {
-            let empty_set = std::collections::HashSet::new();
-            let empty_map = std::collections::HashMap::new();
-            let empty_emis = std::collections::HashMap::new();
-            let clear_rt = Color::new(0, 0, 0, 0);
-            for i in 0..render_targets.len() {
-                if render_targets[i].cmds.is_empty() { continue; }
-                let cmds = std::mem::take(&mut render_targets[i].cmds);
-                let synth = [Layer { z: 0, cmds }];
-                // Ein behaltenes Target wird NICHT geleert -- der neue Inhalt
-                // legt sich ueber den alten. Das ist der ganze Trick hinter
-                // Rueckkopplung/Nachzieheffekten.
-                let behalten = render_targets[i].behalten;
-                let m = render_targets[i].mass;
-                let (vx, vy) = render_targets[i].versatz;
-                let abbild = m != 1.0 || vx != 0.0 || vy != 0.0;
-                // Glas darf aus diesem Ziel zuruecklesen (echte Fenster,
-                // Renderziele des Programms) -- in seiner Groesse.
-                let (rw, rh) = (render_targets[i].rt.texture.width, render_targets[i].rt.texture.height);
-                let roh: raylib::ffi::RenderTexture2D = *render_targets[i].rt;
-                let mut tx = rl.begin_texture_mode(thread, &mut render_targets[i].rt);
-                UNSCHAERFE_ZIEL.with(|z| z.set(Some((rw, rh))));
-                SCHICHT_ZIEL.with(|z| z.set(Some((rw, rh, Some(roh)))));
-                let clear = if behalten { None } else { Some(clear_rt) };
-                // Maßstab 1, NICHT der Fenster-Maßstab `s`: ein Render-Target
-                // hat seine EIGENE Pixelgroesse. Mit `s` wurde der Inhalt im
-                // Vollbild (s=2) doppelt so gross in ein Ziel fester Groesse
-                // gezeichnet -- alles rechts/unten davon fiel weg, und in einem
-                // behaltenen Target blieben die abgeschnittenen Raender stehen
-                // ("die Kurven kleben am rechten Rand"). Hochskaliert wird beim
-                // Stempeln (Cmd::RtDraw rechnet dort mit `s`), nicht hier.
-                // Ein natives Fenster auf einem Schirm anderer Dichte: die
-                // Matrix vergroessert die Geometrie (glatt, ohne Rundung je
-                // Ecke), Text und Scissor lesen `RT_MASS`.
-                // Ein Popup-Fenster zeigt seinen Eigner ab dem Versatz.
-                if abbild {
-                    RT_MASS.with(|c| c.set(m));
-                    RT_VERSATZ.with(|c| c.set((vx, vy)));
-                    unsafe { raylib::ffi::rlPushMatrix(); raylib::ffi::rlScalef(m, m, 1.0); raylib::ffi::rlTranslatef(-vx, -vy, 0.0); }
-                }
-                render_scene(&mut tx, 1, clear, &synth, &[0], textures, fonts, ausweich, font_glyphs,
-                    &[], cam, &[], None, (-1, -1, -1, -1), &empty_set, &empty_map, &empty_emis,
-                    (false, 0, 0, 0), &[], None, None, None, None);
-                schicht_abschliessen();
-                if abbild { unsafe { raylib::ffi::rlPopMatrix(); } RT_MASS.with(|c| c.set(1.0)); RT_VERSATZ.with(|c| c.set((0.0, 0.0))); }
-                UNSCHAERFE_ZIEL.with(|z| z.set(None));
-                SCHICHT_ZIEL.with(|z| z.set(None));
+            let mut wurzeln: Vec<usize> = (0..render_targets.len()).filter(|&i| !render_targets[i].cmds.is_empty()).collect();
+            // Das zuletzt begonnene zuerst: zeichnen sich zwei gegenseitig, geht
+            // es so in der Reihenfolge des Programms, und das erste sieht vom
+            // zweiten das vorige Bild.
+            wurzeln.sort_by_key(|&i| std::cmp::Reverse(render_targets[i].begonnen));
+            let v = ZielVorrat { textures, fonts, ausweich, font_glyphs, cam };
+            for i in ziel_folge(&wurzeln, |i| render_targets[i].braucht()) {
+                ziel_abspielen(rl, thread, render_targets, i, &v, false);
             }
         }
         let rts: &[RenderTarget] = render_targets;
@@ -11468,6 +11776,34 @@ mod belegung_tests {
         assert_eq!(belegung_aus(&k)[25], 122);
         let leer: [Option<String>; 26] = std::array::from_fn(|_| None);
         assert_eq!(belegung_aus(&leer)[0], 97);
+    }
+}
+
+/// Passt ein Ereignis einer Aufnahmedatei in raylibs Eingabe-Zustand?
+/// `PlayAutomationEvent` nimmt die Nummern aus der Datei ungeprueft als
+/// Feldindex -- eine falsche schrieb in fremden Speicher (Absturz ohne
+/// Meldung). Art und Grenzen aus rcore.c (`AutomationEventType`, `MAX_*`).
+fn ereignis_pruefen(art: u32, p: [i32; 4]) -> Result<(), String> {
+    let nummer = |was: &str, n: i32, anzahl: i32| {
+        if (0..anzahl).contains(&n) { return Ok(()); }
+        Err(format!("{} {} gibt es nicht (erlaubt 0 bis {})", was, n, anzahl - 1))
+    };
+    match art {
+        1..=4 => {
+            // KEY_* aus Drachenhauch ist hier die haeufigste Verwechslung.
+            if !(0..512).contains(&p[0]) {
+                if let Some(k) = map_key(p[0] as i64) {
+                    return Err(format!("Taste {} gibt es nicht -- eine Aufnahme zaehlt wie raylib, dort ist es die {}", p[0], k as i32));
+                }
+            }
+            nummer("Taste", p[0], 512)
+        }
+        5 | 6 => nummer("Maustaste", p[0], 8),
+        9 | 10 => nummer("Gamepad", p[0], 4),
+        11 | 12 => nummer("Gamepad", p[0], 4).and_then(|_| nummer("Gamepad-Knopf", p[1], 32)),
+        13 => nummer("Gamepad", p[0], 4).and_then(|_| nummer("Gamepad-Achse", p[1], 8)),
+        14..=16 => nummer("Beruehrung", p[0], 8),
+        _ => Ok(()),
     }
 }
 

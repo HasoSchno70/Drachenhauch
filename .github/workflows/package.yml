@@ -11,6 +11,11 @@ on:
         type: string
         required: false
         default: ""
+      vorschau:
+        description: "Kennung einer Vorschau (<datum>.<commit>, vorschau.yml), sonst leer"
+        type: string
+        required: false
+        default: ""
 
 # Die Pakete OHNE Python fuer macOS und Linux, manuell ueber den Actions-Tab
 # ("Run workflow") -- NICHT Teil der push/PR-CI, weil ein Lauf mit Grafik
@@ -40,8 +45,12 @@ jobs:
         # mit 64-Bit-Raspberry-Pi-OS): Grafik ueber OpenGL ES (Feature `gles`),
         # weil der Pi kein OpenGL 3.3 kann. Die Pins (gpio/i2c/spi) stecken
         # unter Linux ohnehin in jedem Bau.
+        #
+        # Linux nicht auf ubuntu-latest: dhrt verlangt die glibc des Laeufers,
+        # auf dem es gebaut ist -- auf einem neueren gebaut, startet es auf
+        # Ubuntu 24.04 nicht mehr (siehe modul.yml, dort steht dieselbe Grenze).
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             grafik: graphics
           - os: ubuntu-24.04-arm
             grafik: gles
@@ -51,6 +60,9 @@ jobs:
     env:
       CFLAGS: -DMAX_CHAR_PRESSED_QUEUE=256
       CARGO_PROFILE_RELEASE_LTO: thin
+      GLIBC: "2.39"
+      # Leer ausser in vorschau.yml: dann nennt dhrt --version Datum und Commit.
+      DHRT_VORSCHAU: ${{ inputs.vorschau }}
       # Die Proben unten erwarten deutsche Meldungen ("Kein Fenster moeglich").
       # Seit 2026.52 spricht dhrt ohne DHRT_LANG die Sprache des Systems, und
       # die Laeufer sprechen Englisch -- der erste Release-Lauf fiel daran.
@@ -104,6 +116,17 @@ jobs:
           CARGO_TARGET_DIR=target/laufzeit-spiel cargo build --release --locked --features "${{ matrix.grafik }} dialogs physik jit ffi"
           cp target/laufzeit-spiel/release/dhrt target/release/laufzeiten/dhrt-spiel
           ls -l target/release/laufzeiten
+
+      - name: Nicht neuer als die zugesagte glibc (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          hoch=$(find rust/drachenhauch_runtime/target/release/dhrt rust/drachenhauch_runtime/target/release/laufzeiten -type f -exec objdump -T {} + 2>/dev/null | grep -oE 'GLIBC_2\.[0-9]+' | sort -uV | tail -1 || true)
+          echo "braucht ${hoch:-keine}, erlaubt bis GLIBC_$GLIBC"
+          if [ "$(printf '%s\n' "${hoch:-GLIBC_2.0}" "GLIBC_$GLIBC" | sort -V | tail -1)" != "GLIBC_$GLIBC" ]; then
+            echo "::error::dhrt: $hoch ist neuer als GLIBC_$GLIBC"
+            exit 1
+          fi
 
       - name: Laufzeit ansehen
         run: rust/drachenhauch_runtime/target/release/dhrt --version

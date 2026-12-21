@@ -191,6 +191,8 @@ mod graphics;
 mod schriftschaerfe;
 #[cfg(feature = "graphics")]
 mod bildschaerfe;
+#[cfg(feature = "graphics")]
+mod bildlager;
 #[cfg(feature = "svg")]
 mod svg;
 #[cfg(feature = "graphics")]
@@ -507,7 +509,12 @@ fn main_innen() -> ExitCode {
         // gehoeren alle Argumente -- `meinspiel.exe --version` soll das
         // Spiel starten und nicht die Runtime ausfragen.
         if raw.len() >= 2 && matches!(raw[1].as_str(), "--version" | "-V") {
-            println!("dhrt {}", fassung());
+            // Eine Vorschau sagt Datum und Commit dazu -- hinter der Nummer,
+            // die zweite Spalte bleibt die Fassung (release.yml liest sie).
+            match crate::paket::vorschau() {
+                Some(v) => println!("dhrt {} (Vorschau {})", fassung(), v),
+                None => println!("dhrt {}", fassung()),
+            }
             println!("{}", eingebaut());
             return ExitCode::SUCCESS;
         }
@@ -1509,7 +1516,15 @@ fn sammlung_laufen(exe: &std::path::Path, pfad: &std::path::Path, filter: Option
             std::env::current_dir().map(|c| c.join(&eltern)).unwrap_or(eltern)
         }
     };
-    let wurzel = std::env::temp_dir().join(format!("dhrt_test_{}_{}", std::process::id(), stamm));
+    // Die laufende Nummer trennt die Sammlungen eines Laufs: zwei gleichen
+    // Namens in verschiedenen Ordnern (`handles.dhtest` gibt es hier zweimal)
+    // laufen nebeneinander und teilten sich sonst fall_0, fall_1 ... Der Name
+    // ist nur noch fuers Auge -- gekuerzt, damit der Pfad unter Windows kurz
+    // bleibt (MAX_PATH).
+    static SAMMLUNG_NR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let nr = SAMMLUNG_NR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stamm: String = stamm.chars().take(24).collect();
+    let wurzel = std::env::temp_dir().join(format!("dhrt_test_{}_{}_{}", std::process::id(), nr, stamm));
     let _ = std::fs::create_dir_all(&wurzel);
     let faelle = Arc::new(faelle);
     let naechster = Arc::new(Mutex::new(0usize));

@@ -13,10 +13,13 @@
 //! der Renderer ist das Betriebssystem:
 //!
 //! - **Windows:** GDI ueber das `windows`-Crate (das ohnehin im Baum liegt):
-//!   `CreateDC` auf den Drucker, `StartDoc`/`StartPage`, Text mit den
-//!   GDI-Geschwistern der eingebauten Schriften (sans -> Arial, serif ->
-//!   Times New Roman, mono -> Courier New), Linien und Rechtecke; der
-//!   Treiber rastert. Millimeter werden ueber `GetDeviceCaps` in
+//!   `CreateDC` auf den Drucker, `StartDoc`/`StartPage`, Text, Linien und
+//!   Rechtecke; der Treiber rastert. Text steht in DERSELBEN Schrift und an
+//!   denselben Stellen wie im PDF (`Druckschrift`): ist genau diese Schrift
+//!   in Windows installiert, geht er als Text an den Treiber, sonst als
+//!   gefuellte Umrisse. Bis 2026.62 druckte GDI stattdessen Arial, Times New
+//!   Roman oder Courier New -- eine geladene Georgia kam als Arial heraus.
+//!   Millimeter werden ueber `GetDeviceCaps` in
 //!   Geraeteeinheiten gerechnet, der nicht druckbare Rand (`PHYSICALOFFSET`)
 //!   abgezogen -- unsere Masse gelten ab Papierkante, GDIs ab dem druckbaren
 //!   Bereich. Eine `zieldatei` geht als `DOCINFO.lpszOutput` mit: "Microsoft
@@ -47,7 +50,35 @@ pub fn oeffnen(pfad: &str) -> Result<(), String> {
     let voll = pruefen(pfad)?;
     // `dhrt test` soll dem, der daneben arbeitet, keine Fenster aufmachen.
     if crate::umgebung::schalter("DHRT_NO_INPUT") { return Ok(()); }
-    plattform::oeffnen(&voll)
+    plattform::oeffnen("OPENDOC", voll.as_os_str())
+}
+
+/// OPENURL: eine Adresse im Standardbrowser oeffnen (Anleitung, Seite des
+/// Spiels). EIN Weg fuer jeden Bau, mit und ohne Grafik: bis 2026.62 ging er
+/// im vollen Bau ueber raylib und oeffnete auch unter DHRT_NO_INPUT, ohne
+/// Grafik ueber `oeffnen` -- und scheiterte dort an jeder Adresse ("gibt es
+/// nicht"), weil `pruefen` eine Datei sucht.
+pub fn adresse_oeffnen(adresse: &str) -> Result<(), String> {
+    let ziel = adresse_pruefen(adresse)?;
+    if crate::umgebung::schalter("DHRT_NO_INPUT") { return Ok(()); }
+    // Im Browser gibt es kein Programm zu starten, dort macht raylib den Tab auf.
+    #[cfg(all(target_os = "emscripten", feature = "graphics"))]
+    { raylib::misc::open_url(ziel); Ok(()) }
+    #[cfg(not(all(target_os = "emscripten", feature = "graphics")))]
+    plattform::oeffnen("OPENURL", std::ffi::OsStr::new(ziel))
+}
+
+/// Darf OPENURL das oeffnen? Absichtlich nur http/https: das System startet
+/// zu jedem Schema, was dafuer angemeldet ist -- ein `file:`- oder gar
+/// Programm-Schema waere ein Weg, aus einem harmlos wirkenden DH-Programm
+/// heraus Beliebiges zu starten.
+fn adresse_pruefen(adresse: &str) -> Result<&str, String> {
+    let ziel = adresse.trim();
+    let low = ziel.to_ascii_lowercase();
+    if !(low.starts_with("http://") || low.starts_with("https://")) {
+        return Err(format!("OPENURL: nur http:// und https:// erlaubt (bekam '{}')", adresse));
+    }
+    Ok(ziel)
 }
 
 /// Darf OPENDOC das oeffnen? Der volle Pfad, wie ihn das System bekommt.
@@ -95,19 +126,6 @@ pub fn drucken(doc: &Dokument, drucker: &str, kopien: i64, zieldatei: &str) -> R
     plattform::drucken(doc, &drucker, kopien as u32, zieldatei)
 }
 
-/// GDI-Schrift zu einer Standardschrift des pdf-Moduls: (Name, fett, kursiv).
-#[cfg_attr(not(all(feature = "pdf", windows)), allow(dead_code))]
-pub fn gdi_schrift(programmname: &str) -> (&'static str, bool, bool) {
-    let n = programmname.to_ascii_lowercase();
-    // Die eingebauten Schriften sind DejaVu; auf dem Drucker nehmen ihre
-    // Windows-Geschwister den Platz ein. Eine mit PDF_FONT_LOAD geladene
-    // Schrift kennt GDI nicht -- sie wird Arial.
-    let face = if n.starts_with("serif") || n.starts_with("times") { "Times New Roman" }
-               else if n.starts_with("mono") || n.starts_with("courier") { "Courier New" }
-               else { "Arial" };
-    (face, n.contains("fett"), n.contains("kursiv"))
-}
-
 // ================================================================ Windows: GDI + winspool
 #[cfg(windows)]
 #[cfg_attr(not(feature = "pdf"), allow(unused_imports))]
@@ -117,19 +135,20 @@ mod plattform {
     use windows::Win32::Foundation::{COLORREF, POINT, RECT};
     use windows::Win32::Graphics::Gdi::*;
     use windows::Win32::Graphics::Printing::*;
-    use windows::Win32::Storage::Xps::{EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
+    use windows::Win32::Storage::Xps::{AbortDoc, EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
     fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() }
 
-    pub fn oeffnen(pfad: &std::path::Path) -> Result<(), String> {
-        let p = wide(&pfad.to_string_lossy());
+    /// `ziel` ist ein Pfad oder eine Adresse, `befehl` steht in der Meldung.
+    pub fn oeffnen(befehl: &str, ziel: &std::ffi::OsStr) -> Result<(), String> {
+        let p = wide(&ziel.to_string_lossy());
         let verb = wide("open");
         let h = unsafe { ShellExecuteW(None, PCWSTR(verb.as_ptr()), PCWSTR(p.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
         // Rueckgaben <= 32 sind Fehlercodes -- so steht es in der Win32-Doku.
         if (h.0 as isize) <= 32 {
-            return Err(format!("OPENDOC: Windows konnte '{}' nicht oeffnen (Code {})", pfad.display(), h.0 as isize));
+            return Err(format!("{}: Windows konnte '{}' nicht oeffnen (Code {})", befehl, ziel.to_string_lossy(), h.0 as isize));
         }
         Ok(())
     }
@@ -214,6 +233,167 @@ mod plattform {
         ergebnis
     }
 
+    /// Eine Schrift des Dokuments auf dem Drucker.
+    #[cfg(feature = "pdf")]
+    struct Druckschrift<'a> {
+        face: rustybuzz::Face<'a>,
+        /// (Familie, Staerke, kursiv), wenn Windows genau diese Datei kennt.
+        /// Sonst wird gezeichnet: eine Schrift nur fuer diesen Prozess
+        /// (`AddFontMemResourceEx`) kennt der Dienst nicht, der den Auftrag
+        /// spaeter an den Treiber gibt -- er naehme still eine andere.
+        installiert: Option<(Vec<u16>, i32, bool)>,
+    }
+
+    /// Kennt Windows genau diese Schrift? Gefragt wird mit ihrem eigenen Namen,
+    /// verglichen die Tabelle `head` -- darin steht eine Pruefsumme der ganzen
+    /// Datei. Gleicher Name genuegt nicht: GDI antwortet auf jeden Namen, im
+    /// Zweifel mit Arial.
+    #[cfg(feature = "pdf")]
+    unsafe fn installiert(hdc: HDC, face: &rustybuzz::Face) -> Option<(Vec<u16>, i32, bool)> {
+        use rustybuzz::ttf_parser::{name_id, Tag};
+        let kopf = face.raw_face().table(Tag::from_bytes(b"head"))?;
+        let (staerke, kursiv) = (face.weight().to_number() as i32, face.is_italic());
+        for n in face.names().into_iter().filter(|n| n.name_id == name_id::FAMILY && n.is_unicode()) {
+            let Some(familie) = n.to_string() else { continue };
+            let familie = wide(&familie);
+            let font = gdi_schrift(-100, 0, &familie, staerke, kursiv);
+            let alt = SelectObject(hdc, font.into());
+            let mut da = vec![0u8; kopf.len()];
+            let n = GetFontData(hdc, u32::from_le_bytes(*b"head"), 0, Some(da.as_mut_ptr() as *mut _), da.len() as u32);
+            SelectObject(hdc, alt);
+            let _ = DeleteObject(font.into());
+            if n as usize == kopf.len() && da == kopf { return Some((familie, staerke, kursiv)); }
+        }
+        None
+    }
+
+    #[cfg(feature = "pdf")]
+    unsafe fn gdi_schrift(hoehe: i32, esc: i32, familie: &[u16], staerke: i32, kursiv: bool) -> HFONT {
+        CreateFontW(hoehe, 0, esc, esc, staerke, kursiv as u32, 0, 0, DEFAULT_CHARSET, OUT_TT_ONLY_PRECIS,
+                    CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH.0 as u32, PCWSTR(familie.as_ptr()))
+    }
+
+    /// Feiner als ein Druckpunkt: bei 7 Punkt Schrift und 600 dpi waere ein
+    /// Buchstabe sonst auf ein Raster von 30 Punkten gerundet.
+    #[cfg(feature = "pdf")]
+    const FEIN: i32 = 16;
+
+    /// Die Umrisse der Glyphen als GDI-Pfad.
+    #[cfg(feature = "pdf")]
+    struct Pfad<F: Fn(f64, f64) -> POINT> { hdc: HDC, lage: F, stift: (f64, f64), leer: bool }
+
+    #[cfg(feature = "pdf")]
+    impl<F: Fn(f64, f64) -> POINT> rustybuzz::ttf_parser::OutlineBuilder for Pfad<F> {
+        fn move_to(&mut self, x: f32, y: f32) {
+            self.stift = (x as f64, y as f64);
+            let p = (self.lage)(x as f64, y as f64);
+            unsafe { let _ = MoveToEx(self.hdc, p.x, p.y, None); }
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.stift = (x as f64, y as f64);
+            self.leer = false;
+            let p = (self.lage)(x as f64, y as f64);
+            unsafe { let _ = LineTo(self.hdc, p.x, p.y); }
+        }
+        // GDI kennt nur kubische Kurven: dieselbe Kurve, anders geschrieben
+        fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+            let (a, k, z) = (self.stift, (x1 as f64, y1 as f64), (x as f64, y as f64));
+            let d = |p: (f64, f64)| ((p.0 + 2.0 * k.0) / 3.0, (p.1 + 2.0 * k.1) / 3.0);
+            let (b, c) = (d(a), d(z));
+            self.curve_to(b.0 as f32, b.1 as f32, c.0 as f32, c.1 as f32, x, y);
+        }
+        fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+            self.stift = (x as f64, y as f64);
+            self.leer = false;
+            let p = [(x1, y1), (x2, y2), (x, y)].map(|q| (self.lage)(q.0 as f64, q.1 as f64));
+            unsafe { let _ = PolyBezierTo(self.hdc, &p); }
+        }
+        fn close(&mut self) { unsafe { let _ = CloseFigure(self.hdc); } }
+    }
+
+    /// Ein Text mit der Oberkante bei (x, y) mm, `winkel` Grad gegen den
+    /// Uhrzeigersinn um diese Ecke gedreht. Geformt wie im PDF (pdf.rs,
+    /// `breite_pt`), die Grundlinie wie dort eine Schriftgroesse tiefer; jedes
+    /// Zeichen bekommt seine Stelle, GDIs eigene Vorschuebe gelten nicht.
+    /// `geraet` rechnet mm in Druckpunkte. FALSE = der Treiber wollte nicht.
+    #[cfg(feature = "pdf")]
+    unsafe fn text_setzen(hdc: HDC, s: &Druckschrift, text: &str, (x, y): (f64, f64), groesse_pt: f64, winkel: f64,
+                          dpi: (f64, f64), geraet: impl Fn(f64, f64) -> (f64, f64), c: COLORREF) -> bool {
+        let mut puffer = rustybuzz::UnicodeBuffer::new();
+        puffer.push_str(text);
+        puffer.guess_segment_properties();
+        let geformt = rustybuzz::shape(&s.face, &[], puffer);
+        let (infos, lagen) = (geformt.glyph_infos(), geformt.glyph_positions());
+        if infos.is_empty() { return true; }
+        let groesse_mm = groesse_pt * 25.4 / 72.0;
+        let mass = groesse_mm / s.face.units_per_em().max(1) as f64;
+        let (sn, cs) = winkel.to_radians().sin_cos();
+        // Schrifteinheiten ab der Grundlinie (y nach oben) -> Druckpunkte
+        let (gx, gy) = (x + groesse_mm * sn, y + groesse_mm * cs);
+        let punkt = |u: f64, v: f64| {
+            let (u, v) = (u * mass, v * mass);
+            geraet(gx + u * cs - v * sn, gy - u * sn - v * cs)
+        };
+
+        // Als Text: nur, was in einer Zeile ohne Versatz steht
+        if let (Some((familie, staerke, kursiv)), true) = (&s.installiert, lagen.iter().all(|l| l.x_offset == 0 && l.y_offset == 0)) {
+            let font = gdi_schrift(-((groesse_pt / 72.0 * dpi.1).round() as i32).max(1), (winkel * 10.0).round() as i32, familie, *staerke, *kursiv);
+            let alt = SelectObject(hdc, font.into());
+            let alt_c = SetTextColor(hdc, c);
+            // Vorschuebe in ganzen Druckpunkten, gerundet an der Stelle statt
+            // am Schritt -- sonst liefe eine lange Zeile davon
+            let je_einheit = mass / 25.4 * (dpi.0 * cs * cs + dpi.1 * sn * sn);
+            let (mut weit, mut vorher) = (0i64, 0i32);
+            let dx: Vec<i32> = lagen.iter().map(|l| {
+                weit += l.x_advance as i64;
+                let hier = (weit as f64 * je_einheit).round() as i32;
+                let d = hier - vorher;
+                vorher = hier;
+                d
+            }).collect();
+            let zeichen: Vec<char> = text.chars().collect();
+            // ein Glyph je Zeichen: dann als Zeichen, damit ein "Druck" in eine
+            // PDF-Datei durchsuchbar bleibt; Ligaturen gehen als Glyphen
+            let einzeln = zeichen.len() == infos.len() && zeichen.iter().zip(infos)
+                .all(|(z, i)| (*z as u32) < 0x1_0000 && s.face.glyph_index(*z).is_some_and(|g| g.0 as u32 == i.glyph_id));
+            let folge: Vec<u16> = if einzeln { zeichen.iter().map(|z| *z as u32 as u16).collect() }
+                                  else { infos.iter().map(|i| i.glyph_id as u16).collect() };
+            let p = punkt(0.0, 0.0);
+            let gut = ExtTextOutW(hdc, p.0.round() as i32, p.1.round() as i32, if einzeln { ETO_OPTIONS(0) } else { ETO_GLYPH_INDEX },
+                                  None, PCWSTR(folge.as_ptr()), folge.len() as u32, Some(dx.as_ptr())).as_bool();
+            SetTextColor(hdc, alt_c);
+            SelectObject(hdc, alt);
+            let _ = DeleteObject(font.into());
+            return gut;
+        }
+
+        // Als Umrisse
+        let stand = SaveDC(hdc);
+        SetMapMode(hdc, MM_ANISOTROPIC);
+        let _ = SetWindowExtEx(hdc, FEIN, FEIN, None);
+        let _ = SetViewportExtEx(hdc, 1, 1, None);
+        let _ = SetPolyFillMode(hdc, WINDING);
+        let _ = BeginPath(hdc);
+        let (mut weit, mut leer) = (0i64, true);
+        for (i, l) in infos.iter().zip(lagen) {
+            let (ab, hoch) = (weit as f64 + l.x_offset as f64, l.y_offset as f64);
+            let mut pfad = Pfad { hdc, stift: (0.0, 0.0), leer: true, lage: |u, v| {
+                let p = punkt(ab + u, hoch + v);
+                POINT { x: (p.0 * FEIN as f64).round() as i32, y: (p.1 * FEIN as f64).round() as i32 }
+            } };
+            s.face.outline_glyph(rustybuzz::ttf_parser::GlyphId(i.glyph_id as u16), &mut pfad);
+            leer &= pfad.leer;
+            weit += l.x_advance as i64;
+        }
+        let _ = EndPath(hdc);
+        let pinsel = CreateSolidBrush(c);
+        SelectObject(hdc, pinsel.into());
+        let gut = FillPath(hdc).as_bool() || leer; // leer: nur Leerzeichen
+        let _ = RestoreDC(hdc, stand);
+        let _ = DeleteObject(pinsel.into());
+        gut
+    }
+
     #[cfg(feature = "pdf")]
     unsafe fn seiten_drucken(hdc: HDC, doc: &Dokument, kopien: u32, zieldatei: &str) -> Result<(), String> {
         let dpi_x = GetDeviceCaps(Some(hdc), LOGPIXELSX) as f64;
@@ -222,6 +402,19 @@ mod plattform {
         let off_y = GetDeviceCaps(Some(hdc), PHYSICALOFFSETY) as f64;
         let px = |mm: f64| (mm / 25.4 * dpi_x - off_x).round() as i32;
         let py = |mm: f64| (mm / 25.4 * dpi_y - off_y).round() as i32;
+        // Die Schriften, die vorkommen, einmal fuer den ganzen Auftrag
+        let mut daten: Vec<Option<crate::pdf::SchriftDaten>> = Vec::new();
+        for op in doc.seiten.iter().flat_map(|s| &s.ops) {
+            if let Op::Text { schrift, .. } = op {
+                while daten.len() <= *schrift { daten.push(None); }
+                if daten[*schrift].is_none() { daten[*schrift] = doc.schrift_quelle(*schrift).map(|q| q.1); }
+            }
+        }
+        let schriften: Vec<Option<Druckschrift>> = daten.iter().map(|d| {
+            let face = rustybuzz::Face::from_slice(d.as_ref()?.bytes(), 0)?;
+            let installiert = installiert(hdc, &face);
+            Some(Druckschrift { face, installiert })
+        }).collect();
         // Strichelung in Geraetepunkten, mindestens einer
         let stp = |s: (f64, f64)| if s.0 > 0.0 {
             (((s.0 / 25.4 * dpi_x).round() as u32).max(1), ((s.1 / 25.4 * dpi_x).round() as u32).max(1))
@@ -239,7 +432,7 @@ mod plattform {
             return Err("PDF_PRINT: der Drucker nimmt den Auftrag nicht an (StartDoc) -- ist er eingeschaltet, und wenn er in eine Datei schreibt: ist der Pfad beschreibbar?".into());
         }
         let _ = SetBkMode(hdc, TRANSPARENT);
-        let _ = SetTextAlign(hdc, TEXT_ALIGN_OPTIONS(TA_TOP.0 | TA_LEFT.0));
+        let _ = SetTextAlign(hdc, TEXT_ALIGN_OPTIONS(TA_BASELINE.0 | TA_LEFT.0));
         let leer: HGDIOBJ = GetStockObject(NULL_BRUSH);
         for _ in 0..kopien {
             for seite in &doc.seiten {
@@ -250,22 +443,15 @@ mod plattform {
                             // GDI kennt keine Durchsicht: auf weissem Papier
                             // gemischt ist es dasselbe Bild
                             let f = &crate::pdf::gegen_weiss(*f, *deck);
-                            // lfEscapement in Zehntelgrad gegen den Uhrzeigersinn,
-                            // gedreht um den Bezugspunkt (TA_TOP | TA_LEFT)
-                            let esc = (winkel * 10.0).round() as i32;
-                            let (face, fett, kursiv) = gdi_schrift(&doc.schrift_name(*schrift));
-                            let hoehe = -((groesse_pt / 72.0 * dpi_y).round() as i32);
-                            let facew = wide(face);
-                            let font = CreateFontW(hoehe, 0, esc, esc, if fett { FW_BOLD.0 as i32 } else { FW_NORMAL.0 as i32 },
-                                                   kursiv as u32, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                                                   CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH.0 as u32,
-                                                   PCWSTR(facew.as_ptr()));
-                            let alt = SelectObject(hdc, font.into());
-                            let _ = SetTextColor(hdc, farbe(*f));
-                            let t: Vec<u16> = text.encode_utf16().collect();
-                            let _ = TextOutW(hdc, px(*x), py(*y), &t);
-                            SelectObject(hdc, alt);
-                            let _ = DeleteObject(font.into());
+                            let gut = match schriften.get(*schrift) {
+                                Some(Some(s)) => text_setzen(hdc, s, text, (*x, *y), *groesse_pt, *winkel, (dpi_x, dpi_y),
+                                                             |a, b| (a / 25.4 * dpi_x - off_x, b / 25.4 * dpi_y - off_y), farbe(*f)),
+                                _ => false,
+                            };
+                            if !gut {
+                                let _ = AbortDoc(hdc);
+                                return Err(format!("PDF_PRINT: der Text '{}' liess sich nicht drucken", text));
+                            }
                         }
                         Op::Linie { x1, y1, x2, y2, breite_mm, farbe: f, deck, strichel } => {
                             let f = &crate::pdf::gegen_weiss(*f, *deck);
@@ -344,11 +530,12 @@ mod plattform {
     #[cfg(feature = "pdf")]
     use super::Dokument;
 
-    pub fn oeffnen(pfad: &std::path::Path) -> Result<(), String> {
+    /// `ziel` ist ein Pfad oder eine Adresse, `befehl` steht in der Meldung.
+    pub fn oeffnen(befehl: &str, ziel: &std::ffi::OsStr) -> Result<(), String> {
         let prog = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(prog).arg(pfad).spawn()
+        std::process::Command::new(prog).arg(ziel).spawn()
             .map(|_| ())
-            .map_err(|e| format!("OPENDOC: '{}' laesst sich nicht starten: {}", prog, e))
+            .map_err(|e| format!("{}: '{}' laesst sich nicht starten: {}", befehl, prog, e))
     }
 
     fn lpstat(args: &[&str]) -> Option<String> {
@@ -390,17 +577,6 @@ mod plattform {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn gdi_schriften_folgen_dem_namen() {
-        assert_eq!(gdi_schrift("helvetica"), ("Arial", false, false));
-        assert_eq!(gdi_schrift("helvetica-fett-kursiv"), ("Arial", true, true));
-        assert_eq!(gdi_schrift("times-kursiv"), ("Times New Roman", false, true));
-        assert_eq!(gdi_schrift("courier-fett"), ("Courier New", true, false));
-        assert_eq!(gdi_schrift("serif-kursiv"), ("Times New Roman", false, true));
-        assert_eq!(gdi_schrift("mono"), ("Courier New", false, false));
-        assert_eq!(gdi_schrift("hausschrift"), ("Arial", false, false));
-    }
 
     #[test]
     fn opendoc_oeffnet_nur_dokumente() {

@@ -7,6 +7,24 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.62
+
+* **Photos stand upright by their EXIF orientation.** `LOADIMAGE`/
+  `IMAGE_LOAD` and `IMAGE_FROM_BUFFER` turn and mirror a photo as its EXIF
+  tag `orientation` says -- a portrait photo from a phone lay on its side
+  up to 2026.61. Width and height are then swapped. A program that turned
+  photos itself by `IMAGE_EXIF$(path, "orientation")` now turns them
+  twice: drop that or call `IMAGE_SET_AUTO_ORIENT(FALSE)`. HEIC is the
+  exception: Windows always turned it itself (by the `irot` box in the
+  container); turning it by EXIF as well turns it twice.
+* **The release page of a version no longer carries module zips.** Up to
+  2026.61 the own modules (`drachenhauch-modul-*.zip`) were attached there
+  once more. Their home is the `modul-<name>` releases with a fixed
+  address, which the package index, the manual and the examples have
+  pointed to since 2026.60; `dhrt paket hole` does not change.
+
+[All notes for 2026.62](../releases/release-2026.62.en.md)
+
 ## 2026.61
 
 * **`RANDOMIZE` with an even seed gives a different sequence.** Until now

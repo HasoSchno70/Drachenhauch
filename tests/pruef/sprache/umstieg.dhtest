@@ -120,6 +120,58 @@ NEXT
 --- fehler
 die innerste Schleife ist aber eine WHILE-Schleife
 
+=== continue for while do und repeat
+DIM i AS INTEGER
+DIM n AS INTEGER
+DIM z AS STRING
+FOR i = 1 TO 4
+    IF i = 2 THEN CONTINUE FOR
+    z += STR$(i)
+NEXT
+FOR EACH n IN [1, 2, 3]
+    IF n = 1 THEN CONTINUE FOR : z += "nie"
+    z += "e"
+NEXT
+n = 0
+WHILE n < 3
+    n += 1
+    IF n = 2 THEN
+        CONTINUE WHILE
+    END IF
+    z += "w"
+WEND
+n = 0
+DO
+    n += 1
+    IF n = 2 THEN CONTINUE DO ELSE z += "d"
+LOOP WHILE n < 3
+n = 0
+REPEAT
+    n += 1
+    IF n = 2 THEN CONTINUE REPEAT
+    z += "r"
+UNTIL n = 3
+PRINT z
+--- erwartet
+134eewwddrr
+
+=== continue setzt nur die passende schleife fort
+DIM i AS INTEGER
+DIM j AS INTEGER
+FOR i = 1 TO 3
+    WHILE j < 5
+        j += 1
+        CONTINUE FOR
+    WEND
+NEXT
+--- fehler
+CONTINUE FOR -- die innerste Schleife ist aber eine WHILE-Schleife
+
+=== continue mit schleifenart ausserhalb
+IF TRUE THEN CONTINUE FOR
+--- fehler
+CONTINUE FOR steht in keiner FOR-Schleife
+
 === exit sub ausserhalb
 EXIT SUB
 --- fehler
@@ -315,6 +367,41 @@ PRINT LEN(12345)
 --- fehler
 LEN(STR$(zahl))
 
+
+=== kommazahl ohne fuehrende null
+DIM f AS FLOAT = .5
+DIM a[3] AS FLOAT
+a[1] = -.25
+PRINT .5; " "; f + .25; " "; a[1]; " "; 2*.5; " "; .5e1; " "; MAX(.1, .2)
+PRINT TYPEOF(.5); " "; f"{.5:.2f}"
+DATA .75, -.5
+DIM x AS FLOAT
+DIM y AS FLOAT
+READ x, y
+PRINT x; " "; y
+--- erwartet
+0.5 0.75 -0.25 1.0 5.0 0.2
+FLOAT 0.50
+0.75 -0.5
+
+=== ein punkt am namen bleibt ein zugriff
+STRUCT Held
+    DIM hp AS INTEGER
+END STRUCT
+DIM held AS Held
+held.hp = 7
+WITH held
+    .hp = .hp + 1
+END WITH
+PRINT held.hp; " "; held .hp
+--- erwartet
+8 8
+
+=== eine zahl als mitglied
+DIM a AS INTEGER
+PRINT a.5
+--- fehler
+Erwartet Membername nach '.'
 
 === goto
 DIM i AS INTEGER

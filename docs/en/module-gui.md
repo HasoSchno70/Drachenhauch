@@ -4570,7 +4570,9 @@ The commands without a window also work in a console program:
 | `GUI_SPELL_COUNT(field)` | How many words are currently marked as misspelled |
 
 A word is letters, plus an apostrophe between two letters; the Hunspell
-path does not check single letters and numbers. The Windows checker splits
+path does not check single letters, numbers and addresses (`https://…`,
+`www.…`, `name@place`), and looks up "etc." or "pre- and" together with
+the full stop or hyphen. The Windows checker splits
 the text itself and also reports repeated words.
 
 ## Right to left

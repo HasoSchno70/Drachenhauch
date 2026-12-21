@@ -377,8 +377,8 @@ dhrt paket hole https://github.com/nutzer/wetter/releases/download/v0.1.0/wetter
 
 Ins [Verzeichnis der Pakete](pakete.md#das-verzeichnis-der-pakete) kommt es
 mit einem Eintrag in `bibliotheken/verzeichnis.json`. Die Bibliotheken für
-Linux sind auf dem Ubuntu der Läufer gebaut und brauchen eine ähnlich neue
-glibc.
+Linux laufen ab glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40); der
+Workflow bricht ab, wenn eine mehr verlangt.
 
 ## Module veröffentlichen (ohne Fassung)
 
@@ -400,8 +400,16 @@ Die Adresse des neuesten Stands ändert sich nie; auf sie zeigen das
 Verzeichnis der Pakete, dieses Handbuch und die `paket.json` der Beispiele:
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip --als hop
 ```
+
+Das `--als hop` gehört dazu: ohne es hieße das Paket wie das ZIP, läge also in
+`pakete/drachenhauch-modul-hop`, und `IMPORT "hop"` fände es nicht.
+
+Braucht ein Modul mehr als seine Bibliothek, legt ein Skript `beilagen.sh`
+neben seiner `Cargo.toml` das dazu: der Bau ruft es auf jedem System mit dem
+Ordner, in dem die Bibliothek liegt (`rust/module/narrator` baut so sein
+Sprechprogramm).
 
 Braucht ein neuer Stand eine neuere Laufzeit (etwa Schnittstelle 4), sagt
 es das Feld `"dhrt"` seiner `paket.json`; `dhrt paket hole` weist eine zu
@@ -428,7 +436,9 @@ PRINT QR_READ$("code.png")
 Kisten, Raster und Reiter, die üblichen Widgets, Menüs mit Tastenkürzeln,
 Meldungsdialog und die Dateiwahl des Systems, jede Eigenschaft von GTK
 (`GTK_SET_PROPERTY`), Oberflächen aus Glade oder Cambalache
-(`GTK_BUILDER`) und CSS. Signale tragen ein Kennwort: `GTK_MAIN` ruft für
+(`GTK_BUILDER`) und CSS, dazu Kopfleiste, Listen, Umschaltknöpfe mit
+Sinnbildern und ein Textbereich mit Schreibmarke, Auswahl,
+Auszeichnungen und Rückgängig. Signale tragen ein Kennwort: `GTK_MAIN` ruft für
 jedes eine Funktion des Programms, `GTK_ITERATE` macht sie zu Ereignissen
 für die eigene Schleife (auch neben `SCREEN`). Statt des Kennworts nimmt
 `GTK_CONNECT` auch eine Funktion: das Signal ruft sie mit dem Widget, in
@@ -638,6 +648,48 @@ einer Textdatei oder Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Das
 Handbuch dazu ist [Jump-and-Run-Spiele: das Modul hop](modul-hop.md), das
 Beispiel [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md);
 das Release `modul-hop` trägt es als `drachenhauch-modul-hop.zip`.
+
+## Das Modul grammar
+
+Eine Grammatikprüfung für deutsche Texte liegt in
+[`rust/module/grammar`](../rust/module/grammar/README.md): Artikel, Fälle,
+Verben, Satzstellung und leicht Verwechseltes, mit Vorschlägen
+(`GRAMMAR_CHECK`, `GRAMMAR_SUGGESTIONS`) -- ein Beispiel für ein Modul, das
+seine Daten mitbringt, hier ein Wörterbuch von 0,9 MB in der Bibliothek. Das
+Handbuch dazu ist [Grammatik prüfen: das Modul grammar](modul-grammar.md);
+das Release `modul-grammar` trägt es als `drachenhauch-modul-grammar.zip`.
+
+## Das Modul audioenc
+
+Ton als MP3 und Opus schreibt
+[`rust/module/audioenc`](../rust/module/audioenc/README.md): Stück für Stück
+mit Angaben (`AUDIOENC_OPEN`, `AUDIOENC_WRITE`) oder eine WAV-Datei auf
+einmal (`AUDIOENC_CONVERT`) -- ein Beispiel für ein Modul, das
+C-Bibliotheken mitbaut (LAME mit `cc`, libopus mit cmake) und dessen
+Lizenzdatei ins Paket gehört, weil LAME unter der LGPL steht. Das Handbuch
+dazu ist [MP3 und Opus schreiben: das Modul audioenc](modul-audioenc.md); das
+Release `modul-audioenc` trägt es als `drachenhauch-modul-audioenc.zip`.
+
+## Das Modul narrator
+
+Mit einer Stimme, die fast wie ein Mensch klingt, liest
+[`rust/module/narrator`](../rust/module/narrator/README.md) vor: es ahmt eine
+kurze Aufnahme nach (`NARRATOR_SET_VOICE`, `NARRATOR_SPEAK`,
+`NARRATOR_TAKE`) -- ein Beispiel für ein Modul, das die schwere Arbeit einem
+eigenen Programm überlässt. Das liegt als Beilage daneben, und stürzt es ab,
+merkt das Programm des Nutzers davon nichts. Das Handbuch dazu ist
+[Vorlesen fast wie ein Mensch: das Modul narrator](modul-narrator.md); das
+Release `modul-narrator` trägt es als `drachenhauch-modul-narrator.zip`.
+
+## Das Modul vault
+
+Hinter einem Passwort verschlüsselt
+[`rust/module/vault`](../rust/module/vault/README.md) Texte und Dateien
+(`VAULT_NEW`, `VAULT_WRITE`, `VAULT_READ$`) -- ein Beispiel für ein Modul, das
+geprüfte Crates einpackt und seinen Schlüssel beim Freigeben des Handles
+überschreibt. Das Handbuch dazu ist [Verschlüsselte Dateien: das Modul
+vault](modul-vault.md); das Release `modul-vault` trägt es als
+`drachenhauch-modul-vault.zip`.
 
 ## Sicherheit
 

@@ -376,7 +376,8 @@ dhrt paket hole https://github.com/nutzer/wetter/releases/download/v0.1.0/wetter
 
 It gets into the [package directory](pakete.md#the-package-directory) with
 an entry in `bibliotheken/verzeichnis.json`. The Linux libraries are built
-on the Ubuntu of the runners and need a similarly recent glibc.
+to run from glibc 2.39 on (Ubuntu 24.04, Debian 13, Fedora 40); the workflow
+stops when one of them needs more.
 
 ## Publishing modules (without a version)
 
@@ -398,8 +399,16 @@ The address of the newest state never changes; the package directory,
 this manual and the `paket.json` of the examples point to it:
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip --als hop
 ```
+
+The `--als hop` is needed: without it the package would be named after the ZIP,
+would land in `pakete/drachenhauch-modul-hop`, and `IMPORT "hop"` would not
+find it.
+
+If a module needs more than its library, a script `beilagen.sh` next to its
+`Cargo.toml` adds it: the build calls it on every system with the folder the
+library is in (`rust/module/narrator` builds its speaking program this way).
 
 If a new state needs a newer runtime (interface 4, say), the field
 `"dhrt"` of its `paket.json` says so; `dhrt paket hole` turns a runtime
@@ -426,7 +435,8 @@ PRINT QR_READ$("code.png")
 3: boxes, grids and tabs, the usual widgets, menus with shortcuts, a message
 dialog and the system file chooser, every GTK property
 (`GTK_SET_PROPERTY`), user interfaces from Glade or Cambalache
-(`GTK_BUILDER`) and CSS. Signals carry a tag: `GTK_MAIN` calls a function
+(`GTK_BUILDER`) and CSS, plus a header bar, lists, toggle buttons with
+icons and a text area with cursor, selection, tags and undo. Signals carry a tag: `GTK_MAIN` calls a function
 of the program for each one, `GTK_ITERATE` turns them into events for a
 loop of your own (also next to `SCREEN`). Instead of a tag, `GTK_CONNECT`
 also takes a function: the signal calls it with the widget, in both loops
@@ -635,6 +645,47 @@ moving platforms, ladders and water, hero and levels from a text file or
 Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Its manual is
 [Platform games: the hop module](modul-hop.md), the example
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md); the release `modul-hop` carries it as `drachenhauch-modul-hop.zip`.
+
+## The module grammar
+
+A grammar checker for German texts is in
+[`rust/module/grammar`](../../rust/module/grammar/README.md): agreement,
+cases, verbs, word order and common mix-ups, with suggestions
+(`GRAMMAR_CHECK`, `GRAMMAR_SUGGESTIONS`) -- an example of a module that brings
+its data along, here a dictionary of 0.9 MB inside the library. Its manual is
+[Checking grammar: the grammar module](modul-grammar.md); the release
+`modul-grammar` carries it as `drachenhauch-modul-grammar.zip`.
+
+## The module audioenc
+
+Sound as MP3 and Opus is written by
+[`rust/module/audioenc`](../../rust/module/audioenc/README.md): piece by
+piece with tags (`AUDIOENC_OPEN`, `AUDIOENC_WRITE`) or a WAV file at once
+(`AUDIOENC_CONVERT`) -- an example of a module that builds C libraries along
+(LAME with `cc`, libopus with cmake) and whose license file belongs in the
+package, because LAME is under the LGPL. Its manual is
+[Writing MP3 and Opus: the audioenc module](modul-audioenc.md); the release
+`modul-audioenc` carries it as `drachenhauch-modul-audioenc.zip`.
+
+## The module narrator
+
+[`rust/module/narrator`](../../rust/module/narrator/README.md) reads aloud in
+a voice that sounds almost human: it imitates a short recording
+(`NARRATOR_SET_VOICE`, `NARRATOR_SPEAK`, `NARRATOR_TAKE`) -- an example of a
+module that leaves the heavy work to a program of its own. That lies next to
+it as a supplement, and if it crashes, the user's program does not notice.
+The manual is [Reading aloud almost like a human: the narrator
+module](modul-narrator.md); the release `modul-narrator` carries it as
+`drachenhauch-modul-narrator.zip`.
+
+## The module vault
+
+[`rust/module/vault`](../../rust/module/vault/README.md) encrypts texts and
+files behind a password (`VAULT_NEW`, `VAULT_WRITE`, `VAULT_READ$`) -- an
+example of a module that wraps reviewed crates and wipes its key when the
+handle is freed. Its manual is [Encrypted files: the vault
+module](modul-vault.md); the release `modul-vault` carries it as
+`drachenhauch-modul-vault.zip`.
 
 ## Security
 

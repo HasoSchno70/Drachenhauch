@@ -41,3 +41,25 @@ Programme ändert“, gesammelt im [Änderungsprotokoll](aenderungen.md).
 Jahr und laufende Nummer (`2026.52`). Haupt- und Nebenversionen gibt es
 nicht: jede Fassung hält die Zusagen oben, also braucht es keine Nummer, die
 einen Bruch ankündigt.
+
+## Takt und Vorschau
+
+Ab 2027 erscheint eine stabile Fassung **je Vierteljahr** (März, Juni,
+September, Dezember), und die Nummer zählt jedes Jahr neu: auf 2026.62
+folgt 2027.1, dann 2027.2 bis 2027.4. Eine Mindestfassung (`"dhrt": ">=
+2026.62"` in einer `paket.json`) vergleicht Jahr und Nummer als Zahlen, 2027.1
+ist also neuer als 2026.62. Nur eine Sicherheitslücke oder ein schwerer
+Fehler bekommt eine Fassung außer der Reihe, mit der nächsten Nummer.
+
+Wer das Neueste will, nimmt die **[Vorschau](https://github.com/HasoSchno70/Drachenhauch/releases/tag/vorschau)**:
+jede Woche aus dem aktuellen Stand gebaut, dieselben Pakete unter festen
+Namen (`Drachenhauch-IDE-Setup-vorschau.exe` …). Sie trägt die Nummer der
+letzten stabilen Fassung und enthält alles von ihr und mehr;
+`dhrt --version` nennt Datum und Commit (`dhrt 2026.62 (Vorschau
+20261215.a1b2c3d)`). Für die Vorschau gelten die Zusagen oben noch nicht:
+was in ihr neu ist, kann sich bis zur nächsten Fassung ändern. Bytecode
+(`.dhc`) einer Vorschau läuft nur mit genau diesem Bau.
+
+Das Handbuch auf der Website und die Spielwiese zeigen die letzte stabile
+Fassung. Ein eigenes Modul, das Neues aus der Laufzeit braucht, wird gegen
+die Vorschau geprüft und erst mit der nächsten Fassung veröffentlicht.

@@ -19,10 +19,12 @@ Diese Formen aus anderen BASICs versteht Drachenhauch so, wie man sie kennt:
 | `DIM a, i, z AS INTEGER` | alle drei sind INTEGER — anders als in VB6, wo nur `z` es wäre |
 | `DIM n AS INTEGER, s AS STRING` | verschiedene Typen in einer Zeile, auch mit Startwert je Variable |
 | `EXIT FOR`, `EXIT DO`, `EXIT WHILE` | verlässt die Schleife — aber nur, wenn es die **innerste** ist; sonst ein Fehler statt still die falsche |
+| `CONTINUE FOR`, `CONTINUE DO`, `CONTINUE WHILE` | wie `CONTINUE`: weiter mit der nächsten Runde der **innersten** Schleife; passt die Art nicht dazu, ist es ein Fehler |
 | `EXIT SUB` | verlässt das Unterprogramm (in einer FUNCTION: `RETURN wert`) |
 | `END` allein auf der Zeile | beendet das Programm, wie `EXIT(0)` |
 | `WHILE ... END WHILE` | wie `WHILE ... WEND` |
 | `SWAP a, b` | tauscht zwei Variablen (auch Feld-Elemente und Felder von Objekten) |
+| `PRINT .5`, `x = -.25` | eine Kommazahl ohne führende Null |
 | `LET x = 5` | das `LET` wird übergangen |
 | `? "Hallo"` | Kurzform für `PRINT` |
 | `INPUT "Name"; n` | wie in QBasic mit `? ` hinter der Frage; mit `,` ohne |

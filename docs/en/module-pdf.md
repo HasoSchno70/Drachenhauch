@@ -22,11 +22,26 @@ PDF_LINE(p, 20, 36, 190, 36)
 PDF_SAVE(p, "rechnung.pdf")
 ```
 
+**Other sizes** -- a paperback, a label, a poster -- are given as width and
+height in millimetres:
+
+```basic
+DIM buch AS PDF
+buch = PDF_NEW("125x190")            ' a paperback, 12.5 by 19 cm
+DIM etikett AS PDF
+etikett = PDF_NEW("62x29")
+PRINT PDF_PAGE_WIDTH(buch)           ' 125.0
+```
+
+Decimals take a point (`"152.4x228.6"`, which is 6 by 9 inches); each side may
+be 1 to 5080 mm. `quer` (landscape) swaps width and height, as it does for the
+named sizes.
+
 ## Overview
 
 | Function | Purpose |
 |---|---|
-| `PDF_NEW([size$[, orientation$]])` → PDF | `a0`…`a6`, `letter`, `legal`; `hoch`/`quer` (portrait/landscape) |
+| `PDF_NEW([size$[, orientation$]])` → PDF | `a0`…`a6`, `letter`, `legal` or any size in mm, width by height: `"125x190"`; `hoch`/`quer` (portrait/landscape) |
 | `PDF_PAGE(p)` | start a new page -- `PDF_NEW` already creates the first one; while it is empty, `PDF_PAGE` does not add a second |
 | `PDF_PAGE_COUNT(p)` → INTEGER | how many so far |
 | `PDF_PAGE_WIDTH(p)` / `PDF_PAGE_HEIGHT(p)` → FLOAT | page size in mm |
@@ -150,12 +165,15 @@ DIM bild AS IMAGE : bild = PDF_PREVIEW(p, 1, 600)          ' page 1, 600 px wide
 PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' for a dialog of your own
 ```
 
-- **Windows:** GDI on the printer — the driver rasterises. The built-in
-  fonts become their Windows siblings (`sans` → Arial, `serif` →
-  Times New Roman, `mono` → Courier New), one loaded with `PDF_FONT_LOAD`
-  becomes Arial; the position of every text stays, because the program sets
-  positions. Millimetres count from the paper edge; the module subtracts the
-  unprintable margin.
+- **Windows:** GDI on the printer — the driver rasterises. Printing uses the
+  same fonts as the PDF, character by character with the same spacing. If
+  exactly this font is installed in Windows (Georgia, Arial … from
+  `C:/Windows/Fonts`), the driver gets text; every other one, the built-in
+  ones included, is drawn by the module as outlines. On paper that is the
+  same, but such text cannot be searched or copied in a file from "Microsoft
+  Print to PDF" — that is what `PDF_SAVE` is for. Up to 2026.62 Windows
+  printed with Arial, Times New Roman and Courier New instead. Millimetres
+  count from the paper edge; the module subtracts the unprintable margin.
 - **macOS/Linux:** the PDF goes to CUPS (`lp -d drucker -n kopien`), which
   understands PDF — there with the embedded fonts. A `zieldatei` there is
   the PDF itself.
@@ -177,8 +195,12 @@ PRINT PRINTER_DEFAULT$() : PRINT PRINTERS()                ' for a dialog of you
   (built in or loaded with `PDF_FONT_LOAD`) and set character by character
   where `PDF_TEXT_WIDTH` measures it -- a right-aligned amount ends in the
   preview at the same place as on paper (up to 2026.41 it used raylib's pixel
-  font). Rotated text stays in the pixel font. The height follows the aspect
-  ratio; it needs a window, because it is an `IMAGE`.
+  font). Ligatures such as "ff" and "ffl" (in `serif`) appear whole; up to
+  2026.62 letters went missing there ("Hof mann"). Rotated text stays in the pixel font. The height follows the aspect
+  ratio. A program without `SCREEN` (with the module `gtk`, for example) gets
+  the preview too, without creating an image first -- and on a computer
+  without OpenGL `dhrt` computes it without graphics, the same image pixel for
+  pixel (imgfx, "Without OpenGL"; up to 2026.62 it was an error there).
 
 Deliberately not included: printing foreign PDFs (the module prints what it has set)
 and a recreated print dialog — `PRINTERS()` plus a dropdown in your
