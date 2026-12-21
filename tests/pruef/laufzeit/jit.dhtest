@@ -7800,10 +7800,11 @@ DHRT_JIT_STATS=1
 jit: 4 Funktionen, 4 Schleifen, 23 Schleifenlaeufe
 
 === familie mit verschiedener rueckgabe feld oder property
-' Liefert dieselbe Methode in den Klassen Verschiedenes (INTEGER/FLOAT),
-' deklariert eine Unterklasse ein Feld mit anderem Typ neu oder hat sie eine
-' PROPERTY gleichen Namens, gibt es keine Familie -- der Bereich laeuft im
-' Wertemodus, das Ergebnis ist das der VM.
+' Liefert dieselbe Methode in den Klassen Verschiedenes (INTEGER/FLOAT)
+' oder hat eine Unterklasse eine PROPERTY gleichen Namens wie ein Feld, gibt
+' es keine Familie -- der Bereich laeuft im Wertemodus, das Ergebnis ist das
+' der VM. (Ein Feld mit anderem Typ neu anlegen ist seit 2026-12-21 ein
+' Fehler beim Uebersetzen, objektfelder.dhtest.)
 CLASS Basis
     DIM n AS INTEGER
     DIM w AS INTEGER
@@ -7817,7 +7818,6 @@ CLASS A EXTENDS Basis
     END FUNCTION
 END CLASS
 CLASS B EXTENDS Basis
-    DIM w AS FLOAT
     PROPERTY GET n() AS INTEGER
         RETURN 100
     END PROPERTY
@@ -7830,7 +7830,7 @@ DIM i AS INTEGER
 FOR i = 1 TO 10
     DIM a AS A : a = NEW A() : a.n = i : a.w = i
     ARRAY_PUSH(xs, a)
-    DIM b AS B : b = NEW B() : b.w = 1.5
+    DIM b AS B : b = NEW B() : b.w = 2
     ARRAY_PUSH(xs, b)
 NEXT
 DIM s AS FLOAT : s = 0
@@ -7848,7 +7848,7 @@ PRINT s; " "; t; " "; u
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-575.0 350.0 5275
+575.0 375.0 5275
 
 === familie mit verschiedener rueckgabe feld oder property (maschinencode)
 CLASS Basis
@@ -7864,7 +7864,6 @@ CLASS A EXTENDS Basis
     END FUNCTION
 END CLASS
 CLASS B EXTENDS Basis
-    DIM w AS FLOAT
     PROPERTY GET n() AS INTEGER
         RETURN 100
     END PROPERTY
@@ -7877,7 +7876,7 @@ DIM i AS INTEGER
 FOR i = 1 TO 10
     DIM a AS A : a = NEW A() : a.n = i : a.w = i
     ARRAY_PUSH(xs, a)
-    DIM b AS B : b = NEW B() : b.w = 1.5
+    DIM b AS B : b = NEW B() : b.w = 2
     ARRAY_PUSH(xs, b)
 NEXT
 DIM s AS FLOAT : s = 0
@@ -7896,7 +7895,7 @@ PRINT s; " "; t; " "; u
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-575.0 350.0 5275
+575.0 375.0 5275
 --- stderr
 jit: 4 Funktionen, 1 Schleifen, 5 Schleifenlaeufe
 
