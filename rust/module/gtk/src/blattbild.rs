@@ -269,7 +269,17 @@ pub(crate) fn snapshot(r: &mut Ruf) -> Result<(), Fehler> {
         // erst mit dem naechsten Bild), und so zeichnet GTK es nicht.
         (g.gtk_container_check_resize)((g.gtk_widget_get_ancestor)(p, typen().window));
         let (b, h) = ((g.gtk_widget_get_allocated_width)(p), (g.gtk_widget_get_allocated_height)(p));
-        let flaeche = (g.cairo_image_surface_create)(0 /* ARGB32 */, b, h);
+        // Auf eine Flaeche der Art, auf die auch das Fenster zeichnet: auf
+        // einer fremden Art nimmt der Pixel-Cache von GTK (Tabelle,
+        // Textbereich, Viewport) einen Umweg, der den Clip auf seinen Bereich
+        // stehen laesst -- die Spaltenkoepfe einer Tabelle, gezeichnet danach,
+        // fielen weg (gtkpixelcache.c, _gtk_pixel_cache_draw, GTK 3.24).
+        let fenster = (g.gtk_widget_get_window)(p);
+        let flaeche = if fenster.is_null() {
+            (g.cairo_image_surface_create)(0 /* ARGB32 */, b, h)
+        } else {
+            (g.gdk_window_create_similar_surface)(fenster, 0x3000 /* CAIRO_CONTENT_COLOR_ALPHA */, b, h)
+        };
         let cr = (g.cairo_create)(flaeche);
         (g.gtk_widget_draw)(p, cr);
         (g.cairo_destroy)(cr);
