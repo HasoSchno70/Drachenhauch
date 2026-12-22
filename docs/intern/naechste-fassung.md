@@ -88,6 +88,10 @@ ein Vorab-Release aus `main`. `dhrt --version` nennt dort Datum und Commit.
 und Opus schreiben). `gtk` und `gtk4` sind von gut 60 auf gut 200 Befehle
 gewachsen.
 
+**Beispiel Tiefenlicht** (`examples/tiefenlicht/`, #740): viereinhalb Minuten
+Trance mit acht Szenen. Jeder Ton und jedes Bild wird gerechnet, keine
+Aufnahme, kein fertiges Bild.
+
 ## Behoben
 
 * Kommazahlen aus JSON kommen genau zurück, auch aus Spielständen
@@ -113,7 +117,7 @@ gewachsen.
   aufgefrischte Crates (#743).
 * Die CI fährt die Rust-Tests mit Grafik jetzt mit (#738).
 * Zahlen erst zur Fassung nachmessen. Stand jetzt: 2971 Befehle
-  (unverändert), 242 Beispiele, 6984 Fälle in 577 Prüfsammlungen (6846 in
+  (unverändert), 242 Beispiele, 6998 Fälle in 578 Prüfsammlungen (6846 in
   571), 1626 Rust-Testfunktionen (1556).
 
 ---
@@ -199,6 +203,10 @@ from `main` comes out every week. `dhrt --version` names its date and commit.
 (writing MP3 and Opus). `gtk` and `gtk4` have grown from a good 60 to a good
 200 commands.
 
+**Example Tiefenlicht** (`examples/tiefenlicht/`, #740): four and a half
+minutes of trance with eight scenes. Every sound and every picture is
+computed, no recording, no ready-made image.
+
 ## Fixed
 
 * Decimals from JSON come back exactly, from saved games (`SAVE_LOAD`) too.
@@ -225,5 +233,5 @@ from `main` comes out every week. `dhrt --version` names its date and commit.
   refreshed crates (#743).
 * CI now also runs the Rust tests that need graphics (#738).
 * Measure the numbers again for the version. As of now: 2971 commands
-  (unchanged), 242 examples, 6984 cases in 577 test collections (6846 in
+  (unchanged), 242 examples, 6998 cases in 578 test collections (6846 in
   571), 1626 Rust test functions (1556).
