@@ -5,7 +5,11 @@
 ' echten Modell zustoesst -- Absturz, Haenger, zu wenig Speicher. Ob das
 ' Modell schoen spricht, prueft hier niemand. Das Release baut das Modul
 ' fuer alle Systeme (modul-release.yml, Tag modul-narrator-<n>).
+' Jeder Fall baut Modul und Sprechprogramm selbst, alle drei zugleich und
+' neben anderen Sammlungen. Auf den vier Kernen des Windows-Laeufers der CI
+' dauert das 190 bis 235 s, am 2026-12-22 ueber die Vorgabe von 300 s.
 --- langsam
+--- zeitgrenze 600
 
 === sprechen, abstuerzen, haengen, abbrechen, fehler
 IMPORT "helfer.dh"
@@ -187,6 +191,9 @@ IMPORT "wav.dh"
 
 ' Ein Text, der das Sprechprogramm umwirft, trifft nur sich selbst: es
 ' startet neu, erst mit halbem Stapel, dann mit einem Text nach dem anderen.
+' Die Frist fuer einen Haenger (umgebung) muss laenger sein, als Windows
+' unter Last fuer einen Absturz braucht: mit 1500 ms galt er auf vier Kernen
+' schon als Haenger.
 SUB lauf(texte AS ARRAY OF STRING)
     DIM n AS NARRATOR = NARRATOR_OPEN("test", 4)
     NARRATOR_SET_VOICE(n, "stimme.wav", "So klinge ich.")
@@ -242,7 +249,7 @@ SUB narratorBauen(ziel AS STRING)
     cargoProgrammBauen("{sammlung}/../../../rust/module/narrator/engine/Cargo.toml", "narrator_engine", ziel)
 END SUB
 --- umgebung
-NARRATOR_TIMEOUT_MS=1500
+NARRATOR_TIMEOUT_MS=5000
 --- erwartet
 0
 ready, Neustarts 4 
