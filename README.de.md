@@ -382,6 +382,7 @@ Gebaut wird mit `rust/build_wasm.py`, das Gerüst liegt in `web/`.
 | `77_tiled_platformer.dh` | **Mini-Platformer**: Tiled-Level + Atlas + Tile-Kollision + Z-Layer + Input-Mapping |
 | `98_coroutines.dh` | **Coroutines/YIELD**: Generatoren, `FOR EACH`-Drain, send/return-Dialog, `CORO_RESULT`, Methoden-Coroutine |
 | `154_chart.dh` | **Diagramme**: alle sechs Arten, Themen, Maus-Interaktion |
+| `svg_zoom.dh`, `svg_gui.dh`, `svg_datei/main.dh` | **SVG** — neben einer Punkte-Kopie vergrößert, als Sinnbild und Bild in der gui, aus einer Datei im ziehbaren Fenster; dazu das Studio-Projekt `svg_studio/` |
 | `156_gui_alle_widgets.dh` | **22 GUI-Widgets** in einer Vollbild-Anwendung, jedes mit echter Aufgabe |
 | `222_gui_gesamtschau.dh` | **die gui in einem Rundgang**: zehn Stationen über bewegtem Hintergrund -- Glas, Animationen aus der Stildatei, Farb-Emoji, eine Tabelle mit einer Million Zeilen, Stildatei live, rechts nach links, sparsamer Leerlauf und die eingebaute Prüfung der Barrierefreiheit |
 | [Glutfaden](https://github.com/HasoSchno70/Glutfaden) | **Glutfaden** — der Kreuzstich-Editor PySticky in Drachenhauch, mit GTK 3 über fremde Bibliotheken: Teil- und Rückstiche, Ebenen, Bildimport, PDF/HTML/OXS-Export, Drucken (seit 2026-11 ein eigenes Repo) |

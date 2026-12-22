@@ -638,7 +638,9 @@ sharp instead of blurring or turning blocky. That holds until the image is
 painted on (`IMAGE_DRAW_*`); `IMAGE_IS_SVG` tells whether it still is. Text
 in the SVG uses the system's fonts, otherwise the built-in DejaVu fonts;
 relative references (`<image href="foto.png">`) count from the SVG file's
-folder. It is read with resvg (pure Rust), packed `.svgz` too.
+folder. It is read with resvg (pure Rust), packed `.svgz` too. Examples:
+`examples/svg_zoom.dh` (next to a pixel copy), `examples/svg_gui.dh` (in the
+gui) and `examples/svg_datei/main.dh` (from a file).
 
 ```basic
 DIM logo AS IMAGE = LOADIMAGE("logo.svg")

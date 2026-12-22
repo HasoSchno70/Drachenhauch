@@ -1,0 +1,48 @@
+' SVG: scharf in jeder Groesse
+' Links das SVG, rechts eine gewoehnliche Kopie derselben Punkte
+' (IMAGE_COPY) -- beide werden gleich gross gezeichnet. Das SVG rastert die
+' Laufzeit in jeder Groesse neu, die Kopie wird nur vergroessert.
+' Mausrad: zoomen, Leertaste: Atmen an/aus.
+
+IMPORT "imgfx"
+
+DIM quelle AS STRING = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='40' height='40'>" + _
+    "<defs><radialGradient id='glut' cx='50%' cy='40%' r='60%'>" + _
+    "<stop offset='0' stop-color='#ffd36a'/><stop offset='0.6' stop-color='#ff7a1a'/><stop offset='1' stop-color='#b3261e'/>" + _
+    "</radialGradient></defs>" + _
+    "<circle cx='50' cy='50' r='46' fill='url(#glut)' stroke='#3b1208' stroke-width='3'/>" + _
+    "<path d='M50 14 C62 30 70 40 70 56 A20 20 0 0 1 30 56 C30 44 38 36 42 28 C44 38 48 42 52 44 C50 34 50 24 50 14 Z' fill='#fff3d6' opacity='0.9'/>" + _
+    "<text x='50' y='80' font-size='10' text-anchor='middle' font-family='sans-serif' fill='#3b1208'>Drachenhauch</text>" + _
+    "</svg>"
+
+DIM svg AS IMAGE = IMAGE_FROM_SVG(quelle)
+DIM kopie AS IMAGE = IMAGE_COPY(svg)
+
+SCREEN(900, 520, "SVG: scharf in jeder Groesse")
+SETFPS(60)
+
+DIM zoom AS FLOAT = 8.0
+DIM atmen AS BOOLEAN = TRUE
+WHILE NOT QUITREQUESTED()
+    zoom = zoom + MOUSEWHEEL() * 0.5
+    IF zoom < 0.5 THEN zoom = 0.5
+    IF zoom > 11.0 THEN zoom = 11.0
+    IF KEYHIT(KEY_SPACE) THEN atmen = NOT atmen
+
+    DIM f AS FLOAT = zoom
+    IF atmen THEN f = zoom * (0.85 + 0.15 * SIN(GET_TIME() * 1.5))
+    DIM w AS FLOAT = IMAGE_WIDTH(svg) * f
+    DIM h AS FLOAT = IMAGE_HEIGHT(svg) * f
+
+    CLS(&H1C1A24)
+    DRAWIMAGE(svg, 225 - w / 2, 270 - h / 2, w, h)
+    DRAWIMAGE(kopie, 675 - w / 2, 270 - h / 2, w, h)
+    LINE(450, 60, 450, 500, &H3A3848)
+
+    TEXT_SIZE(20)
+    TEXT(120, 20, "SVG (IMAGE_IS_SVG = " + STR$(IMAGE_IS_SVG(svg)) + ")", &HFFD36A)
+    TEXT(560, 20, "Kopie (IMAGE_IS_SVG = " + STR$(IMAGE_IS_SVG(kopie)) + ")", &HA0A0B0)
+    TEXT_SIZE(14)
+    TEXT(20, 495, "Mausrad: zoomen   Leertaste: Atmen an/aus   Groesse: " + STR$(INT(w)) + " x " + STR$(INT(h)) + " Punkte", &H8888A0)
+    FLIP()
+WEND

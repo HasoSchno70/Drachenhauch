@@ -1,0 +1,44 @@
+' SVG aus einer Datei
+' LOADIMAGE nimmt eine .svg wie eine .png. Das Bild fuellt immer das ganze
+' Fenster -- zieh das Fenster groesser oder kleiner: die Laufzeit rastert
+' das SVG in jeder Groesse neu, es bleibt scharf. Unten rechts dieselbe
+' Datei als kleine Vorschau (IMAGE_LOAD_SVG mit fester Breite).
+' Leertaste: zwischen SVG und einer Punkte-Kopie (IMAGE_COPY) umschalten.
+
+IMPORT "imgfx"
+
+DIM bild AS IMAGE = LOADIMAGE("nachtflug.svg")
+DIM vorschau AS IMAGE = IMAGE_LOAD_SVG("nachtflug.svg", 96)
+DIM kopie AS IMAGE = IMAGE_COPY(bild)
+
+SCREEN(960, 600, "SVG aus einer Datei")
+WINDOW_SET_RESIZABLE(TRUE)
+SETFPS(60)
+
+DIM alsSvg AS BOOLEAN = TRUE
+WHILE NOT QUITREQUESTED()
+    IF KEYHIT(KEY_SPACE) THEN alsSvg = NOT alsSvg
+    DIM sw AS INTEGER = SCREENWIDTH()
+    DIM sh AS INTEGER = SCREENHEIGHT()
+
+    CLS(&H000000)
+    ' Seitenverhaeltnis halten: so gross wie moeglich, mittig
+    DIM f AS FLOAT = MIN(sw / IMAGE_WIDTH(bild), sh / IMAGE_HEIGHT(bild))
+    DIM w AS FLOAT = IMAGE_WIDTH(bild) * f
+    DIM h AS FLOAT = IMAGE_HEIGHT(bild) * f
+    IF alsSvg THEN
+        DRAWIMAGE(bild, (sw - w) / 2, (sh - h) / 2, w, h)
+    ELSE
+        DRAWIMAGE(kopie, (sw - w) / 2, (sh - h) / 2, w, h)
+    END IF
+
+    BOX(sw - IMAGE_WIDTH(vorschau) - 14, sh - IMAGE_HEIGHT(vorschau) - 14, sw - 10, sh - 10, &HE8DCFF)
+    DRAWIMAGE(vorschau, sw - IMAGE_WIDTH(vorschau) - 12, sh - IMAGE_HEIGHT(vorschau) - 12)
+
+    TEXT_SIZE(16)
+    DIM art AS STRING = "Punkte-Kopie (IMAGE_COPY)"
+    IF alsSvg THEN art = "SVG (LOADIMAGE)"
+    TEXT(12, 10, art + " -- " + STR$(INT(w)) + " x " + STR$(INT(h)) + " Punkte aus einer 320 x 200-Datei", &HE8DCFF)
+    TEXT(12, 30, "Fenster ziehen: Groesse aendern   Leertaste: SVG / Kopie", &HA898C8)
+    FLIP()
+WEND

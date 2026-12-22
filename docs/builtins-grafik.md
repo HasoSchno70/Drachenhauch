@@ -644,7 +644,9 @@ pixelig zu werden. Das gilt, bis das Bild bemalt wird (`IMAGE_DRAW_*`);
 `IMAGE_IS_SVG` sagt, ob es noch so ist. Text im SVG nimmt die Schriften des
 Systems, sonst die eingebauten DejaVu-Schriften; relative Verweise
 (`<image href="foto.png">`) gelten vom Ordner der SVG-Datei aus. Gelesen
-wird mit resvg (reines Rust), auch gepackt als `.svgz`.
+wird mit resvg (reines Rust), auch gepackt als `.svgz`. Beispiele:
+`examples/svg_zoom.dh` (neben einer Punkte-Kopie), `examples/svg_gui.dh`
+(in der gui) und `examples/svg_datei/main.dh` (aus einer Datei).
 
 ```basic
 DIM logo AS IMAGE = LOADIMAGE("logo.svg")
