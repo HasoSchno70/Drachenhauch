@@ -68,35 +68,40 @@ fehler
 2
 3
 
-=== ein befehl am ende der kette kostet nicht mehr als einer am anfang
-' Vorher: CHART_COUNT 145 ms je Million, ABS 78 ms. Jetzt beide ~40 ms.
-' Gemessen wird der Befehlsweg der VM: mit Maschinencode rechnet der ABS
-' selbst (M4 Schritt 8), der Vergleich hiesse dann etwas anderes.
+=== ein befehl am ende der kette kostet kaum mehr als einer am anfang
+' SCENE_DEPTH steht in der dritten Familie, CHART_COUNT in der letzten. Mit
+' dem Merken kostet er das 1,5fache (er hat selbst mehr zu tun), ohne das
+' Merken das 4,4- bis 5fache (gemessen 2026-12-22, release, mit und ohne
+' Grafik; mit 16 Laeufen zugleich hoechstens 2,0 gegen mindestens 4,3). Die
+' Grenze 3 liegt dazwischen.
+' Bis dahin war ABS der Vergleich. ABS steht selbst am Ende der Kette: ohne
+' das Merken wurden beide gleich langsam, und der Fall blieb gruen. Dafuer
+' fiel er auf dem macOS-Laeufer der CI an 5 ms.
+' Viele kurze Runden im Wechsel, die beste zaehlt: eine Stoerung trifft so
+' nur einzelne. Ein Fehlschlag nennt die Zeiten.
+' Gemessen wird der Befehlsweg der VM, darum ohne Maschinencode.
+IMPORT "scene"
 IMPORT "chart"
 DIM c AS CHART
 c = CHART_NEW("balken", 0, 0, 100, 100)
 DIM i AS INTEGER
 DIM z AS INTEGER
-DIM t AS INTEGER
-' Abwechselnd fuenfmal, der beste Lauf zaehlt -- einmal gemessen flackerte
-' der Fall auf dem macOS-Laeufer der CI (2026-09-24), dreimal gemessen auch
-' noch (2026-10-02), fuenfmal auch (2026-11-07) -- jetzt neunmal, und ein
-' Fehlschlag nennt die Zeiten (hier sind beide fast gleich, 43 und 45 ms).
-DIM vorn AS INTEGER : vorn = 1000000
-DIM hinten AS INTEGER : hinten = 1000000
+DIM t AS FLOAT
+DIM vorn AS FLOAT : vorn = 1000000
+DIM hinten AS FLOAT : hinten = 1000000
 DIM runde AS INTEGER
-FOR runde = 1 TO 9
-    t = MILLIS()
-    FOR i = 1 TO 1000000 : z = ABS(i) : NEXT
-    vorn = MIN(vorn, MILLIS() - t)
-    t = MILLIS()
-    FOR i = 1 TO 1000000 : z = CHART_COUNT(c) : NEXT
-    hinten = MIN(hinten, MILLIS() - t)
+FOR runde = 1 TO 40
+    t = TIMER()
+    FOR i = 1 TO 200000 : z = SCENE_DEPTH() : NEXT
+    vorn = MIN(vorn, (TIMER() - t) * 1000)
+    t = TIMER()
+    FOR i = 1 TO 200000 : z = CHART_COUNT(c) : NEXT
+    hinten = MIN(hinten, (TIMER() - t) * 1000)
 NEXT
-IF hinten < vorn * 3 \ 2 + 20 THEN
+IF hinten < vorn * 3 THEN
     PRINT "TRUE"
 ELSE
-    PRINT "FALSE: ABS "; vorn; " ms, CHART_COUNT "; hinten; " ms"
+    PRINT "FALSE: SCENE_DEPTH "; vorn; " ms, CHART_COUNT "; hinten; " ms"
 END IF
 --- umgebung
 DHRT_JIT=aus
