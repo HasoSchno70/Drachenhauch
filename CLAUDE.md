@@ -426,6 +426,9 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   signiert mit Hardened Runtime und `installer/posix/dhrt.entitlements`
   (Maschinencode, Mikrofon, Kamera).
 - Pakete und Installer nehmen nur, was git kennt (`gitFremdSammeln`).
+- Ein serieller Port öffnet über `serial::oeffnen` (DTR und RTS an, wie
+  Linux/macOS von selbst). Die Crate schaltet DTR unter Windows sonst aus,
+  und ein UNO R4 oder Leonardo schickt dann keine Antwort.
 - Was für Linux ausgeliefert wird (dhrt, Module), baut auf einem festen
   Ubuntu, nie auf `ubuntu-latest`: eine neuere glibc des Läufers macht die
   Datei auf älteren Systemen unladbar (audioenc, 2026-12). `GLIBC` in

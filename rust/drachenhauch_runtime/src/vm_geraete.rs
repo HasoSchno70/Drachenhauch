@@ -550,6 +550,12 @@ impl<'p> Vm<'p> {
             // (SERIAL_TIMEOUT zaehlt Sekunden und bleibt dabei).
             "serial_set_timeout" => { let i = a_int(a, 0, "SERIAL_SET_TIMEOUT")?; let ms = crate::argument::a_frist(a, 1, "SERIAL_SET_TIMEOUT", true)?; serial::set_timeout_ms(self.ser_port(i, name)?, ms); Value::Nil }
             "serial_timeout" => { let i = a_int(a, 0, "SERIAL_TIMEOUT")?; let s = a_num(a, 1, "SERIAL_TIMEOUT")?; serial::set_timeout(self.ser_port(i, name)?, s); Value::Nil }
+            // Steuerleitungen: SERIAL_OPEN schaltet beide an (serial::oeffnen),
+            // hier von Hand -- etwa DTR aus und an, um ein Board neu zu starten.
+            "serial_set_dtr" => { let i = a_int(a, 0, "SERIAL_SET_DTR")?; let an = crate::argument::a_boolean(a, 1, "SERIAL_SET_DTR")?; serial::set_dtr(self.ser_port(i, name)?, an)?; Value::Nil }
+            "serial_set_rts" => { let i = a_int(a, 0, "SERIAL_SET_RTS")?; let an = crate::argument::a_boolean(a, 1, "SERIAL_SET_RTS")?; serial::set_rts(self.ser_port(i, name)?, an)?; Value::Nil }
+            "serial_get_dtr" => { let i = a_int(a, 0, "SERIAL_GET_DTR")?; Value::Bool(serial::dtr(self.ser_port(i, name)?)) }
+            "serial_get_rts" => { let i = a_int(a, 0, "SERIAL_GET_RTS")?; Value::Bool(serial::rts(self.ser_port(i, name)?)) }
             _ => return Ok(None),
         };
         Ok(Some(v))
