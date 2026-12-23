@@ -591,3 +591,17 @@ NEXT
 BESETZT
 BESETZT
 BESETZT
+
+=== eigene adresse im netz
+' Ein Laeufer kann ohne Netz sein: dann ist beides leer. Sonst steht die
+' Adresse in der Liste, und keine der unbrauchbaren kommt vor.
+IMPORT "net"
+DIM ip AS STRING, x AS STRING, alle AS ARRAY OF STRING
+ip = NET_LOCAL_IP$()
+alle = NET_LOCAL_IPS()
+PRINT (ip = "" AND LEN(alle) = 0) OR ARRAY_INDEXOF(alle, ip) >= 0
+FOR EACH x IN alle
+    IF TEXT_STARTS_WITH(x, "127.") OR TEXT_STARTS_WITH(x, "169.254.") OR TEXT_STARTS_WITH(x, "fe80") THEN PRINT "unbrauchbar: "; x
+NEXT
+--- erwartet
+TRUE

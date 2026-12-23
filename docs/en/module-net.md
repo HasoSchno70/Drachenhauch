@@ -28,6 +28,22 @@ IMPORT "net"
 | `NET_CLOSE(sock)` | — | close the socket |
 | `NET_LISTENER_CLOSE(lst)` | — | close the listener — formerly `NET_CLOSE_LISTENER` |
 
+### Your own address
+
+| Function | Returns | Effect |
+|---|---|---|
+| `NET_LOCAL_IP$()` | STRING | the address at which others on the same network reach this computer, such as `"192.168.0.7"`; empty without a network |
+| `NET_LOCAL_IPS()` | ARRAY OF STRING | all addresses, IPv4 first — a computer with cable and Wi-Fi has several |
+
+```basic
+IMPORT "net"
+DIM l AS NET_LISTENER
+l = NET_TCP_LISTEN(4711)
+PRINT "Verbinde dich mit "; NET_LOCAL_IP$(); " Port 4711"
+```
+
+`NET_LOCAL_IP$` takes the address of the network the computer goes out through, and sends nothing to find it. `NET_LOCAL_IPS` also lists networks that exist only on the computer (WSL, VirtualBox, VPN); `127.0.0.1` and the fallback addresses `169.254.*` and `fe80::*` are left out. It is the address on the home network, not the one on the internet: only the router knows that.
+
 ### UDP
 
 | Function | Returns | Effect |
