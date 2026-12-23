@@ -36,6 +36,13 @@ Auf Windows funktioniert das mit dem eingebauten BT-Stack ab Win 10 — Bluetoot
 | `BT_READ_BYTES(handle, char_uuid$)` | BUFFER | Wert eines Merkmals als BUFFER lesen |
 | `BT_WRITE(handle, char_uuid$, payload$)` | — | Wert eines Merkmals schreiben |
 | `BT_WRITE_BYTES(handle, char_uuid$, data)` | — | Wert als BUFFER oder Feld aus Zahlen 0..255 schreiben |
+| `BT_SUBSCRIBE(handle, char_uuid$)` | — | die Meldungen eines Merkmals bestellen: das Gerät schickt neue Werte von sich aus (`notify` oder `indicate`) |
+| `BT_UNSUBSCRIBE(handle, char_uuid$)` | — | sie abbestellen; was schon wartet, bleibt abholbar |
+| `BT_NEXT(handle)` | BOOLEAN | die nächste Meldung holen; FALSE, wenn keine wartet |
+| `BT_MESSAGE_UUID$(handle)` | STRING | von welchem Merkmal die geholte Meldung kommt (klein geschrieben) |
+| `BT_MESSAGE_BYTES(handle)` | BUFFER | ihr Wert als BUFFER |
+| `BT_MESSAGE$(handle)` | STRING (UTF-8) | ihr Wert als Text |
+| `BT_PENDING(handle)` | INTEGER | wie viele Meldungen warten |
 
 ## Async/Sync
 
@@ -100,6 +107,29 @@ PRINT "Akku: ", ASC(lvl), "%"
 
 BT_DISCONNECT(dev)
 ```
+
+## Beispiel — Meldungen empfangen
+
+Viele Geräte schicken neue Werte von sich aus, ein Pulsgurt etwa jede Sekunde; sein Messwert lässt sich gar nicht lesen, nur bestellen. Ob ein Merkmal meldet, steht in `BT_CHARACTERISTICS` als `notify` oder `indicate`.
+
+```basic
+IMPORT "bt"
+CONST PULS = "00002a37-0000-1000-8000-00805f9b34fb"
+DIM gurt AS BT_HANDLE
+PRINT BT_SCAN(5)
+gurt = BT_CONNECT("AA:BB:CC:DD:EE:FF")
+BT_SUBSCRIBE(gurt, PULS)
+WHILE BT_IS_CONNECTED(gurt)
+    WHILE BT_NEXT(gurt)
+        DIM b AS BUFFER
+        b = BT_MESSAGE_BYTES(gurt)
+        PRINT "Puls: "; BUFFER_GET(b, 1)
+    WEND
+    SLEEP(50)
+WEND
+```
+
+Gesammelt wird im Hintergrund, `BT_NEXT` wartet nie. Bis zu 1024 ungelesene Meldungen bleiben liegen, danach fällt die älteste. `BT_CLOSE` beendet das Sammeln; nach einem Abriss und neuem `BT_CONNECT` bestellt man neu.
 
 ## Standard-UUIDs
 

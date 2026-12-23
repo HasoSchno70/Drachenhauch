@@ -1072,6 +1072,41 @@
    "module": "bt"
   },
   {
+   "name": "BT_SUBSCRIBE",
+   "signature": "BT_SUBSCRIBE(handle: BT_HANDLE, char_uuid: STRING)",
+   "module": "bt"
+  },
+  {
+   "name": "BT_UNSUBSCRIBE",
+   "signature": "BT_UNSUBSCRIBE(handle: BT_HANDLE, char_uuid: STRING)",
+   "module": "bt"
+  },
+  {
+   "name": "BT_NEXT",
+   "signature": "BT_NEXT(handle: BT_HANDLE) AS BOOLEAN",
+   "module": "bt"
+  },
+  {
+   "name": "BT_PENDING",
+   "signature": "BT_PENDING(handle: BT_HANDLE) AS INTEGER",
+   "module": "bt"
+  },
+  {
+   "name": "BT_MESSAGE_UUID$",
+   "signature": "BT_MESSAGE_UUID$(handle: BT_HANDLE) AS STRING",
+   "module": "bt"
+  },
+  {
+   "name": "BT_MESSAGE_BYTES",
+   "signature": "BT_MESSAGE_BYTES(handle: BT_HANDLE) AS BUFFER",
+   "module": "bt"
+  },
+  {
+   "name": "BT_MESSAGE$",
+   "signature": "BT_MESSAGE$(handle: BT_HANDLE) AS STRING",
+   "module": "bt"
+  },
+  {
    "name": "BT_WRITE",
    "signature": "BT_WRITE(handle: BT_HANDLE, char_uuid: STRING, payload: STRING)",
    "module": "bt"
@@ -11684,6 +11719,21 @@
   {
    "name": "SERIAL_OPEN",
    "signature": "SERIAL_OPEN(port: STRING, baud: INTEGER) AS SERIAL_HANDLE",
+   "module": "serial"
+  },
+  {
+   "name": "SERIAL_PORT_ID$",
+   "signature": "SERIAL_PORT_ID$(port: STRING) AS STRING",
+   "module": "serial"
+  },
+  {
+   "name": "SERIAL_PORT_PRODUCT$",
+   "signature": "SERIAL_PORT_PRODUCT$(port: STRING) AS STRING",
+   "module": "serial"
+  },
+  {
+   "name": "SERIAL_PORT_SERIAL$",
+   "signature": "SERIAL_PORT_SERIAL$(port: STRING) AS STRING",
    "module": "serial"
   },
   {

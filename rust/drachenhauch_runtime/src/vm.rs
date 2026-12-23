@@ -1086,7 +1086,7 @@ pub struct Vm<'p> {
     #[cfg(feature = "usb")]
     usb_devs: Vec<Option<hidapi::HidDevice>>,
     #[cfg(feature = "bt")]
-    bt_periphs: Vec<Option<btleplug::platform::Peripheral>>,
+    bt_periphs: Vec<Option<crate::bt::Verbindung>>,
 }
 
 type R<T> = Result<T, String>;

@@ -80,7 +80,7 @@ WIFI_CONNECT("MeinNetz", "geheim123")
 
 Two steps:
 
-1. It generates a Wi-Fi profile XML (WPA2-PSK / AES for password-protected networks, open for an empty password) and creates it via `netsh wlan add profile`. For an SSID that already has a profile, it replaces the profile.
+1. It generates a Wi-Fi profile XML (WPA3-SAE if the network announces WPA3, otherwise WPA2-PSK, both with AES; open for an empty password) and creates it via `netsh wlan add profile`. For an SSID that already has a profile, it replaces the profile.
 2. It calls `netsh wlan connect name=<ssid>`.
 
 If the system refuses (profile not accepted, connect command failed), `WIFI_CONNECT` returns `FALSE` -- the same on all three systems; an error comes only for an empty SSID or when the system tool is missing. A hidden network appears in `WIFI_SCAN`/`WIFI_NETWORKS` with an empty name.
@@ -101,10 +101,11 @@ IF WIFI_CONNECT("MeinNetz", "geheim123") THEN
 END IF
 ```
 
+**WPA3 on Windows** (up to 2026.62 only WPA2 worked): the profile also accepts access points that only know WPA2, such as an old repeater under the same name. If Windows rejects the WPA3 profile because it or the Wi-Fi card does not know WPA3, `WIFI_CONNECT` tries WPA2.
+
 ### What is not supported
 
 - **WPA Enterprise** (RADIUS/802.1X): needs extra fields in the profile XML.
-- **WPA3-SAE**: the profile XML schema would have to look different.
 - **Hidden networks** (SSID broadcast off): the scan list does not see them; connecting via an explicit SSID can sometimes work anyway.
 - **Captive portals** (café Wi-Fi with a login page): the module only connects layer 2 — the browser login has to be left to the user.
 

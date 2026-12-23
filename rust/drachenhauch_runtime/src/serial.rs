@@ -31,6 +31,90 @@ pub fn ports() -> String {
     port_liste().join(", ")
 }
 
+/// Was ein Port ueber das Geraet dahinter sagt -- leer, wo nichts bekannt ist
+/// (ein eingebauter COM1, ein Port, den es nicht gibt).
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct Angaben {
+    /// Hersteller- und Geraetekennung, `"2341:8054"` wie in USB_LIST.
+    pub kennung: String,
+    /// Wie das Geraet sich selbst nennt, `"Arduino MKR WiFi 1010"`.
+    pub produkt: String,
+    pub seriennummer: String,
+}
+
+/// Der Portname ist unter Windows ohne Gross/klein (`com3`).
+fn gleicher_port(a: &str, b: &str) -> bool {
+    if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b }
+}
+
+/// Zu einem Port, was SERIAL_PORT_ID$/_PRODUCT$/_SERIAL$ liefern. Mit
+/// `DHRT_DEVICES` (Pruefen ohne Geraet, hotplug.rs) aus der Textdatei:
+/// `serial:COM3|2341:8054|Arduino MKR WiFi 1010|SERIENNUMMER`.
+pub fn angaben(port: &str) -> Angaben {
+    if let Some(text) = crate::hotplug::simulierter_text() {
+        return angaben_aus_text(&text, port);
+    }
+    let Ok(liste) = serialport::available_ports() else { return Angaben::default() };
+    let Some(p) = liste.into_iter().find(|p| gleicher_port(&p.port_name, port)) else { return Angaben::default() };
+    let serialport::SerialPortType::UsbPort(u) = p.port_type else { return Angaben::default() };
+    Angaben {
+        kennung: format!("{:04X}:{:04X}", u.vid, u.pid),
+        produkt: eigener_name(&p.port_name).or(u.product).unwrap_or_default(),
+        seriennummer: u.serial_number.unwrap_or_default(),
+    }
+}
+
+fn angaben_aus_text(text: &str, port: &str) -> Angaben {
+    for z in text.lines() {
+        let Some(rest) = z.trim().strip_prefix("serial:") else { continue };
+        let mut teile = rest.split('|').map(|t| t.trim().to_string());
+        if !gleicher_port(&teile.next().unwrap_or_default(), port) { continue; }
+        return Angaben {
+            kennung: teile.next().unwrap_or_default(),
+            produkt: teile.next().unwrap_or_default(),
+            seriennummer: teile.next().unwrap_or_default(),
+        };
+    }
+    Angaben::default()
+}
+
+/// Der Name, den das Geraet am USB meldet. Die Crate liefert unter Windows
+/// den Namen des TREIBERS ("Serielles USB-Geraet (COM3)", fuer jedes Board
+/// derselbe); was das Board selbst sagt, steht in einer eigenen Eigenschaft.
+#[cfg(windows)]
+fn eigener_name(port: &str) -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Devices::DeviceAndDriverInstallation::*;
+    use windows::Win32::Devices::Properties::{DEVPKEY_Device_BusReportedDeviceDesc, DEVPKEY_Device_FriendlyName, DEVPROPTYPE};
+    use windows::Win32::Foundation::DEVPROPKEY;
+
+    fn text(menge: HDEVINFO, geraet: &SP_DEVINFO_DATA, was: &DEVPROPKEY) -> Option<String> {
+        let mut art = DEVPROPTYPE::default();
+        let mut puffer = [0u8; 1024];
+        unsafe { SetupDiGetDevicePropertyW(menge, geraet, was, &mut art, Some(&mut puffer), None, 0).ok()?; }
+        let zeichen: Vec<u16> = puffer.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).take_while(|c| *c != 0).collect();
+        Some(String::from_utf16_lossy(&zeichen).trim().to_string()).filter(|t| !t.is_empty())
+    }
+
+    let ende = format!("({})", port.to_ascii_uppercase());
+    let menge = unsafe { SetupDiGetClassDevsW(Some(&GUID_DEVCLASS_PORTS), PCWSTR::null(), None, DIGCF_PRESENT) }.ok()?;
+    let mut fund = None;
+    for i in 0.. {
+        let mut geraet = SP_DEVINFO_DATA { cbSize: std::mem::size_of::<SP_DEVINFO_DATA>() as u32, ..Default::default() };
+        if unsafe { SetupDiEnumDeviceInfo(menge, i, &mut geraet) }.is_err() { break; }
+        let passt = text(menge, &geraet, &DEVPKEY_Device_FriendlyName).is_some_and(|n| n.to_ascii_uppercase().ends_with(&ende));
+        if passt {
+            fund = text(menge, &geraet, &DEVPKEY_Device_BusReportedDeviceDesc);
+            break;
+        }
+    }
+    unsafe { let _ = SetupDiDestroyDeviceInfoList(menge); }
+    fund
+}
+
+#[cfg(not(windows))]
+fn eigener_name(_port: &str) -> Option<String> { None }
+
 /// Die Ports als Liste (SERIAL_DEVICES liefert sie als ARRAY OF STRING).
 pub fn port_liste() -> Vec<String> {
     match serialport::available_ports() {
@@ -83,13 +167,38 @@ pub fn rts(p: &Port) -> bool { p.rts }
 // Fehler: 0 Bytes gingen hinaus -- wie NET_SEND (Regel 13; bis 2026.54 ein
 // Abbruch, waehrend NET_SEND 0 lieferte, Bericht 2, C5).
 pub fn write(p: &mut Port, s: &str) -> Result<i64, String> {
-    Ok(p.conn.write(s.as_bytes()).map(|n| n as i64).unwrap_or(0))
+    Ok(alles_senden(&mut p.conn, s.as_bytes(), STILLSTAND) as i64)
+}
+
+/// So lange darf beim Senden gar nichts vorangehen, dann gilt die Gegenstelle
+/// als taub (Flusskontrolle, abgezogenes Kabel).
+const STILLSTAND: Duration = Duration::from_secs(1);
+
+/// Alles senden, in so vielen Stuecken, wie der Treiber braucht; liefert, wie
+/// viele Bytes hinausgingen. EIN `write` endet mit der Lesefrist des Ports:
+/// bis 2026.62 gingen bei 9600 Baud und 0,2 s Frist 210 von 50000 Bytes
+/// hinaus, und nur der Rueckgabewert sagte es. Die Frist zaehlt jetzt nur
+/// noch, solange NICHTS vorangeht.
+fn alles_senden<W: Write + ?Sized>(w: &mut W, daten: &[u8], stillstand: Duration) -> usize {
+    let mut fort = 0;
+    let mut zuletzt = std::time::Instant::now();
+    while fort < daten.len() {
+        match w.write(&daten[fort..]) {
+            Ok(n) if n > 0 => { fort += n; zuletzt = std::time::Instant::now(); continue; }
+            Ok(_) => {}
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted) => {}
+            Err(_) => break,
+        }
+        if zuletzt.elapsed() >= stillstand { break; }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    fort
 }
 
 /// Bytes, wie sie sind (SERIAL_WRITE_BYTES) -- SERIAL_WRITE schickt Text
 /// als UTF-8, `CHR$(200)` gingen dort als zwei Bytes hinaus.
 pub fn write_bytes(p: &mut Port, d: &[u8]) -> Result<i64, String> {
-    Ok(p.conn.write(d).map(|n| n as i64).unwrap_or(0))
+    Ok(alles_senden(&mut p.conn, d, STILLSTAND) as i64)
 }
 
 /// Bis zu `n` Bytes, wie sie kommen (SERIAL_READ_BYTES) -- SERIAL_READ
@@ -182,4 +291,49 @@ pub fn set_timeout(p: &mut Port, secs: f64) {
     // jenseits jedes sinnvollen Timeouts, deckelt aber diesen Fall mit ab.
     let clamped = if secs.is_finite() { secs.clamp(0.0, 3600.0) } else { 0.0 };
     let _ = p.conn.set_timeout(Duration::from_secs_f64(clamped));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Nimmt je Aufruf hoechstens `stueck` Bytes und meldet dazwischen eine
+    /// abgelaufene Frist; nach `grenze` Bytes geht nichts mehr.
+    struct Leitung { an: Vec<u8>, stueck: usize, grenze: usize, dran: bool, weg: bool }
+    impl Write for Leitung {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            if self.weg && self.an.len() >= self.grenze { return Err(std::io::ErrorKind::BrokenPipe.into()); }
+            self.dran = !self.dran;
+            if self.dran || self.an.len() >= self.grenze { return Err(std::io::ErrorKind::TimedOut.into()); }
+            let n = b.len().min(self.stueck).min(self.grenze - self.an.len());
+            self.an.extend_from_slice(&b[..n]);
+            Ok(n)
+        }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+
+    #[test]
+    fn grosse_daten_gehen_ganz_hinaus() {
+        let daten: Vec<u8> = (0..5000u32).map(|i| i as u8).collect();
+        let mut l = Leitung { an: Vec::new(), stueck: 210, grenze: usize::MAX, dran: false, weg: false };
+        assert_eq!(alles_senden(&mut l, &daten, Duration::from_millis(200)), 5000);
+        assert_eq!(l.an, daten);
+    }
+
+    #[test]
+    fn eine_taube_gegenstelle_haelt_nicht_ewig_auf() {
+        let mut l = Leitung { an: Vec::new(), stueck: 100, grenze: 300, dran: false, weg: false };
+        assert_eq!(alles_senden(&mut l, &[0; 1000], Duration::from_millis(20)), 300);
+        let mut l = Leitung { an: Vec::new(), stueck: 100, grenze: 200, dran: false, weg: true };
+        assert_eq!(alles_senden(&mut l, &[0; 1000], Duration::from_secs(60)), 200);
+    }
+
+    #[test]
+    fn angaben_aus_der_simulationsdatei() {
+        let t = "hid:1\nserial:COM1\nserial:COM3|2341:8054|Arduino MKR WiFi 1010|28AB\n";
+        let a = angaben_aus_text(t, "COM3");
+        assert_eq!((a.kennung.as_str(), a.produkt.as_str(), a.seriennummer.as_str()), ("2341:8054", "Arduino MKR WiFi 1010", "28AB"));
+        assert_eq!(angaben_aus_text(t, "COM1"), Angaben::default());
+        assert_eq!(angaben_aus_text(t, "COM9"), Angaben::default());
+    }
 }
