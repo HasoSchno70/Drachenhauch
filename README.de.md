@@ -323,10 +323,10 @@ Vollständige Doku im [docs/](docs/README.md)-Ordner:
 | [`gpio`, `i2c`, `spi`](docs/module-pins.md) | die Pins des Raspberry Pi selbst (und jedes Linux-Boards): GPIO mit Flanken-Ereignissen, I2C-Sensoren, SPI-Bausteine -- über die Schnittstellen des Kernels, darum auf Pi 3, 4 und 5 |
 | [Mikrofon](docs/module-mikrofon.md) (`MIC_*`) | Pegel, Tonhöhe, Spektrum und Aufnahme vom Eingang des Rechners -- ein Stimmgerät oder ein Spiel, das man mit der Stimme steuert |
 | [`webcam`](docs/module-webcam.md) | Bilder einer Kamera in ein `IMAGE` (V4L2, Media Foundation, AVFoundation) -- ein Spiegel, ein Bewegungsmelder, eine Fotobox |
-| [`serial`](docs/module-serial.md) | rohe COM-Verbindung für eigene Protokolle — und in der IDE ein **serieller Monitor mit Kurve** (Alt+4) |
+| [`serial`](docs/module-serial.md) | rohe COM-Verbindung für eigene Protokolle, sagt, welches Board an welchem Port hängt — und in der IDE ein **serieller Monitor mit Kurve** (Alt+4) |
 | [`usb`](docs/module-usb.md) | USB-HID: Bastelboards, Programmieradapter, eigene Controller |
 | [`midi`](docs/module-midi.md) | Noten von einem angeschlossenen Instrument lesen und welche hinausschicken; der MIDI-Uhr folgen oder sie senden; `.mid`-Dateien lesen, schreiben und abspielen |
-| [`bt`](docs/module-bt.md) | Bluetooth Low Energy: scannen, verbinden, Charakteristiken lesen/schreiben |
+| [`bt`](docs/module-bt.md) | Bluetooth Low Energy: scannen, verbinden, Charakteristiken lesen/schreiben, Meldungen empfangen |
 | [`wifi`](docs/module-wifi.md) | Netze suchen, verbinden, Signalstärke |
 
 Ein fertiges Sketch-Grundgerüst fürs Board liegt in **[esp32/](esp32/README.md)**.
