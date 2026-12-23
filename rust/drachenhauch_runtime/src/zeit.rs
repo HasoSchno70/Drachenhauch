@@ -13,9 +13,12 @@
 //! rechnet damit richtig.
 //!
 //! **Grenze, bewusst so:** ueber eine Zeitumstellung hinweg kann eine
-//! Differenz um eine Stunde danebenliegen. Das ist der Preis dafuer, keine
-//! Zeitzonen-Datenbank mitzuschleppen; fuer Tippschluss, Countdown und
+//! Differenz um eine Stunde danebenliegen; fuer Tippschluss, Countdown und
 //! "welcher Spieltag ist heute" spielt es keine Rolle.
+//!
+//! **Andere Zeitzonen** (`TIME_TO_ZONE`, `TIME_FROM_ZONE`) rechnen ueber die
+//! IANA-Datenbank, die jiff mitbringt -- nicht ueber die des Systems: Windows
+//! kennt die Namen nicht, und so rechnet jeder Rechner gleich.
 //!
 //! Reine Mathematik ohne Zustand -- deshalb hier als freie Funktionen mit
 //! eigenen Tests; die VM reicht in `try_zeit` (vm.rs) nur durch.
@@ -106,6 +109,54 @@ pub fn wochentag(t: i64) -> i64 {
 /// Tage im Monat -- die Rechnung steht EINMAL, in `kalender.rs` (bis
 /// 2026.53 hier eine Kopie samt eigenem Schaltjahr). Das Jahr ist hier i64;
 /// der Kalender rechnet nur das Schaltjahr, dafuer reicht der Rest zu 400.
+/// Der wievielte Tag des Jahres (1..366).
+pub fn tag_im_jahr(t: i64) -> i64 {
+    let (j, mo, d, ..) = in_teile(t);
+    tage_aus_datum(j, mo, d) - tage_aus_datum(j, 1, 1) + 1
+}
+
+/// Kalenderwoche nach ISO 8601 / DIN: (Jahr der Woche, Woche 1..53). Eine
+/// Woche beginnt am Montag und gehoert zu dem Jahr, in dem ihr Donnerstag
+/// liegt -- der 1.1.2027 (ein Freitag) ist darum in Woche 53 von 2026.
+pub fn kalenderwoche(t: i64) -> (i64, i64) {
+    let donnerstag = t.div_euclid(SEK_PRO_TAG) - (wochentag(t) - 1) + 3;
+    let jahr = datum_aus_tagen(donnerstag).0;
+    (jahr, (donnerstag - tage_aus_datum(jahr, 1, 1)) / 7 + 1)
+}
+
+fn zone(name: &str, fn_: &str) -> Result<jiff::tz::TimeZone, String> {
+    jiff::tz::db().get(name.trim()).map_err(|_| {
+        let namen = zonen();
+        format!("{}: '{}' ist keine Zeitzone -- erwartet einen Namen wie 'Europe/Berlin' oder 'UTC'{}", fn_, name,
+            crate::aehnlich::hinweis(name, namen.iter().map(|s| s.as_str())))
+    })
+}
+
+/// Die Namen aller Zeitzonen, sortiert.
+pub fn zonen() -> Vec<String> {
+    let mut v: Vec<String> = jiff::tz::db().available().map(|n| n.as_str().to_string()).collect();
+    v.sort();
+    v
+}
+
+/// Wie viele Sekunden die Uhr in `name` zur Unix-Zeit `unix` vor UTC geht.
+pub fn versatz_in(unix: i64, name: &str, fn_: &str) -> Result<i64, String> {
+    let z = zone(name, fn_)?;
+    let ts = jiff::Timestamp::from_second(unix).map_err(|_| format!("{}: der Zeitpunkt liegt zu weit weg", fn_))?;
+    Ok(z.to_offset(ts).seconds() as i64)
+}
+
+/// Eine Uhrzeit in `name` als Unix-Zeit. In der Stunde, die es bei der
+/// Umstellung auf Sommerzeit nicht gibt, die Zeit danach; in der doppelten
+/// im Herbst die erste.
+pub fn unix_aus_zone(t: i64, name: &str, fn_: &str) -> Result<i64, String> {
+    let z = zone(name, fn_)?;
+    let weit = || format!("{}: der Zeitpunkt liegt zu weit weg", fn_);
+    let (j, mo, d, h, mi, s) = in_teile(t);
+    let uhr = jiff::civil::DateTime::new(i16::try_from(j).map_err(|_| weit())?, mo as i8, d as i8, h as i8, mi as i8, s as i8, 0).map_err(|_| weit())?;
+    z.to_timestamp(uhr).map(|ts| ts.as_second()).map_err(|_| weit())
+}
+
 fn tage_im_monat(jahr: i64, monat: i64) -> i64 {
     // Der gregorianische Kalender wiederholt sich alle 400 Jahre.
     crate::kalender::tage_im_monat(2000 + jahr.rem_euclid(400) as i32, monat as i32) as i64
@@ -263,7 +314,7 @@ fn zone_wert(z: &str) -> Option<i64> {
 /// Formatiert einen Zeitpunkt.
 ///
 /// Platzhalter: `JJJJ` Jahr, `MM` Monat, `TT` Tag, `hh` Stunde, `mm` Minute,
-/// `ss` Sekunde, `WT` Wochentag kurz (Mo..So), `WTAG` ausgeschrieben.
+/// `ss` Sekunde, `MONAT` Name des Monats, `WT` Wochentag kurz (Mo..So), `WTAG` ausgeschrieben.
 /// Leeres Muster = `JJJJ-MM-TT hh:mm:ss`.
 pub fn format(t: i64, muster: &str) -> String {
     format_pruefen(t, muster).unwrap_or_else(|e| e)
@@ -289,6 +340,11 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
     let lang: [&str; 7] = if en { ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] }
                           else { ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"] };
 
+    let monate: [&str; 12] = if en { ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] }
+                             else { ["Januar", "Februar", "M\u{e4}rz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] };
+    let monat = monate[(mo - 1) as usize];
+    let monat_kurz: String = monat.chars().take(3).collect();
+
     // Laengere Platzhalter zuerst, sonst frisst "MM" das "M" von "WTAG" nicht,
     // aber "WT" wuerde vor "WTAG" greifen und "AG" stehen lassen.
     let mut aus = String::with_capacity(m.len() + 8);
@@ -307,9 +363,14 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
                 'S' => aus.push_str(&format!("{:02}", s)),
                 'a' => aus.push_str(kurz[(wt - 1) as usize]),
                 'A' => aus.push_str(lang[(wt - 1) as usize]),
+                'b' => aus.push_str(&monat_kurz),
+                'B' => aus.push_str(monat),
+                'j' => aus.push_str(&format!("{:03}", tag_im_jahr(t))),
+                'V' => aus.push_str(&format!("{:02}", kalenderwoche(t).1)),
+                'G' => aus.push_str(&format!("{:04}", kalenderwoche(t).0)),
                 '%' => aus.push('%'),
                 _ => return Err(format!(
-                    "ZEIT_FORMAT$: '%{}' kennt das Muster nicht -- %Y %y %m %d %H %M %S %a %A %% oder JJJJ MM TT hh mm ss WT WTAG", c)),
+                    "ZEIT_FORMAT$: '%{}' kennt das Muster nicht -- %Y %y %m %b %B %d %j %H %M %S %a %A %V %G %% oder JJJJ MM MONAT TT hh mm ss WT WTAG", c)),
             }
             i += 2;
             continue;
@@ -318,6 +379,7 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
         if rest.starts_with("JJJJ") { aus.push_str(&format!("{:04}", j)); i += 4; }
         else if rest.starts_with("WTAG") { aus.push_str(lang[(wt - 1) as usize]); i += 4; }
         else if rest.starts_with("WT") { aus.push_str(kurz[(wt - 1) as usize]); i += 2; }
+        else if rest.starts_with("MONAT") { aus.push_str(monat); i += 5; }
         else if rest.starts_with("MM") { aus.push_str(&format!("{:02}", mo)); i += 2; }
         else if rest.starts_with("TT") { aus.push_str(&format!("{:02}", d)); i += 2; }
         else if rest.starts_with("hh") { aus.push_str(&format!("{:02}", h)); i += 2; }
@@ -366,12 +428,15 @@ pub fn teil(t: i64, was: &str) -> Option<i64> {
         "minute" => Some(mi),
         "second" | "sekunde" => Some(s),
         "weekday" | "wochentag" => Some(wochentag(t)),
+        "week" | "woche" => Some(kalenderwoche(t).1),
+        "week_year" | "wochenjahr" => Some(kalenderwoche(t).0),
+        "year_day" | "jahrestag" => Some(tag_im_jahr(t)),
         _ => None,
     }
 }
 
 /// Die Namen, die `teil` versteht -- fuer die Fehlermeldung.
-pub const TEILE: &str = "year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag";
+pub const TEILE: &str = "year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag, week/woche, week_year/wochenjahr, year_day/jahrestag";
 
 #[cfg(test)]
 mod tests {
@@ -530,5 +595,38 @@ mod tests {
         // Sommer: 12:00 UTC ist 14:00 Ortszeit
         let u = aus_teilen(2026, 7, 1, 12, 0, 0);
         assert_eq!(in_teile(aus_unix_mit(u, versatz)), (2026, 7, 1, 14, 0, 0));
+    }
+
+    #[test]
+    fn kalenderwochen_nach_iso() {
+        for (d, jahr, woche) in [("2026-01-01", 2026, 1), ("2026-12-31", 2026, 53), ("2027-01-01", 2026, 53),
+                                 ("2027-01-03", 2026, 53), ("2027-01-04", 2027, 1), ("2024-12-30", 2025, 1), ("2023-01-01", 2022, 52)] {
+            assert_eq!(kalenderwoche(parse(d).unwrap()), (jahr, woche), "{d}");
+        }
+        assert_eq!(kalenderwoche(parse("1969-12-31").unwrap()), (1970, 1));
+        assert_eq!(tag_im_jahr(parse("2024-12-31 23:00").unwrap()), 366);
+    }
+
+    #[test]
+    fn monatsnamen() {
+        let t = parse("2026-03-05").unwrap();
+        assert_eq!(format(t, "TT. MONAT JJJJ"), "05. M\u{e4}rz 2026");
+        assert_eq!(format(t, "%d %b %Y, KW %V/%G, Tag %j"), "05 M\u{e4}r 2026, KW 10/2026, Tag 064");
+        assert_eq!(format(t, "MM"), "03");
+    }
+
+    #[test]
+    fn zeitzonen_rechnen_mit_sommerzeit() {
+        let u = |s: &str| parse(s).unwrap();
+        // 12 Uhr UTC im Sommer und im Winter
+        assert_eq!(versatz_in(u("2026-07-01 12:00"), "Europe/Berlin", "F"), Ok(7200));
+        assert_eq!(versatz_in(u("2026-12-01 12:00"), "Europe/Berlin", "F"), Ok(3600));
+        assert_eq!(versatz_in(u("2026-12-01 12:00"), "Asia/Kolkata", "F"), Ok(19800));
+        assert_eq!(unix_aus_zone(u("2026-07-01 08:00"), "America/New_York", "F"), Ok(u("2026-07-01 12:00")));
+        // die Stunde, die es nicht gibt (29.3. 2-3 Uhr), und die doppelte
+        assert_eq!(unix_aus_zone(u("2026-03-29 02:30"), "Europe/Berlin", "F"), Ok(u("2026-03-29 01:30")));
+        assert_eq!(unix_aus_zone(u("2026-10-25 02:30"), "Europe/Berlin", "F"), Ok(u("2026-10-25 00:30")));
+        assert!(versatz_in(0, "Europa/Berlin", "F").unwrap_err().contains("Europe/Berlin"));
+        assert!(zonen().len() > 400 && zonen().contains(&"UTC".to_string()));
     }
 }

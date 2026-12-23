@@ -135,7 +135,7 @@ wie lange" und „wie lange her".
 
 | Funktion | Wirkung |
 |---|---|
-| `TIME_PART(time, part$)` → INTEGER | ein Feld: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde` — bisher `ZEIT_TEIL` |
+| `TIME_PART(time, part$)` → INTEGER | ein Feld: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde`, `wochentag`, `woche`, `wochenjahr`, `jahrestag` — bisher `ZEIT_TEIL` |
 | `TIME_WEEKDAY(time)` → INTEGER | 1 = Montag … 7 = Sonntag — bisher `ZEIT_WOCHENTAG` |
 | `TIME_FORMAT$(time, pattern$)` → STRING | Zeitpunkt nach Muster — bisher `ZEIT_FORMAT$` |
 
@@ -145,6 +145,7 @@ Die Muster stehen in derselben Sprache wie die Anzeige selbst:
 |---|---|---|
 | `JJJJ` | Jahr, vierstellig | `2026` |
 | `MM` | Monat, zweistellig | `08` |
+| `MONAT` | Name des Monats | `August` |
 | `TT` | Tag, zweistellig | `28` |
 | `hh` | Stunde, zweistellig | `20` |
 | `mm` | Minute, zweistellig | `30` |
@@ -167,17 +168,63 @@ PRINT ZEIT_WOCHENTAG(a)                         ' 5
 Ohne Muster (`""`) kommt die Normalform heraus, genau wie bei `ZEIT_TEXT$`.
 
 **Die Schreibweise von C, Python und PHP geht auch:** `%Y` `%m` `%d` `%H` `%M`
-`%S`, dazu `%y` (Jahr zweistellig), `%a`/`%A` (Wochentag kurz/lang) und `%%`.
-Die Wochentage (`WT`, `WTAG`, `%a`, `%A`) folgen der Sprache der Laufzeit wie
+`%S`, dazu `%y` (Jahr zweistellig), `%b`/`%B` (Monat kurz/lang), `%a`/`%A`
+(Wochentag kurz/lang), `%j` (Tag im Jahr, `001` bis `366`), `%V`
+(Kalenderwoche) mit `%G` (deren Jahr) und `%%`. Beide Schreibweisen lassen
+sich mischen: `"KW %V, TT. MONAT"`.
+Die Namen (`MONAT`, `WT`, `WTAG`, `%a`, `%A`, `%b`, `%B`) folgen der Sprache der Laufzeit wie
 der Kalender der gui: auf einem englischen System `Th`/`Thursday` statt
 `Do`/`Donnerstag`.
 `ZEIT_FORMAT$(a, "%Y-%m-%d %H:%M:%S")` ist dasselbe wie die Normalform. Ein
-`%`-Platzhalter, den es nicht gibt (`%j`), ist ein **Fehler** -- bis 2026.30
+`%`-Platzhalter, den es nicht gibt (`%Q`), ist ein **Fehler** -- bis 2026.30
 kam er wörtlich wieder heraus, und eine CSV-Datei bekam in jeder Zeile den
 Text `%Y-%m-%d` statt eines Datums.
 
 `ZEIT_WOCHENTAG` zählt ab Montag, weil ein Spieltag am Wochenende sonst über
 zwei Zahlen läuft: Montag 1 … Sonntag 7.
+
+## Kalenderwoche
+
+`TIME_PART(t, "woche")` und `%V` zählen nach ISO 8601, wie Kalender in
+Deutschland: Die Woche beginnt am Montag und gehört zu dem Jahr, in dem ihr
+Donnerstag liegt. Um Neujahr weicht ihr Jahr darum vom Datum ab:
+
+```basic
+IMPORT "zeit"
+DIM t AS INTEGER
+t = TIME_PARSE("2027-01-01")
+PRINT TIME_FORMAT$(t, "KW %V/%G")      ' KW 53/2026
+PRINT TIME_PART(t, "woche")            ' 53
+PRINT TIME_PART(t, "wochenjahr")       ' 2026
+```
+
+Zur Woche gehört also immer `%G` oder `"wochenjahr"`, nie `%Y`.
+
+## Andere Zeitzonen
+
+| Funktion | Wirkung |
+|---|---|
+| `TIME_TO_ZONE(time, zone$)` → INTEGER | was die Uhr in einer anderen Zeitzone zu diesem Zeitpunkt zeigt |
+| `TIME_FROM_ZONE(time, zone$)` → INTEGER | umgekehrt: eine Uhrzeit von dort in die eigene Ortszeit |
+| `TIME_ZONES()` → ARRAY OF STRING | die Namen aller Zeitzonen |
+
+Eine Zone heißt nach einer Stadt (`"Europe/Berlin"`, `"America/New_York"`)
+oder `"UTC"`. Sommer- und Winterzeit stecken darin:
+
+```basic
+IMPORT "zeit"
+DIM anruf AS INTEGER
+anruf = TIME_FROM_ZONE(TIME_PARSE("2026-07-01 09:00"), "America/New_York")
+PRINT TIME_FORMAT$(anruf, "hh:mm")                               ' in Berlin: 15:00
+PRINT TIME_FORMAT$(TIME_TO_ZONE(anruf, "Asia/Tokyo"), "hh:mm")   ' 22:00
+```
+
+Das Ergebnis von `TIME_TO_ZONE` ist zum Anzeigen da. Mit `TIME_NOW()`
+vergleicht man es nicht, denn dort gilt die eigene Ortszeit. In der Stunde,
+die es bei der Umstellung auf Sommerzeit nicht gibt, nimmt `TIME_FROM_ZONE`
+die Zeit danach, in der doppelten im Herbst die erste. Die Regeln stecken in
+der Laufzeit; ändert ein Land seine Zeitzone, kommt das mit einer neuen
+Fassung von Drachenhauch.
 
 ## Beispiel: Countdown im Fenster
 

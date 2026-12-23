@@ -32,7 +32,7 @@ impl<'p> Vm<'p> {
     /// Keine Methode der VM mehr (sie braucht keinen Zustand; Bericht 2,
     /// G7) -- die Familie 6 ruft sie ohne `self`.
     pub(super) fn try_zeit(name: &str, a: &[Value]) -> R<Option<Value>> {
-        if !name.starts_with("zeit_") { return Ok(None); }
+        if !name.starts_with("zeit_") && !name.starts_with("time_") { return Ok(None); }
         use crate::zeit;
 
         // Zeitwerte, Sekunden und Teile sind INTEGER. Eine Kommazahl mit
@@ -113,6 +113,21 @@ impl<'p> Vm<'p> {
             "zeit_diff" => Value::Int(
                 a_int(a, 0, "ZEIT_DIFF")?.saturating_sub(a_int(a, 1, "ZEIT_DIFF")?)),
             "zeit_dauer$" => Value::str_rc(zeit::dauer(a_int(a, 0, "ZEIT_DAUER$")?)),
+            // Ein Zeitpunkt ist Ortszeit: hinein und heraus geht es ueber die
+            // Unix-Zeit.
+            "time_to_zone" => {
+                let t = a_int(a, 0, "TIME_TO_ZONE")?;
+                let unix = zeit::nach_unix_mit(t, crate::builtins::lokaler_versatz);
+                Value::Int(unix.saturating_add(zeit::versatz_in(unix, a_text(a, 1, "TIME_TO_ZONE")?, "TIME_TO_ZONE")?))
+            }
+            "time_from_zone" => {
+                let unix = zeit::unix_aus_zone(a_int(a, 0, "TIME_FROM_ZONE")?, a_text(a, 1, "TIME_FROM_ZONE")?, "TIME_FROM_ZONE")?;
+                Value::Int(zeit::aus_unix_mit(unix, crate::builtins::lokaler_versatz))
+            }
+            "time_zones" => {
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("TIME_ZONES", a.len())); }
+                crate::builtins::new_str_array(zeit::zonen())
+            }
             "zeit_wochentag" => Value::Int(zeit::wochentag(a_int(a, 0, "ZEIT_WOCHENTAG")?)),
             _ => return Ok(None),
         };
