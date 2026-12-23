@@ -394,6 +394,7 @@ Built with `rust/build_wasm.py`; the harness lives in `web/`.
 | `77_tiled_platformer.dh` | **mini platformer**: Tiled level + atlas + tile collision + Z-layers + input mapping |
 | `98_coroutines.dh` | **coroutines/`YIELD`**: generators, `FOR EACH` drain, send/return dialog, `CORO_RESULT`, method coroutine |
 | `154_chart.dh` | **charts**: all six kinds, themes, mouse interaction |
+| `svg_zoom.dh`, `svg_gui.dh`, `svg_datei/main.dh` | **SVG** — enlarged next to a pixel copy, as icon and image in the gui, from a file in a resizable window; plus the Studio project `svg_studio/` |
 | `156_gui_alle_widgets.dh` | **22 GUI widgets** in one fullscreen application, each with a real job |
 | `222_gui_gesamtschau.dh` | **the gui in a tour**: ten stations over a moving background -- glass, animations from the stylesheet, colour emoji, a table with a million rows, live stylesheet, right to left, frugal idle and the built-in accessibility check |
 | [Glutfaden](https://github.com/HasoSchno70/Glutfaden) | **Glutfaden** — the cross-stitch editor PySticky in Drachenhauch, with GTK 3 through foreign libraries: part and back stitches, layers, image import, PDF/HTML/OXS export, printing (its own repository since 2026-11) |

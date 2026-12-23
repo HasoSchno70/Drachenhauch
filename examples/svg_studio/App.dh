@@ -1,0 +1,3 @@
+' Die Anwendung: was beim Start und beim Beenden geschieht.
+CLASS App EXTENDS StudioApp
+END CLASS

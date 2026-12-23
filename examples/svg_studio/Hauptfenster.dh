@@ -1,0 +1,10 @@
+' Die Knoepfe der Werkzeugleiste tragen SVGs aus bilder/ (im Inspektor:
+' Knoepfe, ein Sinnbild mit Endung wie stern.svg). Sie bleiben scharf, auch
+' wenn die Oberflaeche groesser gezeichnet wird.
+CLASS Hauptfenster EXTENDS Hauptfenster_Basis
+
+    SUB leiste_Knopf(nr AS INTEGER)
+        DIM namen AS ARRAY OF STRING = ["Neu", "Öffnen", "Speichern", "", "Merken", "", "Eingebaut"]
+        GUI_SET_TEXT(Self.meldung, "Knopf " + STR$(nr) + ": " + namen[nr])
+    END SUB
+END CLASS

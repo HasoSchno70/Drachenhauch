@@ -312,7 +312,7 @@ währenddessen, liefert `Frage` 0. Timer laufen auch während eines Dialogs.
 Projektordner -- PNG, JPG, BMP, GIF, TGA oder SVG; ein Bild-Control wählt
 seins im Inspektor unter „Bild“ und zeigt es schon im Entwurf. Ein SVG
 bleibt in jeder Größe scharf, auch als Sinnbild in der Werkzeugleiste und
-unter `GUI_SCALE`. Beim Starten und Bauen kommen die Bilder nach
+unter `GUI_SCALE` (Beispielprojekt `examples/svg_studio/`). Beim Starten und Bauen kommen die Bilder nach
 `_studio/assets/bilder/`, und `dhrt --export` nimmt `assets/` neben die Exe.
 
 **Stildatei.** Eine Datei `<name>.dhstil` im Projektordner sagt per Regel,

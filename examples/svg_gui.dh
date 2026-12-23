@@ -1,0 +1,72 @@
+' SVG in der gui
+' Ein gui-Fenster mit SVG-Sinnbildern in der Werkzeugleiste und einem
+' SVG-Emblem als GUI_IMAGE, daneben dieselben Punkte als gewoehnliche Kopie.
+' Der Regler macht beide Bildfelder groesser (GUI_SET_BOUNDS): das SVG
+' rastert die Laufzeit in der neuen Groesse neu, die Kopie wird nur
+' vergroessert.
+
+IMPORT "gui"
+IMPORT "imgfx"
+
+SCREEN(1100, 760, "SVG in der gui", 1)
+SETFPS(60)
+GUI_THEME_PRESET("modern_dark")
+
+' --- SVG-Bausteine ---------------------------------------------------------
+FUNCTION sinnbild(inhalt AS STRING) AS IMAGE
+    ' 24x24-Sinnbild mit hellem Strich, wie in Werkzeugleisten ueblich
+    RETURN IMAGE_FROM_SVG("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='20' height='20' " + _
+        "fill='none' stroke='#e8e4f0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>" + inhalt + "</svg>")
+END FUNCTION
+
+DIM icNeu AS IMAGE = sinnbild("<path d='M6 3h8l4 4v14H6z'/><path d='M14 3v4h4'/><path d='M12 11v6M9 14h6'/>")
+DIM icOeffnen AS IMAGE = sinnbild("<path d='M3 7h6l2 2h10v10H3z'/><path d='M3 11h18'/>")
+DIM icSpeichern AS IMAGE = sinnbild("<path d='M5 3h12l3 3v15H4V3z'/><path d='M8 3v5h8V3'/><circle cx='12' cy='15' r='3'/>")
+DIM icStern AS IMAGE = sinnbild("<path d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z' fill='#ffd36a' stroke='#ffd36a'/>")
+
+DIM emblem AS IMAGE = IMAGE_FROM_SVG("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='64' height='64'>" + _
+    "<defs><radialGradient id='glut' cx='50%' cy='40%' r='60%'>" + _
+    "<stop offset='0' stop-color='#ffd36a'/><stop offset='0.6' stop-color='#ff7a1a'/><stop offset='1' stop-color='#b3261e'/>" + _
+    "</radialGradient></defs>" + _
+    "<circle cx='50' cy='50' r='46' fill='url(#glut)' stroke='#3b1208' stroke-width='3'/>" + _
+    "<path d='M50 12 C62 28 68 38 68 52 A18 18 0 0 1 32 52 C32 42 38 34 42 26 C44 36 48 40 52 42 C50 32 50 22 50 12 Z' fill='#fff3d6' opacity='0.9'/>" + _
+    "<text x='50' y='84' font-size='9' text-anchor='middle' font-family='sans-serif' fill='#3b1208'>Drachenhauch</text>" + _
+    "</svg>")
+DIM kopie AS IMAGE = IMAGE_COPY(emblem)
+
+' --- Fenster ---------------------------------------------------------------
+DIM win AS GUI_WINDOW = GUI_WINDOW("SVG in der gui", 40, 40, 740, 570)
+
+DIM tb AS GUI_WIDGET = GUI_TOOLBAR(win, 0, 0, 740, 40)
+GUI_TOOLBAR_ADD(tb, icNeu, "Neu")
+GUI_TOOLBAR_ADD(tb, icOeffnen, "Oeffnen")
+GUI_TOOLBAR_ADD(tb, icSpeichern, "Speichern")
+GUI_TOOLBAR_SEPARATOR(tb)
+GUI_TOOLBAR_ADD(tb, icStern, "Merken", "Merken")
+
+GUI_LABEL(win, "SVG (IMAGE_IS_SVG = " + STR$(IMAGE_IS_SVG(emblem)) + ")", 20, 54)
+GUI_LABEL(win, "Kopie (IMAGE_IS_SVG = " + STR$(IMAGE_IS_SVG(kopie)) + ")", 380, 54)
+DIM bildSvg AS GUI_WIDGET = GUI_IMAGE(win, 20, 80, 64, 64, emblem)
+DIM bildKopie AS GUI_WIDGET = GUI_IMAGE(win, 380, 80, 64, 64, kopie)
+
+GUI_LABEL(win, "Groesse", 20, 442)
+DIM groesse AS GUI_WIDGET = GUI_SLIDER(win, 100, 440, 620, 64, 340, 64)
+GUI_SLIDER_SET(groesse, "wert_zeigen", 1)
+DIM info AS GUI_WIDGET = GUI_LABEL(win, "Regler ziehen -- oder ein Sinnbild oben anklicken", 20, 486)
+
+WHILE NOT QUITREQUESTED()
+    IF KEYPRESSED(27) THEN BREAK
+    GUI_UPDATE()
+    IF GUI_CHANGED(groesse) THEN
+        DIM g AS INTEGER = INT(GUI_GET_VALUE(groesse))
+        GUI_SET_BOUNDS(bildSvg, 20, 80, g, g)
+        GUI_SET_BOUNDS(bildKopie, 380, 80, g, g)
+        GUI_SET_TEXT(info, "Beide Felder " + STR$(g) + " x " + STR$(g) + " -- das SVG hat 64 x 64 Punkte von Hause aus")
+    END IF
+    DIM k AS INTEGER = GUI_TOOLBAR_CLICKED(tb)
+    IF k >= 0 THEN GUI_SET_TEXT(info, "Sinnbild " + STR$(k) + " geklickt")
+
+    GRADIENTV(0, 0, SCREENWIDTH() - 1, SCREENHEIGHT() - 1, &H14121C, &H221E30)
+    GUI_DRAW()
+    FLIP()
+WEND

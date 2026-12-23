@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Eine kleine Nachtlandschaft mit Drachen: Verlaeufe, Pfade, Transparenz,
+     wiederverwendete Teile (use) und Text, also alles, was ein Punktebild beim
+     Vergroessern verlieren wuerde. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 320 200" width="320" height="200">
+  <defs>
+    <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0a1f"/>
+      <stop offset="0.6" stop-color="#2a1f4a"/>
+      <stop offset="1" stop-color="#6b3a5a"/>
+    </linearGradient>
+    <radialGradient id="mondschein" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff6d8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#fff6d8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="berg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a2d55"/>
+      <stop offset="1" stop-color="#161226"/>
+    </linearGradient>
+    <linearGradient id="feuer" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.5" stop-color="#ff8a2a"/>
+      <stop offset="1" stop-color="#ff3d1f" stop-opacity="0"/>
+    </linearGradient>
+    <path id="stern" d="M0 -2 L0.5 -0.5 L2 0 L0.5 0.5 L0 2 L-0.5 0.5 L-2 0 L-0.5 -0.5 Z" fill="#fff8e0"/>
+  </defs>
+
+  <rect width="320" height="200" fill="url(#himmel)"/>
+
+  <use xlink:href="#stern" x="24" y="22"/>
+  <use xlink:href="#stern" x="70" y="48" transform="scale(1)"/>
+  <use xlink:href="#stern" x="118" y="16"/>
+  <use xlink:href="#stern" x="152" y="60"/>
+  <use xlink:href="#stern" x="196" y="30"/>
+  <use xlink:href="#stern" x="292" y="70"/>
+  <use xlink:href="#stern" x="40" y="86"/>
+  <use xlink:href="#stern" x="218" y="78"/>
+
+  <circle cx="258" cy="44" r="40" fill="url(#mondschein)"/>
+  <circle cx="258" cy="44" r="18" fill="#fff3cf"/>
+  <circle cx="252" cy="40" r="3" fill="#e9dcb2"/>
+  <circle cx="263" cy="50" r="2" fill="#e9dcb2"/>
+
+  <path d="M0 150 L40 112 L72 136 L118 92 L160 140 L200 104 L246 146 L290 118 L320 138 L320 200 L0 200 Z" fill="url(#berg)"/>
+  <path d="M118 92 L108 102 L116 100 L124 106 L128 100 Z" fill="#d9d4ee" opacity="0.8"/>
+  <path d="M200 104 L192 112 L200 110 L206 115 L210 110 Z" fill="#d9d4ee" opacity="0.8"/>
+  <path d="M0 176 Q80 156 160 172 T320 166 L320 200 L0 200 Z" fill="#0d0a18"/>
+
+  <g transform="translate(96 66) rotate(-8)">
+    <path d="M0 14 C14 4 30 4 44 10 C54 14 60 12 66 6 L72 2 L70 10 C64 18 54 22 42 20 C30 18 16 20 4 22 Z" fill="#120e1e"/>
+    <path d="M20 10 C26 -10 40 -22 58 -26 C48 -14 44 -4 40 8 Z" fill="#1d1630"/>
+    <path d="M26 12 C22 -2 10 -10 -4 -12 C4 -4 8 4 10 14 Z" fill="#1d1630"/>
+    <path d="M0 14 C-10 18 -22 26 -30 40 C-20 34 -12 28 -2 22 Z" fill="#120e1e"/>
+    <circle cx="66" cy="6" r="1.2" fill="#ffcf5a"/>
+    <path d="M72 6 C86 2 100 6 112 2 C104 10 92 14 72 10 Z" fill="url(#feuer)"/>
+  </g>
+
+  <text x="160" y="192" font-family="serif" font-size="11" font-style="italic"
+        text-anchor="middle" fill="#e8dcff" opacity="0.85">Nachtflug ueber den Glutbergen</text>
+</svg>

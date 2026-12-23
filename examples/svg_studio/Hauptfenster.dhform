@@ -1,0 +1,88 @@
+{
+  "title": "SVG-Sinnbilder",
+  "name": "Hauptfenster",
+  "x": 0,
+  "y": 0,
+  "w": 520,
+  "h": 420,
+  "movable": true,
+  "closable": true,
+  "visible": true,
+  "resizable": true,
+  "widgets": [
+    {
+      "kind": "toolbar",
+      "name": "leiste",
+      "x": 0,
+      "y": 0,
+      "w": 520,
+      "h": 40,
+      "leiste": {
+        "eintraege": [
+          {
+            "art": "knopf",
+            "studio_bild": "neu.svg",
+            "tip": "Neu"
+          },
+          {
+            "art": "knopf",
+            "studio_bild": "oeffnen.svg",
+            "tip": "Öffnen"
+          },
+          {
+            "art": "knopf",
+            "studio_bild": "speichern.svg",
+            "tip": "Speichern"
+          },
+          {
+            "art": "trenner"
+          },
+          {
+            "art": "knopf",
+            "text": "Merken",
+            "studio_bild": "stern.svg",
+            "tip": "Merken"
+          },
+          {
+            "art": "luecke"
+          },
+          {
+            "art": "knopf",
+            "text": "Eingebaut",
+            "symbol": "plus",
+            "tip": "Ein eingebautes Sinnbild zum Vergleich"
+          }
+        ],
+        "beschriftung": true
+      }
+    },
+    {
+      "kind": "image",
+      "name": "logo",
+      "studio_bild": "logo.svg",
+      "mode": "fit",
+      "x": 150,
+      "y": 60,
+      "w": 220,
+      "h": 220
+    },
+    {
+      "kind": "label",
+      "name": "hinweis",
+      "text": "Sinnbilder und Logo sind SVGs aus bilder/ -- klick einen Knopf.",
+      "x": 20,
+      "y": 300,
+      "w": 480,
+      "h": 20
+    },
+    {
+      "kind": "label",
+      "name": "meldung",
+      "text": "",
+      "x": 20,
+      "y": 330,
+      "w": 480,
+      "h": 20
+    }
+  ]
+}

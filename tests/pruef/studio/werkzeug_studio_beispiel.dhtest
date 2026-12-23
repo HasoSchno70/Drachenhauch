@@ -280,3 +280,79 @@ beleg TRUE TRUE
 zeilen TRUE TRUE
 netto TRUE 19 TRUE 7 TRUE gesamt TRUE seite TRUE
 nur 7 TRUE ohne 19 TRUE gesamt TRUE
+
+=== das svg-beispiel steht so im ordner, wie das studio es schreibt
+' examples/svg_studio: Sinnbilder der Werkzeugleiste und ein Bild-Control
+' aus bilder/. Jedes genannte Bild gibt es, und jedes ist ein lesbares SVG.
+IMPORT "modell_imp.dh"
+DIM o AS STRING : o = ARG$(0)
+PRINT "laden ["; projektLaden$(o); "] start "; projStart
+DIM e AS Element
+DIM bilder AS INTEGER : bilder = 0
+FOR EACH e IN elemente
+    DIM gleich AS BOOLEAN : gleich = TRUE
+    IF hatCode(e) THEN gleich = codeSetzen$(e) = JOIN$(READLINES(PATHJOIN(o, codeDatei$(e))), CHR$(10)) + CHR$(10)
+    IF e.art = "fenster" THEN
+        DIM lay AS STRING : lay = JOIN$(READLINES(PATHJOIN(o, layoutDatei$(e))), CHR$(10))
+        gleich = gleich AND JSON_PRETTY(JSON_PARSE(e.layout)) = lay
+        DIM z AS STRING
+        FOR EACH z IN SPLIT$(lay, CHR$(10))
+            IF INSTR(z, "studio_bild") < 0 THEN CONTINUE
+            IF IMAGE_IS_SVG(IMAGE_LOAD(PATHJOIN(o, "bilder/" + SPLIT$(z, CHR$(34))[3]))) THEN bilder = bilder + 1
+        NEXT
+    END IF
+    PRINT e.art; " "; e.name; " "; gleich
+NEXT
+PRINT "projektdatei "; projektJson$() = JOIN$(READLINES(PATHJOIN(o, PROJEKT_DATEI)), CHR$(10)); " svg-bilder "; bilder
+--- argumente
+{sammlung}/../../../examples/svg_studio
+--- datei modell_imp.dh
+IMPORT "json"
+IMPORT "regex"
+IMPORT "imgfx"
+IMPORT "db"
+IMPORT "pdf"
+IMPORT "{sammlung}/../../../studio/sprache.dh"
+IMPORT "{sammlung}/../../../studio/bibliothek.dh"
+IMPORT "{sammlung}/../../../studio/modell.dh"
+IMPORT "{sammlung}/../../../studio/projekt.dh"
+IMPORT "{sammlung}/../../../studio/datenbank.dh"
+IMPORT "{sammlung}/../../../studio/berichte_laufzeit.dh"
+IMPORT "{sammlung}/../../../studio/berichte.dh"
+--- erwartet
+laden [] start Hauptfenster
+app App TRUE
+fenster Hauptfenster TRUE
+projektdatei TRUE svg-bilder 5
+
+=== f5 startet das svg-beispiel
+IMPORT "laeufer.dh"
+DIM p AS STRING : p = CWD$() + "/proj"
+MKDIR(p) : MKDIR(p + "/bilder")
+DIM n AS STRING
+FOR EACH n IN DIRLIST(ARG$(1))
+    IF NOT DIREXISTS(PATHJOIN(ARG$(1), n)) THEN COPYFILE(PATHJOIN(ARG$(1), n), PATHJOIN(p, n))
+NEXT
+FOR EACH n IN DIRLIST(PATHJOIN(ARG$(1), "bilder"))
+    COPYFILE(PATHJOIN(ARG$(1), "bilder/" + n), PATHJOIN(p, "bilder/" + n))
+NEXT
+slHin(10, 10)
+slWarten(10)
+slTaste(294)
+slWarten(150)
+slAufnahmeSchreiben(CWD$() + "/ev.txt")
+SETENV("DH_STUDIO_LAUF_BILDER", "20")
+DIM log AS STRING : log = CWD$() + "/s.log"
+DIM aus AS STRING : aus = slStarten(log, CWD$() + "/ev.txt", slBild + 20, p)
+PRINT "geprueft "; slHat(log, "geprueft 0 0"); " erzeugt "; slHat(log, "erzeugt 2"); " beendet "; slHat(log, "beendet 0")
+PRINT "bilder dabei "; LEN(DIRLIST(p + "/_studio/assets/bilder", "*.svg"))
+IF INSTR(aus, "Laufzeitfehler") >= 0 THEN PRINT aus
+--- argumente
+{sammlung}/../../../studio/studio.dh
+{sammlung}/../../../examples/svg_studio
+--- datei laeufer.dh
+IMPORT "{sammlung}/../_hilfen/studiolauf.dh"
+slStudio = ARG$(0)
+--- erwartet
+geprueft TRUE erzeugt TRUE beendet TRUE
+bilder dabei 5

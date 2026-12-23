@@ -308,7 +308,7 @@ running during a dialog.
 project folder -- PNG, JPG, BMP, GIF, TGA or SVG; an image control picks
 its image in the inspector under "Bild" and shows it in the designer
 already. An SVG stays sharp at any size, also as a symbol in the toolbar
-and under `GUI_SCALE`. When starting and building,
+and under `GUI_SCALE` (example project `examples/svg_studio/`). When starting and building,
 the images go to `_studio/assets/bilder/`, and `dhrt --export` takes
 `assets/` next to the executable.
 
