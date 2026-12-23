@@ -133,6 +133,7 @@ mod mdns;
 mod modbus;
 mod midifile;
 mod hotplug;
+mod sortierung;
 mod farbraum;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Ton und Mikrofon
 mod wav;
