@@ -46,6 +46,10 @@ impl<T: Send + 'static> Auftraege<T> {
             // Scheitert still, wenn der Empfaenger weg ist (Auftrag
             // abgebrochen) -- das Ergebnis interessiert dann niemanden mehr.
             let _ = sender.send(arbeit());
+            // Ein Fenster im Leerlauf (WINDOW_WAIT_EVENTS) saehe das Ergebnis
+            // sonst erst am Ende seiner Frist.
+            #[cfg(feature = "graphics")]
+            crate::leerlauf::wecken();
         });
         self.eintraege.push(Some(Auftrag { empfang, ergebnis: None, was: was.to_string() }));
         (self.eintraege.len() - 1) as i64

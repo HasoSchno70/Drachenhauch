@@ -27,6 +27,9 @@ when it only read pages.
 | HTTP | `HTTP_SET_TIMEOUT(ms)` | — | the same time limit in milliseconds (1..600000) — like every time limit; `HTTP_TIMEOUT` counts seconds |
 | HTTP (background) | `HTTP_REQUEST_START(method$, url$ [, body [, headers]])` | INTEGER (request number) |  |
 | HTTP (background) | `HTTP_GET_START(url$)` | INTEGER (request number) |  |
+| HTTP (background) | `HTTP_DOWNLOAD_START(url$, path$)` | INTEGER (request number) | download a file in the background, even a very large one |
+| HTTP (background) | `HTTP_RECEIVED(request)` | INTEGER (bytes) | how many bytes a running request has received so far |
+| HTTP (background) | `HTTP_TOTAL(request)` | INTEGER (bytes) | how large the response of a running request will be; -1 = unknown |
 | HTTP (background) | `HTTP_READY(request)` | BOOLEAN |  |
 | HTTP (background) | `HTTP_RESULT(request)` | STRING (response body) |  |
 | HTTP (background) | `HTTP_CANCEL(request)` | — |  |
@@ -169,6 +172,9 @@ For anything running in a loop there is therefore the same request for checking 
 |---|---|
 | `HTTP_REQUEST_START(method$, url$ [, body [, headers]])` → INTEGER | starts **any** request in the background |
 | `HTTP_GET_START(url$)` → INTEGER | short form of it for GET |
+| `HTTP_DOWNLOAD_START(url$, path$)` → INTEGER | downloads a file to disk in the background ([more](#large-files-with-progress)) |
+| `HTTP_RECEIVED(request)` → INTEGER | how many bytes are there already |
+| `HTTP_TOTAL(request)` → INTEGER | how many there will be; -1 as long as the server has not said |
 | `HTTP_READY(request)` → BOOLEAN | is the response there? (checks, does not wait; unknown number = error) |
 | `HTTP_RESULT(request)` → STRING | collects the body and frees the slot |
 | `HTTP_CANCEL(request)` | discard a request (unknown number = no-op) |
@@ -216,8 +222,57 @@ After `HTTP_RESULT`, `HTTP_STATUS()` and `HTTP_HEADER()` are ready exactly as af
 - **Numbers stay stable** (tombstones as with `timer`): a collected or cancelled number is not handed out again. So a program cannot accidentally refer an old number to someone else's request.
 - **A number that does not exist (any more)** — never started, already collected or cancelled — is an error for `HTTP_READY` and `HTTP_RESULT` (up to 2026.53 `HTTP_READY` returned FALSE, and `WHILE NOT HTTP_READY(n)` ran forever). `HTTP_CANCEL` accepts it silently, `HTTP_URL$` returns "".
 - **The first number is 0** (as with `timer`). To remember "no request in flight", use -1 -- a fresh `DIM abruf AS INTEGER` is 0 and thus already the number of the first request.
-- **Cancelling does not stop the request in mid-network** — it runs to the end, and its result is discarded. The program does not wait for anything.
-- **Any method.** `HTTP_GET_START` is the short form for GET; `HTTP_REQUEST_START` takes any method together with body and headers (see the table). There is no `HTTP_DOWNLOAD` in the background -- for that use `HTTP_GET_START` and, after `HTTP_RESULT`, save the raw body from `HTTP_BYTES()` with `WRITEALL_BYTES`.
+- **Cancelling closes the connection** (up to 2026.62 the request ran to the end and only its result was discarded). The program does not wait for anything.
+- **Any method.** `HTTP_GET_START` is the short form for GET; `HTTP_REQUEST_START` takes any method together with body and headers (see the table). `HTTP_DOWNLOAD_START` downloads files.
+
+### Large files with progress
+
+`HTTP_GET_START` keeps the response in memory (64 MB at most).
+`HTTP_DOWNLOAD_START` writes it straight to disk, and two commands tell how
+far it is:
+
+```basic
+IMPORT "html"
+
+DIM laden AS HTTP_JOB
+DIM anteil AS FLOAT
+DIM meldung AS STRING
+DIM laeuft AS BOOLEAN
+laden = HTTP_DOWNLOAD_START("https://example.com/karten.zip", "karten.zip")
+laeuft = TRUE
+
+SCREEN(420, 120, "Download")
+WHILE NOT QUITREQUESTED()
+    CLS(RGB(20, 24, 32))
+    IF laeuft THEN
+        IF KEYHIT(KEY_ESCAPE) THEN
+            HTTP_CANCEL(laden)
+            laeuft = FALSE : meldung = "abgebrochen"
+        ELSEIF HTTP_READY(laden) THEN
+            laeuft = FALSE
+            TRY
+                meldung = "gespeichert: " + HTTP_RESULT(laden)
+            CATCH e
+                meldung = e
+            END TRY
+        ELSE
+            meldung = STR$(HTTP_RECEIVED(laden) \ 1024) + " KB"
+            IF HTTP_TOTAL(laden) > 0 THEN anteil = HTTP_RECEIVED(laden) / HTTP_TOTAL(laden)
+        END IF
+    END IF
+    FILLRECT(20, 60, INT(380 * anteil), 16, RGB(120, 220, 140))
+    TEXT(20, 30, meldung, RGB(220, 220, 220))
+    FLIP()
+WEND
+```
+
+- **The target file only appears once everything is there.** Until then a file ending in `.part` sits next to it. If the download fails, an existing file stays the old one.
+- **`HTTP_CANCEL` stops the transfer at once** and removes the unfinished file, and so does the end of the program.
+- **`HTTP_TIMEOUT` limits the waiting here, not the whole download:** it may take hours, but it gives up when nothing at all arrives for that long. With `HTTP_DOWNLOAD` the time limit covers the whole transfer.
+- **`HTTP_TOTAL` is -1 as long as the size is unknown.** Some servers never tell it; then show only the bytes received.
+- **`HTTP_RESULT` returns the full path of the file**, and `HTTP_BYTES()` is empty afterwards.
+- **With `WINDOW_WAIT_EVENTS`** the download wakes the window up to ten times a second, and when it is done.
+- A download that was cut off cannot be resumed, it starts again from the beginning.
 
 ## URL helpers
 
@@ -310,7 +365,7 @@ PRINT "Stars: ", JSON_GET_INT(info, "stargazers_count")
 - **Headers are checked** before they go out: a line break in the value is rejected. Otherwise arbitrary further headers could be smuggled in via a value from user input (header injection).
 - **Timeout**: 10 seconds, changeable with `HTTP_TIMEOUT(sekunden)` (1..600). A blocking HTTP call in the render tick still freezes the UI — in a loop `HTTP_REQUEST_START`/`HTTP_READY`/`HTTP_RESULT` belong there instead (see [Requests in the background](#requests-in-the-background)).
 - **No SSRF protection**: `HTTP_GET`/`HTTP_POST`/`HTTP_DOWNLOAD` accept any reachable URL, including `localhost`/private IPs/internal services — the module deliberately does not filter this (Drachenhauch programs run locally and are trusted). If you execute foreign/embedded DH code (multiplayer scripts, mod support), you should secure this yourself (e.g. check a URL allowlist before the call) — the runtime does not do it for you.
-- **`HTTP_DOWNLOAD`** streams straight into the target file (no full in-memory buffer beforehand) — with very large downloads only the disk space matters, not the RAM usage. If the transfer breaks off in the middle of the body, the incomplete file is deleted automatically instead of leaving a truncated remainder behind.
+- **`HTTP_DOWNLOAD`** streams straight into the target file (no full in-memory buffer beforehand) — with very large downloads only the disk space matters, not the RAM usage. If the transfer breaks off in the middle of the body, no cut-off rest is left behind, and an existing target file stays as it was.
 
 ## Complete example
 

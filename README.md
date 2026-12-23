@@ -325,7 +325,7 @@ Full documentation lives in [docs/en/](docs/en/README.md) — the English transl
 | Module | What for |
 |---|---|
 | [`net`](docs/en/module-net.md) | TCP and UDP, non-blocking by default — won't freeze your game loop |
-| [`html`](docs/en/module-html.md) | HTTP GET/POST/download + HTML scraping |
+| [`html`](docs/en/module-html.md) | HTTP GET/POST, background downloads with progress, HTML scraping |
 | [`httpd`](docs/en/module-httpd.md) | the other direction: a small web server driven by the main loop — a control panel on the home network |
 | [`mqtt`](docs/en/module-mqtt.md) | the IoT world's pub/sub protocol — the way to reach an ESP32 **over Wi-Fi**; QoS 0/1, TLS (`mqtts://`) |
 | [`websocket`](docs/en/module-websocket.md), [`osc`](docs/en/module-osc.md), [`mdns`](docs/en/module-mdns.md) | WebSocket client and server, Open Sound Control (TouchOSC, Pure Data), and finding devices as `esp32.local` -- or announcing your own program there |

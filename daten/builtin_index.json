@@ -7882,6 +7882,11 @@
    "module": "html"
   },
   {
+   "name": "HTTP_DOWNLOAD_START",
+   "signature": "HTTP_DOWNLOAD_START(url: STRING, path: STRING) AS HTTP_JOB",
+   "module": "html"
+  },
+  {
    "name": "HTTP_GET",
    "signature": "HTTP_GET(url: STRING)",
    "module": "html"
@@ -7909,6 +7914,11 @@
   {
    "name": "HTTP_READY",
    "signature": "HTTP_READY(request: HTTP_JOB) AS BOOLEAN",
+   "module": "html"
+  },
+  {
+   "name": "HTTP_RECEIVED",
+   "signature": "HTTP_RECEIVED(request: HTTP_JOB) AS INTEGER",
    "module": "html"
   },
   {
@@ -7944,6 +7954,11 @@
   {
    "name": "HTTP_SET_TIMEOUT",
    "signature": "HTTP_SET_TIMEOUT(ms)",
+   "module": "html"
+  },
+  {
+   "name": "HTTP_TOTAL",
+   "signature": "HTTP_TOTAL(request: HTTP_JOB) AS INTEGER",
    "module": "html"
   },
   {

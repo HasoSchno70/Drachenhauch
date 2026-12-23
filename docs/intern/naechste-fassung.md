@@ -58,6 +58,13 @@ dieser Datei (git). Stand: `main` bis #749 (2026-12-23).
 
 ## Neu
 
+**Große Downloads** ([Handbuch](../module-html.md)): `HTTP_DOWNLOAD_START`
+lädt im Hintergrund auf die Platte, `HTTP_RECEIVED` und `HTTP_TOTAL` nennen
+den Fortschritt, auch bei `HTTP_GET_START`. `HTTP_CANCEL` hält die
+Übertragung jetzt wirklich an. Eine Zieldatei erscheint erst, wenn sie ganz
+da ist, auch bei `HTTP_DOWNLOAD`. Ein fertiger Auftrag im Hintergrund weckt
+`WINDOW_WAIT_EVENTS`.
+
 **Sprache** ([Handbuch](../sprache.md)), alles #741:
 
 * `DIM x, y AS FLOAT` legt auch in CLASS und STRUCT für jeden Namen ein Feld
@@ -216,6 +223,13 @@ A collecting place until the version gets its notes. State: `main` up to
   once while drawing, split it into pieces.
 
 ## New
+
+**Large downloads** ([manual](../en/module-html.md)): `HTTP_DOWNLOAD_START`
+downloads to disk in the background, `HTTP_RECEIVED` and `HTTP_TOTAL` tell the
+progress, for `HTTP_GET_START` too. `HTTP_CANCEL` now really stops the
+transfer. A target file only appears once it is complete, with
+`HTTP_DOWNLOAD` as well. A finished job in the background wakes
+`WINDOW_WAIT_EVENTS`.
 
 **Language** ([manual](../en/sprache.md)), all #741:
 

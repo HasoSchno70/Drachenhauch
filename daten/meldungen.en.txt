@@ -1016,7 +1016,7 @@ HTTP_REQUEST: unbekannte Methode '{}' (erlaubt: {})	HTTP_REQUEST: unknown method
 ungueltige URL '{}'	invalid URL '{}'
 erwartet eine Adresse mit http:// oder https://	expected an address with http:// or https://
 HTTP_SET_HEADER: Kopfzeile '{}': {}	HTTP_SET_HEADER: header '{}': {}
-HTTP_DOWNLOAD: Datei nicht schreibbar: {}	HTTP_DOWNLOAD: file not writable: {}
+Datei '{}' nicht schreibbar: {}	file '{}' not writable: {}
 HTTPD_START: Port {} nicht belegbar: {}	HTTPD_START: port {} cannot be used: {}
 Anfrage zu gross	request too large
 Rumpf zu gross	body too large
@@ -2563,3 +2563,5 @@ PNG fuer das Symbol ging nicht	PNG for the icon failed
 {}: kein Bild mit {}x{} Punkten moeglich	{}: no image with {}x{} pixels possible
 {}: der Text ist kein SVG (er muss mit <svg oder <?xml beginnen)	{}: the text is not an SVG (it must start with <svg or <?xml)
 {}: '{}' ist kein SVG	{}: '{}' is not an SVG
+Verbindung beim Lesen abgebrochen: {}{}	connection lost while reading: {}{}
+HTTP_DOWNLOAD_START: Datei '{}' nicht schreibbar: {}	HTTP_DOWNLOAD_START: file '{}' not writable: {}

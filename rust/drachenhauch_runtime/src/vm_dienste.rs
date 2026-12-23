@@ -1114,9 +1114,27 @@ impl<'p> Vm<'p> {
     /// muss -- und genau so vergisst man sie in einem davon.
     /// Eine Anfrage im Hintergrund starten (`HTTP_*_START`), Nummer zurueck.
     #[cfg(feature = "http")]
-    pub(super) fn http_abruf_starten(&mut self, anfrage: crate::html::Anfrage) -> i64 {
+    pub(super) fn http_abruf_starten(&mut self, mut anfrage: crate::html::Anfrage, ziel: Option<String>) -> i64 {
+        use crate::html;
         let url = anfrage.url.clone();
-        self.http_abrufe.start(&url, move || crate::html::http_request(&anfrage))
+        let lauf = std::sync::Arc::new(html::Lauf::default());
+        anfrage.lauf = Some(lauf.clone());
+        let id = self.http_abrufe.start(&url, move || match ziel {
+            None => html::http_request(&anfrage),
+            Some(z) => html::http_download(&anfrage, &z)
+                .map(|r| html::HttpResult { status: r.status, headers: r.headers, body: Vec::new(), datei: Some(z) }),
+        });
+        self.http_laeufe.merken(id, lauf);
+        id
+    }
+
+    /// Der Stand eines Abrufs fuer HTTP_RECEIVED/HTTP_TOTAL. Eine Nummer, die
+    /// es nicht (mehr) gibt, ist ein Fehler wie bei HTTP_READY.
+    #[cfg(feature = "http")]
+    fn http_lauf(&mut self, a: &[Value], fn_: &str) -> R<std::sync::Arc<crate::html::Lauf>> {
+        let id = a_int(a, 0, fn_)?;
+        self.http_abrufe.fertig(id, fn_)?;
+        Ok(self.http_laeufe.holen(id).cloned().unwrap_or_default())
     }
 
     #[cfg(feature = "http")]
@@ -1125,7 +1143,10 @@ impl<'p> Vm<'p> {
             Ok(r) => {
                 self.http_status = r.status;
                 self.http_headers = r.headers;
-                let text = String::from_utf8_lossy(&r.body).into_owned();
+                let text = match r.datei {
+                    Some(pfad) => pfad,
+                    None => String::from_utf8_lossy(&r.body).into_owned(),
+                };
                 self.http_body = r.body;      // roh, fuer HTTP_BYTES()
                 Ok(Value::str_rc(&text))
             }
@@ -1213,7 +1234,7 @@ impl<'p> Vm<'p> {
             }
             "http_request_start" => {
                 let anfrage = self.http_anfrage("HTTP_REQUEST_START", a)?;
-                Value::Int(self.http_abruf_starten(anfrage))
+                Value::Int(self.http_abruf_starten(anfrage, None))
             }
             "http_bytes" => {
                 if !a.is_empty() { return Err(crate::vm::falsche_argumente("HTTP_BYTES", a.len())); }
@@ -1272,20 +1293,43 @@ impl<'p> Vm<'p> {
                 let mut anfrage = html::Anfrage::neu("GET", a_text(a, 0, "HTTP_GET_START")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
-                Value::Int(self.http_abruf_starten(anfrage))
+                Value::Int(self.http_abruf_starten(anfrage, None))
             }
+            "http_download_start" => {
+                if a.len() != 2 { return Err(crate::vm::falsche_argumente("HTTP_DOWNLOAD_START", a.len())); }
+                let mut anfrage = html::Anfrage::neu("GET", a_text(a, 0, "HTTP_DOWNLOAD_START")?); anfrage.ca = self.tls_ca.clone();
+                anfrage.timeout = self.http_timeout;
+                anfrage.frist_je_lesen = true;
+                // Gepackt geschickt stimmte die Laenge des Servers nicht mit dem
+                // ueberein, was ankommt (HTTP_TOTAL). Eine eigene Kopfzeile gewinnt.
+                anfrage.header = vec![("Accept-Encoding".to_string(), "identity".to_string())];
+                anfrage.header.extend(self.http_default_header.iter().cloned());
+                // Der Ort steht beim Starten fest, nicht erst, wenn der Faden
+                // schreibt: ein CHDIR dazwischen verschoebe die Datei.
+                let ziel = a_text(a, 1, "HTTP_DOWNLOAD_START")?;
+                let voll = std::path::absolute(ziel)
+                    .map_err(|e| format!("HTTP_DOWNLOAD_START: Datei '{}' nicht schreibbar: {}", ziel, e))?;
+                Value::Int(self.http_abruf_starten(anfrage, Some(voll.to_string_lossy().into_owned())))
+            }
+            "http_received" => Value::Int(self.http_lauf(a, "HTTP_RECEIVED")?.geladen()),
+            "http_total" => Value::Int(self.http_lauf(a, "HTTP_TOTAL")?.gesamt()),
             "http_ready" => Value::Bool(self.http_abrufe.fertig(a_int(a, 0, "HTTP_READY")?, "HTTP_READY")?),
             "http_result" => {
                 let id = a_int(a, 0, "HTTP_RESULT")?;
                 match self.http_abrufe.abholen(id, "HTTP_RESULT")? {
-                    Some(r) => self.http_antwort("HTTP_RESULT", r)?,
+                    Some(r) => { self.http_laeufe.vergessen(id); self.http_antwort("HTTP_RESULT", r)? }
                     // Abholen ohne vorheriges HTTP_READY ist der haeufigste
                     // Anfaengerfehler -- deshalb sagt die Meldung, was fehlt.
                     None => return Err(format!(
                         "HTTP_RESULT: Abruf {} ist noch nicht fertig -- erst HTTP_READY({}) abfragen", id, id)),
                 }
             }
-            "http_cancel" => { self.http_abrufe.abbrechen(a_int(a, 0, "HTTP_CANCEL")?, "HTTP_CANCEL")?; Value::Nil }
+            "http_cancel" => {
+                let id = a_int(a, 0, "HTTP_CANCEL")?;
+                self.http_abrufe.abbrechen(id, "HTTP_CANCEL")?;
+                self.http_laeufe.abbrechen(id);
+                Value::Nil
+            }
             "http_pending" => Value::Int(self.http_abrufe.offen()),
             "http_url$" => Value::str_rc(&self.http_abrufe.was(a_int(a, 0, "HTTP_URL$")?, "HTTP_URL$")?),
 

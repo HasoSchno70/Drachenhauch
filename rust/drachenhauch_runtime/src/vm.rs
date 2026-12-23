@@ -1034,6 +1034,8 @@ pub struct Vm<'p> {
     // Modul html: Abrufe im Hintergrund (HTTP_GET_START/READY/RESULT).
     #[cfg(feature = "http")]
     http_abrufe: crate::html::Abrufe,
+    #[cfg(feature = "http")]
+    http_laeufe: crate::html::Laeufe,
     // Modul cloud: Basis-URL/API-Key aus CLOUD_CONFIGURE + letzte Fehlermeldung.
     #[cfg(feature = "http")]
     cloud_base_url: String,
@@ -1290,6 +1292,8 @@ impl<'p> Vm<'p> {
             http_timeout: 10_000,
             #[cfg(feature = "http")]
             http_abrufe: crate::html::Abrufe::neu("HTTP_JOB"),
+            #[cfg(feature = "http")]
+            http_laeufe: Default::default(),
             #[cfg(feature = "midi")]
             midi_ins: Vec::new(),
             #[cfg(all(feature = "video", feature = "graphics"))]
