@@ -531,6 +531,11 @@ impl<'p> Vm<'p> {
             // Die Liste als ARRAY OF STRING (Bericht A16; SERIAL_PORTS liefert
             // einen Text mit ", ").
             "serial_devices" => crate::builtins::new_str_array(serial::port_liste()),
+            // Welches Board haengt an dem Port? Leer, wenn er nicht am USB
+            // haengt oder es ihn nicht gibt.
+            "serial_port_id$" => Value::str_rc(serial::angaben(a_text(a, 0, "SERIAL_PORT_ID$")?).kennung),
+            "serial_port_product$" => Value::str_rc(serial::angaben(a_text(a, 0, "SERIAL_PORT_PRODUCT$")?).produkt),
+            "serial_port_serial$" => Value::str_rc(serial::angaben(a_text(a, 0, "SERIAL_PORT_SERIAL$")?).seriennummer),
             "serial_open" => {
                 let p = serial::open(a_text(a, 0, "SERIAL_OPEN")?, a_int(a, 1, "SERIAL_OPEN")?)?;
                 self.serial_ports.push(Some(p));

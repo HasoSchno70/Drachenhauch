@@ -30,11 +30,14 @@ monitor** with a plot (View → Serial monitor, Alt+4, see [IDE](ide.md)).
 |---|---|---|
 | `SERIAL_PORTS()` | STRING (comma-separated list of available ports) | which serial ports are there? |
 | `SERIAL_DEVICES()` | ARRAY OF STRING | the ports as an array (`SERIAL_PORTS` returns a text with ", ") |
+| `SERIAL_PORT_ID$(port$)` | STRING | which device is on the port, as vendor and product ID `"2341:8054"` (empty if it is not on USB or does not exist) |
+| `SERIAL_PORT_PRODUCT$(port$)` | STRING | what the device calls itself, such as `"Arduino MKR WiFi 1010"` (empty if nothing is known) |
+| `SERIAL_PORT_SERIAL$(port$)` | STRING | its serial number — tells two identical boards apart (empty if it reports none) |
 | `SERIAL_OPEN(port$, baud)` | SERIAL_HANDLE | open a port (`baud` must match the other side) |
 | `SERIAL_CLOSE(handle)` | — | close the port |
 | `SERIAL_IS_OPEN(handle)` | BOOLEAN | is the connection still up? |
-| `SERIAL_WRITE(handle, s$)` | INTEGER (bytes written) | send text |
-| `SERIAL_WRITE_BYTES(handle, data)` | INTEGER (bytes written) | send bytes as they are: a BUFFER or an array of numbers 0..255 (`SERIAL_WRITE` sends text as UTF-8) |
+| `SERIAL_WRITE(handle, s$)` | INTEGER (bytes written) | send text, all of it; the call takes as long as the line needs |
+| `SERIAL_WRITE_BYTES(handle, data)` | INTEGER (bytes written) | send bytes as they are, all of them: a BUFFER or an array of numbers 0..255 (`SERIAL_WRITE` sends text as UTF-8) |
 | `SERIAL_READ(handle, n)` | STRING (up to n bytes, max. 64 MiB) | read up to n bytes |
 | `SERIAL_READ_BYTES(handle, n)` | BUFFER (up to n bytes) | read bytes as they come (`SERIAL_READ` decodes UTF-8 and turns 0xFF into a replacement character) |
 | `SERIAL_READLINE(handle)` | STRING (without the line end) | read a line -- up to the line break or until the timeout kicks in; the `\n` and one `\r` before it are dropped as with `READLINE` (until 2026.54 the line came with `\r\n`) |
@@ -46,6 +49,38 @@ monitor** with a plot (View → Serial monitor, Alt+4, see [IDE](ide.md)).
 | `SERIAL_GET_DTR(handle)` | BOOLEAN | what `SERIAL_SET_DTR` set last |
 | `SERIAL_SET_RTS(handle, on)` | — | switch the RTS control line on or off (`SERIAL_OPEN` switches it on) |
 | `SERIAL_GET_RTS(handle)` | BOOLEAN | what `SERIAL_SET_RTS` set last |
+
+## Which board is on which port?
+
+`COM3` does not say what is behind it, and the number changes with the
+socket. Three commands ask the device without opening the port:
+
+```basic
+IMPORT "serial"
+DIM p AS STRING
+FOR EACH p IN SERIAL_DEVICES()
+    PRINT p; "  "; SERIAL_PORT_ID$(p); "  "; SERIAL_PORT_PRODUCT$(p)
+NEXT
+```
+
+```
+COM1    
+COM3  2341:8054  Arduino MKR WiFi 1010
+```
+
+The four digits before the colon name the vendor (`2341` is Arduino), those
+after it the device. A clone with someone else's USB chip reports that chip's
+name (`1A86:7523`, "USB Serial"). A built-in port such as `COM1` returns three
+empty texts, and so does a port that does not exist.
+
+## Sending large data
+
+`SERIAL_WRITE` and `SERIAL_WRITE_BYTES` send everything they are given and
+wait that long: 50000 bytes take about 52 seconds at 9600 baud. To keep
+drawing meanwhile, send small pieces, one per frame. If nothing at all moves
+for one second (cable unplugged, the other side holds), they stop; the return
+value says how many bytes went out. Up to 2026.62 a call ended with the read
+limit from `SERIAL_TIMEOUT`, and the rest was missing.
 
 ## Control lines DTR and RTS
 

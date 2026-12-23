@@ -38,6 +38,13 @@ fn simuliert() -> Option<String> {
     crate::umgebung::var("DHRT_DEVICES").ok().filter(|s| !s.is_empty())
 }
 
+/// Der Text der Simulationsdatei, wenn eine gesetzt ist -- auch fuer die
+/// Angaben zu einem seriellen Port (serial::angaben).
+#[cfg_attr(not(feature = "serial"), allow(dead_code))]
+pub fn simulierter_text() -> Option<String> {
+    simuliert().map(|d| std::fs::read_to_string(d).unwrap_or_default())
+}
+
 /// Die Arten, die dieser Bau beobachten kann.
 pub fn arten() -> Vec<&'static str> {
     if simuliert().is_some() { return vec!["serial", "midi_in", "midi_out", "hid"]; }
@@ -70,7 +77,10 @@ fn aus_text(text: &str, art: &str) -> Vec<String> {
     ordnen(text.lines()
         .filter_map(|z| z.trim().split_once(':'))
         .filter(|(a, _)| a.trim() == art)
-        .map(|(_, n)| n.trim().to_string())
+        // hinter einem seriellen Port duerfen Kennung, Name und Seriennummer
+        // stehen (`serial:COM3|2341:8054|...`): sie gehoeren nicht zum Namen
+        .map(|(_, n)| if art == "serial" { n.split('|').next().unwrap_or(n) } else { n })
+        .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty())
         .collect())
 }

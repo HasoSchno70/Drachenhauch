@@ -65,7 +65,10 @@ before — a report therefore comes up to half a second after plugging in. An
 HID device with several interfaces counts once.
 
 For testing without a device: `DHRT_DEVICES=datei` reads the lists from a text
-file instead of the system, one line per device as `art:name`. Changing the
+file instead of the system, one line per device as `art:name`. A serial port may
+carry its details behind it
+(`serial:COM3|2341:8054|Arduino MKR WiFi 1010|serial number`), which
+`SERIAL_PORT_ID$` and its siblings then return. Changing the
 file produces the reports (`tests/pruef/geraete/hotplug.dhtest`).
 
 **Not tested:** real plugging and unplugging. On macOS, CoreMIDI may only see

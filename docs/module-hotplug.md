@@ -65,7 +65,10 @@ davor — eine Meldung kommt also bis zu einer halben Sekunde nach dem
 Einstecken. Ein HID-Gerät mit mehreren Schnittstellen zählt einmal.
 
 Zum Prüfen ohne Gerät: `DHRT_DEVICES=datei` liest die Listen aus einer
-Textdatei statt vom System, eine Zeile je Gerät als `art:name`. Wer die Datei
+Textdatei statt vom System, eine Zeile je Gerät als `art:name`. Ein
+serieller Port darf dahinter seine Angaben tragen
+(`serial:COM3|2341:8054|Arduino MKR WiFi 1010|Seriennummer`), die
+`SERIAL_PORT_ID$` und seine Geschwister dann liefern. Wer die Datei
 ändert, sieht die Meldungen (`tests/pruef/geraete/hotplug.dhtest`).
 
 **Nicht geprüft:** echtes An- und Abstecken. Unter macOS sieht CoreMIDI neue
