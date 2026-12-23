@@ -707,3 +707,9 @@ neben der Exe -- unter "Programme" installiert darf es dort nicht schreiben.
 Neu: der Haken "Im Benutzerordner" im Datenbank-Reiter ("ort": "benutzer");
 studioDbPfad$ nimmt dann DIR_USER_DATA$(Projektname) und kopiert beim ersten
 Start die mitgelieferte Datei dorthin. Fall in werkzeug_studio_datenbank3.
+
+2026-12-23: der zweite Parameter von studioDbPfad$ (app) hat eine Vorgabe.
+Projekte rufen die Funktion selbst, fuer eigene Dateien neben der Datenbank;
+als Pflicht hielt er seit 2026.53 jedes solche Projekt beim Pruefen an
+(gefunden an der Kuehlschrank-App). Was im erzeugten Code steht und
+Projekte rufen koennen, waechst nur um Parameter mit Vorgabe.
