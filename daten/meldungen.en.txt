@@ -1121,6 +1121,7 @@ BT: kein Bluetooth-Adapter gefunden	BT: no Bluetooth adapter found
 BT_SCAN: Timeout muss eine endliche Zahl zwischen 0 und {} sein	BT_SCAN: the timeout must be a finite number between 0 and {}
 BT_CONNECT: '{}' nicht gefunden - erst BT_SCAN aufrufen	BT_CONNECT: '{}' not found - call BT_SCAN first
 BT_CONNECT: Konnte {} nicht verbinden	BT_CONNECT: could not connect {}
+BT_SUBSCRIBE: Characteristic '{}' meldet nichts von sich aus (weder notify noch indicate)	BT_SUBSCRIBE: characteristic '{}' does not send values on its own (neither notify nor indicate)
 WIFI: '{}' hat nach {}s nicht geantwortet	WIFI: '{}' did not answer after {}s
 WIFI: 'netsh' hat nach {}s nicht geantwortet	WIFI: 'netsh' did not answer after {}s
 WIFI: 'nmcli' hat nach {}s nicht geantwortet	WIFI: 'nmcli' did not answer after {}s

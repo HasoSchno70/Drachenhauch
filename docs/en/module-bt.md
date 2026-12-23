@@ -36,6 +36,13 @@ On Windows this works with the built-in BT stack from Win 10 onwards — the Blu
 | `BT_READ_BYTES(handle, char_uuid$)` | BUFFER | read the value of a characteristic as a BUFFER |
 | `BT_WRITE(handle, char_uuid$, payload$)` | — | write the value of a characteristic |
 | `BT_WRITE_BYTES(handle, char_uuid$, data)` | — | write the value as a BUFFER or an array of numbers 0..255 |
+| `BT_SUBSCRIBE(handle, char_uuid$)` | — | subscribe to a characteristic: the device sends new values on its own (`notify` or `indicate`) |
+| `BT_UNSUBSCRIBE(handle, char_uuid$)` | — | unsubscribe; what is already waiting can still be fetched |
+| `BT_NEXT(handle)` | BOOLEAN | fetch the next message; FALSE if none is waiting |
+| `BT_MESSAGE_UUID$(handle)` | STRING | which characteristic the fetched message comes from (lower case) |
+| `BT_MESSAGE_BYTES(handle)` | BUFFER | its value as a BUFFER |
+| `BT_MESSAGE$(handle)` | STRING (UTF-8) | its value as text |
+| `BT_PENDING(handle)` | INTEGER | how many messages are waiting |
 
 ## Async/sync
 
@@ -100,6 +107,29 @@ PRINT "Akku: ", ASC(lvl), "%"
 
 BT_DISCONNECT(dev)
 ```
+
+## Example — receiving messages
+
+Many devices send new values on their own, a heart rate strap about once a second; its reading cannot be read at all, only subscribed to. `BT_CHARACTERISTICS` shows whether a characteristic does this, as `notify` or `indicate`.
+
+```basic
+IMPORT "bt"
+CONST PULS = "00002a37-0000-1000-8000-00805f9b34fb"
+DIM gurt AS BT_HANDLE
+PRINT BT_SCAN(5)
+gurt = BT_CONNECT("AA:BB:CC:DD:EE:FF")
+BT_SUBSCRIBE(gurt, PULS)
+WHILE BT_IS_CONNECTED(gurt)
+    WHILE BT_NEXT(gurt)
+        DIM b AS BUFFER
+        b = BT_MESSAGE_BYTES(gurt)
+        PRINT "Puls: "; BUFFER_GET(b, 1)
+    WEND
+    SLEEP(50)
+WEND
+```
+
+Collecting happens in the background, `BT_NEXT` never waits. Up to 1024 unread messages are kept, then the oldest is dropped. `BT_CLOSE` ends the collecting; after a lost connection and a new `BT_CONNECT`, subscribe again.
 
 ## Standard UUIDs
 
