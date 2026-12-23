@@ -591,3 +591,25 @@ NEXT
 BESETZT
 BESETZT
 BESETZT
+
+=== udp rundruf: das system laesst ihn zu
+' Bis 2026.62 fehlte SO_BROADCAST, und jeder Rundruf endete in "Zugriff
+' verboten" (Windows 10013, Linux und macOS 13). Ob es hier ein Netz gibt, das
+' ihn hinaustraegt, ist nicht die Frage: ein anderer Fehler zaehlt nicht.
+IMPORT "net"
+SUB rufen(s AS NET_UDP, wer AS STRING)
+    TRY
+        NET_UDP_SEND(s, "255.255.255.255", 47111, "wer da?")
+    CATCH e
+        IF INSTR(e, "os error 10013") >= 0 OR INSTR(e, "os error 13)") >= 0 THEN
+            PRINT wer; " verboten"
+            RETURN
+        END IF
+    END TRY
+    PRINT wer; " erlaubt"
+END SUB
+rufen(NET_UDP_OPEN(), "offen")
+rufen(NET_UDP_BIND(0), "gebunden")
+--- erwartet
+offen erlaubt
+gebunden erlaubt

@@ -292,7 +292,16 @@ DNS-Aufloesung von `host` automatisch.
 
 ## Game-Patterns
 
-**Lobby-Discovery via UDP-Broadcast** — siehe Beispiel.
+**Mitspieler oder Geräte im eigenen Netz finden (UDP-Rundruf)** — wer sucht, ruft an `255.255.255.255`, das erreicht jeden Rechner im selben Netz (nicht das Internet):
+
+```basic
+IMPORT "net"
+DIM ruf AS NET_UDP
+ruf = NET_UDP_OPEN()
+NET_UDP_SEND(ruf, "255.255.255.255", 4711, "wer spielt?")
+```
+
+Wer gefunden werden will, lauscht mit `NET_UDP_BIND(4711)` und antwortet an `NET_UDP_LAST_HOST$` und `NET_UDP_LAST_PORT`. Hat der Rechner mehrere Netze (Kabel und WLAN), geht der Ruf nur in eines; die Adresse eines Netzes, etwa `192.168.178.255`, trifft genau dieses. Bis 2026.62 lehnte das System den Ruf an `255.255.255.255` ab.
 
 **Chat-Protokoll mit Length-Prefix** (gegen Fragmentierung):
 

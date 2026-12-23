@@ -260,11 +260,20 @@ pub fn is_connected(s: &NetSock) -> bool {
     s.connected
 }
 
+/// Rundruf (`255.255.255.255`, `192.168.178.255`) erlauben: ohne SO_BROADCAST
+/// lehnt das System ihn ab (Windows 10013, Linux 13), und Mitspieler im
+/// eigenen Netz liessen sich nicht finden. Bis 2026.62 fehlte es hier,
+/// OSC_OPEN hatte es schon. An andere Adressen aendert es nichts.
+fn rundruf_erlauben(s: &UdpSocket) {
+    s.set_broadcast(true).ok();
+}
+
 pub fn udp_bind(port: i64, bind_addr: &str) -> Result<UdpSock, String> {
     port_pruefen(port, "NET_UDP_BIND")?;
     let host = resolve_bind_host(bind_addr);
     let s = UdpSocket::bind((host, port as u16)).map_err(|e| format!("NET_UDP_BIND: {}", e))?;
     s.set_nonblocking(true).ok();
+    rundruf_erlauben(&s);
     let actual = s.local_addr().map(|a| a.port() as i64).unwrap_or(port);
     Ok(UdpSock { sock: s, bound_port: actual, last_from: (String::new(), 0) })
 }
@@ -272,6 +281,7 @@ pub fn udp_bind(port: i64, bind_addr: &str) -> Result<UdpSock, String> {
 pub fn udp_open() -> Result<UdpSock, String> {
     let s = UdpSocket::bind(("0.0.0.0", 0)).map_err(|e| format!("NET_UDP_OPEN: {}", e))?;
     s.set_nonblocking(true).ok();
+    rundruf_erlauben(&s);
     Ok(UdpSock { sock: s, bound_port: 0, last_from: (String::new(), 0) })
 }
 
