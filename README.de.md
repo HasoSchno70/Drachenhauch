@@ -298,7 +298,7 @@ Vollständige Doku im [docs/](docs/README.md)-Ordner:
 | [`ini`](docs/module-ini.md) | Einstellungsdateien, die ein Mensch bearbeiten kann — gelesen wird eine `MAP` |
 | [`xml`](docs/module-xml.md) | XML aus fremden Systemen lesen, mit Pfad-Navigation |
 | [`geld`](docs/module-geld.md) | ein Betrag als eigener Wert: exakt, nicht mit Zahlen vermischbar, teilt ohne Cent-Schwund |
-| [`zeit`](docs/module-zeit.md) | Rechnen mit Datum und Uhrzeit: Abstände, Wochentage, Formate |
+| [`zeit`](docs/module-zeit.md) | Rechnen mit Datum und Uhrzeit: Abstände, Wochentage, Kalenderwochen, Zeitzonen, Formate |
 
 **Etwas abgeben**
 
