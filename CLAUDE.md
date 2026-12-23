@@ -287,7 +287,9 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   ab dem Fenster (`GUI_GET_X`), Lagen zum Platzieren von Fenstern und
   Popups ab dem Schirm (`*_ITEM_RECT`, `GUI_CANVAS_X`, `CARET_XY`).
 - Behälter (Layout, rollendes Panel, Reiterwerk, Akkordeon, Assistent) sind
-  Luft für Klicks ihrer Kinder (`luft_fuer_kinder`).
+  Luft für Klicks ihrer Kinder (`luft_fuer_kinder`). Ob ein Widget da ist,
+  sagt allein `widget_shown`; es geht die ganze Kette der Behälter hinauf
+  (`behaelter_zeigt`) -- ein neuer Behälter gehört dort hinein.
 - Eine Taste, die ein Widget, ein Menü oder ein Kürzel genommen hat, ist
   verbraucht (`liste_taste`: nicht mehr für die Knöpfe, `kuerzel_gefeuert`:
   für niemanden; die Knöpfe fragen `taste_fuer_knoepfe_genommen`;
@@ -414,6 +416,8 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   übersetzt `studioTexte$` selbst. Daten aus der Datenbank bleiben, wie sie
   sind; was ein Widget zurückliefert, ist die Übersetzung -- verglichen wird
   über den Index oder mit `tr$`.
+- Funktionen im erzeugten Code des Studios (`studioDbPfad$` …) rufen auch die
+  Projekte selbst: sie wachsen nur um Parameter mit Vorgabe.
 - Die Kopien der Werkzeuge in Prüfungen laufen in `_programm/` -- Ordner mit
   `_` übergeht die IDE beim Durchsuchen. `--- programm` kopiert per
   `IMPORT "x.dh"` eingebundene Dateien mit, aber `--- einschub nach`,
