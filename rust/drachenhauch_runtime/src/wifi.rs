@@ -165,30 +165,73 @@ mod imp {
     /// mit `&#x27;` statt `&apos;` (Bericht 2, G6).
     fn xml_escape(s: &str) -> String { crate::xml::entity_zu(s) }
 
-    fn profile_xml(ssid: &str, password: &str) -> String {
+    /// Wie das Netz gesichert ist -- entscheidet, was im Profil steht.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub(super) enum Schutz { Offen, Wpa2, Wpa3 }
+
+    pub(super) fn profile_xml(ssid: &str, password: &str, schutz: Schutz) -> String {
         let ssid_x = xml_escape(ssid);
-        if password.is_empty() {
-            format!("<?xml version=\"1.0\"?>\n<WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\">\n<name>{0}</name>\n<SSIDConfig><SSID><name>{0}</name></SSID></SSIDConfig>\n<connectionType>ESS</connectionType><connectionMode>auto</connectionMode>\n<MSM><security><authEncryption><authentication>open</authentication><encryption>none</encryption><useOneX>false</useOneX></authEncryption></security></MSM>\n</WLANProfile>\n", ssid_x)
-        } else {
-            format!("<?xml version=\"1.0\"?>\n<WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\">\n<name>{0}</name>\n<SSIDConfig><SSID><name>{0}</name></SSID></SSIDConfig>\n<connectionType>ESS</connectionType><connectionMode>auto</connectionMode>\n<MSM><security><authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption><sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>{1}</keyMaterial></sharedKey></security></MSM>\n</WLANProfile>\n", ssid_x, xml_escape(password))
+        // `transitionMode`: dasselbe Kennwort auch an einem Zugangspunkt, der
+        // nur WPA2 kann (Router mit "WPA2 + WPA3", alter Repeater).
+        let (art, uebergang) = match schutz {
+            Schutz::Offen => ("open", ""),
+            Schutz::Wpa2 => ("WPA2PSK", ""),
+            Schutz::Wpa3 => ("WPA3SAE", "<transitionMode xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v4\">true</transitionMode>"),
+        };
+        let (verschl, schluessel) = match schutz {
+            Schutz::Offen => ("none", String::new()),
+            _ => ("AES", format!("<sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>{}</keyMaterial></sharedKey>", xml_escape(password))),
+        };
+        format!("<?xml version=\"1.0\"?>\n<WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\">\n<name>{0}</name>\n<SSIDConfig><SSID><name>{0}</name></SSID></SSIDConfig>\n<connectionType>ESS</connectionType><connectionMode>auto</connectionMode>\n<MSM><security><authEncryption><authentication>{1}</authentication><encryption>{2}</encryption><useOneX>false</useOneX>{3}</authEncryption>{4}</security></MSM>\n</WLANProfile>\n", ssid_x, art, verschl, uebergang, schluessel)
+    }
+
+    /// Meldet sich `ssid` in der Ausgabe von `netsh wlan show networks` mit
+    /// WPA3? Die Zeile heisst je nach Sprache anders ("Authentifizierung",
+    /// "Authentication"), der Wert `WPA3-...` nicht.
+    pub(super) fn meldet_wpa3(ausgabe: &str, ssid: &str) -> bool {
+        let kopf = re(r"^SSID\s+\d+\s*:\s*(.*?)\s*$");
+        let mut dran = false;
+        for z in ausgabe.lines() {
+            if let Some(c) = kopf.captures(z) {
+                dran = c.get(1).is_some_and(|m| m.as_str() == ssid);
+            } else if dran && z.split_once(':').is_some_and(|(_, w)| w.trim().starts_with("WPA3")) {
+                return true;
+            }
         }
+        false
+    }
+
+    fn profil_anlegen(ssid: &str, xml: &str) -> Result<bool, String> {
+        let mut tmp = std::env::temp_dir();
+        tmp.push(format!("_dh_wifi_{}.xml", ssid.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()));
+        std::fs::write(&tmp, xml).map_err(|e| format!("WIFI_CONNECT: temp-Datei: {}", e))?;
+        let add = run_netsh(&["wlan", "add", "profile", &format!("filename={}", tmp.display()), "user=current"]);
+        let _ = std::fs::remove_file(&tmp);
+        Ok(add?.0 == 0)
     }
 
     pub fn connect(ssid: &str, password: &str) -> Result<bool, String> {
         if ssid.is_empty() {
             return Err("WIFI_CONNECT: SSID darf nicht leer sein".into());
         }
-        let xml = profile_xml(ssid, password);
-        let mut tmp = std::env::temp_dir();
-        tmp.push(format!("_dh_wifi_{}.xml", ssid.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()));
-        std::fs::write(&tmp, xml).map_err(|e| format!("WIFI_CONNECT: temp-Datei: {}", e))?;
-        let add = run_netsh(&["wlan", "add", "profile", &format!("filename={}", tmp.display()), "user=current"]);
-        let _ = std::fs::remove_file(&tmp);
-        let (rc, _) = add?;
+        // Ein Netz mit WPA3 nimmt kein WPA2-Profil an. Ein Windows (oder eine
+        // Karte), das WPA3 nicht kennt, lehnt dafuer das WPA3-Profil ab --
+        // dann bleibt WPA2, und bei einem Netz mit beidem geht es damit.
+        let schutz = if password.is_empty() {
+            Schutz::Offen
+        } else if meldet_wpa3(&run_netsh(&["wlan", "show", "networks"])?.1, ssid) {
+            Schutz::Wpa3
+        } else {
+            Schutz::Wpa2
+        };
+        let mut angelegt = profil_anlegen(ssid, &profile_xml(ssid, password, schutz))?;
+        if !angelegt && schutz == Schutz::Wpa3 {
+            angelegt = profil_anlegen(ssid, &profile_xml(ssid, password, Schutz::Wpa2))?;
+        }
         // Ein abgelehntes Profil (z.B. ein Kennwort, das WPA2 nicht nimmt) ist
         // wie ein abgelehnter Connect ein FALSE -- auf allen drei Systemen
         // gleich (bis 2026.53 hier ein Fehler, unter Linux/macOS jeder).
-        if rc != 0 { return Ok(false); }
+        if !angelegt { return Ok(false); }
         let (rc2, _) = run_netsh(&["wlan", "connect", &format!("name={}", ssid)])?;
         Ok(rc2 == 0)
     }
@@ -559,3 +602,29 @@ mod imp {
 }
 
 pub use imp::*;
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::imp::{meldet_wpa3, profile_xml, Schutz};
+
+    const NETZE: &str = "\r\nSchnittstellenname : WLAN\r\nMomentan sind 3 Netzwerke sichtbar.\r\n\r\nSSID 1 : Heim\r\n    Netzwerktyp             : Infrastruktur\r\n    Authentifizierung       : WPA3-Personal\r\n    Verschl\u{fc}sselung        : CCMP \r\n\r\nSSID 2 : Heim Gast\r\n    Authentication          : WPA2-Personal\r\n\r\nSSID 3 : \r\n    Authentifizierung       : WPA3-Personal\r\n";
+
+    #[test]
+    fn wpa3_wird_am_netz_erkannt() {
+        assert!(meldet_wpa3(NETZE, "Heim"));
+        assert!(!meldet_wpa3(NETZE, "Heim Gast"));
+        assert!(!meldet_wpa3(NETZE, "Fremd"));
+    }
+
+    #[test]
+    fn das_profil_nennt_den_schutz() {
+        let x = profile_xml("A&B", "geheim<1", Schutz::Wpa3);
+        assert!(x.contains("<authentication>WPA3SAE</authentication><encryption>AES</encryption>"));
+        assert!(x.contains(">true</transitionMode></authEncryption>"));
+        assert!(x.contains("<name>A&amp;B</name>") && x.contains("<keyMaterial>geheim&lt;1</keyMaterial>"));
+        let x = profile_xml("Heim", "geheim", Schutz::Wpa2);
+        assert!(x.contains("<authentication>WPA2PSK</authentication>") && !x.contains("transitionMode"));
+        let x = profile_xml("Heim", "", Schutz::Offen);
+        assert!(x.contains("<authentication>open</authentication><encryption>none</encryption>") && !x.contains("sharedKey"));
+    }
+}
