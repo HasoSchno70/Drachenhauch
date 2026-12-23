@@ -1479,3 +1479,16 @@ breit, brach eine laengere Zeile aber nicht um -- sie lief ueber den Rand.
 Gesehen an den Befunden von GUI_A11Y_CHECK$ in einer Meldung. Jetzt bricht
 `umbrechen_grund` an Wortgrenzen um (Grundschrift, logische Punkte, nicht
 breiter als der Schirm).
+
+2026-12-23, an der Kuehlschrank-App (ihre CI war seit 2026.50 rot): in der
+Einkaufsliste reagierten Haken und Papierkorb nicht. Die Statistik daneben
+ist ein Reiterwerk AUF einer Reiterseite, und `widget_shown` fragte nur den
+naechsten Behaelter: ist die Seite des inneren Reiterwerks vorn, war das Kind
+"da", auch wenn das innere Reiterwerk selbst hinten lag. Solange der erste
+Treffer gewann, fiel das nicht auf; seit ein Klick an das oberste Widget geht
+(2026.47), nahm die unsichtbare Zeichenflaeche ihn. Jetzt geht
+`behaelter_zeigt` die ganze Kette hinauf, durch Reiterwerk, Akkordeon,
+Assistent und rollendes Panel -- dessen Kinder kannten ihre Reiterseite
+vorher gar nicht. GUI_SHOWN hatte die Kette als einzige richtig und fragt
+jetzt dieselbe Stelle. Ein unsichtbares Panel laesst seine Kinder weiter
+stehen.

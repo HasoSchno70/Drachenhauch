@@ -1133,7 +1133,9 @@ FUNCTION datenbankCode$() AS STRING
             ARRAY_PUSH(z, "' Sonst neben dem Programm -- oder, mit " + CHR$(34) + "Im Benutzerordner" + CHR$(34) + " (app),")
             ARRAY_PUSH(z, "' im Datenordner des Benutzers; beim ersten Start kommen die")
             ARRAY_PUSH(z, "' mitgelieferten Daten neben dem Programm dorthin.")
-            ARRAY_PUSH(z, "FUNCTION studioDbPfad$(datei AS STRING, app AS STRING) AS STRING")
+            ' app hat eine Vorgabe: Projekte rufen die Funktion selbst fuer eigene
+            ' Dateien neben der Datenbank, und bis 2026.52 nahm sie nur die Datei.
+            ARRAY_PUSH(z, "FUNCTION studioDbPfad$(datei AS STRING, app AS STRING = " + CHR$(34) + CHR$(34) + ") AS STRING")
             ARRAY_PUSH(z, "    DIM o AS STRING : o = GETENV$(" + CHR$(34) + "DH_STUDIO_DATEN" + CHR$(34) + ")")
             ARRAY_PUSH(z, "    IF o <> " + CHR$(34) + CHR$(34) + " THEN RETURN PATHJOIN(o, datei)")
             ARRAY_PUSH(z, "    IF app = " + CHR$(34) + CHR$(34) + " THEN RETURN datei")

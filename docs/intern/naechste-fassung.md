@@ -108,6 +108,14 @@ Aufnahme, kein fertiges Bild.
   überschrieben sich die Dateien (#716, #717).
 * Der Befehl zum Holen eines Moduls nennt überall `--als <name>`; ohne das
   fand `IMPORT` das Modul nicht (#736).
+* Verschachtelte Reiter (`GUI_TABCONTROL` in `GUI_TABCONTROL`): die Seite
+  eines inneren Reiterwerks lag unsichtbar über den anderen Seiten des
+  äußeren und nahm ihnen die Klicks. Dasselbe galt für die Kinder eines
+  rollenden Panels auf einer hinteren Seite; `GUI_SHOWN` meldet sie dort
+  jetzt als nicht zu sehen.
+* Studio: ein Projekt, das `studioDbPfad$` nur mit dem Dateinamen ruft,
+  startet wieder. Seit 2026.53 verlangte die Funktion einen zweiten
+  Parameter.
 
 ## Unter der Haube
 
@@ -224,6 +232,12 @@ computed, no recording, no ready-made image.
   overwrote each other's files (#716, #717).
 * The command for fetching a module names `--als <name>` everywhere; without
   it `IMPORT` did not find the module (#736).
+* Nested tabs (`GUI_TABCONTROL` inside `GUI_TABCONTROL`): the page of an
+  inner tab control lay invisibly over the other pages of the outer one and
+  took their clicks. The same went for the children of a scrolling panel on
+  a page in the back; `GUI_SHOWN` now reports them as not shown there.
+* Studio: a project that calls `studioDbPfad$` with the file name only starts
+  again. Since 2026.53 the function required a second parameter.
 
 ## Under the hood
 

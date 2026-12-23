@@ -968,6 +968,8 @@ CLASS Hauptfenster EXTENDS Hauptfenster_Basis
         Self.n = Self.n + 1
         IF Self.n = 3 THEN
             DIM r AS DB_RESULT : r = DB_QUERY(Daten, "SELECT COUNT(*) FROM kunden")
+            ' Nur mit der Datei gerufen (so ging es bis 2026.52): neben dem Programm.
+            IF studioDbPfad$("eigen.json") <> "eigen.json" THEN PRINT "fehler: eigene datei"
             IF DB_NEXT(r) THEN PRINT "kunden "; DB_GET_INT(r, 0)
             DB_EXEC(Daten, "INSERT INTO kunden (name, ort) VALUES ('Cem', 'Bonn')")
             END

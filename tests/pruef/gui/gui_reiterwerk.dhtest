@@ -95,6 +95,80 @@ FALSE TRUE
 FALSE
 FALSE
 
+=== verschachtelte reiter: die hintere seite nimmt keine klicks
+' Auf Seite "zwei" steckt ein zweites Reiterwerk mit einer Zeichenflaeche
+' ueber die ganze Breite. Vorn ist Seite "eins" mit einem Knopf darunter:
+' der Klick muss den Knopf treffen. Bis 2026.62 lag die Flaeche unsichtbar
+' darueber (gefunden an der Einkaufsliste der Kuehlschrank-App).
+IMPORT "gui"
+SCREEN(400, 300, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+AUTOMATION_PLAY("ev.txt")
+DIM w AS GUI_WINDOW
+w = GUI_WINDOW("T", 10, 10, 360, 260)
+DIM nullpunkt AS GUI_WIDGET : nullpunkt = GUI_CANVAS(w, 0, 0, 1, 1)
+DIM tc AS GUI_WIDGET : tc = GUI_TABCONTROL(w, 20, 20, 300, 200)
+GUI_TABCONTROL_ADD(tc, "eins")
+GUI_TABCONTROL_ADD(tc, "zwei")
+DIM knopf AS GUI_WIDGET : knopf = GUI_BUTTON(w, "A", 40, 100, 80, 30)
+GUI_TABCONTROL_ADD_WIDGET(tc, knopf, 0)
+DIM innen AS GUI_WIDGET : innen = GUI_TABCONTROL(w, 30, 60, 280, 150)
+GUI_TABCONTROL_ADD(innen, "a")
+GUI_TABCONTROL_ADD_WIDGET(tc, innen, 1)
+DIM flaeche AS GUI_WIDGET : flaeche = GUI_CANVAS(w, 32, 90, 270, 110)
+GUI_TABCONTROL_ADD_WIDGET(innen, flaeche, 0)
+DIM f AS INTEGER
+DIM klicks AS INTEGER
+FOR f = 1 TO 12
+    GUI_UPDATE()
+    IF GUI_CLICKED(knopf) THEN klicks = klicks + 1
+    GUI_DRAW()
+    FLIP()
+NEXT
+PRINT "klicks "; klicks; " | oben der knopf "; GUI_HIT_TEST(80, 150) = knopf
+GUI_TABCONTROL_SET_PAGE(tc, 1)
+GUI_UPDATE()
+PRINT "seite zwei: oben die flaeche "; GUI_HIT_TEST(80, 150) = flaeche
+--- datei ev.txt
+c 5
+e 0 7 10 10 0 0
+e 3 7 80 150 0 0
+e 4 7 80 150 0 0
+e 4 6 0 0 0 0
+e 6 5 0 0 0 0
+
+--- umgebung
+DHRT_FRAMES=16
+--- erwartet
+klicks 1 | oben der knopf TRUE
+seite zwei: oben die flaeche TRUE
+
+=== ein rollendes panel auf der hinteren seite nimmt seine kinder mit
+' Die Kinder eines rollenden Panels kennen das Reiterwerk nicht selbst --
+' es zaehlt, wo das Panel liegt.
+IMPORT "gui"
+SCREEN(400, 300, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM w AS GUI_WINDOW
+w = GUI_WINDOW("T", 10, 10, 360, 260)
+DIM tc AS GUI_WIDGET : tc = GUI_TABCONTROL(w, 20, 20, 300, 200)
+GUI_TABCONTROL_ADD(tc, "eins")
+GUI_TABCONTROL_ADD(tc, "zwei")
+DIM p AS GUI_WIDGET : p = GUI_PANEL(w, 30, 60, 280, 150)
+DIM kind AS GUI_WIDGET : kind = GUI_BUTTON(w, "K", 40, 100, 80, 30)
+GUI_PANEL_ADD(p, kind)
+GUI_TABCONTROL_ADD_WIDGET(tc, p, 1)
+GUI_UPDATE()
+PRINT "hinten: "; GUI_SHOWN(kind); " "; GUI_HIT_TEST(80, 150) = kind
+GUI_TABCONTROL_SET_PAGE(tc, 1)
+GUI_UPDATE()
+PRINT "vorn: "; GUI_SHOWN(kind); " "; GUI_HIT_TEST(80, 150) = kind
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+hinten: FALSE FALSE
+vorn: TRUE TRUE
+
 === ein klick auf den kopf blaettert um
 ' Der erste Kopf beginnt bei x = 31 (Fenster 10 + Widget 20 + Rand) und ist
 ' 4 * 8 + 20 = 52 breit, der zweite schliesst bei 85 an. Geklickt wird oben

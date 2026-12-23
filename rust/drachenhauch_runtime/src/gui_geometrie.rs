@@ -88,6 +88,24 @@ impl Gui {
                 None => if gruppe >= 0 && d.teilflaeche(gruppe as usize) { return false; },
             }
         }
+        self.behaelter_zeigt(win, w, 0)
+    }
+    /// Zeigen die Behaelter ueber dem Widget es her? Die ganze Kette hinauf:
+    /// ein Reiterwerk auf der hinteren Seite eines anderen (oder ein rollendes
+    /// Panel dort) nimmt seine Kinder mit. Bis 2026.62 zaehlte nur der naechste
+    /// Behaelter -- die Kinder lagen unsichtbar ueber der vorderen Seite und
+    /// nahmen ihr die Klicks.
+    fn behaelter_zeigt(&self, win: usize, w: &Widget, tiefe: u32) -> bool {
+        // Zwei Behaelter, die sich gegenseitig enthalten, sollen nicht haengen
+        // (dieselbe Tiefe wie `panel_sammeln`).
+        if tiefe > 16 { return true; }
+        // Ein UNSICHTBARES Panel laesst seine Kinder stehen (es darf reiner
+        // Rollbereich ohne Rahmen sein); nur seine Behaelter zaehlen.
+        if w.panel_von >= 0 {
+            if let Some(p) = self.windows[win].widgets.get(w.panel_von as usize) {
+                if !self.behaelter_zeigt(win, p, tiefe + 1) { return false; }
+            }
+        }
         // Reiter IM Fenster: nur die vordere Seite ist da -- fuer das
         // Zeichnen wie fuer jeden Treffertest, die beide hier fragen.
         if w.tc_von >= 0 {
@@ -104,9 +122,11 @@ impl Gui {
                         Some((ky, inh, sc)) if inh > 0 => tc.y + ky + self.sk(AKK_KOPF_H) + inh - sc,
                         _ => return false,
                     };
-                    return tc.alive && tc.visible && w.y >= tc.y && w.y + w.h <= (tc.y + tc.h).min(unten);
+                    return tc.alive && tc.visible && w.y >= tc.y && w.y + w.h <= (tc.y + tc.h).min(unten)
+                        && self.behaelter_zeigt(win, tc, tiefe + 1);
                 }
-                Some(tc) => return tc.sel == w.tc_seite && tc.alive && tc.visible,
+                Some(tc) => return tc.sel == w.tc_seite && tc.alive && tc.visible
+                    && self.behaelter_zeigt(win, tc, tiefe + 1),
                 None => return true,
             }
         }
