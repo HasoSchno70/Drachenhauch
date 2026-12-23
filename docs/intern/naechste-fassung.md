@@ -8,7 +8,7 @@ englisch da ([English below](#for-the-notes-of-the-next-version)).
 
 Was bis 2026.62 hier stand, ist in die Notizen der jeweiligen Fassung
 (`docs/releases/`) eingegangen; die volle Liste steht in der Geschichte
-dieser Datei (git). Stand: `main` bis #745 (2026-12-22).
+dieser Datei (git). Stand: `main` bis #749 (2026-12-23).
 
 ## Was sich für bestehende Programme ändert
 
@@ -46,6 +46,10 @@ dieser Datei (git). Stand: `main` bis #745 (2026-12-22).
   nicht lädt** (#739). Bisher war es `TRUE`, und das Programm startete trotz
   `OPTIONAL` nicht. Jetzt läuft es ohne das Modul weiter, und eine Warnung
   nennt den Grund.
+* **`SERIAL_OPEN` und `FIRMATA_OPEN` schalten DTR und RTS an, auch unter
+  Windows** (#693). Bis 2026.62 blieb DTR dort aus. Ein klassischer UNO (R3,
+  Nano) startet darum jetzt auch unter Windows beim Öffnen neu und hört erst
+  nach etwa zwei Sekunden zu. Abhilfe: nach dem Öffnen kurz warten.
 
 ## Neu
 
@@ -58,6 +62,12 @@ dieser Datei (git). Stand: `main` bis #745 (2026-12-22).
 * `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE DO` und `CONTINUE REPEAT`,
   solange die Art zur innersten Schleife passt.
 * Kommazahlen ohne führende Null: `.5`, `-.25`.
+
+**Serielle Schnittstelle** ([Handbuch](../module-serial.md), #693): Boards
+mit eigenem USB-Anschluss (UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi
+Pico) antworten jetzt auch unter Windows. `SERIAL_SET_DTR` und
+`SERIAL_SET_RTS` schalten die beiden Steuerleitungen von Hand,
+`SERIAL_GET_DTR` und `SERIAL_GET_RTS` fragen sie ab.
 
 **PDF in freien Maßen** ([Handbuch](../module-pdf.md), #705):
 `PDF_NEW("125x190")` legt ein Taschenbuch an, Breite mal Höhe in
@@ -92,6 +102,15 @@ gewachsen.
 Trance mit acht Szenen. Jeder Ton und jedes Bild wird gerechnet, keine
 Aufnahme, kein fertiges Bild.
 
+**Beispiele für SVG** (#748): `examples/svg_zoom.dh` vergrößert ein SVG neben
+einer Punkte-Kopie, `examples/svg_gui.dh` nimmt es in die Oberfläche,
+`examples/svg_datei/` liest es aus einer Datei, und `examples/svg_studio/`
+ist ein Studio-Projekt damit.
+
+**Circuit Runner** (`spiele/circuitrunner/`, #734): Wände, Fallen, Eis,
+Knöpfe, Teleporter und Monster folgen dem MS-Regelwerk, Lösungen lassen sich
+je Spielschritt festhalten, und die Oberfläche ist neu.
+
 ## Behoben
 
 * Kommazahlen aus JSON kommen genau zurück, auch aus Spielständen
@@ -112,10 +131,10 @@ Aufnahme, kein fertiges Bild.
   eines inneren Reiterwerks lag unsichtbar über den anderen Seiten des
   äußeren und nahm ihnen die Klicks. Dasselbe galt für die Kinder eines
   rollenden Panels auf einer hinteren Seite; `GUI_SHOWN` meldet sie dort
-  jetzt als nicht zu sehen.
+  jetzt als nicht zu sehen (#749).
 * Studio: ein Projekt, das `studioDbPfad$` nur mit dem Dateinamen ruft,
   startet wieder. Seit 2026.53 verlangte die Funktion einen zweiten
-  Parameter.
+  Parameter (#749).
 
 ## Unter der Haube
 
@@ -124,16 +143,16 @@ Aufnahme, kein fertiges Bild.
 * raylib-Anbindung 6.4.2, Cranelift 0.139, rusqlite 0.44, dazu rund 100
   aufgefrischte Crates (#743).
 * Die CI fährt die Rust-Tests mit Grafik jetzt mit (#738).
-* Zahlen erst zur Fassung nachmessen. Stand jetzt: 2971 Befehle
-  (unverändert), 242 Beispiele, 6998 Fälle in 578 Prüfsammlungen (6846 in
-  571), 1626 Rust-Testfunktionen (1556).
+* Zahlen erst zur Fassung nachmessen. Stand jetzt: 2975 Befehle (2971),
+  244 Beispiele (242), 7005 Fälle in 579 Prüfsammlungen (6846 in 571), 1626
+  Rust-Testfunktionen (1556).
 
 ---
 
 # For the notes of the next version
 
 A collecting place until the version gets its notes. State: `main` up to
-#745 (2026-12-22).
+#749 (2026-12-23).
 
 ## What changes for existing programs
 
@@ -169,6 +188,10 @@ A collecting place until the version gets its notes. State: `main` up to
   load** (#739). So far it was `TRUE`, and the program did not start in
   spite of `OPTIONAL`. Now it runs on without the module, and a warning
   names the reason.
+* **`SERIAL_OPEN` and `FIRMATA_OPEN` switch DTR and RTS on, on Windows too**
+  (#693). Up to 2026.62 DTR stayed off there. A classic UNO (R3, Nano)
+  therefore now restarts on opening on Windows as well and only listens after
+  about two seconds. Remedy: wait briefly after opening.
 
 ## New
 
@@ -181,6 +204,11 @@ A collecting place until the version gets its notes. State: `main` up to
 * `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE DO` and `CONTINUE REPEAT`, as
   long as the kind matches the innermost loop.
 * Decimals without a leading zero: `.5`, `-.25`.
+
+**Serial port** ([manual](../en/module-serial.md), #693): boards with their
+own USB port (UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi Pico) now
+answer on Windows too. `SERIAL_SET_DTR` and `SERIAL_SET_RTS` switch the two
+control lines by hand, `SERIAL_GET_DTR` and `SERIAL_GET_RTS` query them.
 
 **PDF in free sizes** ([manual](../en/module-pdf.md), #705):
 `PDF_NEW("125x190")` creates a paperback, width by height in millimetres, 1
@@ -215,6 +243,15 @@ from `main` comes out every week. `dhrt --version` names its date and commit.
 minutes of trance with eight scenes. Every sound and every picture is
 computed, no recording, no ready-made image.
 
+**Examples for SVG** (#748): `examples/svg_zoom.dh` enlarges an SVG next to a
+bitmap copy, `examples/svg_gui.dh` takes it into the user interface,
+`examples/svg_datei/` reads it from a file, and `examples/svg_studio/` is a
+Studio project with it.
+
+**Circuit Runner** (`spiele/circuitrunner/`, #734): walls, traps, ice,
+buttons, teleporters and monsters follow the MS ruleset, solutions can be
+recorded per game step, and the user interface is new.
+
 ## Fixed
 
 * Decimals from JSON come back exactly, from saved games (`SAVE_LOAD`) too.
@@ -235,9 +272,9 @@ computed, no recording, no ready-made image.
 * Nested tabs (`GUI_TABCONTROL` inside `GUI_TABCONTROL`): the page of an
   inner tab control lay invisibly over the other pages of the outer one and
   took their clicks. The same went for the children of a scrolling panel on
-  a page in the back; `GUI_SHOWN` now reports them as not shown there.
+  a page in the back; `GUI_SHOWN` now reports them as not shown there (#749).
 * Studio: a project that calls `studioDbPfad$` with the file name only starts
-  again. Since 2026.53 the function required a second parameter.
+  again. Since 2026.53 the function required a second parameter (#749).
 
 ## Under the hood
 
@@ -246,6 +283,6 @@ computed, no recording, no ready-made image.
 * raylib binding 6.4.2, Cranelift 0.139, rusqlite 0.44, and about 100
   refreshed crates (#743).
 * CI now also runs the Rust tests that need graphics (#738).
-* Measure the numbers again for the version. As of now: 2971 commands
-  (unchanged), 242 examples, 6998 cases in 578 test collections (6846 in
-  571), 1626 Rust test functions (1556).
+* Measure the numbers again for the version. As of now: 2975 commands (2971),
+  244 examples (242), 7005 cases in 579 test collections (6846 in 571), 1626
+  Rust test functions (1556).

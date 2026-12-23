@@ -53,7 +53,7 @@ Monitor** mit Kurve (Ansicht → Serieller Monitor, Alt+4, siehe
 `SERIAL_OPEN` schaltet DTR und RTS an, auf jedem System, wie pyserial und
 der serielle Monitor der Arduino IDE. Boards mit eigenem USB-Anschluss
 (UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi Pico) schicken dem Rechner
-erst etwas, wenn DTR an ist. Bis 2026.60 blieb DTR unter Windows aus: Das
+erst etwas, wenn DTR an ist. Bis 2026.62 blieb DTR unter Windows aus: Das
 Senden ging, Antworten kamen keine. Ein klassischer UNO (R3, Nano) startet
 beim Öffnen neu und braucht danach etwa zwei Sekunden, bevor sein Sketch
 zuhört.
