@@ -260,6 +260,34 @@ pub fn is_connected(s: &NetSock) -> bool {
     s.connected
 }
 
+/// Die eigenen Adressen im Netz: IPv4 zuerst, ohne die des Rechners selbst
+/// (127.0.0.1) und ohne die, die nur am eigenen Kabel gelten (169.254.*,
+/// fe80::) -- mit beiden kann ein Mitspieler nichts anfangen.
+pub fn eigene_adressen() -> Vec<String> {
+    ordnen(if_addrs::get_if_addrs().map(|l| l.into_iter().map(|i| i.ip()).collect()).unwrap_or_default())
+}
+
+fn ordnen(ips: Vec<std::net::IpAddr>) -> Vec<String> {
+    let mut v: Vec<std::net::IpAddr> = ips.into_iter().filter(|ip| match ip {
+        std::net::IpAddr::V4(a) => !a.is_loopback() && !a.is_link_local() && !a.is_unspecified(),
+        std::net::IpAddr::V6(a) => !a.is_loopback() && !a.is_unspecified() && (a.segments()[0] & 0xffc0) != 0xfe80,
+    }).collect();
+    v.sort_by_key(|ip| ip.is_ipv6());
+    let mut aus: Vec<String> = Vec::new();
+    for ip in v { let t = ip.to_string(); if !aus.contains(&t) { aus.push(t); } }
+    aus
+}
+
+/// Die eine Adresse, unter der andere diesen Rechner erreichen: die des
+/// Netzes, ueber das er hinausgeht. `connect` an einem UDP-Socket sendet
+/// nichts, es waehlt nur den Weg (192.0.2.1 ist eine Adresse fuer
+/// Beispiele). Ohne Weg hinaus die erste der Liste; ohne Netz leer.
+pub fn eigene_adresse() -> String {
+    let weg = UdpSocket::bind(("0.0.0.0", 0)).and_then(|s| { s.connect(("192.0.2.1", 9))?; s.local_addr() });
+    let gewaehlt = weg.map(|a| ordnen(vec![a.ip()])).unwrap_or_default();
+    gewaehlt.into_iter().chain(eigene_adressen()).next().unwrap_or_default()
+}
+
 /// Rundruf (`255.255.255.255`, `192.168.178.255`) erlauben: ohne SO_BROADCAST
 /// lehnt das System ihn ab (Windows 10013, Linux 13), und Mitspieler im
 /// eigenen Netz liessen sich nicht finden. Bis 2026.62 fehlte es hier,
@@ -353,4 +381,15 @@ pub fn udp_recv_bytes(s: &mut UdpSock, n: i64, fn_: &str) -> Result<Vec<u8>, Str
         }
     }
     Ok(Vec::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eigene_adressen_ohne_die_unbrauchbaren() {
+        let ips = ["::1", "fe80::1", "2001:db8::5", "127.0.0.1", "169.254.3.4", "192.168.0.7", "10.0.0.2", "192.168.0.7"];
+        assert_eq!(ordnen(ips.iter().map(|s| s.parse().unwrap()).collect()), ["192.168.0.7", "10.0.0.2", "2001:db8::5"]);
+    }
 }

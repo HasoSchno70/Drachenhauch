@@ -2347,6 +2347,11 @@
    "module": "core"
   },
   {
+   "name": "TEXT_COMPARE",
+   "signature": "TEXT_COMPARE(a: STRING, b: STRING) AS INTEGER",
+   "module": "core"
+  },
+  {
    "name": "TEXT_CONTAINS",
    "signature": "TEXT_CONTAINS(s, part) AS BOOLEAN",
    "module": "core"
@@ -9972,6 +9977,16 @@
    "module": "net"
   },
   {
+   "name": "NET_LOCAL_IP$",
+   "signature": "NET_LOCAL_IP$() AS STRING",
+   "module": "net"
+  },
+  {
+   "name": "NET_LOCAL_IPS",
+   "signature": "NET_LOCAL_IPS() AS ARRAY OF STRING",
+   "module": "net"
+  },
+  {
    "name": "NET_UDP_OPEN",
    "signature": "NET_UDP_OPEN() AS NET_UDP",
    "module": "net"
@@ -12147,6 +12162,11 @@
    "module": "smtp"
   },
   {
+   "name": "ARRAY_SORT_NATURAL",
+   "signature": "ARRAY_SORT_NATURAL(arr, descending: BOOLEAN = FALSE)",
+   "module": "core"
+  },
+  {
    "name": "SORT",
    "signature": "SORT(arr [, descending])",
    "module": "core"
@@ -14080,6 +14100,21 @@
    "name": "XML_TEXT$",
    "signature": "XML_TEXT$(k: XML_HANDLE [, path$]) AS STRING",
    "module": "xml"
+  },
+  {
+   "name": "TIME_TO_ZONE",
+   "signature": "TIME_TO_ZONE(time: INTEGER, zone: STRING) AS INTEGER",
+   "module": "zeit"
+  },
+  {
+   "name": "TIME_FROM_ZONE",
+   "signature": "TIME_FROM_ZONE(time: INTEGER, zone: STRING) AS INTEGER",
+   "module": "zeit"
+  },
+  {
+   "name": "TIME_ZONES",
+   "signature": "TIME_ZONES() AS ARRAY OF STRING",
+   "module": "zeit"
   },
   {
    "name": "ZEIT_AUS_TEILEN",

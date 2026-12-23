@@ -134,7 +134,7 @@ long to go" and "how long ago".
 
 | Function | Effect |
 |---|---|
-| `TIME_PART(time, part$)` → INTEGER | one field: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde` (year, month, day, hour, minute, second) — formerly `ZEIT_TEIL` |
+| `TIME_PART(time, part$)` → INTEGER | one field: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde`, `wochentag`, `woche`, `wochenjahr`, `jahrestag` (or `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday`, `week`, `week_year`, `year_day`) — formerly `ZEIT_TEIL` |
 | `TIME_WEEKDAY(time)` → INTEGER | 1 = Monday … 7 = Sunday — formerly `ZEIT_WOCHENTAG` |
 | `TIME_FORMAT$(time, pattern$)` → STRING | point in time according to a pattern — formerly `ZEIT_FORMAT$` |
 
@@ -144,6 +144,7 @@ The patterns are written in the same language as the display itself:
 |---|---|---|
 | `JJJJ` | year, four digits | `2026` |
 | `MM` | month, two digits | `08` |
+| `MONAT` | name of the month | `August` |
 | `TT` | day, two digits | `28` |
 | `hh` | hour, two digits | `20` |
 | `mm` | minute, two digits | `30` |
@@ -166,17 +167,63 @@ PRINT ZEIT_WOCHENTAG(a)                         ' 5
 Without a pattern (`""`) you get the normal form, exactly as with `ZEIT_TEXT$`.
 
 **The notation of C, Python and PHP works too:** `%Y` `%m` `%d` `%H` `%M`
-`%S`, plus `%y` (two-digit year), `%a`/`%A` (weekday short/long) and `%%`.
-The weekdays (`WT`, `WTAG`, `%a`, `%A`) follow the language of the runtime like
+`%S`, plus `%y` (two-digit year), `%b`/`%B` (month short/long), `%a`/`%A`
+(weekday short/long), `%j` (day of the year, `001` to `366`), `%V`
+(calendar week) with `%G` (its year) and `%%`. Both notations can be mixed:
+`"KW %V, TT. MONAT"`.
+The names (`MONAT`, `WT`, `WTAG`, `%a`, `%A`, `%b`, `%B`) follow the language of the runtime like
 the gui calendar: on an English system `Th`/`Thursday` instead of
 `Do`/`Donnerstag`.
 `ZEIT_FORMAT$(a, "%Y-%m-%d %H:%M:%S")` is the same as the normal form. A
-`%` placeholder that does not exist (`%j`) is an **error** -- up to 2026.30
+`%` placeholder that does not exist (`%Q`) is an **error** -- up to 2026.30
 it came back literally, and a CSV file got the text `%Y-%m-%d` instead of a
 date in every line.
 
 `ZEIT_WOCHENTAG` counts from Monday, because otherwise a match day at the weekend
 would run across two numbers: Monday 1 … Sunday 7.
+
+## Calendar week
+
+`TIME_PART(t, "week")` and `%V` count by ISO 8601, like calendars in Germany:
+the week starts on Monday and belongs to the year its Thursday falls in.
+Around New Year its year therefore differs from the date:
+
+```basic
+IMPORT "zeit"
+DIM t AS INTEGER
+t = TIME_PARSE("2027-01-01")
+PRINT TIME_FORMAT$(t, "KW %V/%G")      ' KW 53/2026
+PRINT TIME_PART(t, "woche")            ' 53
+PRINT TIME_PART(t, "wochenjahr")       ' 2026
+```
+
+So a week always goes with `%G` or `"week_year"`, never with `%Y`.
+
+## Other time zones
+
+| Function | Effect |
+|---|---|
+| `TIME_TO_ZONE(time, zone$)` → INTEGER | what the clock in another time zone shows at this point in time |
+| `TIME_FROM_ZONE(time, zone$)` → INTEGER | the other way round: a time from there in your own local time |
+| `TIME_ZONES()` → ARRAY OF STRING | the names of all time zones |
+
+A zone is named after a city (`"Europe/Berlin"`, `"America/New_York"`) or
+`"UTC"`. Daylight saving time is included:
+
+```basic
+IMPORT "zeit"
+DIM anruf AS INTEGER
+anruf = TIME_FROM_ZONE(TIME_PARSE("2026-07-01 09:00"), "America/New_York")
+PRINT TIME_FORMAT$(anruf, "hh:mm")                               ' in Berlin: 15:00
+PRINT TIME_FORMAT$(TIME_TO_ZONE(anruf, "Asia/Tokyo"), "hh:mm")   ' 22:00
+```
+
+The result of `TIME_TO_ZONE` is meant for display. Do not compare it with
+`TIME_NOW()`, which is in your own local time. In the hour that does not
+exist when daylight saving time begins, `TIME_FROM_ZONE` takes the time after
+it, and in the double hour in autumn the first one. The rules are built into
+the runtime; if a country changes its time zone, that arrives with a new
+version of Drachenhauch.
 
 ## Example: countdown in a window
 

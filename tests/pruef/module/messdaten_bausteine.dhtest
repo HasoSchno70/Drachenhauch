@@ -19,12 +19,12 @@ PRINT ZEIT_FORMAT$(t, "TT.MM.JJJJ")
 === zeit format meldet unbekanntes prozent muster
 IMPORT "zeit"
 TRY
-    PRINT ZEIT_FORMAT$(0, "%Y-%j")
+    PRINT ZEIT_FORMAT$(0, "%Y-%Q")
 CATCH e
     PRINT e
 END TRY
 --- erwartet
-ZEIT_FORMAT$: '%j' kennt das Muster nicht -- %Y %y %m %d %H %M %S %a %A %% oder JJJJ MM TT hh mm ss WT WTAG
+ZEIT_FORMAT$: '%Q' kennt das Muster nicht -- %Y %y %m %b %B %d %j %H %M %S %a %A %V %G %% oder JJJJ MM MONAT TT hh mm ss WT WTAG
 
 === chart data mit weniger punkten kuerzt
 ' Bis 2026.30 blieb die Punktzahl stehen: eine Woche, dann ein Tag -- und

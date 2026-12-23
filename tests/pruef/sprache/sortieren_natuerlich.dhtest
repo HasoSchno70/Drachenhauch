@@ -1,0 +1,63 @@
+' ARRAY_SORT_NATURAL und TEXT_COMPARE (sortierung.rs): Umlaute beim
+' Grundbuchstaben, Zahlen als Zahl. SORT vergleicht weiter Zeichennummern.
+' Format: docs/werkzeuge.md, dhrt test.
+
+=== umlaute und zahlen
+DIM d AS ARRAY OF STRING
+d = ["Zoo", "Datei 10", "Öl", "apfel", "Datei 9", "Ofen", "Äpfel"]
+ARRAY_SORT_NATURAL(d)
+PRINT JOIN$(d, ", ")
+ARRAY_SORT_NATURAL(d, TRUE)
+PRINT JOIN$(d, ", ")
+SORT(d)
+PRINT JOIN$(d, ", ")
+--- erwartet
+apfel, Äpfel, Datei 9, Datei 10, Ofen, Öl, Zoo
+Zoo, Öl, Ofen, Datei 10, Datei 9, Äpfel, apfel
+Datei 10, Datei 9, Ofen, Zoo, apfel, Äpfel, Öl
+
+=== eigene untergrenze und leeres feld
+DIM f[1 TO 3] AS STRING
+f[1] = "b2" : f[2] = "b10" : f[3] = "a"
+ARRAY_SORT_NATURAL(f)
+PRINT f[1]; " "; f[2]; " "; f[3]
+DIM leer AS ARRAY OF STRING
+ARRAY_SORT_NATURAL(leer)
+PRINT LEN(leer)
+--- erwartet
+a b2 b10
+0
+
+=== text_compare in einem eigenen vergleich
+CLASS Person
+    DIM name AS STRING
+    SUB INIT(n AS STRING)
+        Self.name = n
+    END SUB
+END CLASS
+DIM l AS ARRAY OF Person
+DIM n AS STRING, p AS Person
+FOR EACH n IN ["Zander", "Özdemir", "Ober"]
+    ARRAY_PUSH(l, NEW Person(n))
+NEXT
+SORT(l, FUNCTION(a, b) TEXT_COMPARE(a.name, b.name))
+FOR EACH p IN l
+    PRINT p.name
+NEXT
+PRINT TEXT_COMPARE("Öl", "Öl"); TEXT_COMPARE("a", "b"); TEXT_COMPARE("b10", "b9")
+--- erwartet
+Ober
+Özdemir
+Zander
+0-11
+
+=== nur texte
+DIM z AS ARRAY OF INTEGER
+z = [3, 1]
+TRY
+    ARRAY_SORT_NATURAL(z)
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+ARRAY_SORT_NATURAL: nur ARRAY OF STRING

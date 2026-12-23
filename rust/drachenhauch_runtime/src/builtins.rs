@@ -2311,6 +2311,27 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 Ok(Value::Nil)
             } else { err(crate::argument::erwartet("SORT", "ARRAY", Some(1), &a[0])) }
         }
+        // Umlaute beim Grundbuchstaben, "Datei 9" vor "Datei 10" (sortierung.rs).
+        "array_sort_natural" => {
+            if a.is_empty() || a.len() > 2 {
+                return err(format!("ARRAY_SORT_NATURAL: erwartet 1 bis 2 Argumente, erhalten {}", a.len()));
+            }
+            let absteigend = if a.len() > 1 { crate::argument::a_boolean(a, 1, "ARRAY_SORT_NATURAL")? } else { false };
+            let Value::Array(arr) = &a[0] else { return err(crate::argument::erwartet("ARRAY_SORT_NATURAL", "ARRAY OF STRING", Some(1), &a[0])) };
+            let mut arr = arr.borrow_mut();
+            if arr.element_type != "string" { return err("ARRAY_SORT_NATURAL: nur ARRAY OF STRING".to_string()); }
+            if arr.dims.len() != 1 { return err("ARRAY_SORT_NATURAL: nur 1D-Arrays".to_string()); }
+            if let Cells::Val(v) = &mut arr.cells {
+                crate::sortierung::sortieren(v, |x| if let Value::Str(s) = x { s.as_ref() } else { "" });
+            }
+            if absteigend { arr.cells.reverse(); }
+            Ok(Value::Nil)
+        }
+        "text_compare" => {
+            arity!(2);
+            let (x, y) = (crate::argument::a_text(a, 0, "TEXT_COMPARE")?, crate::argument::a_text(a, 1, "TEXT_COMPARE")?);
+            Ok(Value::Int(crate::sortierung::vergleichen(x, y) as i64))
+        }
         "reverse" => {
             arity!(1);
             if let Value::Array(arr) = &a[0] {
