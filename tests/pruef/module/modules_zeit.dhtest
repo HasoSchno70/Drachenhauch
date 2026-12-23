@@ -226,7 +226,7 @@ PRINT ZEIT_TEIL(a, "sekunde")
 IMPORT "zeit"
 PRINT ZEIT_TEIL(ZEIT_PARSE("2026-08-28"), "quartal")
 --- fehler
-ZEIT_TEIL: 'quartal' ist kein Feld -- moeglich sind year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag
+ZEIT_TEIL: 'quartal' ist kein Feld -- moeglich sind year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag, week/woche, week_year/wochenjahr, year_day/jahrestag
 
 === wochentag montag ist eins
 IMPORT "zeit"

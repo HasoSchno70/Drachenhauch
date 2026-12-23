@@ -157,7 +157,7 @@ FOR i = 1 TO 4 : probe(i) : NEXT
 --- erwartet
 FILE_EXISTS: erwartet STRING (Arg 1), erhalten INTEGER
 FILEEXISTS: erwartet STRING (Arg 1), erhalten INTEGER
-TIME_PART: 'x' ist kein Feld -- moeglich sind year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag
+TIME_PART: 'x' ist kein Feld -- moeglich sind year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag, week/woche, week_year/wochenjahr, year_day/jahrestag
 SET_COUNT: erwartet eine MAP OF INTEGER als Menge
 
 === ein befehl heisst in der meldung wie im quelltext (maschinencode)
