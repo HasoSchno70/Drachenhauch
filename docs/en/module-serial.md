@@ -52,7 +52,7 @@ monitor** with a plot (View → Serial monitor, Alt+4, see [IDE](ide.md)).
 `SERIAL_OPEN` switches DTR and RTS on, on every system, like pyserial and
 the serial monitor of the Arduino IDE. Boards with their own USB port
 (UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi Pico) only send anything to
-the computer once DTR is on. Up to 2026.60 DTR stayed off on Windows:
+the computer once DTR is on. Up to 2026.62 DTR stayed off on Windows:
 sending worked, but no replies came back. A classic UNO (R3, Nano) restarts
 when the port opens and needs about two seconds before its sketch listens.
 
