@@ -4,8 +4,8 @@
 //! (jeder Aufruf blockiert bis zur Antwort). Bytes <-> STRING via latin-1.
 #![cfg(feature = "bt")]
 
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use btleplug::api::{Central, CharPropFlags, Characteristic, Manager as _, Peripheral as _, ScanFilter, WriteType};
@@ -127,7 +127,96 @@ pub fn scan(timeout_s: f64) -> Result<String, String> {
     })
 }
 
-pub fn connect(addr: &str) -> Result<Peripheral, String> {
+/// Eine Meldung (notify oder indicate): welches Merkmal, welcher Wert.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Meldung {
+    pub uuid: String,
+    pub daten: Vec<u8>,
+}
+
+/// Wie viele ungelesene Meldungen hoechstens warten; dann faellt die aelteste.
+/// Ein Sensor meldet auch, waehrend das Programm gerade etwas anderes tut.
+const MAX_MELDUNGEN: usize = 1024;
+
+/// Die wartenden Meldungen einer Verbindung und die, die BT_NEXT zuletzt
+/// geholt hat.
+#[derive(Default)]
+pub struct Eingang {
+    wartend: VecDeque<Meldung>,
+    aktuell: Option<Meldung>,
+}
+
+impl Eingang {
+    fn dazu(&mut self, m: Meldung) {
+        if self.wartend.len() >= MAX_MELDUNGEN { self.wartend.pop_front(); }
+        self.wartend.push_back(m);
+    }
+    pub fn naechste(&mut self) -> bool {
+        self.aktuell = self.wartend.pop_front();
+        self.aktuell.is_some()
+    }
+    pub fn anzahl(&self) -> usize { self.wartend.len() }
+    pub fn uuid(&self) -> String { self.aktuell.as_ref().map(|m| m.uuid.clone()).unwrap_or_default() }
+    pub fn daten(&self) -> Vec<u8> { self.aktuell.as_ref().map(|m| m.daten.clone()).unwrap_or_default() }
+}
+
+/// Was hinter einem BT_HANDLE steht: das Geraet, seine Meldungen und die
+/// Aufgabe, die sie einsammelt (ab dem ersten BT_SUBSCRIBE).
+pub struct Verbindung {
+    pub geraet: Peripheral,
+    eingang: Arc<Mutex<Eingang>>,
+    sammler: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl Verbindung {
+    pub fn eingang(&self) -> MutexGuard<'_, Eingang> {
+        self.eingang.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl Drop for Verbindung {
+    fn drop(&mut self) {
+        if let Some(s) = self.sammler.take() { s.abort(); }
+    }
+}
+
+/// Die Meldungen eines Merkmals bestellen. Gesammelt wird im Hintergrund.
+pub fn subscribe(v: &mut Verbindung, char_uuid: &str) -> Result<(), String> {
+    let g = bt()?;
+    let p = v.geraet.clone();
+    let ch = g.rt.block_on(async {
+        find_char(&p, char_uuid).await.ok_or_else(|| format!("BT_SUBSCRIBE: Characteristic '{}' nicht gefunden", char_uuid))
+    })?;
+    if !ch.properties.intersects(CharPropFlags::NOTIFY | CharPropFlags::INDICATE) {
+        return Err(format!("BT_SUBSCRIBE: Characteristic '{}' meldet nichts von sich aus (weder notify noch indicate)", char_uuid));
+    }
+    // Der Sammler steht VOR der Bestellung -- sonst ginge die erste Meldung
+    // verloren, die manches Geraet sofort schickt.
+    if v.sammler.as_ref().is_none_or(|s| s.is_finished()) {
+        use futures::StreamExt;
+        let mut strom = g.rt.block_on(with_timeout(p.notifications(), "BT_SUBSCRIBE"))?;
+        let eingang = v.eingang.clone();
+        v.sammler = Some(g.rt.spawn(async move {
+            while let Some(m) = strom.next().await {
+                eingang.lock().unwrap_or_else(|e| e.into_inner()).dazu(Meldung { uuid: m.uuid.to_string(), daten: m.value });
+                crate::leerlauf::wecken();
+            }
+        }));
+    }
+    g.rt.block_on(with_timeout(p.subscribe(&ch), "BT_SUBSCRIBE"))
+}
+
+/// Abbestellen. Was schon wartet, bleibt abholbar.
+pub fn unsubscribe(p: &Peripheral, char_uuid: &str) -> Result<(), String> {
+    let g = bt()?;
+    g.rt.block_on(async {
+        let ch = find_char(p, char_uuid).await
+            .ok_or_else(|| format!("BT_UNSUBSCRIBE: Characteristic '{}' nicht gefunden", char_uuid))?;
+        with_timeout(p.unsubscribe(&ch), "BT_UNSUBSCRIBE").await
+    })
+}
+
+pub fn connect(addr: &str) -> Result<Verbindung, String> {
     let g = bt()?;
     let p = seen().lock().map_err(|_| "BT_CONNECT: seen()-Lock vergiftet".to_string())?
         .get(addr).cloned()
@@ -148,7 +237,7 @@ pub fn connect(addr: &str) -> Result<Peripheral, String> {
         }
         Ok::<(), String>(())
     })?;
-    Ok(p)
+    Ok(Verbindung { geraet: p, eingang: Arc::default(), sammler: None })
 }
 
 pub fn disconnect(p: &Peripheral) -> Result<(), String> {
@@ -237,4 +326,37 @@ fn schreiben(p: &Peripheral, char_uuid: &str, bytes: &[u8], fn_: &str) -> Result
         };
         with_timeout(p.write(&ch, bytes, wt), fn_).await
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn m(n: usize) -> Meldung { Meldung { uuid: "2a37".into(), daten: vec![n as u8, (n >> 8) as u8] } }
+
+    #[test]
+    fn meldungen_kommen_der_reihe_nach() {
+        let mut e = Eingang::default();
+        assert!(!e.naechste());
+        assert_eq!((e.uuid(), e.daten()), (String::new(), vec![]));
+        e.dazu(m(1));
+        e.dazu(m(2));
+        assert_eq!(e.anzahl(), 2);
+        assert!(e.naechste());
+        assert_eq!((e.uuid(), e.daten()), ("2a37".to_string(), vec![1, 0]));
+        assert!(e.naechste());
+        assert_eq!(e.daten(), vec![2, 0]);
+        // leer: auch die alte Meldung ist weg, sonst laese ein Programm sie doppelt
+        assert!(!e.naechste());
+        assert_eq!(e.daten(), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn zu_viele_meldungen_verdraengen_die_aeltesten() {
+        let mut e = Eingang::default();
+        for i in 0..MAX_MELDUNGEN + 3 { e.dazu(m(i)); }
+        assert_eq!(e.anzahl(), MAX_MELDUNGEN);
+        assert!(e.naechste());
+        assert_eq!(e.daten(), vec![3, 0]);
+    }
 }

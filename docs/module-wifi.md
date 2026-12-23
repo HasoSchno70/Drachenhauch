@@ -80,7 +80,7 @@ WIFI_CONNECT("MeinNetz", "geheim123")
 
 Zwei Schritte:
 
-1. Es generiert ein WLAN-Profil-XML (WPA2-PSK / AES für passwortgeschützt, offen für leeres Passwort) und legt es via `netsh wlan add profile` an. Bei einer SSID, die bereits ein Profil hat, ersetzt es das Profil.
+1. Es generiert ein WLAN-Profil-XML (WPA3-SAE, wenn das Netz sich mit WPA3 meldet, sonst WPA2-PSK, beides mit AES; offen für leeres Passwort) und legt es via `netsh wlan add profile` an. Bei einer SSID, die bereits ein Profil hat, ersetzt es das Profil.
 2. Es ruft `netsh wlan connect name=<ssid>` auf.
 
 Lehnt das System ab (Profil nicht angenommen, Connect-Befehl gescheitert), liefert `WIFI_CONNECT` `FALSE` -- auf allen drei Systemen gleich; ein Fehler kommt nur bei leerer SSID oder wenn das Werkzeug des Systems fehlt. Ein verstecktes Netz steht in `WIFI_SCAN`/`WIFI_NETWORKS` mit leerem Namen.
@@ -101,10 +101,11 @@ IF WIFI_CONNECT("MeinNetz", "geheim123") THEN
 END IF
 ```
 
+**WPA3 unter Windows** (bis 2026.62 ging nur WPA2): Das Profil lässt auch Zugangspunkte zu, die nur WPA2 können, etwa einen alten Repeater unter demselben Namen. Lehnt Windows das WPA3-Profil ab, weil es selbst oder die WLAN-Karte WPA3 nicht kennt, versucht `WIFI_CONNECT` es mit WPA2.
+
 ### Was nicht unterstützt wird
 
 - **WPA-Enterprise** (RADIUS/802.1X): braucht extra-Felder im Profil-XML.
-- **WPA3-SAE**: das Profil-XML-Schema müsste anders aussehen.
 - **Hidden Networks** (SSID-Broadcast aus): scan-Liste sieht sie nicht; verbinden via expliziter SSID kann manchmal trotzdem klappen.
 - **Captive Portals** (Cafe-WLAN mit Login-Seite): das Modul verbindet nur Layer 2 — die Browser-Anmeldung musst du dem User überlassen.
 

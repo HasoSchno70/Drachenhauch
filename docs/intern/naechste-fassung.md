@@ -53,6 +53,11 @@ dieser Datei (git). Stand: `main` bis #749 (2026-12-23).
 * **`MONAT` in einem Muster von `TIME_FORMAT$` ist jetzt der Name des
   Monats.** Wer das Wort in Großbuchstaben wörtlich im Muster hatte, setzt es
   mit `+` davor. `Monat` bleibt Text.
+* **`SERIAL_WRITE` und `SERIAL_WRITE_BYTES` schicken alles und warten
+  darauf.** Bisher endete ein Aufruf mit der Lesefrist aus `SERIAL_TIMEOUT`;
+  bei 9600 Baud kamen von 50000 Bytes 210 an, und nur der Rückgabewert sagte
+  es. Ein Programm, das den Rest selbst nachschickt, läuft unverändert. Wer
+  viel auf einmal schickt und dabei zeichnet, teilt es in Stücke.
 
 ## Neu
 
@@ -82,7 +87,16 @@ und `NET_LOCAL_IPS`, etwa für „Verbinde dich mit 192.168.0.7“.
 mit eigenem USB-Anschluss (UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi
 Pico) antworten jetzt auch unter Windows. `SERIAL_SET_DTR` und
 `SERIAL_SET_RTS` schalten die beiden Steuerleitungen von Hand,
-`SERIAL_GET_DTR` und `SERIAL_GET_RTS` fragen sie ab.
+`SERIAL_GET_DTR` und `SERIAL_GET_RTS` fragen sie ab. `SERIAL_PORT_ID$`,
+`SERIAL_PORT_PRODUCT$` und `SERIAL_PORT_SERIAL$` sagen, welches Board an
+einem Port hängt, etwa „Arduino MKR WiFi 1010“ an COM3.
+
+**Bluetooth-Meldungen** ([Handbuch](../module-bt.md)): `BT_SUBSCRIBE`
+bestellt die Werte, die ein Gerät von sich aus schickt (Pulsgurt,
+Temperaturfühler), `BT_NEXT` holt sie ab. Ohne echtes Gerät geprüft.
+
+**WLAN mit WPA3** ([Handbuch](../module-wifi.md)): `WIFI_CONNECT` meldet sich
+unter Windows auch an Netzen an, die WPA3 verlangen.
 
 **PDF in freien Maßen** ([Handbuch](../module-pdf.md), #705):
 `PDF_NEW("125x190")` legt ein Taschenbuch an, Breite mal Höhe in
@@ -150,6 +164,9 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 * Studio: ein Projekt, das `studioDbPfad$` nur mit dem Dateinamen ruft,
   startet wieder. Seit 2026.53 verlangte die Funktion einen zweiten
   Parameter (#749).
+* **`NET_UDP_SEND` an `255.255.255.255`** ging nicht hinaus (Windows-Fehler
+  10013). Der Rundruf findet Mitspieler und Geräte im eigenen Netz
+  ([Handbuch](../module-net.md)).
 
 ## Unter der Haube
 
@@ -210,6 +227,11 @@ A collecting place until the version gets its notes. State: `main` up to
 * **`MONAT` in a pattern of `TIME_FORMAT$` is now the name of the month.** If
   you had the word in capitals as literal text in the pattern, put it in front
   with `+`. `Monat` stays text.
+* **`SERIAL_WRITE` and `SERIAL_WRITE_BYTES` send everything and wait for
+  it.** Until now a call ended with the read limit from `SERIAL_TIMEOUT`; at
+  9600 baud 210 of 50000 bytes arrived, and only the return value said so. A
+  program that sends the rest itself runs unchanged. If you send a lot at
+  once while drawing, split it into pieces.
 
 ## New
 
@@ -239,6 +261,15 @@ and `NET_LOCAL_IPS`, for example for "Connect to 192.168.0.7".
 own USB port (UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi Pico) now
 answer on Windows too. `SERIAL_SET_DTR` and `SERIAL_SET_RTS` switch the two
 control lines by hand, `SERIAL_GET_DTR` and `SERIAL_GET_RTS` query them.
+`SERIAL_PORT_ID$`, `SERIAL_PORT_PRODUCT$` and `SERIAL_PORT_SERIAL$` tell which
+board is on a port, such as "Arduino MKR WiFi 1010" on COM3.
+
+**Bluetooth notifications** ([manual](../en/module-bt.md)): `BT_SUBSCRIBE`
+subscribes to the values a device sends on its own (heart rate strap,
+temperature sensor), `BT_NEXT` fetches them. Tested without a real device.
+
+**Wi-Fi with WPA3** ([manual](../en/module-wifi.md)): on Windows
+`WIFI_CONNECT` now also joins networks that require WPA3.
 
 **PDF in free sizes** ([manual](../en/module-pdf.md), #705):
 `PDF_NEW("125x190")` creates a paperback, width by height in millimetres, 1
@@ -305,6 +336,9 @@ recorded per game step, and the user interface is new.
   a page in the back; `GUI_SHOWN` now reports them as not shown there (#749).
 * Studio: a project that calls `studioDbPfad$` with the file name only starts
   again. Since 2026.53 the function required a second parameter (#749).
+* **`NET_UDP_SEND` to `255.255.255.255`** did not go out (Windows error
+  10013). The broadcast finds players and devices on your own network
+  ([manual](../en/module-net.md)).
 
 ## Under the hood
 

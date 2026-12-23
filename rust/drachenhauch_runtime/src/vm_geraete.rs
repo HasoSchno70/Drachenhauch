@@ -531,6 +531,11 @@ impl<'p> Vm<'p> {
             // Die Liste als ARRAY OF STRING (Bericht A16; SERIAL_PORTS liefert
             // einen Text mit ", ").
             "serial_devices" => crate::builtins::new_str_array(serial::port_liste()),
+            // Welches Board haengt an dem Port? Leer, wenn er nicht am USB
+            // haengt oder es ihn nicht gibt.
+            "serial_port_id$" => Value::str_rc(serial::angaben(a_text(a, 0, "SERIAL_PORT_ID$")?).kennung),
+            "serial_port_product$" => Value::str_rc(serial::angaben(a_text(a, 0, "SERIAL_PORT_PRODUCT$")?).produkt),
+            "serial_port_serial$" => Value::str_rc(serial::angaben(a_text(a, 0, "SERIAL_PORT_SERIAL$")?).seriennummer),
             "serial_open" => {
                 let p = serial::open(a_text(a, 0, "SERIAL_OPEN")?, a_int(a, 1, "SERIAL_OPEN")?)?;
                 self.serial_ports.push(Some(p));
@@ -1349,6 +1354,10 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "bt")]
     pub(super) fn bt_periph(&self, idx: i64, fn_: &str) -> R<&btleplug::platform::Peripheral> {
+        self.bt_verbindung(idx, fn_).map(|v| &v.geraet)
+    }
+    #[cfg(feature = "bt")]
+    fn bt_verbindung(&self, idx: i64, fn_: &str) -> R<&crate::bt::Verbindung> {
         Self::handle_get(&self.bt_periphs, idx, &fn_.to_uppercase(), "BT_HANDLE", "BT_CLOSE")
     }
     #[cfg(feature = "bt")]
@@ -1365,7 +1374,21 @@ impl<'p> Vm<'p> {
             }
             "bt_connect" => { let p = bt::connect(a_text(a, 0, "BT_CONNECT")?)?; self.bt_periphs.push(Some(p)); Value::Int((self.bt_periphs.len() - 1) as i64) }
             "bt_disconnect" => { let i = a_int(a, 0, "BT_DISCONNECT")?; if Self::schon_frei(&self.bt_periphs, i) { return Ok(Some(Value::Nil)); } bt::disconnect(self.bt_periph(i, name)?)?; if let Some(s) = self.bt_periphs.get_mut(i as usize) { *s = None; } Value::Nil }
-            "bt_is_connected" => { let i = a_int(a, 0, "BT_IS_CONNECTED")?; Value::Bool(crate::handle::zustand(&self.bt_periphs, i, "BT_IS_CONNECTED", "BT_HANDLE")?.is_some_and(bt::is_connected)) }
+            "bt_is_connected" => { let i = a_int(a, 0, "BT_IS_CONNECTED")?; Value::Bool(crate::handle::zustand(&self.bt_periphs, i, "BT_IS_CONNECTED", "BT_HANDLE")?.is_some_and(|v| bt::is_connected(&v.geraet))) }
+            // Meldungen, die das Geraet von sich aus schickt (notify/indicate):
+            // bestellen, dann je Bild mit BT_NEXT abholen wie MQTT_NEXT.
+            "bt_subscribe" => {
+                let i = a_int(a, 0, "BT_SUBSCRIBE")?;
+                let c = a_text(a, 1, "BT_SUBSCRIBE")?.to_string();
+                bt::subscribe(Self::handle_get_mut(&mut self.bt_periphs, i, "BT_SUBSCRIBE", "BT_HANDLE", "BT_CLOSE")?, &c)?;
+                Value::Nil
+            }
+            "bt_unsubscribe" => { let i = a_int(a, 0, "BT_UNSUBSCRIBE")?; let c = a_text(a, 1, "BT_UNSUBSCRIBE")?.to_string(); bt::unsubscribe(self.bt_periph(i, name)?, &c)?; Value::Nil }
+            "bt_next" => { let i = a_int(a, 0, "BT_NEXT")?; Value::Bool(self.bt_verbindung(i, name)?.eingang().naechste()) }
+            "bt_pending" => { let i = a_int(a, 0, "BT_PENDING")?; Value::Int(self.bt_verbindung(i, name)?.eingang().anzahl() as i64) }
+            "bt_message_uuid$" => { let i = a_int(a, 0, "BT_MESSAGE_UUID$")?; Value::str_rc(self.bt_verbindung(i, name)?.eingang().uuid()) }
+            "bt_message_bytes" => { let i = a_int(a, 0, "BT_MESSAGE_BYTES")?; crate::argument::buffer_wert(self.bt_verbindung(i, name)?.eingang().daten()) }
+            "bt_message$" => { let i = a_int(a, 0, "BT_MESSAGE$")?; let d = self.bt_verbindung(i, name)?.eingang().daten(); Value::str_rc(crate::kodierung::utf8_oder_fehler(&d, "BT_MESSAGE$", "BT_MESSAGE_BYTES")?) }
             "bt_services" => { let i = a_int(a, 0, "BT_SERVICES")?; Value::str_rc(bt::services(self.bt_periph(i, name)?)?) }
             "bt_service_uuids" => { let i = a_int(a, 0, "BT_SERVICE_UUIDS")?; crate::builtins::new_str_array(bt::services(self.bt_periph(i, name)?)?.lines().filter(|t| !t.is_empty()).map(str::to_string).collect()) }
             "bt_characteristics" => { let i = a_int(a, 0, "BT_CHARACTERISTICS")?; let s = a_text(a, 1, "BT_CHARACTERISTICS")?.to_string(); Value::str_rc(bt::characteristics(self.bt_periph(i, name)?, &s)?) }

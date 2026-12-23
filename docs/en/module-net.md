@@ -307,7 +307,16 @@ address family is used is decided automatically by the DNS resolution of
 
 ## Game patterns
 
-**Lobby discovery via UDP broadcast** — see the example.
+**Finding players or devices on your own network (UDP broadcast)** — the one who searches calls `255.255.255.255`, which reaches every computer on the same network (not the internet):
+
+```basic
+IMPORT "net"
+DIM ruf AS NET_UDP
+ruf = NET_UDP_OPEN()
+NET_UDP_SEND(ruf, "255.255.255.255", 4711, "wer spielt?")
+```
+
+Whoever wants to be found listens with `NET_UDP_BIND(4711)` and answers to `NET_UDP_LAST_HOST$` and `NET_UDP_LAST_PORT`. If the computer has several networks (cable and Wi-Fi), the call goes out on only one; the address of one network, such as `192.168.178.255`, reaches exactly that one. Up to 2026.62 the system refused the call to `255.255.255.255`.
 
 **Chat protocol with a length prefix** (against fragmentation):
 

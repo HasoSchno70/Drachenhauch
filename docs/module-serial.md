@@ -31,11 +31,14 @@ Monitor** mit Kurve (Ansicht → Serieller Monitor, Alt+4, siehe
 |---|---|---|
 | `SERIAL_PORTS()` | STRING (komma-getrennte Liste verfügbarer Ports) | welche seriellen Anschluesse gibt es? |
 | `SERIAL_DEVICES()` | ARRAY OF STRING | die Ports als Feld (`SERIAL_PORTS` liefert einen Text mit ", ") |
+| `SERIAL_PORT_ID$(port$)` | STRING | welches Gerät an dem Port hängt, als Hersteller- und Gerätekennung `"2341:8054"` (leer, wenn er nicht am USB hängt oder es ihn nicht gibt) |
+| `SERIAL_PORT_PRODUCT$(port$)` | STRING | wie das Gerät sich selbst nennt, etwa `"Arduino MKR WiFi 1010"` (leer, wenn nichts bekannt ist) |
+| `SERIAL_PORT_SERIAL$(port$)` | STRING | seine Seriennummer — unterscheidet zwei gleiche Boards (leer, wenn es keine meldet) |
 | `SERIAL_OPEN(port$, baud)` | SERIAL_HANDLE | Anschluss oeffnen (`baud` muss zur Gegenstelle passen) |
 | `SERIAL_CLOSE(handle)` | — | Anschluss schliessen |
 | `SERIAL_IS_OPEN(handle)` | BOOLEAN | steht die Verbindung noch? |
-| `SERIAL_WRITE(handle, s$)` | INTEGER (geschriebene Bytes) | Text senden |
-| `SERIAL_WRITE_BYTES(handle, data)` | INTEGER (geschriebene Bytes) | Bytes senden, wie sie sind: ein BUFFER oder ein Feld aus Zahlen 0..255 (`SERIAL_WRITE` schickt Text als UTF-8) |
+| `SERIAL_WRITE(handle, s$)` | INTEGER (geschriebene Bytes) | Text senden, vollständig; der Aufruf dauert so lange, wie die Leitung braucht |
+| `SERIAL_WRITE_BYTES(handle, data)` | INTEGER (geschriebene Bytes) | Bytes senden, wie sie sind, vollständig: ein BUFFER oder ein Feld aus Zahlen 0..255 (`SERIAL_WRITE` schickt Text als UTF-8) |
 | `SERIAL_READ(handle, n)` | STRING (bis zu n Bytes, max. 64 MiB) | bis zu n Bytes lesen |
 | `SERIAL_READ_BYTES(handle, n)` | BUFFER (bis zu n Bytes) | Bytes lesen, wie sie kommen (`SERIAL_READ` dekodiert UTF-8 und macht aus 0xFF ein Ersatzzeichen) |
 | `SERIAL_READLINE(handle)` | STRING (ohne Zeilenende) | eine Zeile lesen -- bis zum Zeilenumbruch oder bis der Timeout greift; das `\n` und ein `\r` davor fallen weg wie bei `READLINE` (bis 2026.54 kam die Zeile mit `\r\n`) |
@@ -47,6 +50,38 @@ Monitor** mit Kurve (Ansicht → Serieller Monitor, Alt+4, siehe
 | `SERIAL_GET_DTR(handle)` | BOOLEAN | was `SERIAL_SET_DTR` zuletzt gesetzt hat |
 | `SERIAL_SET_RTS(handle, on)` | — | die Steuerleitung RTS an oder aus (`SERIAL_OPEN` schaltet sie an) |
 | `SERIAL_GET_RTS(handle)` | BOOLEAN | was `SERIAL_SET_RTS` zuletzt gesetzt hat |
+
+## Welches Board hängt woran?
+
+`COM3` sagt nicht, was dahinter steckt, und die Nummer wechselt mit der
+Buchse. Drei Befehle fragen das Gerät, ohne den Port zu öffnen:
+
+```basic
+IMPORT "serial"
+DIM p AS STRING
+FOR EACH p IN SERIAL_DEVICES()
+    PRINT p; "  "; SERIAL_PORT_ID$(p); "  "; SERIAL_PORT_PRODUCT$(p)
+NEXT
+```
+
+```
+COM1    
+COM3  2341:8054  Arduino MKR WiFi 1010
+```
+
+Die vier Ziffern vor dem Doppelpunkt nennen den Hersteller (`2341` ist
+Arduino), die dahinter das Gerät. Ein Klon mit einem fremden USB-Baustein
+meldet dessen Namen (`1A86:7523`, „USB Serial“). Ein eingebauter Anschluss
+wie `COM1` liefert drei leere Texte, ein Port, den es nicht gibt, ebenso.
+
+## Große Daten senden
+
+`SERIAL_WRITE` und `SERIAL_WRITE_BYTES` schicken alles, was man ihnen gibt,
+und warten so lange: 50000 Bytes brauchen bei 9600 Baud rund 52 Sekunden.
+Wer dabei zeichnen will, schickt kleine Stücke, eines je Bild. Geht eine
+Sekunde lang gar nichts voran (Kabel ab, Gegenstelle hält an), hören sie
+auf; der Rückgabewert sagt, wie viele Bytes hinausgingen. Bis 2026.62 endete
+ein Aufruf mit der Lesefrist aus `SERIAL_TIMEOUT`, und der Rest fehlte.
 
 ## Steuerleitungen DTR und RTS
 

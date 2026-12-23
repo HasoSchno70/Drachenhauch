@@ -80,3 +80,39 @@ SERIAL_CLOSE(h)
 offen TRUE TRUE
 aus FALSE FALSE
 an TRUE FALSE
+
+=== welches board an welchem port haengt
+' Die Angaben aus einer Simulationsdatei (DHRT_DEVICES); die des Systems
+' prueft nur ein echtes Board.
+IMPORT "serial" OPTIONAL
+IF NOT MODULE_AVAILABLE("serial") THEN
+    PRINT "UEBERSPRINGEN: ohne seriell gebaut"
+    END
+END IF
+DIM p AS STRING
+FOR EACH p IN ["COM1", "COM3", "COM9"]
+    PRINT p; "="; SERIAL_PORT_ID$(p); "/"; SERIAL_PORT_PRODUCT$(p); "/"; SERIAL_PORT_SERIAL$(p)
+NEXT
+--- umgebung
+DHRT_DEVICES={fall}/geraete.txt
+--- datei geraete.txt
+serial:COM1
+serial:COM3|2341:8054|Arduino MKR WiFi 1010|28AB
+--- erwartet
+COM1=//
+COM3=2341:8054/Arduino MKR WiFi 1010/28AB
+COM9=//
+
+=== der waechter nennt nur den namen des ports
+' hotplug liest dieselbe Datei: die Angaben hinter dem Port sind nicht sein Name.
+IMPORT "hotplug"
+DIM z AS STRING
+FOR EACH z IN HOTPLUG_LIST("serial")
+    PRINT "["; z; "]"
+NEXT
+--- umgebung
+DHRT_DEVICES={fall}/geraete.txt
+--- datei geraete.txt
+serial:COM3|2341:8054|Arduino MKR WiFi 1010|28AB
+--- erwartet
+[COM3]

@@ -1,0 +1,58 @@
+' Modul `bt`: Meldungen eines Geraets (BT_SUBSCRIBE, BT_NEXT). Ein Geraet mit
+' Bluetooth Low Energy haengt an keinem Laeufer; hier stehen die Befehle, ihre
+' Pruefung der Argumente und das Verzeichnis. Reihenfolge und Obergrenze der
+' wartenden Meldungen prueft bt.rs (cargo test mit dem Feature bt).
+' Format: docs/werkzeuge.md, dhrt test.
+
+=== die befehle stehen im verzeichnis
+FUNCTION bekannt(name AS STRING) AS BOOLEAN
+    DIM v AS ARRAY OF STRING : v = CODE_COMPLETE(name, 1, LEN(name) + 1)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(v) - 1
+        IF UPPER$(v[i]) = UPPER$(name) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+DIM n AS STRING
+FOR EACH n IN ["BT_SUBSCRIBE", "BT_UNSUBSCRIBE", "BT_NEXT", "BT_PENDING", "BT_MESSAGE_BYTES"]
+    PRINT n; " "; bekannt(n)
+NEXT
+--- erwartet
+BT_SUBSCRIBE TRUE
+BT_UNSUBSCRIBE TRUE
+BT_NEXT TRUE
+BT_PENDING TRUE
+BT_MESSAGE_BYTES TRUE
+
+=== meldungen an einem handle, das es nicht gibt
+IMPORT "bt" OPTIONAL
+IF NOT MODULE_AVAILABLE("bt") THEN
+    PRINT "UEBERSPRINGEN: ohne Bluetooth gebaut"
+    END
+END IF
+DIM h AS BT_HANDLE
+h = 7
+DIM i AS INTEGER
+FOR i = 1 TO 7
+    TRY
+        SELECT CASE i
+            CASE 1 : BT_SUBSCRIBE(h, "2a37")
+            CASE 2 : BT_UNSUBSCRIBE(h, "2a37")
+            CASE 3 : PRINT BT_NEXT(h)
+            CASE 4 : PRINT BT_PENDING(h)
+            CASE 5 : PRINT BT_MESSAGE_UUID$(h)
+            CASE 6 : PRINT BUFFER_LEN(BT_MESSAGE_BYTES(h))
+            CASE 7 : PRINT BT_MESSAGE$(h)
+        END SELECT
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- enthaelt
+BT_SUBSCRIBE: ungueltiges BT_HANDLE 7
+BT_UNSUBSCRIBE: ungueltiges BT_HANDLE 7
+BT_NEXT: ungueltiges BT_HANDLE 7
+BT_PENDING: ungueltiges BT_HANDLE 7
+BT_MESSAGE_UUID$: ungueltiges BT_HANDLE 7
+BT_MESSAGE_BYTES: ungueltiges BT_HANDLE 7
+BT_MESSAGE$: ungueltiges BT_HANDLE 7
