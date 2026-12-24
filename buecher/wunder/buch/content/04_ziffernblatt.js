@@ -113,7 +113,8 @@ module.exports = (H) => [
   H.code(zeilen("kap04/fehler_teil.dh")),
   H.code(["fehler_teil.dh:3: Laufzeitfehler: TIME_PART: 'stunden' ist kein Feld",
           "-- moeglich sind year/jahr, month/monat, day/tag, hour/stunde,",
-          "minute, second/sekunde, weekday/wochentag"], { out: true }),
+          "minute, second/sekunde, weekday/wochentag, week/woche,",
+          "week_year/wochenjahr, year_day/jahrestag"], { out: true }),
 
   H.p("Jeder Teil einer Zeit hat zwei Namen, einen englischen und einen deutschen: \"hour\" oder \"stunde\", \"minute\", \"second\" oder \"sekunde\". Ein Teil, den es nicht gibt — hier die Mehrzahl —, ist ein Laufzeitfehler. Die Meldung nennt den Befehl so, wie er im Programm steht, und zählt alle erlaubten Teile auf."),
 

@@ -324,6 +324,7 @@ Erweiterungen:
 | `TEXT_VISUAL$(text[, direction])` | der Text so, wie er dasteht: Stücke von rechts nach links umgedreht, Arabisch in seinen verbundenen Formen; `direction` = `auto` (Vorgabe, erstes starkes Zeichen), `ltr` oder `rtl`. Für eigene Ausgaben -- `TEXT` und die gui tun das selbst |
 | `TEXT_STARTS_WITH(s, prefix)`, `TEXT_ENDS_WITH(s, suffix)` → BOOLEAN | Anfang/Ende prüfen — bisher `STARTSWITH`, `ENDSWITH` |
 | `TEXT_CONTAINS(s, part)` → BOOLEAN | Teilstring enthalten? (Funktionsform von `part IN s`) — bisher `CONTAINS` |
+| `TEXT_COMPARE(a, b)` → INTEGER | -1, 0 oder 1 nach der Ordnung von `ARRAY_SORT_NATURAL` — für einen eigenen Vergleich in `SORT` |
 | `TEXT_COUNT(text, part)` → INTEGER | Anzahl nicht-überlappender Vorkommen von `part` — bisher `COUNT` |
 | `TEXT_LINES(text)` → ARRAY OF STRING | Text in Zeilen: eine Zeile endet an `\n` und verliert genau ein `\r` davor, wie bei `READLINE`, `READLINES` und `SERIAL_READLINE`; ein Zeilenende am Schluss macht keine leere Zeile. `SPLIT$(t, CHR$(10))` trennt dagegen wörtlich |
 | `TITLE$(s)` | Anfangsbuchstabe jedes Wortes groß, Rest klein |
@@ -411,12 +412,40 @@ Siehe auch [Sprachreferenz → Arrays](sprache.md#arrays).
 | `SORT(arr[, descending])`, `REVERSE(arr)` | 1D IN PLACE sortieren / umkehren |
 | `SORT(arr, descending)` | mit BOOLEAN-Flag absteigend sortieren |
 | `SORT(arr, comparator)` | mit FUNCREF-Comparator `cmp(a, b)` → INTEGER (<0/0/>0) sortieren, stabil. Auch eine gebundene Methode (`regel.cmp`) ist erlaubt |
+| `ARRAY_SORT_NATURAL(arr, descending = FALSE)` | Texte sortieren, wie man sie im Verzeichnis sucht: Umlaute beim Grundbuchstaben (`Öl` bei `O`), Groß/klein gleich, Zahlen als Zahl (`Datei 9` vor `Datei 10`) |
 | `ARRAY_INDEXOF(arr, value)` → INTEGER | erster Index von v, sonst -1 (bei einem Feld mit eigener Untergrenze `LBOUND - 1`) |
 | `ARRAY_MAP(arr, function)` → ARRAY | neues Feld mit `function(x)` je Element, z.B. `ARRAY_MAP(a, FUNCTION(x) x * 2)`; behält eine eigene Untergrenze |
 | `ARRAY_FILTER(arr, function)` → ARRAY | neues Feld mit den Elementen, für die `function(x)` TRUE liefert (gleicher Elementtyp) |
 | `ARRAY_OF_TYPE(arr, type)` → ARRAY OF Typ | neues Feld mit den Elementen, die `IS type` sind, in ihrer Reihenfolge. `type` ist ein Typname wie rechts von `IS` (Klasse samt Unterklassen, oder ein Werttyp wie `INTEGER`); das Ergebnis passt an ein `ARRAY OF type` |
 | `ARRAY_REDUCE(arr, function, start)` | faltet das Feld: `function(bisher, x)` je Element, beginnend mit `start` |
 | `ARRAY_FIND(arr, function)` → INTEGER | Index des ersten Elements, für das `function(x)` TRUE liefert, sonst -1 (bei einem Feld mit eigener Untergrenze `LBOUND - 1`) |
+
+`SORT` vergleicht Zeichennummern: Großbuchstaben kommen vor kleinen, `Ö` hinter `Z`, `Datei 10` vor `Datei 9`. Für Listen, die ein Mensch liest, ist `ARRAY_SORT_NATURAL` gedacht:
+
+```basic
+DIM d AS ARRAY OF STRING
+d = ["Zoo", "Datei 10", "Öl", "Datei 9", "Ofen"]
+ARRAY_SORT_NATURAL(d)
+PRINT JOIN$(d, ", ")   ' Datei 9, Datei 10, Ofen, Öl, Zoo
+```
+
+Objekte sortiert man mit einem Vergleich, der `TEXT_COMPARE` fragt:
+
+```basic
+CLASS Person
+    DIM name AS STRING
+    SUB INIT(n AS STRING)
+        Self.name = n
+    END SUB
+END CLASS
+DIM leute AS ARRAY OF Person
+ARRAY_PUSH(leute, NEW Person("Zander"))
+ARRAY_PUSH(leute, NEW Person("Özdemir"))
+SORT(leute, FUNCTION(a, b) TEXT_COMPARE(a.name, b.name))
+PRINT leute[0].name    ' Özdemir
+```
+
+Umlaute zählen wie der Grundbuchstabe und `ß` wie `ss` (DIN 5007-1, die Ordnung im Wörterbuch). Schwedisch oder Dänisch, wo `Ö` und `Å` hinter `Z` stehen, sortiert es nicht nach eigener Regel.
 
 **Aggregate** (1D `ARRAY OF INTEGER`/`FLOAT`) und Helfer:
 

@@ -50,6 +50,9 @@ dieser Datei (git). Stand: `main` bis #749 (2026-12-23).
   Windows** (#693). Bis 2026.62 blieb DTR dort aus. Ein klassischer UNO (R3,
   Nano) startet darum jetzt auch unter Windows beim Öffnen neu und hört erst
   nach etwa zwei Sekunden zu. Abhilfe: nach dem Öffnen kurz warten.
+* **`MONAT` in einem Muster von `TIME_FORMAT$` ist jetzt der Name des
+  Monats.** Wer das Wort in Großbuchstaben wörtlich im Muster hatte, setzt es
+  mit `+` davor. `Monat` bleibt Text.
 * **`SERIAL_WRITE` und `SERIAL_WRITE_BYTES` schicken alles und warten
   darauf.** Bisher endete ein Aufruf mit der Lesefrist aus `SERIAL_TIMEOUT`;
   bei 9600 Baud kamen von 50000 Bytes 210 an, und nur der Rückgabewert sagte
@@ -64,6 +67,18 @@ den Fortschritt, auch bei `HTTP_GET_START`. `HTTP_CANCEL` hält die
 Übertragung jetzt wirklich an. Eine Zieldatei erscheint erst, wenn sie ganz
 da ist, auch bei `HTTP_DOWNLOAD`. Ein fertiger Auftrag im Hintergrund weckt
 `WINDOW_WAIT_EVENTS`.
+
+**Sortieren für Menschen** ([Handbuch](../builtins-core.md)):
+`ARRAY_SORT_NATURAL` stellt `Öl` zu `O` und `Datei 9` vor `Datei 10`,
+`TEXT_COMPARE` vergleicht zwei Texte so. `SORT` bleibt, wie es ist.
+
+**Datum** ([Handbuch](../module-zeit.md)): Monatsnamen (`MONAT`, `%b`, `%B`),
+Kalenderwoche (`%V` mit `%G`, `TIME_PART(t, "woche")`) und Tag im Jahr (`%j`).
+`TIME_TO_ZONE` und `TIME_FROM_ZONE` rechnen zwischen Zeitzonen um, samt
+Sommerzeit.
+
+**Eigene Adresse im Netz** ([Handbuch](../module-net.md)): `NET_LOCAL_IP$`
+und `NET_LOCAL_IPS`, etwa für „Verbinde dich mit 192.168.0.7“.
 
 **Sprache** ([Handbuch](../sprache.md)), alles #741:
 
@@ -216,6 +231,9 @@ A collecting place until the version gets its notes. State: `main` up to
   (#693). Up to 2026.62 DTR stayed off there. A classic UNO (R3, Nano)
   therefore now restarts on opening on Windows as well and only listens after
   about two seconds. Remedy: wait briefly after opening.
+* **`MONAT` in a pattern of `TIME_FORMAT$` is now the name of the month.** If
+  you had the word in capitals as literal text in the pattern, put it in front
+  with `+`. `Monat` stays text.
 * **`SERIAL_WRITE` and `SERIAL_WRITE_BYTES` send everything and wait for
   it.** Until now a call ended with the read limit from `SERIAL_TIMEOUT`; at
   9600 baud 210 of 50000 bytes arrived, and only the return value said so. A
@@ -230,6 +248,18 @@ progress, for `HTTP_GET_START` too. `HTTP_CANCEL` now really stops the
 transfer. A target file only appears once it is complete, with
 `HTTP_DOWNLOAD` as well. A finished job in the background wakes
 `WINDOW_WAIT_EVENTS`.
+
+**Sorting for people** ([manual](../en/builtins-core.md)):
+`ARRAY_SORT_NATURAL` puts `Öl` next to `O` and `Datei 9` before `Datei 10`,
+`TEXT_COMPARE` compares two texts that way. `SORT` stays as it is.
+
+**Dates** ([manual](../en/module-zeit.md)): month names (`MONAT`, `%b`, `%B`),
+calendar week (`%V` with `%G`, `TIME_PART(t, "week")`) and day of the year
+(`%j`). `TIME_TO_ZONE` and `TIME_FROM_ZONE` convert between time zones,
+including daylight saving time.
+
+**Your own network address** ([manual](../en/module-net.md)): `NET_LOCAL_IP$`
+and `NET_LOCAL_IPS`, for example for "Connect to 192.168.0.7".
 
 **Language** ([manual](../en/sprache.md)), all #741:
 

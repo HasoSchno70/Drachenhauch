@@ -226,7 +226,7 @@ PRINT ZEIT_TEIL(a, "sekunde")
 IMPORT "zeit"
 PRINT ZEIT_TEIL(ZEIT_PARSE("2026-08-28"), "quartal")
 --- fehler
-ZEIT_TEIL: 'quartal' ist kein Feld -- moeglich sind year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag
+ZEIT_TEIL: 'quartal' ist kein Feld -- moeglich sind year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag, week/woche, week_year/wochenjahr, year_day/jahrestag
 
 === wochentag montag ist eins
 IMPORT "zeit"
@@ -374,3 +374,53 @@ DIM t AS INTEGER : t = TIME_FROM_PARTS(2026, 11, 26, 8, 30, 0)
 PRINT TIME_PART(t, "year"); " "; TIME_PART(t, "month"); " "; TIME_PART(t, "hour")
 --- erwartet
 2026 11 8
+
+=== monatsnamen und kalenderwoche
+' Bis 2026.62 waren %B, %V und "woche" ein Fehler.
+IMPORT "zeit"
+DIM t AS INTEGER
+t = TIME_PARSE("2027-01-01")
+PRINT TIME_FORMAT$(t, "TT. MONAT JJJJ")
+PRINT TIME_FORMAT$(TIME_PARSE("2026-03-05"), "%d. %B, kurz %b, Tag %j, KW %V")
+PRINT TIME_FORMAT$(t, "KW %V/%G")
+PRINT TIME_PART(t, "woche"); " "; TIME_PART(t, "week_year"); " "; TIME_PART(t, "jahrestag")
+--- erwartet
+01. Januar 2027
+05. März, kurz Mär, Tag 064, KW 10
+KW 53/2026
+53 2026 1
+
+=== monatsnamen folgen der sprache
+IMPORT "zeit"
+PRINT TIME_FORMAT$(TIME_PARSE("2026-03-05"), "MONAT %B %b")
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+March March Mar
+
+=== zeitzonen hin und zurueck
+' Unabhaengig von der Zone des Rechners: verglichen wird ueber UTC.
+IMPORT "zeit"
+DIM t AS INTEGER, ny AS INTEGER
+t = TIME_FROM_ZONE(TIME_PARSE("2026-07-01 12:00"), "UTC")
+PRINT TIME_TEXT$(TIME_TO_ZONE(t, "UTC"))
+PRINT TIME_TEXT$(TIME_TO_ZONE(t, "Europe/Berlin"))
+PRINT TIME_TEXT$(TIME_TO_ZONE(t, "Asia/Kolkata"))
+ny = TIME_FROM_ZONE(TIME_PARSE("2026-12-01 09:00"), "America/New_York")
+PRINT TIME_TEXT$(TIME_TO_ZONE(ny, "Europe/Berlin"))
+PRINT TIME_TO_UNIX(t)
+PRINT LEN(TIME_ZONES()) > 400
+TRY
+    PRINT TIME_TO_ZONE(t, "Europa/Berlin")
+CATCH e
+    PRINT e
+END TRY
+--- enthaelt
+2026-07-01 12:00:00
+2026-07-01 14:00:00
+2026-07-01 17:30:00
+2026-12-01 15:00:00
+1782907200
+TRUE
+TIME_TO_ZONE: 'Europa/Berlin' ist keine Zeitzone
+Europe/Berlin

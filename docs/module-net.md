@@ -28,6 +28,22 @@ IMPORT "net"
 | `NET_CLOSE(sock)` | — | Socket schliessen |
 | `NET_LISTENER_CLOSE(lst)` | — | Listener schliessen — bisher `NET_CLOSE_LISTENER` |
 
+### Eigene Adresse
+
+| Funktion | Rueckgabe | Wirkung |
+|---|---|---|
+| `NET_LOCAL_IP$()` | STRING | die Adresse, unter der andere im eigenen Netz diesen Rechner erreichen, etwa `"192.168.0.7"`; leer ohne Netz |
+| `NET_LOCAL_IPS()` | ARRAY OF STRING | alle Adressen, IPv4 zuerst — ein Rechner mit Kabel und WLAN hat mehrere |
+
+```basic
+IMPORT "net"
+DIM l AS NET_LISTENER
+l = NET_TCP_LISTEN(4711)
+PRINT "Verbinde dich mit "; NET_LOCAL_IP$(); " Port 4711"
+```
+
+`NET_LOCAL_IP$` nimmt die Adresse des Netzes, über das der Rechner hinausgeht, und sendet dafür nichts. In `NET_LOCAL_IPS` stehen auch Netze, die nur auf dem Rechner bestehen (WSL, VirtualBox, VPN); `127.0.0.1` und die Notadressen `169.254.*` und `fe80::*` fehlen. Es ist die Adresse im Heimnetz, nicht die im Internet: die kennt nur der Router.
+
 ### UDP
 
 | Funktion | Rueckgabe | Wirkung |

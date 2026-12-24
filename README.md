@@ -310,7 +310,7 @@ Full documentation lives in [docs/en/](docs/en/README.md) — the English transl
 | [`ini`](docs/en/module-ini.md) | settings files a human can edit — read as a `MAP` |
 | [`xml`](docs/en/module-xml.md) | read XML from other systems, with path navigation |
 | [`geld`](docs/en/module-geld.md) | money as its own value: exact, not mixable with numbers, splits without losing cents |
-| [`zeit`](docs/en/module-zeit.md) | calculating with date and time: differences, weekdays, formatting |
+| [`zeit`](docs/en/module-zeit.md) | calculating with date and time: differences, weekdays, calendar weeks, time zones, formatting |
 
 **Handing something over**
 

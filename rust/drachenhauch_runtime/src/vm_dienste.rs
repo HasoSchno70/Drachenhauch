@@ -199,6 +199,14 @@ impl<'p> Vm<'p> {
                 self.udp_socks.push(Some(s));
                 Value::Int((self.udp_socks.len() - 1) as i64)
             }
+            "net_local_ip$" => {
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("NET_LOCAL_IP$", a.len())); }
+                Value::str_rc(net::eigene_adresse())
+            }
+            "net_local_ips" => {
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("NET_LOCAL_IPS", a.len())); }
+                crate::builtins::new_str_array(net::eigene_adressen())
+            }
             "net_udp_open" => { let s = net::udp_open()?; self.udp_socks.push(Some(s)); Value::Int((self.udp_socks.len() - 1) as i64) }
             "net_udp_port" => Value::Int(self.net_udp(a_int(a, 0, "NET_UDP_PORT")?, name)?.bound_port),
             "net_udp_send" => {

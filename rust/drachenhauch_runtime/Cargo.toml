@@ -35,6 +35,13 @@ spellbook = "0.4"
 encoding_rs = "0.8"
 # Rechts-nach-links (schreibrichtung.rs): dieselbe Fassung, die schon im Baum liegt.
 unicode-bidi = "0.3"
+# Umlaute in Grundbuchstabe und Zeichen zerlegen (sortierung.rs).
+unicode-normalization = "0.1"
+# Zeitzonen (zeit.rs): die IANA-Datenbank steckt im Programm, denn Windows
+# kennt ihre Namen nicht. Ohne tz-system -- die Ortszeit fragt builtins.rs.
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# Die eigenen Adressen im Netz (NET_LOCAL_IPS).
+if-addrs = { version = "0.16", optional = true }
 # Schneller Nicht-DoS-Hasher fuer interne Lookup-Maps (Funktionen/Klassen/
 # Instanz-Felder) -- Keys kommen aus dem Compiler, nicht von Angreifern.
 rustc-hash = "2"
@@ -319,7 +326,7 @@ schriften = ["dep:dejavu"]
 physik = ["dep:rapier2d", "dep:rapier3d"]
 # std::net; dazu rustls+webpki-roots fuer MQTT ueber TLS (mqtts://) --
 # dieselben Crates, die smtp, pg und ureq ohnehin in den Baum bringen.
-net = ["dep:rustls", "dep:webpki-roots"]
+net = ["dep:rustls", "dep:webpki-roots", "dep:if-addrs"]
 http = ["dep:ureq", "dep:rustls", "dep:webpki-roots"]
 smtp = ["dep:rustls", "dep:webpki-roots"]
 serial = ["dep:serialport"]
