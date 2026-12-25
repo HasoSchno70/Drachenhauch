@@ -147,6 +147,8 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 * `END` direkt vor `END SELECT` im `CASE ELSE` geht (#741).
 * „Methode … ist mehrfach deklariert“ nennt die Zeile (#741).
 * `PDF_PREVIEW` zeigt Ligaturen ganz: „Hoffmann“ statt „Hof mann“ (#721).
+* `PDF_PREVIEW` hing bei den meisten gestrichelten Linien, deren Strichlänge
+  in Bildpunkten keine ganze Zahl war (`PDF_DASH(p, 2.2)`).
 * `AUTOMATION_PLAY` meldet eine Tastennummer, die es nicht gibt, statt das
   Programm abstürzen zu lassen (#733).
 * `URL_OPEN` öffnet Adressen auch in einer Laufzeit ohne Grafik (#709).
@@ -321,6 +323,8 @@ recorded per game step, and the user interface is new.
 * The message about a method declared twice names the line (#741).
 * `PDF_PREVIEW` shows ligatures completely: "Hoffmann" instead of "Hof mann"
   (#721).
+* `PDF_PREVIEW` hung on most dashed lines whose dash length was not a whole
+  number of pixels (`PDF_DASH(p, 2.2)`).
 * `AUTOMATION_PLAY` reports a key number that does not exist instead of
   crashing the program (#733).
 * `URL_OPEN` opens addresses in a runtime without graphics too (#709).
