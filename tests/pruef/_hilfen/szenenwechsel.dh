@@ -1,0 +1,42 @@
+' Fuer beispiel_nachtflug und beispiel_lichterglanz: jeder Shader einmal voll
+' im Szenenwechsel (aus = 1). Dort ist ueberall Licht; ein schwarzer Punkt ist
+' eine ungueltige Zahl -- pow() aus einem Wert, den das Rauschen auf Schwarz
+' knapp unter 0 zog.
+SUB szenenwechselPruefen(ordner AS STRING, namen AS STRING)
+    SCREEN(640, 360, "szenenwechsel")
+    FOR EACH name IN SPLIT(namen, ",")
+        DIM sh AS INTEGER : sh = SHADER_LOAD(ordner + "/" + name + ".fs")
+        SHADER_SET2(sh, "resolution", 640, 360)
+        DIM schwarz AS INTEGER
+        DIM b AS INTEGER, x AS INTEGER, y AS INTEGER
+        FOR b = 0 TO 1
+            SHADER_SET(sh, "time", 100.0 + b)
+            SHADER_SET(sh, "hell", 1.0)
+            SHADER_SET(sh, "fort", 0.3 + 0.3 * b)
+            SHADER_SET(sh, "aus", 1.0)
+            SHADER_SET(sh, "ein", 1.0)
+            SHADER_SET(sh, "guete", 0.5)
+            SHADER_SET(sh, "licht", 1.0)
+            SHADER_SET(sh, "takt", 8.0)
+            SHADER_SET3(sh, "farbe", 0.3, 0.5, 0.9)
+            SHADER_SET3(sh, "kamera", 0.0, 1.5, -6.0)
+            SHADER_SET3(sh, "uebLicht", 1.0, 0.62, 0.35)
+            ' zweimal: das Foto nach FLIP zeigt noch das Bild davor
+            FOR x = 1 TO 2
+                CLS(0)
+                POSTFX(sh)
+                FLIP()
+            NEXT
+            SAVESCREENSHOT("wechsel.png")
+            DIM bild AS INTEGER : bild = LOADIMAGE("wechsel.png")
+            FOR y = 0 TO 359 STEP 2
+                FOR x = 0 TO 639 STEP 2
+                    IF ((GETPIXEL(bild, x, y) SHR 16) BAND 255) < 64 THEN schwarz = schwarz + 1
+                NEXT
+            NEXT
+            IMAGE_FREE(bild)
+        NEXT
+        PRINT name; " schwarze Punkte "; schwarz
+        SHADER_FREE(sh)
+    NEXT
+END SUB

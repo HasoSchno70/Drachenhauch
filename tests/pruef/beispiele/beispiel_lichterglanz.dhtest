@@ -729,3 +729,19 @@ EPRINT("warme Punkte unter dem Ufer: " + STR$(n))
 IMPORT "pruefen.dh"
 --- erwartet
 eislichter im eis TRUE
+
+=== im licht des szenenwechsels bleibt kein schwarzes korn
+' Das Rauschen zog schwarze Stellen knapp unter 0, pow() machte daraus eine
+' ungueltige Zahl, und die blieb im Licht als schwarzer Punkt stehen (online
+' gesehen 2026-12-27, Nachtflug: Erde vor dem Wiedereintritt).
+IMPORT "probe.dh"
+--- datei probe.dh
+IMPORT "{sammlung}/../_hilfen/szenenwechsel.dh"
+szenenwechselPruefen("{sammlung}/../../../examples/lichterglanz/assets/shader", "dorf,kranz,markt,schlitten,stube,wald")
+--- erwartet
+dorf schwarze Punkte 0
+kranz schwarze Punkte 0
+markt schwarze Punkte 0
+schlitten schwarze Punkte 0
+stube schwarze Punkte 0
+wald schwarze Punkte 0

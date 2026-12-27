@@ -180,6 +180,8 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 * **`rust/build_wasm.py` läuft auch mit cargo 1.100 durch**, und die `.wasm`
   nennt keine Ordner des Rechners mehr, auf dem sie gebaut wurde (darin stand
   der Name des Benutzerkontos).
+* **Nachtflug und Lichterglanz:** Im Licht der Szenenwechsel standen schwarze
+  Punkte, am deutlichsten bei der Erde und beim Adventskranz.
 
 ## Unter der Haube
 
@@ -366,6 +368,8 @@ recorded per game step, and the user interface is new.
 * **`rust/build_wasm.py` also completes with cargo 1.100**, and the `.wasm` no
   longer names folders of the computer it was built on (the name of the user
   account was in there).
+* **Nachtflug and Lichterglanz:** black dots stood in the light of the scene
+  changes, most clearly at the Earth and the Advent wreath.
 
 ## Under the hood
 

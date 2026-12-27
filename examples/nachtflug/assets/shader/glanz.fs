@@ -286,7 +286,7 @@ void main() {
     c += komet(m * vec2(resolution.x / resolution.y, 1.0), vorne, rechts, oben, tf) * (1.0 - smoothstep(0.1, 0.5, l));
     c *= 1.0 - 0.5 * dot(m, m) * 1.6;
     c = c / (1.0 + 0.4 * c);
-    c = pow(c, vec3(0.95));
+    c = pow(max(c, 0.0), vec3(0.95));
     c = mix(c, vec3(1.0, 0.97, 0.92), clamp(blitz, 0.0, 1.0) * 0.85);
     c = uebergang(c, m * vec2(resolution.x / resolution.y, 1.0));
     finalColor = vec4(c * hell, 1.0);

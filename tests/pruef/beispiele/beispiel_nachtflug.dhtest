@@ -758,3 +758,22 @@ PRINT "alles gebaut "; bauPos = LEN(bauKey); ", mehr als 300 klaenge "; AUDIO_SO
 IMPORT "{sammlung}/../../../examples/nachtflug/musik.dh"
 --- erwartet
 alles gebaut TRUE, mehr als 300 klaenge TRUE
+
+=== im licht des szenenwechsels bleibt kein schwarzes korn
+' Das Rauschen zog schwarze Stellen knapp unter 0, pow() machte daraus eine
+' ungueltige Zahl, und die blieb im Licht als schwarzer Punkt stehen (online
+' gesehen 2026-12-27, Nachtflug: Erde vor dem Wiedereintritt).
+IMPORT "probe.dh"
+--- datei probe.dh
+IMPORT "{sammlung}/../_hilfen/szenenwechsel.dh"
+szenenwechselPruefen("{sammlung}/../../../examples/nachtflug/assets/shader", "eintritt,erde,flug,glanz,kueste,nebel,ozean,tunnel,wolken")
+--- erwartet
+eintritt schwarze Punkte 0
+erde schwarze Punkte 0
+flug schwarze Punkte 0
+glanz schwarze Punkte 0
+kueste schwarze Punkte 0
+nebel schwarze Punkte 0
+ozean schwarze Punkte 0
+tunnel schwarze Punkte 0
+wolken schwarze Punkte 0
