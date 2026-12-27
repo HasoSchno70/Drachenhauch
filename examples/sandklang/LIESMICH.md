@@ -10,6 +10,8 @@ Bilddatei. Es geht von den Dünen durch eine Schlucht in ein Uhrwerk, auf eine
 schwingende Platte, in einen Kristall und einen Dom und über ein Feld aus
 Porzellan zurück in den Morgen.
 
+Im Browser läuft sie auf https://hasoschno70.github.io/Sandklang/
+
 ```
 dhrt run main.dh                     # im Vollbild, von vorn
 dhrt run main.dh -- --fenster        # im Fenster
