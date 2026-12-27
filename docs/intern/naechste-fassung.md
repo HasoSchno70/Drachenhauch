@@ -131,6 +131,10 @@ gewachsen.
 Trance mit acht Szenen. Jeder Ton und jedes Bild wird gerechnet, keine
 Aufnahme, kein fertiges Bild.
 
+**Beispiel Sandklang** (`examples/sandklang/`): viereinhalb Minuten Techno für
+Kopfhörer. Drei Stimmen kreisen um den Kopf, und die drei Lichter im Bild sind
+genau dort, wo man sie hört. Auch hier ist jeder Ton und jedes Bild gerechnet.
+
 **Beispiele für SVG** (#748): `examples/svg_zoom.dh` vergrößert ein SVG neben
 einer Punkte-Kopie, `examples/svg_gui.dh` nimmt es in die Oberfläche,
 `examples/svg_datei/` liest es aus einer Datei, und `examples/svg_studio/`
@@ -303,6 +307,11 @@ from `main` comes out every week. `dhrt --version` names its date and commit.
 **Example Tiefenlicht** (`examples/tiefenlicht/`, #740): four and a half
 minutes of trance with eight scenes. Every sound and every picture is
 computed, no recording, no ready-made image.
+
+**Example Sandklang** (`examples/sandklang/`): four and a half minutes of
+techno for headphones. Three voices circle your head, and the three lights in
+the picture are exactly where you hear them. Here too every sound and every
+picture is computed.
 
 **Examples for SVG** (#748): `examples/svg_zoom.dh` enlarges an SVG next to a
 bitmap copy, `examples/svg_gui.dh` takes it into the user interface,
