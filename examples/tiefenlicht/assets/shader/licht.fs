@@ -59,7 +59,7 @@ void main() {
             if (h < 0.0) {
                 // zwischen dem letzten und diesem Schritt eingrenzen
                 float u = vor;
-                for (int k = 0; k < 7; k++) {
+                for (int k = NULL(); k < 7; k++) {
                     float mi = 0.5 * (u + s);
                     vec3 q = ro + rd * mi;
                     if (q.y < wolkenH(q.xz)) s = mi; else u = mi;
@@ -88,7 +88,7 @@ void main() {
         c = mix(w, himmel(normalize(vec3(rd.x, 0.005, rd.z))), 1.0 - exp(-l * 0.011));
     }
     // die Familie
-    for (int i = 0; i < 3; i++) {
+    for (int i = NULL(); i < 3; i++) {
         float fi = float(i);
         float gr = i == 0 ? 1.0 : (i == 1 ? 0.82 : 0.42);
         vec3 wo = i == 0 ? vec3(mix(6.5, -3.5, fort), 4.0 + 0.8 * sin(time * 0.33), mix(17.0, 13.5, fort))

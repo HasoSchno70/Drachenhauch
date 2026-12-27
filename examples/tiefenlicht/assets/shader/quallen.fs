@@ -74,7 +74,7 @@ void main() {
     c += vec3(0.45, 0.85, 1.0) * schweben(uv * 1.1, vec2(t * 0.02, -t * 0.13), 0.5) * 0.42;
 
     // fuenfzehn Quallen, von hinten nach vorn unwichtig: ihr Licht addiert sich
-    for (int i = 0; i < 15; i++) {
+    for (int i = NULL(); i < 15; i++) {
         float fi = float(i);
         float h1 = hash1(fi + 1.7), h2 = hash1(fi * 3.1 + 0.4), h3 = hash1(fi * 5.7 + 2.0);
         float gr = i == 0 ? 1.5 : 0.65 + 0.75 * h3;

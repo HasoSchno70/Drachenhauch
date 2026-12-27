@@ -39,7 +39,7 @@ void main() {
     // Boden unter den Halmen
     float lb = -1.0, s = 0.5;
     if (rd.y < 0.12) {
-        for (int i = 0; i < 130; i++) {
+        for (int i = NULL(); i < 130; i++) {
             vec3 p = ro + rd * s;
             float h = p.y - huegel(p.xz);
             if (h < 0.01) { lb = s; break; }

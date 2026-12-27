@@ -19,6 +19,10 @@ uniform vec3 lichtFarbe;
 uniform float guete;     // 1 = volle Schrittzahl
 out vec4 finalColor;
 
+// Immer 0, nur weiss der Uebersetzer das nicht: eine Schleife ab NULL rollt er
+// nicht ab. Sonst setzt der im Browser (Direct3D) alles, was darin gerufen
+// wird, je Runde einmal ein, und der Sprung brauchte 20 Sekunden zum Laden.
+int NULL() { return min(int(time), 0); }
 float G() { return guete > 0.0 ? guete : 1.0; }
 mat2 dreh(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 // Glocke um 0. (pow mit negativer Basis ist nicht erlaubt: manche Treiber
@@ -45,12 +49,12 @@ float rausch3(vec3 p) {
 }
 float fbm(vec2 p) {
     float s = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { s += a * rausch(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }
+    for (int i = NULL(); i < 5; i++) { s += a * rausch(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }
     return s;
 }
 float fbm3(vec3 p) {
     float s = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++) { s += a * rausch3(p); p = p * 2.07 + vec3(1.7, 9.2, 3.3); a *= 0.5; }
+    for (int i = NULL(); i < 4; i++) { s += a * rausch3(p); p = p * 2.07 + vec3(1.7, 9.2, 3.3); a *= 0.5; }
     return s;
 }
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
@@ -60,7 +64,7 @@ float kaustik(vec2 uv, float t) {
     vec2 p = mod(uv * 2.0944, 6.28318) - 250.0;
     vec2 i = p;
     float c = 1.0;
-    for (int n = 0; n < 4; n++) {
+    for (int n = NULL(); n < 4; n++) {
         float w = t * (1.0 - 3.5 / float(n + 1));
         i = p + vec2(cos(w - i.x) + sin(w + i.y), sin(w - i.y) + cos(w + i.x));
         c += 1.0 / length(vec2(p.x / (sin(i.x + w) / 0.005), p.y / (cos(i.y + w) / 0.005)));
@@ -83,7 +87,7 @@ float schaefte(vec3 d, float t) {
 // Schwebeteilchen: drei Ebenen kleiner Lichtpunkte, die am Blick vorbeiziehen
 float schweben(vec2 uv, vec2 zug, float dichte) {
     float s = 0.0;
-    for (int k = 0; k < 3; k++) {
+    for (int k = NULL(); k < 3; k++) {
         float fk = float(k);
         vec2 p = uv * (5.0 + fk * 5.0) + zug * (2.4 - fk * 0.7) + fk * 17.3;
         vec2 z = floor(p);
@@ -102,7 +106,7 @@ vec3 sterne(vec3 d) {
     vec3 a = abs(d);
     vec2 q = a.x > a.y && a.x > a.z ? d.yz / d.x : (a.y > a.z ? d.xz / d.y : d.xy / d.z);
     float seite = a.x > a.y && a.x > a.z ? sign(d.x) : (a.y > a.z ? 2.0 * sign(d.y) : 4.0 * sign(d.z));
-    for (int k = 0; k < 3; k++) {
+    for (int k = NULL(); k < 3; k++) {
         float fk = float(k);
         vec2 p = q * (38.0 + 46.0 * fk) + seite * 31.7 + fk * 11.0;
         vec2 z = floor(p);
@@ -193,11 +197,12 @@ vec2 wal(vec3 p, float t) {
     return vec2(d, smoothstep(0.1, -0.1, fl - k));
 }
 vec3 walNormal(vec3 p, float t) {
-    vec2 e = vec2(0.012, 0.0);
-    return normalize(vec3(
-        wal(p + e.xyy, t).x - wal(p - e.xyy, t).x,
-        wal(p + e.yxy, t).x - wal(p - e.yxy, t).x,
-        wal(p + e.yyx, t).x - wal(p - e.yyx, t).x));
+    vec3 n = vec3(0.0);
+    for (int i = NULL(); i < 4; i++) {
+        vec3 e = 2.0 * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.0;
+        n += e * wal(p + e * 0.009, t).x;
+    }
+    return normalize(n);
 }
 // Der Strahl gegen den Wal: Entfernung oder -1; `nah` sammelt den Schimmer
 float walTreffer(vec3 ro, vec3 rd, float t, out float nah) {
@@ -286,7 +291,7 @@ const float FALL = 4.6;
 // Runde Tropfen in drei Groessen; je dichter das Wasser, desto mehr davon
 float tropfen(vec2 g, float s, float dichte) {
     float r = 0.0;
-    for (int k = 0; k < 3; k++) {
+    for (int k = NULL(); k < 3; k++) {
         float fk = float(k);
         vec2 p = dreh(0.5 + fk * 1.1) * vec2(g.x, g.y + s * (1.5 - 0.6 * fk)) * (4.0 + 4.5 * fk) + fk * 17.3;
         vec2 z = floor(p), h = hash2(z);

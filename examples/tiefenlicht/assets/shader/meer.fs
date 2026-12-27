@@ -77,7 +77,7 @@ void main() {
             if (h < 0.0) {
                 // genau eingrenzen, sonst zeichnen die Schritte Hoehenlinien
                 float u = v;
-                for (int k = 0; k < 8; k++) {
+                for (int k = NULL(); k < 8; k++) {
                     float mi = 0.5 * (u + s);
                     vec3 q = ro + rd * mi;
                     if (q.y < flut(q.xz, ro.xz, 4)) s = mi; else u = mi;

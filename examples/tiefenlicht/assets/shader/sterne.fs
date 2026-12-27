@@ -20,7 +20,7 @@ vec3 nebel(vec3 d, float stark) {
 vec3 polarlicht(vec3 d) {
     if (d.y < 0.03) return vec3(0.0);
     vec3 s = vec3(0.0);
-    for (int i = 0; i < 12; i++) {
+    for (int i = NULL(); i < 12; i++) {
         float fi = float(i);
         vec2 p = d.xz / (d.y + 0.06) * (1.0 + fi * 0.055);
         float x = p.x * 0.8 + 0.9 * sin(p.y * 0.55 + time * 0.07) + 0.4 * sin(p.y * 1.7 - time * 0.11);
@@ -83,76 +83,124 @@ vec3 zumWal(vec3 d, float ni, float gier, float rolle) {
 float spritzer(vec3 ro, vec3 rd, float s) {
     if (s > 12.0 || rd.z < 0.05) return 0.0;
     float t1 = (18.6 - ro.z) / rd.z, t2 = (20.6 - ro.z) / rd.z;
-    vec3 a = ro + rd * t1, b = ro + rd * t2;
-    return gischt(a.xy - vec2(4.9, 0.0), s - 0.75, 2.6, 7.4, 3.6)
-         + 0.8 * gischt(vec2(3.6 - b.x, b.y), s - 1.15, 3.0, 6.0, 4.6);
+    float summe = 0.0;
+    for (int i = NULL(); i < 2; i++) {
+        bool erste = i == 0;
+        vec3 a = ro + rd * (erste ? t1 : t2);
+        vec2 g = erste ? a.xy - vec2(4.9, 0.0) : vec2(3.6 - a.x, a.y);
+        summe += (erste ? 1.0 : 0.8) * gischt(g, s - (erste ? 0.75 : 1.15), erste ? 2.6 : 3.0, erste ? 7.4 : 6.0, erste ? 3.6 : 4.6);
+    }
+    return summe;
 }
 
 void main() {
     vec2 uv = bildpunkt();
     float t = time * 1.15;
-    float zwei = step(0.5, fort);
-    vec3 c;
+    // erst der Sprung ueber dem Meer, dann neben ihm durch den Nebel
+    bool flug = fort >= 0.5;
+    float f = (fort - 0.5) * 2.0;
     float sek = (takt - 72.0) * 1.846;
     vec3 wo; float ni, gier, rolle;
     lage(sek, wo, ni, gier, rolle);
     // im Sprung schlaegt der Schwanz schneller
-    if (zwei < 0.5) { t += 4.2 * (1.0 - exp(-max(sek, 0.0) / 2.4)); haltung(sek); }
+    if (!flug) { t += 4.2 * (1.0 - exp(-max(sek, 0.0) / 2.4)); haltung(sek); }
     // das Bild bebt ganz leicht mit der Bassdrum
     uv *= 1.0 - 0.012 * kick;
-    if (zwei < 0.5) {
-        vec3 ro = vec3(0.0, 1.5 + 1.0 * fort, 0.0);
-        vec3 ta = vec3(wo.x * 0.28 - 2.2, mix(2.6, 6.2, smoothstep(0.8, 9.0, sek)), 20.0);
-        mat3 m = blick(ro, ta, 0.03 * sin(time * 0.3));
-        vec3 rd = m * normalize(vec3(uv, 1.5));
-        bool wasser = rd.y < 0.0;
+    vec3 ro, ta;
+    float roll, brenn;
+    if (flug) {
+        // (nie auf die Spitze der Brustflosse geschaut: die waere nur eine Scheibe)
+        float w = mix(-1.55, -0.72, smoothstep(0.0, 1.0, f)) + 0.06 * sin(time * 0.2);
+        float ho = mix(0.12, 0.36, smoothstep(0.0, 0.9, f));
+        ro = vec3(sin(w) * cos(ho), sin(ho), -cos(w) * cos(ho)) * (mix(10.0, 12.5, f) + 0.8 * sin(time * 0.17));
+        ta = vec3(0.0, 0.2, -0.3);
+        roll = 0.16 * sin(time * 0.21);
+        brenn = 1.1;
+    } else {
+        ro = vec3(0.0, 1.5 + 1.0 * fort, 0.0);
+        ta = vec3(wo.x * 0.28 - 2.2, mix(2.6, 6.2, smoothstep(0.8, 9.0, sek)), 20.0);
+        roll = 0.03 * sin(time * 0.3);
+        brenn = 1.5;
+    }
+    vec3 rd = blick(ro, ta, roll) * normalize(vec3(uv, brenn));
+    bool wasser = !flug && rd.y < 0.0;
+    // Der Wal, und auf dem Wasser sein Spiegelbild. Alles, was den Wal ruft,
+    // steht nur einmal da: jede weitere Stelle kostet im Browser Sekunden beim
+    // Laden.
+    vec3 ro2 = ro, rd2 = rd, o, d;
+    float lw = 0.0, fr = 1.0, nah = 0.0, l = -1.0;
+    for (int r = NULL(); r < 2; r++) {
+        o = ro2; d = rd2;
+        if (!flug) { o = zumWal(ro2 - wo, ni, gier, rolle); d = zumWal(rd2, ni, gier, rolle); }
+        l = walTreffer(o, d, t, nah);
+        if (r == 1 || !wasser) break;
         // steht er selbst vor dem Wasser? (sonst endete er am Horizont)
-        if (wasser) {
-            vec3 o = zumWal(ro - wo, ni, gier, rolle), d = zumWal(rd, ni, gier, rolle);
-            float nn;
-            float l = walTreffer(o, d, t, nn);
-            vec3 pw = ro + rd * l;
-            if (l > 0.0 && pw.y > 0.03 * sin(pw.x * 1.3 + time * 2.0) - 0.03) wasser = false;
+        vec3 pw = ro + rd * l;
+        if (l > 0.0 && pw.y > 0.03 * sin(pw.x * 1.3 + time * 2.0) - 0.03) { wasser = false; break; }
+        lw = -ro.y / rd.y;
+        vec3 p = ro + rd * lw;
+        // ruhiges Wasser; vom Absprung und von der Bassdrum laufen Ringe
+        float e = exp(-lw * 0.016);
+        vec2 g = vec2(fbm(p.xz * vec2(0.9, 1.6) + time * 0.35), fbm(p.xz * vec2(0.9, 1.6) - time * 0.3 + 9.0)) - 0.47;
+        vec2 zu = p.xz - vec2(4.6, 19.4);
+        float rr = length(zu);
+        float ring = sin(rr * 1.5 - time * 5.0) * exp(-rr * 0.07) * (0.10 + 0.12 * kick);
+        // die Wellen des Durchbruchs laufen erst jetzt hinaus
+        ring *= smoothstep(0.7, 1.4, sek) * smoothstep(0.0, 3.0, (sek - 0.7) * 4.5 - rr) * (1.0 + 3.2 * exp(-max(sek - 1.0, 0.0) * 0.22));
+        vec3 n = normalize(vec3(g.x * 0.16 * e + zu.x / rr * ring * 0.55, 1.0, g.y * 0.16 * e + zu.y / rr * ring * 0.55));
+        fr = 0.10 + 0.90 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
+        rd2 = reflect(rd, n); rd2.y = abs(rd2.y);
+        ro2 = p;
+        sternStark = 0.12;
+    }
+    bool da = l > 0.0 && (flug || (ro2 + rd2 * l).y > -0.02);
+    vec3 wd = rd2;
+    if (flug) wd.xz = dreh(0.9 + f * 0.5) * wd.xz;
+    vec3 c = himmel(wd, flug ? 1.0 : 0.0);
+    if (flug) {
+        // Sternenstaub zieht vorbei, der Bewegung entgegen
+        for (int k = NULL(); k < 3; k++) {
+            float fk = float(k);
+            vec3 d = rd / max(length(rd.xy), 0.12);
+            float wi = atan(rd.x, rd.y) * (9.0 + 5.0 * fk);
+            float zz = rd.z / max(length(rd.xy), 0.12) * 1.1 - time * (0.45 + 0.25 * fk) - fk * 7.0;
+            vec2 z = floor(vec2(wi, zz));
+            vec2 h = hash2(z + fk * 13.0);
+            vec2 q = fract(vec2(wi, zz)) - 0.5 - (h - 0.5) * 0.6;
+            float an = step(0.74, hash(z + 2.0 + fk));
+            c += mix(vec3(0.7, 0.9, 1.0), farbe * 1.3, h.x) * an * exp(-q.x * q.x * 420.0 - q.y * q.y * 60.0) * 0.50 * smoothstep(0.1, 0.5, length(rd.xy)) * (0.5 + 0.8 * puls);
         }
-        float lw = 0.0, fr = 1.0;
-        vec3 ro2 = ro, rd2 = rd;
-        if (wasser) {
-            lw = -ro.y / rd.y;
-            vec3 p = ro + rd * lw;
-            // ruhiges Wasser; vom Absprung und von der Bassdrum laufen Ringe
-            float e = exp(-lw * 0.016);
-            vec2 g = vec2(fbm(p.xz * vec2(0.9, 1.6) + time * 0.35), fbm(p.xz * vec2(0.9, 1.6) - time * 0.3 + 9.0)) - 0.47;
-            vec2 zu = p.xz - vec2(4.6, 19.4);
-            float rr = length(zu);
-            float ring = sin(rr * 1.5 - time * 5.0) * exp(-rr * 0.07) * (0.10 + 0.12 * kick);
-            // die Wellen des Durchbruchs laufen erst jetzt hinaus
-            ring *= smoothstep(0.7, 1.4, sek) * smoothstep(0.0, 3.0, (sek - 0.7) * 4.5 - rr) * (1.0 + 3.2 * exp(-max(sek - 1.0, 0.0) * 0.22));
-            vec3 n = normalize(vec3(g.x * 0.16 * e + zu.x / rr * ring * 0.55, 1.0, g.y * 0.16 * e + zu.y / rr * ring * 0.55));
-            fr = 0.10 + 0.90 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
-            rd2 = reflect(rd, n); rd2.y = abs(rd2.y);
-            ro2 = p;
-            sternStark = 0.12;
-        }
-        c = himmel(rd2, 0.0);
-        // der Wal (und sein Spiegelbild)
-        vec3 o = zumWal(ro2 - wo, ni, gier, rolle), d = zumWal(rd2, ni, gier, rolle);
-        float nah;
-        float l = walTreffer(o, d, t, nah);
-        bool da = l > 0.0 && (ro2 + rd2 * l).y > -0.02;
-        if (da) {
-            vec3 p = o + d * l, n = walNormal(p, t), q = p; q.y -= walBiegung(q.z, t);
-            vec3 ob = zumWal(vec3(0, 1, 0), ni, gier, rolle);
-            vec3 k = walFarbe(p, q, n, d, ob, wal(p, t).y, t, 1.0, 0.35);
+    }
+    if (da) {
+        vec3 p = o + d * l, n = walNormal(p, t), q = p; q.y -= walBiegung(q.z, t);
+        vec3 ob = vec3(0, 1, 0), ml = normalize(MOND);
+        if (flug) ml.xz = dreh(-0.9 - f * 0.5) * ml.xz;
+        else { ob = zumWal(ob, ni, gier, rolle); ml = zumWal(ml, ni, gier, rolle); }
+        c = walFarbe(p, q, n, d, ob, wal(p, t).y, t, flug ? 0.9 : 1.0, 0.35);
+        float rand = 1.0 - max(dot(n, -d), 0.0);
+        if (flug) {
+            // im All ist er dunkler: die Zeichnung traegt, nicht die Haut
+            c *= vec3(0.50, 0.58, 0.85);
+            c += vec3(0.55, 0.65, 1.0) * max(dot(n, ml), 0.0) * 0.10;
+            // der Nebel spiegelt sich auf der nassen Haut
+            c += nebel(normalize(reflect(d, n)), 0.5) * (0.06 + 0.5 * rand * rand * rand);
+        } else {
             // Mondlicht als Kante
-            vec3 ml = zumWal(normalize(MOND), ni, gier, rolle);
-            k += vec3(0.8, 0.88, 1.0) * max(dot(n, ml), 0.0) * pow(1.0 - max(dot(n, -d), 0.0), 1.5) * 0.9;
-            c = k;
+            c += vec3(0.8, 0.88, 1.0) * max(dot(n, ml), 0.0) * pow(rand, 1.5) * 0.9;
         }
+    }
+    if (flug) {
+        c += (farbe * 0.8 + vec3(0.1, 0.35, 0.5)) * nah * (0.12 + 0.28 * ton + 0.16 * kick);
+        // auf jeden Schlag laeuft ein Ring von ihm weg
+        float rr = length(uv);
+        float rp = fract(takt * 4.0);
+        c += (farbe * 0.6 + 0.2) * glocke((rr - 0.15 - rp * 1.1) * 14.0) * (1.0 - rp) * 0.14 * (da ? 0.0 : 1.0);
+    } else {
         c += (farbe * 0.7 + vec3(0.1, 0.4, 0.5)) * nah * (0.10 + 0.22 * ton + 0.12 * kick);
         // Wasser, das von ihm ablaeuft: erst in Stroemen, spaeter einzelne
         // Tropfen wie Sterne, die er hinter sich herzieht
         float nass = exp(-max(sek - 3.0, 0.0) * 0.20) * smoothstep(1.0, 2.0, sek);
-        for (int i = 0; i < 90; i++) {
+        for (int i = NULL(); i < 90; i++) {
             float fi = float(i);
             float h1 = hash1(fi + 0.3), h2 = hash1(fi * 1.7 + 4.0), h3 = hash1(fi * 2.9 + 8.0);
             float zyk = fract(h1 + time * 0.42);
@@ -190,50 +238,6 @@ void main() {
         // davor steht das Spritzwasser selbst
         float dicht = spritzer(ro, rd, sek);
         c = mix(c, gischtFarbe() * (0.85 + 0.3 * ton), 1.0 - exp(-dicht * (da && !wasser ? 0.75 : 1.1)));
-    } else {
-        // neben ihm durch den Nebel
-        float f = (fort - 0.5) * 2.0;
-        // (nie auf die Spitze der Brustflosse geschaut: die waere nur eine Scheibe)
-        float w = mix(-1.55, -0.72, smoothstep(0.0, 1.0, f)) + 0.06 * sin(time * 0.2);
-        float ho = mix(0.12, 0.36, smoothstep(0.0, 0.9, f));
-        float ab = mix(10.0, 12.5, f) + 0.8 * sin(time * 0.17);
-        vec3 ro = vec3(sin(w) * cos(ho), sin(ho), -cos(w) * cos(ho)) * ab;
-        mat3 m = blick(ro, vec3(0.0, 0.2, -0.3), 0.16 * sin(time * 0.21));
-        vec3 rd = m * normalize(vec3(uv, 1.1));
-        vec3 wd = rd;
-        wd.xz = dreh(0.9 + f * 0.5) * wd.xz;
-        c = himmel(wd, 1.0);
-        // Sternenstaub zieht vorbei, der Bewegung entgegen
-        for (int k = 0; k < 3; k++) {
-            float fk = float(k);
-            vec3 d = rd / max(length(rd.xy), 0.12);
-            float wi = atan(rd.x, rd.y) * (9.0 + 5.0 * fk);
-            float zz = rd.z / max(length(rd.xy), 0.12) * 1.1 - time * (0.45 + 0.25 * fk) - fk * 7.0;
-            vec2 z = floor(vec2(wi, zz));
-            vec2 h = hash2(z + fk * 13.0);
-            vec2 q = fract(vec2(wi, zz)) - 0.5 - (h - 0.5) * 0.6;
-            float an = step(0.74, hash(z + 2.0 + fk));
-            c += mix(vec3(0.7, 0.9, 1.0), farbe * 1.3, h.x) * an * exp(-q.x * q.x * 420.0 - q.y * q.y * 60.0) * 0.50 * smoothstep(0.1, 0.5, length(rd.xy)) * (0.5 + 0.8 * puls);
-        }
-        float nah;
-        float l = walTreffer(ro, rd, t, nah);
-        if (l > 0.0) {
-            vec3 p = ro + rd * l, n = walNormal(p, t), q = p; q.y -= walBiegung(q.z, t);
-            vec3 k = walFarbe(p, q, n, rd, vec3(0, 1, 0), wal(p, t).y, t, 0.9, 0.35);
-            vec3 ml = normalize(MOND); ml.xz = dreh(-0.9 - f * 0.5) * ml.xz;
-            // im All ist er dunkler: die Zeichnung traegt, nicht die Haut
-            k *= vec3(0.50, 0.58, 0.85);
-            k += vec3(0.55, 0.65, 1.0) * max(dot(n, ml), 0.0) * 0.10;
-            // der Nebel spiegelt sich auf der nassen Haut
-            vec3 r = reflect(rd, n);
-            k += nebel(normalize(r), 0.5) * (0.06 + 0.5 * pow(1.0 - max(dot(n, -rd), 0.0), 3.0));
-            c = k;
-        }
-        c += (farbe * 0.8 + vec3(0.1, 0.35, 0.5)) * nah * (0.12 + 0.28 * ton + 0.16 * kick);
-        // auf jeden Schlag laeuft ein Ring von ihm weg
-        float rr = length(uv);
-        float rp = fract(takt * 4.0);
-        c += (farbe * 0.6 + 0.2) * glocke((rr - 0.15 - rp * 1.1) * 14.0) * (1.0 - rp) * 0.14 * (l > 0.0 ? 0.0 : 1.0);
     }
     ausgeben(c * 1.15, uv);
 }
