@@ -37,6 +37,37 @@ pegel 199000 200000 > 0.02
 pegel 216000 218000 > 0.05
 pegel 232000 235000 < 0.03
 
+=== die partitur laesst sich live planen
+' Die WAV nimmt einen anderen Weg (AUDIO_SOUND_MIX), und mit stummem Ton
+' plant die Demo keine Musik -- ein Fehler in AUDIO_PLAY_AT fiel darum erst
+' beim Zuhoeren auf. Hier jeder Schritt auf der Uhr, die Uhr je Takt neu
+' (sonst sind es zu viele wartende Klaenge auf einmal).
+IMPORT "live.dh"
+--- datei live.dh
+IMPORT "{sammlung}/../../../examples/lichterglanz/musik.dh"
+musikVorbereiten(0)
+uhr = AUDIO_CLOCK_NEW(8.0)
+DIM n AS INTEGER
+DIM fehler AS INTEGER
+FOR n = 0 TO schritteGesamt() - 1
+    IF n MOD SCHRITTE_JE_TAKT = 0 AND n > 0 THEN
+        AUDIO_CLOCK_FREE(uhr)
+        SLEEP(25)
+        uhr = AUDIO_CLOCK_NEW(8.0)
+    END IF
+    TRY
+        schrittPlanen(n)
+    CATCH e
+        fehler = fehler + 1
+        IF fehler <= 5 THEN PRINT "Takt "; n \ SCHRITTE_JE_TAKT; ": "; e
+    END TRY
+NEXT
+PRINT "Schritte "; schritteGesamt(); ", Fehler "; fehler
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+Schritte 1792, Fehler 0
+
 === adventskranz mit der ersten kerze
 --- programm ../../../examples/lichterglanz/main.dh
 --- ersetzen IMPORT "musik.dh"
