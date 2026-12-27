@@ -38,6 +38,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CRATE = ROOT / "rust" / "drachenhauch_runtime"
 WEB = ROOT / "web"
 TARGET = "wasm32-unknown-emscripten"
+# Was dhrt vom Browser braucht und emscripten nicht mitbringt (Bildtakt).
+WEB_BIB = Path(__file__).resolve().parent / "web_bibliothek.js"
 # Was der Browser-Bau einschaltet. `physik` ist seit dem schlanken Export
 # (#341) ein eigenes Feature und fehlte hier bis 2026-11-17 -- das
 # Physik-Beispiel der Spielwiese starb mit "ohne das Feature `physik`".
@@ -429,9 +431,15 @@ def build(dh_path: str | Path, out_dir: str | Path = WEB) -> int:
     env = dict(os.environ)
     # emscripten-Flags (absolute Embed-Pfade -> CWD-unabhaengig).
     env["EMCC_CFLAGS"] = " ".join(emcc_flags(out_dir))
-    env["CARGO_ENCODED_RUSTFLAGS"] = ohne_bauordner(env)
+    # Die eigene Bibliothek geht ueber rustc an den Linker, nicht mit in
+    # EMCC_CFLAGS: die sieht emcc auch beim Uebersetzen von raylib, und dort
+    # ist --js-library ein Fehler.
+    env["CARGO_ENCODED_RUSTFLAGS"] = (
+        ohne_bauordner(env) + f"\x1f-Clink-arg=--js-library={WEB_BIB.as_posix()}")
     rel = release_ordner(out_dir, env)
-    if erzwinge_relink(env["EMCC_CFLAGS"], rel, paket_stempel(out_dir)):
+    # Die Bibliothek gehoert mit hinein: cargo sieht auch sie nicht.
+    paket = paket_stempel(out_dir) + "\n--\n" + WEB_BIB.read_text(encoding="utf-8")
+    if erzwinge_relink(env["EMCC_CFLAGS"], rel, paket):
         print("Flags oder Datenpaket geaendert -- es wird neu gelinkt.")
     cmd = ["cargo", "build", "--manifest-path", str(CRATE / "Cargo.toml"),
            "--target", TARGET, "--features", FEATURES, "--release"]

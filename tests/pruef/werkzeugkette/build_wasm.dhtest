@@ -266,6 +266,8 @@ with tempfile.TemporaryDirectory() as t:
     js = (web / "dhrt.js").read_text(encoding="utf-8")
     print("bau neues cargo", rc == 0, (web / "dhrt.data").read_bytes() == b"daten",
           js == 'var PACKAGE_NAME="dhrt.data";add("datafile_dhrt.data");')
+    print("bibliothek beim linker", f"-Clink-arg=--js-library={bw.WEB_BIB.as_posix()}" in schalter,
+          bw.WEB_BIB.exists(), "js-library" not in " ".join(bw.emcc_flags(web)))
     print("ordner bleiben draussen", f"--remap-path-prefix={Path.home()}=home" in schalter)
 
 # Die eigenen Schalter des Aufrufers bleiben, und ein Leerzeichen im
@@ -292,7 +294,84 @@ bau True True
 bau ohne ergebnis True True
 neuer bauordner True True
 bau neues cargo True True True
+bibliothek beim linker True True True
 ordner bleiben draussen True
 schalter True True True
 ergebnis fertig
 rueckgabe 0
+
+=== der bildtakt im browser folgt dem bildschirm
+' rust/web_bibliothek.js wartet je FLIP auf den Bildschirm; SETFPS gibt den
+' Mindestabstand. Mit einem nachgemachten Bildschirm (ohne echte Uhr) zaehlt
+' Node die Bilder in zehn Sekunden: bei 60 Hz jedes, auch wenn der Schirm
+' einen Hauch schneller ist als die Vorgabe; auf 144 Hz im Mittel die
+' Vorgabe; ohne Vorgabe jedes. Bis 2026.62 warteten je Bild zwei grobe
+' Zeitgeber, das waren 32 Bilder in der Sekunde.
+' Und: die Laufzeit ruft genau die Funktion, die hier steht.
+DIM wurzel AS STRING : wurzel = ARG$(0)
+DIM rs AS STRING : rs = READALL$(wurzel + "/rust/drachenhauch_runtime/src/graphics.rs")
+PRINT "gerufen "; INSTR(rs, "unsafe { dhrt_bild_abwarten(self.web_bildabstand); }") >= 0
+DIM p AS INTEGER : p = -1
+TRY
+    p = PROCESS_START("node", "takt.js", wurzel + "/rust/web_bibliothek.js")
+CATCH e
+    PRINT "UEBERSPRINGEN: kein Node gefunden"
+    EXIT(0)
+END TRY
+DIM leer AS INTEGER
+DIM aus AS STRING
+WHILE leer < 5
+    DIM teil AS STRING : teil = PROCESS_READ$(p) + PROCESS_ERR$(p)
+    aus = aus + teil
+    IF teil <> "" THEN
+        leer = 0
+    ELSEIF NOT PROCESS_RUNNING(p) THEN
+        leer = leer + 1
+    END IF
+    SLEEP(20)
+WEND
+PRINT TRIM$(REPLACE$(aus, CHR$(13), ""))
+--- argumente
+{sammlung}/../../..
+--- datei takt.js
+const fs = require("fs");
+let jetzt, warten, hz;
+global.requestAnimationFrame = (f) => { warten = f; };
+global.setTimeout = () => 0;
+global.clearTimeout = () => {};
+let bib;
+global.addToLibrary = (b) => { bib = b; };
+eval(fs.readFileSync(process.argv[2], "utf8"));
+global.dhrtTakt = bib.$dhrtTakt;
+async function bilder(hertz, ms) {
+  dhrtTakt.faellig = 0; jetzt = 1000;
+  let n = 0;
+  while (jetzt < 11000) {
+    let fertig = false;
+    const w = bib.dhrt_bild_abwarten(ms).then(() => { fertig = true; });
+    while (!fertig) {
+      jetzt += 1000 / hertz;
+      // die Bilder kommen bis zu 0,3 ms zu frueh oder zu spaet
+      const f = warten; warten = null; f(jetzt + 0.3 * Math.sin(jetzt));
+      await null; await null; await null;
+    }
+    await w; n++;
+  }
+  return n / 10;
+}
+(async () => {
+  const nah = (x, soll) => Math.abs(x - soll) < 1.5;
+  for (const [hertz, fps, soll] of [[60, 60, 60], [60.05, 60, 60], [59.94, 60, 60], [60, 30, 30], [144, 60, 60], [75, 60, 60], [144, 0, 144]]) {
+    const x = await bilder(hertz, fps ? 1000 / fps : 0);
+    console.log(hertz + " Hz, SETFPS " + fps + ": " + (nah(x, soll) ? "gut" : x));
+  }
+})();
+--- erwartet
+gerufen TRUE
+60 Hz, SETFPS 60: gut
+60.05 Hz, SETFPS 60: gut
+59.94 Hz, SETFPS 60: gut
+60 Hz, SETFPS 30: gut
+144 Hz, SETFPS 60: gut
+75 Hz, SETFPS 60: gut
+144 Hz, SETFPS 0: gut

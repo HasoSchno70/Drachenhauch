@@ -236,6 +236,7 @@ Konsolen-Ausgabe daneben.
 | Datei | Rolle |
 |---|---|
 | `rust/build_wasm.py` | `.dh` → `web/program.dh` (Quelle, im Browser kompiliert) + `web/program.dhc` (Fallback), dann `cargo`+emscripten-Build → `web/dhrt.{js,wasm}` |
+| `rust/web_bibliothek.js` | was dhrt vom Browser braucht und emscripten nicht mitbringt: der Bildtakt |
 | `rust/drachenhauch_runtime/src/main.rs` | `#[cfg(target_os = "emscripten")]`-Zweig kompiliert+führt `/program.dh` aus (Fallback `/program.dhc`) aus dem virtuellen FS |
 | `web/index.html` | Live-Editor (`<textarea id="src">`) + `<canvas id="canvas">` + Output-Bereich + Run-/Teilen-Button |
 | `web/playground.js` | Live-Playground: Editor→`sessionStorage`, Reload für frische Runtime, schreibt die Quelle nach `/program.dh`, `callMain()`; stdout→Div (Module.print + console.log-Fallback). Einmal-Run-Flag `dh_run` macht hängende Programme reload-erholbar. **Teilbare Links:** Quelle base64url im URL-Hash (`#gb=…`); ein geöffneter Link lädt + startet das Programm. |
@@ -279,12 +280,21 @@ hängt der Tab.
 **Lösung (umgesetzt): ASYNCIFY + ein Yield pro Frame.** `build_wasm.py` setzt
 `-s ASYNCIFY`; allein reicht das nicht, weil ohne einen Yield-Punkt der
 blockierende Loop nie ans Browser-Event-Loop zurückgibt. Deshalb ruft
-**`graphics.rs::flip()` unter `cfg(target_os="emscripten")` `emscripten_sleep(0)`**
+**`graphics.rs::flip()` unter `cfg(target_os="emscripten")` `dhrt_bild_abwarten`**
 direkt nach dem Präsentieren (`EndDrawing`). ASYNCIFY wickelt dabei den gesamten
 Rust-Stack ab, gibt die Kontrolle an den Browser (Canvas compositet, Input-Events
-werden zugestellt) und setzt beim nächsten Tick genau dort fort. Damit kooperiert
+werden zugestellt) und setzt beim nächsten Bild genau dort fort. Damit kooperiert
 der unveränderte DH-Render-Loop mit dem Browser — **kein Umbau auf
 `emscripten_set_main_loop` nötig**, die VM-/Coroutinen-Logik bleibt unangetastet.
+
+**Der Takt kommt vom Bildschirm.** `dhrt_bild_abwarten` steht in
+`rust/web_bibliothek.js` und wartet mit `requestAnimationFrame`; `SETFPS(n)` gibt
+den Mindestabstand (auf einem Schirm mit 144 Hz im Mittel n Bilder),
+`SETFPS(0)` nimmt jedes Bild. Bis 2026.62 wartete FLIP über einen Zeitgeber und
+raylib bei jedem `QUITREQUESTED()` über einen zweiten. Zeitgeber sind im Browser
+nur auf bis zu 16 ms genau: eine Demo, die je Bild eine Millisekunde rechnet,
+kam so auf 32 Bilder in der Sekunde. In einem Tab im Hintergrund zeichnet der
+Browser nicht, das Programm läuft dort langsam weiter.
 
 > Der theoretisch sauberere Weg (`emscripten_set_main_loop`, VM kehrt pro Frame
 > zurück) wäre ein großer Eingriff in `vm.rs`; der ASYNCIFY-Yield ist ~3 Zeilen

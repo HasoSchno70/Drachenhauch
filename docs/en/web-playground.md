@@ -179,11 +179,11 @@ nothing about whether anything is drawn.** When geometry disappears,
   changed, because both live in `dhrt.data`, which is only created when
   linking. It also deletes where the real result lives (the one above is only
   a copy): in `deps/`, since cargo 1.100 in
-  `build/drachenhauch_runtime/<hash>/out/`. With `CARGO_TARGET_DIR` (needed when the repository
-  path contains a space, which breaks the emcc flags) the script looks and
-  copies there; a relative value counts from the output folder. If
-  `dhrt.js`, `dhrt.wasm` or (with assets) `dhrt.data` is missing afterwards,
-  it reports an error instead of "done".
+  `build/drachenhauch_runtime/<hash>/out/`. With `CARGO_TARGET_DIR` (needed
+  when the repository path contains a space, which breaks the emcc flags) the
+  script looks and copies there; a relative value counts from the output
+  folder. If `dhrt.js`, `dhrt.wasm` or (with assets) `dhrt.data` is missing
+  afterwards, it reports an error instead of "done".
 * **The `.wasm` named the user's folder.** Every panic location of a crate
   carries its full path into the program, so the name of the user account sat
   hundreds of times in a file meant for a website. `build_wasm.py` now shortens
@@ -236,6 +236,7 @@ and console output beside it.
 | File | Role |
 |---|---|
 | `rust/build_wasm.py` | `.dh` → `web/program.dh` (source, compiled in the browser) + `web/program.dhc` (fallback), then `cargo`+emscripten build → `web/dhrt.{js,wasm}` |
+| `rust/web_bibliothek.js` | what dhrt needs from the browser and emscripten does not bring along: the frame pace |
 | `rust/drachenhauch_runtime/src/main.rs` | `#[cfg(target_os = "emscripten")]` branch compiles and runs `/program.dh` (fallback `/program.dhc`) from the virtual FS |
 | `web/index.html` | live editor (`<textarea id="src">`) + `<canvas id="canvas">` + output area + run/share button |
 | `web/playground.js` | live playground: editor→`sessionStorage`, reload for a fresh runtime, writes the source to `/program.dh`, `callMain()`; stdout→div (Module.print + console.log fallback). The one-shot run flag `dh_run` makes hanging programs recoverable by reload. **Shareable links:** source as base64url in the URL hash (`#gb=…`); an opened link loads and starts the program. |
@@ -279,13 +280,22 @@ block, otherwise the tab hangs.
 **Solution (implemented): ASYNCIFY + one yield per frame.** `build_wasm.py`
 sets `-s ASYNCIFY`; that alone is not enough, because without a yield point
 the blocking loop never hands back to the browser's event loop. That is why
-**`graphics.rs::flip()` calls `emscripten_sleep(0)` under
+**`graphics.rs::flip()` calls `dhrt_bild_abwarten` under
 `cfg(target_os="emscripten")`** directly after presenting (`EndDrawing`).
 ASYNCIFY unwinds the entire Rust stack, hands control to the browser (the
 canvas is composited, input events are delivered) and resumes exactly there
-on the next tick. With that, the unchanged DH render loop cooperates with the
+on the next frame. With that, the unchanged DH render loop cooperates with the
 browser — **no rewrite to `emscripten_set_main_loop` needed**, the VM and
 coroutine logic remain untouched.
+
+**The screen sets the pace.** `dhrt_bild_abwarten` lives in
+`rust/web_bibliothek.js` and waits with `requestAnimationFrame`; `SETFPS(n)` sets
+the minimum distance (n frames on average on a 144 Hz screen), `SETFPS(0)` takes
+every frame. Up to 2026.62 FLIP waited on a timer, and raylib on a second one
+with every `QUITREQUESTED()`. Timers in the browser are only accurate to up to
+16 ms: a demo that needs one millisecond per frame ended up at 32 frames per
+second. In a background tab the browser does not draw; there the program keeps
+running slowly.
 
 > The theoretically cleaner way (`emscripten_set_main_loop`, the VM returns
 > each frame) would be a big intervention in `vm.rs`; the ASYNCIFY yield is

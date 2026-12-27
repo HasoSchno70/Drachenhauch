@@ -41,6 +41,7 @@ on:
       - "tools/website.dh"
       - "web/**"
       - "rust/build_wasm.py"
+      - "rust/web_bibliothek.js"
       - "rust/drachenhauch_runtime/Cargo.toml"
       - "rust/drachenhauch_runtime/Cargo.lock"
       - "rust/drachenhauch_runtime/src/**"

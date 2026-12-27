@@ -173,6 +173,13 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 * **`NET_UDP_SEND` an `255.255.255.255`** ging nicht hinaus (Windows-Fehler
   10013). Der Rundruf findet Mitspieler und Geräte im eigenen Netz
   ([Handbuch](../module-net.md)).
+* **Programme im Browser laufen im Takt des Bildschirms.** `FLIP` und
+  `QUITREQUESTED()` warteten dort je Bild über einen groben Zeitgeber: 60
+  Bilder in der Sekunde wurden 32 bis 54. `SETFPS(n)` gilt weiter, `SETFPS(0)`
+  nimmt jedes Bild des Bildschirms.
+* **`rust/build_wasm.py` läuft auch mit cargo 1.100 durch**, und die `.wasm`
+  nennt keine Ordner des Rechners mehr, auf dem sie gebaut wurde (darin stand
+  der Name des Benutzerkontos).
 
 ## Unter der Haube
 
@@ -352,6 +359,13 @@ recorded per game step, and the user interface is new.
 * **`NET_UDP_SEND` to `255.255.255.255`** did not go out (Windows error
   10013). The broadcast finds players and devices on your own network
   ([manual](../en/module-net.md)).
+* **Programs in the browser run at the pace of the screen.** `FLIP` and
+  `QUITREQUESTED()` each waited on a coarse timer there: 60 frames per second
+  became 32 to 54. `SETFPS(n)` still applies, `SETFPS(0)` takes every frame of
+  the screen.
+* **`rust/build_wasm.py` also completes with cargo 1.100**, and the `.wasm` no
+  longer names folders of the computer it was built on (the name of the user
+  account was in there).
 
 ## Under the hood
 
