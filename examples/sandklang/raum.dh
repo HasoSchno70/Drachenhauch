@@ -1,0 +1,201 @@
+' raum.dh -- Klang im Raum: drei Stimmen wandern um den Kopf des Hoerers.
+'
+' Ein Regler zwischen links und rechts legt einen Ton nur auf eine Linie
+' zwischen den Ohren. Woher ein Ton wirklich kommt, hoert man an drei anderen
+' Dingen, und die rechnet raumklang nach:
+'
+'   Laufzeit     am abgewandten Ohr kommt der Ton bis zu 0,65 ms spaeter an
+'   Kopfschatten dorthin gelangen vor allem die Tiefen (ein Filter je Ohr,
+'                Kugelmodell nach Brown und Duda)
+'   Ohrmuschel   was von hinten kommt, klingt dumpfer
+'
+' Mit `doppler` = 1 zaehlt auch der Weg vom Klang zum Kopf: was vorbeifliegt,
+' faellt dabei im Ton, wie ein Auto auf der Strasse.
+'
+' Die Wege (CLASS Wege) lesen Musik UND Bild: jede Stimme ist genau dort zu
+' sehen, wo man sie hoert. x ist rechts, y oben, z vorn, in Metern.
+
+CONST WEG_SCHRITT = 64             ' alle 64 Abtastwerte ein neuer Ort
+CONST REST_N = 64                  ' so viele Werte des vorigen Stuecks bleiben
+
+' `n` Werte der Quelle q ab `ab` in die Busse: Musik (zl, zr), Hall, Echo.
+' wx/wy/wz ist der Ort je WEG_SCHRITT, mit einem Eintrag mehr am Ende. `rest`
+' haelt die letzten Werte des vorigen Stuecks, `z` den Zustand der Filter.
+SUB raumklang(q AS ARRAY OF FLOAT, n AS INTEGER, wx AS ARRAY OF FLOAT, wy AS ARRAY OF FLOAT, wz AS ARRAY OF FLOAT, doppler AS FLOAT, zl AS ARRAY OF FLOAT, zr AS ARRAY OF FLOAT, hl AS ARRAY OF FLOAT, hr AS ARRAY OF FLOAT, el AS ARRAY OF FLOAT, er AS ARRAY OF FLOAT, ab AS INTEGER, laut AS FLOAT, hall AS FLOAT, echo AS FLOAT, rest AS ARRAY OF FLOAT, z AS ARRAY OF FLOAT)
+    ' Kopfradius 8,75 cm, Schall 343 m/s: Eckfrequenz des Schattens 624 Hz
+    DIM tk AS FLOAT : tk = 2.0 * 44100.0 / 7840.0
+    DIM na AS FLOAT : na = 1.0 / (1.0 + tk)
+    DIM ra AS FLOAT : ra = (1.0 - tk) * na
+    DIM xl1 AS FLOAT : xl1 = z[0]
+    DIM yl1 AS FLOAT : yl1 = z[1]
+    DIM xr1 AS FLOAT : xr1 = z[2]
+    DIM yr1 AS FLOAT : yr1 = z[3]
+    DIM ol AS FLOAT : ol = z[4]
+    DIM orr AS FLOAT : orr = z[5]
+    ' Laufzeit links und rechts und Lautstaerke: am Anfang (v) und Ende (n)
+    ' eines Schritts, dazwischen gleiten sie
+    DIM vdl AS FLOAT
+    DIM vdr AS FLOAT
+    DIM vg AS FLOAT
+    DIM ndl AS FLOAT
+    DIM ndr AS FLOAT
+    DIM ng AS FLOAT
+    DIM i AS INTEGER
+    DIM s AS INTEGER
+    FOR s = 0 TO (n + WEG_SCHRITT - 1) \ WEG_SCHRITT
+        DIM x AS FLOAT : x = wx[s]
+        DIM y AS FLOAT : y = wy[s]
+        DIM t AS FLOAT : t = wz[s]
+        DIM d AS FLOAT : d = MAX(0.7, SQR(x * x + y * y + t * t))
+        ' Winkel zwischen Klang und Ohrachse, rechts und links
+        DIM wr AS FLOAT : wr = ACOS(CLAMP(x / d, -1.0, 1.0))
+        DIM wl AS FLOAT : wl = 3.14159265 - wr
+        vdl = ndl : vdr = ndr : vg = ng
+        ' Laufzeit in Abtastwerten, 11,25 je Kopfradius
+        ndl = 12.25 + doppler * d * 128.57
+        ndr = ndl
+        IF wl < 1.5708 THEN
+            ndl = ndl - 11.25 * COS(wl) : ndr = ndr + 11.25 * (wr - 1.5708)
+        ELSE
+            ndl = ndl + 11.25 * (wl - 1.5708) : ndr = ndr - 11.25 * COS(wr)
+        END IF
+        ng = MIN(1.3, (3.4 / d) ^ (0.55 + 0.45 * doppler)) * laut
+        ' Schritt 0 nennt nur den Ort, von dem es losgeht
+        IF s = 0 THEN CONTINUE
+        ' Kopfschatten: 2 = Hoehen verdoppelt (zugewandt), 0,1 = fast weg
+        DIM al AS FLOAT : al = 1.05 + 0.95 * COS(1.2 * wl)
+        DIM ar AS FLOAT : ar = 1.05 + 0.95 * COS(1.2 * wr)
+        DIM b0l AS FLOAT : b0l = (1.0 + al * tk) * na
+        DIM b1l AS FLOAT : b1l = (1.0 - al * tk) * na
+        DIM b0r AS FLOAT : b0r = (1.0 + ar * tk) * na
+        DIM b1r AS FLOAT : b1r = (1.0 - ar * tk) * na
+        ' von hinten dumpfer: Tiefpass von 14 kHz herunter bis 3,5 kHz
+        DIM tp AS FLOAT : tp = 1.0 - EXP(-1.9947 * 0.25 ^ CLAMP(-t / d, 0.0, 1.0))
+        ' je weiter weg, desto mehr Raum
+        DIM hg AS FLOAT : hg = hall * MIN(1.6, (d / 4.0) ^ 0.4)
+        DIM bis AS INTEGER : bis = MIN(i + WEG_SCHRITT, n)
+        DIM j AS INTEGER
+        FOR j = i TO bis - 1
+            DIM w AS FLOAT : w = (j - i) / 64.0
+            DIM g AS FLOAT : g = vg + (ng - vg) * w
+            DIM p AS FLOAT : p = j - (vdl + (ndl - vdl) * w)
+            DIM k AS INTEGER : k = INT(FLOOR(p))
+            DIM f AS FLOAT : f = p - k
+            DIM a AS FLOAT : a = 0.0
+            DIM b AS FLOAT : b = 0.0
+            IF k >= 0 THEN
+                a = q[k] : b = q[k + 1]
+            ELSEIF k >= -REST_N THEN
+                a = rest[REST_N + k]
+                b = IIF(k = -1, q[0], rest[MIN(REST_N - 1, REST_N + k + 1)])
+            END IF
+            ol = ol + tp * (a + (b - a) * f - ol)
+            DIM yl AS FLOAT : yl = b0l * ol + b1l * xl1 - ra * yl1
+            xl1 = ol : yl1 = yl
+            p = j - (vdr + (ndr - vdr) * w)
+            k = INT(FLOOR(p))
+            f = p - k
+            a = 0.0 : b = 0.0
+            IF k >= 0 THEN
+                a = q[k] : b = q[k + 1]
+            ELSEIF k >= -REST_N THEN
+                a = rest[REST_N + k]
+                b = IIF(k = -1, q[0], rest[MIN(REST_N - 1, REST_N + k + 1)])
+            END IF
+            orr = orr + tp * (a + (b - a) * f - orr)
+            DIM yr AS FLOAT : yr = b0r * orr + b1r * xr1 - ra * yr1
+            xr1 = orr : yr1 = yr
+            a = yl * g : b = yr * g
+            zl[ab + j] = zl[ab + j] + a
+            zr[ab + j] = zr[ab + j] + b
+            hl[ab + j] = hl[ab + j] + a * hg
+            hr[ab + j] = hr[ab + j] + b * hg
+            el[ab + j] = el[ab + j] + a * echo
+            er[ab + j] = er[ab + j] + b * echo
+        NEXT
+        i = bis
+    NEXT
+    FOR i = 0 TO REST_N - 1
+        rest[i] = q[n - REST_N + i]
+    NEXT
+    z[0] = xl1 : z[1] = yl1 : z[2] = xr1 : z[3] = yr1 : z[4] = ol : z[5] = orr
+END SUB
+
+' Kreiselnde Flaeche: links und rechts schwellen gegeneinander auf und ab.
+' `runde` ist die Dauer einer Runde in Abtastwerten, `ab` der Anfang im Stueck.
+SUB kreiseln(l AS ARRAY OF FLOAT, r AS ARRAY OF FLOAT, n AS INTEGER, runde AS FLOAT, tief AS FLOAT, ab AS INTEGER)
+    DIM i AS INTEGER
+    DIM w AS FLOAT : w = 6.283185307 / runde
+    FOR i = 0 TO n - 1
+        DIM s AS FLOAT : s = tief * SIN((ab + i) * w)
+        l[i] = l[i] * (1.0 + s)
+        r[i] = r[i] * (1.0 - s)
+    NEXT
+END SUB
+
+' --- Die Wege -------------------------------------------------------------------
+' Eine Stimme kreist, zieht Achten oder schraubt sich voran. Ein Weg sind acht
+' Zahlen: Art, Runde in Takten (negativ = andersherum), Phase 0..1, Weite x,
+' Mitte z, Weite z, Mitte y, Weite y.
+CONST WEG_KREIS = 0
+CONST WEG_ACHT = 1
+CONST WEG_SPIRALE = 2
+
+CLASS Wege
+    DIM ab AS ARRAY OF INTEGER       ' Anfang jedes Abschnitts
+    DIM w AS ARRAY OF FLOAT          ' je Abschnitt drei Stimmen zu acht Zahlen
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM z AS FLOAT
+
+    SUB roh(nr AS INTEGER, stimme AS INTEGER, takt AS FLOAT)
+        DIM k AS INTEGER : k = (nr * 3 + stimme) * 8
+        DIM a AS FLOAT : a = 6.283185307 * (takt / w[k + 1] + w[k + 2])
+        x = w[k + 3] * SIN(a)
+        IF w[k] = WEG_KREIS THEN
+            z = w[k + 4] + w[k + 5] * COS(a)
+            y = w[k + 6] + w[k + 7] * SIN(a * 2.0 + stimme)
+        ELSEIF w[k] = WEG_ACHT THEN
+            z = w[k + 4] + w[k + 5] * SIN(a * 2.0)
+            y = w[k + 6] + w[k + 7] * COS(a * 2.0 + stimme)
+        ELSE
+            ' eine Schraube um die Blickachse
+            z = w[k + 4] + w[k + 5] * SIN(a * 0.5)
+            y = w[k + 6] + w[k + 7] * COS(a)
+        END IF
+    END SUB
+
+    ' Wo ist die Stimme? Setzt x, y, z. Um jeden Abschnittswechsel gleitet sie
+    ' zwei Takte lang vom alten Weg auf den neuen.
+    SUB ort(stimme AS INTEGER, takt AS FLOAT)
+        DIM nr AS INTEGER
+        DIM i AS INTEGER
+        FOR i = 1 TO LEN(ab) - 1
+            IF takt >= ab[i] - 1.0 THEN nr = i
+        NEXT
+        roh(nr, stimme, takt)
+        DIM m AS FLOAT : m = (takt - ab[nr] + 1.0) * 0.5
+        IF nr = 0 OR m >= 1.0 THEN RETURN
+        m = m * m * (3.0 - 2.0 * m)
+        DIM nx AS FLOAT : nx = x
+        DIM ny AS FLOAT : ny = y
+        DIM nz AS FLOAT : nz = z
+        roh(nr - 1, stimme, takt)
+        x = x + (nx - x) * m
+        y = y + (ny - y) * m
+        z = z + (nz - z) * m
+    END SUB
+
+    SUB Init()
+        ab = [0, 16, 32, 48, 64, 80, 104, 128]
+        w = [ _
+            0, 4, 0.00, 3.4, 0.6, 3.4, 0.5, 0.3,    0, -6, 0.50, 5.0, 0.0, 5.0, 1.0, 0.5,   0, 8, 0.25, 6.0, 1.0, 6.0, 1.6, 0.6, _
+            1, 4, 0.00, 2.8, 5.0, 0.8, 0.0, 0.5,    1, 4, 0.50, 3.0, 6.0, 1.0, 0.8, 0.6,    0, 4, 0.25, 3.5, 1.0, 4.5, 0.4, 0.5, _
+            1, 4, 0.00, 3.4, 5.5, 0.6, 0.4, 0.5,    0, 2, 0.50, 3.6, 2.0, 4.0, 0.0, 0.9,    1, 8, 0.50, 4.2, 6.0, 1.0, 1.0, 0.6, _
+            0, 4, 0.00, 3.4, 6.2, 3.0, 0.3, 0.3,    0, -4, 0.33, 3.8, 6.2, 3.4, 0.7, 0.3,   0, 3, 0.66, 2.4, 6.2, 2.2, 1.2, 0.3, _
+            0, 4, 0.00, 3.6, 0.8, 3.6, 0.0, 0.7,    0, -8, 0.50, 4.2, 0.4, 4.2, 0.6, 0.9,   0, 8, 0.00, 4.6, 0.6, 4.4, -0.3, 1.0, _
+            1, 8, 0.00, 2.6, 5.0, 0.7, 0.6, 0.4,    2, 2, 0.00, 3.0, 5.5, 1.5, 0.3, 1.7,    2, 2, 0.50, 3.0, 5.5, 1.5, 0.3, 1.7, _
+            1, 4, 0.00, 4.0, 5.5, 1.8, 0.4, 0.4,    0, 4, 0.50, 4.6, 2.0, 5.0, 0.6, 0.4,    0, -4, 0.00, 4.6, 2.0, 5.0, 0.9, 0.4, _
+            0, 8, 0.00, 3.6, 3.0, 4.2, 0.9, 0.3,    0, -8, 0.50, 6.0, 5.0, 6.5, 1.8, 0.4,   0, 16, 0.25, 8.0, 7.0, 8.0, 2.6, 0.4]
+    END SUB
+END CLASS

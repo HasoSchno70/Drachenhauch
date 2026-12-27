@@ -1,0 +1,930 @@
+' stueck.dh -- "Sandklang", Techno in g-Moll, 124 Schlaege je Minute, 144 Takte
+' (4:39). Keine Klangdatei, keine Samples: jede Note entsteht aus den
+' Bausteinen in klang.dh, und raum.dh stellt sie in den Raum.
+'
+' Drei Stimmen wandern um den Kopf: eine Glocke (Gold) mit dem Thema, eine
+' gezupfte Figur (Tuerkis), deren zwoelf Schritte sich gegen die sechzehn des
+' Takts verschieben, und eine singende (Rosa). Was sie wann spielen, steht in
+' der Partitur; die Bilder lesen dieselben Tafeln.
+IMPORT "klang.dh"
+IMPORT "raum.dh"
+
+CONST TAKTE = 144
+
+' Die Abschnitte, in Takten
+CONST AB_DUENEN = 0        ' die Wueste in der Abendsonne
+CONST AB_SCHLUCHT = 16     ' Bass und Schlagzeug setzen ein
+CONST AB_UHRWERK = 32      ' erster Hoehepunkt
+CONST AB_PLATTE = 48       ' karg: der Sand ordnet sich zu Figuren
+CONST AB_GEODE = 64        ' die Ruhe im Kristall
+CONST AB_DOM = 80          ' zweiter Hoehepunkt
+CONST AB_SAEULEN = 104     ' treibend, ab 112 das Thema zum letzten Mal gross
+CONST AB_MORGEN = 128      ' Ausklang
+
+CONST KICK_N = 17000
+
+' Die Noten: was wann erklingt. Davon haengt auch das Bild ab -- es fragt
+' dieselben Tafeln wie die Instrumente.
+CLASS Partitur
+    ' Je zwei Takte ein Akkord: g-Moll, Es, B, F, c-Moll, g-Moll/B, Es, D. Die
+    ' Lagen weichen dem Thema aus: kein Ton reibt sich im Halbton oder in der
+    ' kleinen None mit einem, der zugleich klingt.
+    DIM akkord AS ARRAY OF INTEGER
+    DIM grund AS ARRAY OF INTEGER
+    ' Das Thema: sechzehn Takte zu acht Achteln; 0 = Pause, -1 = klingt weiter.
+    ' Ein Schritt aus drei, drei und zwei Achteln, der immer woanders landet.
+    DIM thema AS ARRAY OF INTEGER
+    ' Die singende Stimme in halben Noten
+    DIM gegen AS ARRAY OF INTEGER
+    ' Die gezupfte Figur: welcher Akkordton auf welchem ihrer zwoelf Schritte
+    DIM zupfMuster AS ARRAY OF INTEGER
+    DIM bassMuster AS ARRAY OF INTEGER
+
+    FUNCTION akkordNr(t AS INTEGER) AS INTEGER
+        IF t >= AB_MORGEN + 8 THEN RETURN 0
+        RETURN (t \ 2) MOD 8
+    END FUNCTION
+
+    ' Ton k des Akkords, ueber die Oktaven weitergezaehlt
+    FUNCTION akkTon(nr AS INTEGER, k AS INTEGER) AS INTEGER
+        RETURN akkord[nr * 4 + k MOD 4] + 12 * (k \ 4)
+    END FUNCTION
+
+    ' Laenge eines Thementons in Achteln
+    FUNCTION themaLang(pos AS INTEGER) AS INTEGER
+        DIM k AS INTEGER : k = 1
+        WHILE pos + k < LEN(thema)
+            IF thema[pos + k] <> -1 THEN RETURN k
+            k = k + 1
+        WEND
+        RETURN k
+    END FUNCTION
+
+    ' Welcher Takt des Themas in Takt t erklingt, -1 = keiner
+    FUNCTION themaTakt(t AS INTEGER) AS INTEGER
+        IF t >= 8 AND t < AB_SCHLUCHT THEN RETURN t - 8
+        IF t >= 24 AND t < AB_UHRWERK THEN RETURN IIF(t MOD 4 >= 2, t - 24, -1)
+        IF t >= AB_UHRWERK AND t < AB_PLATTE THEN RETURN t - AB_UHRWERK
+        IF t >= AB_GEODE AND t < AB_SAEULEN THEN RETURN t MOD 16
+        IF t >= 112 AND t < AB_MORGEN + 8 THEN RETURN t MOD 16
+        RETURN -1
+    END FUNCTION
+
+    ' Spielt in Takt t auf Viertel v die Bassdrum? Am Ende der Abschnitte setzt
+    ' sie aus: die Luecke vor dem Einsatz ist der halbe Einsatz.
+    FUNCTION kickAn(t AS INTEGER, v AS INTEGER) AS BOOLEAN
+        IF t < 10 OR t >= AB_MORGEN + 4 THEN RETURN FALSE
+        IF t >= 62 AND t < AB_DOM THEN RETURN t = 62 AND v < 3
+        IF t = 15 OR t = 31 OR t = 47 OR t = 111 THEN RETURN v < 3
+        IF t = 103 THEN RETURN v < 2
+        RETURN TRUE
+    END FUNCTION
+
+    ' Was spielt Stimme `v` in Takt t auf Sechzehntel s? 0 = nichts.
+    FUNCTION stimmTon(v AS INTEGER, t AS INTEGER, s AS INTEGER) AS INTEGER
+        IF t < 0 OR t >= TAKTE THEN RETURN 0
+        DIM nr AS INTEGER : nr = akkordNr(t)
+        DIM k AS INTEGER
+        SELECT CASE v
+            CASE 0
+                k = themaTakt(t)
+                IF k >= 0 THEN RETURN IIF(s MOD 2 = 0, MAX(0, thema[k * 8 + s \ 2]), 0)
+                ' am Anfang nur die Umrisse des Themas
+                IF t < 8 THEN
+                    IF s = 0 THEN RETURN thema[t * 8]
+                    IF s = 6 AND t MOD 2 = 0 THEN RETURN thema[t * 8 + 3]
+                    RETURN 0
+                END IF
+                ' karg: ein Ton alle drei Sechzehntel, er schiebt sich durch den Takt
+                IF (t >= AB_PLATTE AND t < 62) OR (t >= AB_SAEULEN AND t < 112) THEN
+                    k = t * 16 + s
+                    IF k MOD 3 = 0 THEN RETURN akkTon(nr, IIF(k MOD 9 = 0, 5, IIF(k MOD 9 = 3, 7, 6)))
+                END IF
+                ' der letzte Akkord, Ton fuer Ton
+                IF t >= AB_MORGEN + 8 AND t < AB_MORGEN + 12 AND s MOD 8 = 0 THEN RETURN akkTon(0, 4 + ((t - AB_MORGEN - 8) * 2 + s \ 8) MOD 5)
+            CASE 1
+                IF t < 4 OR t >= AB_MORGEN + 8 THEN RETURN 0
+                IF t >= AB_GEODE AND t < 70 THEN RETURN 0
+                k = zupfMuster[(t * 16 + s) MOD 12]
+                IF k < 0 THEN RETURN 0
+                ' am Rand der Reise nur jeder zweite Ton
+                IF (t < 12 OR t >= AB_MORGEN) AND k MOD 2 = 1 THEN RETURN 0
+                RETURN akkTon(nr, k)
+            CASE 2
+                IF t < 12 OR (t >= AB_SCHLUCHT AND t < 40) OR (t >= AB_DOM AND t < 88) OR (t >= AB_SAEULEN AND t < 120) OR t >= AB_MORGEN + 8 THEN RETURN 0
+                IF s MOD 8 = 0 THEN
+                    k = (t MOD 16) * 2 + s \ 8
+                    IF k > 0 THEN
+                        ' derselbe Ton noch einmal: er klingt einfach weiter
+                        IF gegen[k] = gegen[k - 1] AND s = 8 THEN RETURN 0
+                    END IF
+                    RETURN gegen[k]
+                END IF
+        END SELECT
+        RETURN 0
+    END FUNCTION
+
+    ' Wie hell eine Stimme gerade leuchtet: ein weicher Anschlag, der verklingt.
+    ' Die schnelle Figur flackert nicht, sie glimmt durchgehend.
+    FUNCTION glanz(v AS INTEGER, takt AS FLOAT) AS FLOAT
+        DIM p AS INTEGER : p = INT(FLOOR(takt * 16.0))
+        DIM k AS INTEGER
+        DIM sum AS FLOAT
+        DIM lang AS FLOAT : lang = IIF(v = 0, 5.0, IIF(v = 1, 7.0, 10.0))
+        FOR k = 0 TO 31
+            IF p - k < 0 THEN EXIT FOR
+            IF stimmTon(v, (p - k) \ 16, (p - k) MOD 16) > 0 THEN
+                DIM u AS FLOAT : u = takt * 16.0 - (p - k)
+                sum = sum + (1.0 - EXP(-u * 1.6)) * EXP(-u / lang) * IIF(v = 1, 0.34, 1.0)
+            END IF
+        NEXT
+        RETURN MIN(1.4, sum)
+    END FUNCTION
+
+    ' --- Das grosse Filter -------------------------------------------------------------
+    ' Grenzfrequenz der Musik am Anfang von Takt t; dazwischen gleitet sie.
+    FUNCTION wegZwischen(t AS INTEGER, von AS INTEGER, bis AS INTEGER, f1 AS FLOAT, f2 AS FLOAT) AS FLOAT
+        RETURN f1 * (f2 / f1) ^ CLAMP((t - von) / (bis - von), 0.0, 1.0)
+    END FUNCTION
+
+    FUNCTION musikGrenze(t AS INTEGER) AS FLOAT
+        IF t < AB_SCHLUCHT THEN RETURN wegZwischen(t, 0, 12, 5000.0, 18000.0)
+        IF t < AB_MORGEN + 6 THEN RETURN 18000.0
+        RETURN wegZwischen(t, 134, 144, 18000.0, 5000.0)
+    END FUNCTION
+
+    FUNCTION trommelGrenze(t AS INTEGER) AS FLOAT
+        IF t < AB_SCHLUCHT THEN RETURN wegZwischen(t, 10, 15, 140.0, 900.0)
+        IF t >= AB_MORGEN THEN RETURN wegZwischen(t, 128, 132, 18000.0, 200.0)
+        RETURN 18000.0
+    END FUNCTION
+
+    ' Der Summenregler: die ruhigen Teile sind wirklich leiser -- der Einsatz
+    ' danach trifft, weil vorher Platz war.
+    FUNCTION faderBei(t AS INTEGER) AS FLOAT
+        IF t < AB_SCHLUCHT THEN RETURN 0.68
+        IF t < AB_UHRWERK THEN RETURN 0.92
+        IF t < AB_PLATTE THEN RETURN 0.98
+        IF t < AB_GEODE THEN RETURN 0.92
+        IF t < AB_DOM THEN RETURN 0.68 + 0.14 * (t - AB_GEODE) / 16.0
+        IF t < AB_MORGEN THEN RETURN 1.0
+        RETURN 0.74
+    END FUNCTION
+
+    FUNCTION nachhallBei(t AS INTEGER) AS FLOAT
+        IF t < AB_SCHLUCHT OR (t >= AB_GEODE AND t < AB_DOM) OR t >= AB_MORGEN THEN RETURN 5.0
+        IF t >= AB_DOM AND t < AB_SAEULEN THEN RETURN 3.6
+        RETURN 2.2
+    END FUNCTION
+
+    SUB Init()
+        akkord = [ _
+            58, 62, 65, 67,   55, 58, 62, 67,   58, 62, 65, 72,   57, 60, 65, 67, _
+            55, 58, 60, 67,   58, 62, 65, 67,   55, 58, 65, 70,   57, 60, 62, 67]
+        grund = [31, 27, 34, 29, 36, 34, 39, 38]
+        thema = [ _
+            74, -1, -1, 70, -1, -1, 74, -1,   77, -1, -1, -1, 74, -1, 72, -1, _
+            70, -1, -1, 67, -1, -1, 70, -1,   74, -1, -1, -1, 72, -1, 70, -1, _
+            74, -1, -1, 70, -1, -1, 74, -1,   77, -1, -1, -1, 79, -1, 77, -1, _
+            72, -1, -1, 69, -1, -1, 72, -1,   74, -1, -1, -1, -1, -1, -1, -1, _
+            75, -1, -1, 72, -1, -1, 75, -1,   79, -1, -1, -1, 77, -1, 75, -1, _
+            74, -1, -1, 70, -1, -1, 74, -1,   82, -1, -1, -1, 81, -1, 79, -1, _
+            79, -1, -1, 74, -1, -1, 79, -1,   77, -1, -1, -1, 75, -1, 74, -1, _
+            72, -1, -1, 69, -1, -1, 72, -1,   74, -1, -1, -1, -1, -1, -1, -1]
+        gegen = [ _
+            62, 62, 65, 62,   67, 67, 65, 67,   65, 65, 70, 70,   69, 69, 67, 65, _
+            67, 67, 72, 70,   70, 70, 74, 74,   70, 70, 67, 70,   69, 69, 67, 67]
+        zupfMuster = [4, -1, 6, -1, 5, 7, -1, 4, -1, 6, 8, -1]
+        bassMuster = [0, 0, 1, 1, 0, 0, 1, 2, 0, 0, 1, 1, 0, 1, 3, 0]
+    END SUB
+END CLASS
+
+SUB kickBauen(z AS ARRAY OF FLOAT)
+    ' ein Sinus, der in zwei Stufen faellt: erst der Schlag, dann der Bauch,
+    ' der auf g (49 Hz) liegen bleibt -- derselbe Ton wie der Grundton
+    DIM p AS FLOAT
+    DIM i AS INTEGER
+    DIM x AS INTEGER : x = 4711
+    FOR i = 0 TO KICK_N - 1
+        DIM t AS FLOAT : t = i / 44100.0
+        DIM f AS FLOAT : f = 49.0 + 330.0 * EXP(-t / 0.006) + 62.0 * EXP(-t / 0.045)
+        p = p + f / RATE
+        DIM e AS FLOAT : e = 1.0
+        IF t > 0.085 THEN e = EXP(-(t - 0.085) / 0.08)
+        x = (x * 1103515245 + 12345) BAND 2147483647
+        DIM k AS FLOAT : k = ((x SHR 7) / 8388608.0 - 1.0) * EXP(-t / 0.0012) * 0.35
+        DIM y AS FLOAT : y = (SIN(p * 6.283185307) * e * 1.9 + k) * MIN(1.0, i / 20.0)
+        y = CLAMP(y, -3.0, 3.0)
+        z[i] = y * (27.0 + y * y) / (27.0 + 9.0 * y * y) * MIN(1.0, (KICK_N - i) / 1500.0)
+    NEXT
+END SUB
+
+' --- Die Instrumente ------------------------------------------------------------
+CLASS Spieler EXTENDS Studio
+    DIM noten AS Partitur
+    DIM wege AS Wege
+    DIM kickL AS ARRAY OF FLOAT
+    ' die drei wandernden Stimmen, jede erst einmal mono in einem eigenen Bus
+    DIM st0 AS ARRAY OF FLOAT
+    DIM st1 AS ARRAY OF FLOAT
+    DIM st2 AS ARRAY OF FLOAT
+    DIM ortX AS ARRAY OF FLOAT
+    DIM ortY AS ARRAY OF FLOAT
+    DIM ortZ AS ARRAY OF FLOAT
+    DIM re0 AS ARRAY OF FLOAT
+    DIM re1 AS ARRAY OF FLOAT
+    DIM re2 AS ARRAY OF FLOAT
+    DIM zu0 AS ARRAY OF FLOAT
+    DIM zu1 AS ARRAY OF FLOAT
+    DIM zu2 AS ARRAY OF FLOAT
+
+    SUB kick(ab AS INTEGER, laut AS FLOAT)
+        mischen(drL, drR, kickL, kickL, KICK_N, ab, laut, 0.0, 0.0, pumpe)
+    END SUB
+
+    ' Becken aus Rauschen und sechs Teiltoenen, die nicht zueinander passen
+    SUB becken(ab AS INTEGER, klingt AS FLOAT, laut AS FLOAT, pan AS FLOAT, keim AS INTEGER)
+        DIM n AS INTEGER : n = INT(klingt * 6.0 * RATE)
+        leeren(vL, vR, n)
+        rauschen(vL, vR, n, 0.5, keim)
+        teilton(vL, vR, n, 6130.0, 0.14, klingt, 1.1)
+        teilton(vL, vR, n, 7411.0, 0.12, klingt, 2.3)
+        teilton(vL, vR, n, 8903.0, 0.12, klingt, 0.4)
+        teilton(vL, vR, n, 11207.0, 0.1, klingt, 1.9)
+        hochpass(vL, n, 7200.0) : hochpass(vR, n, 7200.0)
+        huelle(vL, vR, n, n, 0.0008, klingt, 0.0, 0.05)
+        insSchlagzeug(n, ab, laut, pan, 0.06)
+    END SUB
+
+    SUB klatschen(ab AS INTEGER, laut AS FLOAT, keim AS INTEGER)
+        DIM n AS INTEGER : n = 16000
+        leeren(vL, vR, n)
+        rauschen(vL, vR, n, 1.0, keim)
+        bandpass(vL, n, 1500.0, 1250.0, 0.2, 0.9) : bandpass(vR, n, 1620.0, 1300.0, 0.2, 0.9)
+        hochpass(vL, n, 600.0) : hochpass(vR, n, 600.0)
+        ' mehrere Haende: drei kurze Stoesse, dann der Ausklang
+        DIM i AS INTEGER
+        FOR i = 0 TO n - 1
+            DIM t AS FLOAT : t = i / 44100.0
+            DIM e AS FLOAT
+            IF t < 0.009 THEN
+                e = EXP(-t / 0.0035)
+            ELSEIF t < 0.019 THEN
+                e = EXP(-(t - 0.009) / 0.0035)
+            ELSE
+                e = 0.75 * EXP(-(t - 0.019) / 0.055) + 0.25 * EXP(-(t - 0.019) / 0.012)
+            END IF
+            vL[i] = vL[i] * e : vR[i] = vR[i] * e
+        NEXT
+        insSchlagzeug(n, ab, laut, 0.0, 0.35)
+    END SUB
+
+    SUB wirbelSchlag(ab AS INTEGER, laut AS FLOAT, hell AS FLOAT, keim AS INTEGER, pan AS FLOAT)
+        DIM n AS INTEGER : n = 9000
+        leeren(vL, vR, n)
+        rauschen(vL, vR, n, 0.7, keim)
+        hochpass(vL, n, 500.0 + 1500.0 * hell) : hochpass(vR, n, 500.0 + 1500.0 * hell)
+        teilton(vL, vR, n, 185.0 + 90.0 * hell, 0.5, 0.04, 0.2)
+        huelle(vL, vR, n, n, 0.001, 0.045, 0.0, 0.05)
+        insSchlagzeug(n, ab, laut, pan, 0.2)
+    END SUB
+
+    SUB tom(ab AS INTEGER, midi AS FLOAT, laut AS FLOAT, pan AS FLOAT)
+        DIM n AS INTEGER : n = 20000
+        DIM p AS FLOAT
+        DIM f AS FLOAT : f = tonHz(midi)
+        DIM i AS INTEGER
+        FOR i = 0 TO n - 1
+            DIM t AS FLOAT : t = i / 44100.0
+            p = p + f * (1.0 + 0.9 * EXP(-t / 0.03)) / RATE
+            vL[i] = SIN(p * 6.2832) * EXP(-t / 0.11)
+            vR[i] = vL[i]
+        NEXT
+        saettigen(vL, n, 1.4) : saettigen(vR, n, 1.4)
+        insSchlagzeug(n, ab, laut, pan, 0.4)
+    END SUB
+
+    ' Einsatz: ein breites Becken, das lange steht, und ein tiefer Schlag darunter
+    SUB einsatz(ab AS INTEGER, laut AS FLOAT, keim AS INTEGER)
+        DIM n AS INTEGER : n = 4 * RATE
+        leeren(vL, vR, n)
+        rauschen(vL, vR, n, 0.6, keim)
+        teilton(vL, vR, n, 5230.0, 0.1, 1.2, 1.0)
+        teilton(vL, vR, n, 6870.0, 0.1, 1.0, 2.0)
+        hochpass(vL, n, 3800.0) : hochpass(vR, n, 3800.0)
+        huelle(vL, vR, n, n, 0.002, 1.0, 0.0, 0.1)
+        insSchlagzeug(n, ab, laut * 0.3, 0.0, 0.5)
+        n = 2 * RATE
+        DIM p AS FLOAT
+        DIM i AS INTEGER
+        FOR i = 0 TO n - 1
+            DIM t AS FLOAT : t = i / 44100.0
+            p = p + (34.0 + 50.0 * EXP(-t / 0.25)) / RATE
+            vL[i] = SIN(p * 6.2832) * EXP(-t / 0.5) * MIN(1.0, i / 60.0)
+            vR[i] = vL[i]
+        NEXT
+        insSchlagzeug(n, ab, laut * 0.35, 0.0, 0.5)
+    END SUB
+
+    ' Rauschen, das ueber `takte` Takte anschwillt und sich oeffnet (steigt) oder
+    ' umgekehrt zusammenfaellt; `hz1` nach `hz2`.
+    SUB schwall(ab AS INTEGER, n AS INTEGER, hz1 AS FLOAT, hz2 AS FLOAT, guete AS FLOAT, steigt AS BOOLEAN, laut AS FLOAT, hall AS FLOAT, keim AS INTEGER)
+        leeren(vL, vR, n)
+        rauschen(vL, vR, n, 1.0, keim)
+        bandpass(vL, n, hz1, hz2, n / 44100.0, guete) : bandpass(vR, n, hz1 * 1.06, hz2 * 1.06, n / 44100.0, guete)
+        DIM i AS INTEGER
+        FOR i = 0 TO n - 1
+            DIM w AS FLOAT : w = i / n
+            DIM e AS FLOAT
+            IF steigt THEN
+                e = w * w * MIN(1.0, (n - i) / 900.0)
+            ELSE
+                e = (1.0 - w) ^ 2 * MIN(1.0, i / 400.0)
+            END IF
+            vL[i] = vL[i] * e : vR[i] = vR[i] * e
+        NEXT
+        insMusik(n, ab, laut, 0.0, hall, 0.0, 0.0)
+    END SUB
+
+    ' Ein Ton, der zwei Oktaven hinaufzieht, vor dem grossen Einsatz
+    SUB zug(ab AS INTEGER, n AS INTEGER, midi AS FLOAT, laut AS FLOAT)
+        leeren(vL, vR, n)
+        DIM v AS INTEGER
+        FOR v = 0 TO 4
+            DIM p AS FLOAT : p = streu(v + 90)
+            DIM f AS FLOAT : f = tonHz(midi + (v - 2) * 0.11)
+            DIM i AS INTEGER
+            FOR i = 0 TO n - 1
+                DIM w AS FLOAT : w = i / n
+                p = p + f * 2.0 ^ (2.0 * w * w) / RATE
+                IF p >= 1.0 THEN p = p - 1.0
+                DIM y AS FLOAT : y = (2.0 * p - 1.0) * w * w * 0.4 * MIN(1.0, (n - i) / 900.0)
+                vL[i] = vL[i] + y * (1.0 - v * 0.25)
+                vR[i] = vR[i] + y * v * 0.25
+            NEXT
+        NEXT
+        tiefpass(vL, n, 700.0, 3.0, n / 44100.0, 1.0, 1.0, 1.2) : tiefpass(vR, n, 700.0, 3.0, n / 44100.0, 1.0, 1.0, 1.2)
+        insMusik(n, ab, laut, 0.0, 0.5, 0.2, 0.0)
+    END SUB
+
+    ' --- Bass ------------------------------------------------------------------------------------
+    ' Der Boden: ein reiner Sinus auf dem Grundton, darueber zwei Saegen durch
+    ' ein Filter, das auf jeder Note kurz aufspringt. `offen` 0..1 oeffnet es.
+    SUB bass(ab AS INTEGER, midi AS INTEGER, lang AS FLOAT, laut AS FLOAT, offen AS FLOAT)
+        DIM n0 AS INTEGER : n0 = INT(SCHRITT * lang)
+        DIM n AS INTEGER : n = n0 + 2600
+        leeren(vL, vR, n)
+        saegen(vL, vR, n, tonHz(midi + 12), 2, 5.0, 0.0, 0.42, 0.0, 0.0, 5)
+        saegen(vL, vR, n, tonHz(midi), 1, 0.0, 0.0, 0.3, 0.0, 0.0, 9)
+        tiefpass(vL, n, 130.0 + 260.0 * offen, 2.6 + offen, 0.0015, 0.055, 0.12, 1.9)
+        DIM i AS INTEGER
+        FOR i = 0 TO n - 1
+            vR[i] = vL[i]
+        NEXT
+        ' was unter 37 Hz laege, spielt der Sinus eine Oktave hoeher mit
+        teilton(vL, vR, n, tonHz(midi), 0.62, 0.5, 0.0)
+        IF midi < 30 THEN teilton(vL, vR, n, tonHz(midi + 12), 0.3, 0.4, 0.0)
+        saettigen(vL, n, 1.35) : saettigen(vR, n, 1.35)
+        huelle(vL, vR, n, n0, 0.0025, 0.2, 0.65, 0.011)
+        insMusik(n, ab, laut, 0.0, 0.0, 0.0, 0.0)
+    END SUB
+
+    ' Die Breite ueber dem Bass: fuenf Saegen, zwei Takte lang, stark gepumpt
+    SUB knurren(ab AS INTEGER, midi AS INTEGER, takte AS INTEGER, laut AS FLOAT, hz AS FLOAT, keim AS INTEGER)
+        DIM n AS INTEGER : n = takte * TAKT_N
+        leeren(vL, vR, n)
+        saegen(vL, vR, n, tonHz(midi + 12), 5, 13.0, 1.0, 0.8, 0.0, 0.0, keim)
+        tiefpass(vL, n, hz, 0.7, 1.8, 2.0, 0.5, 1.3) : tiefpass(vR, n, hz * 1.07, 0.7, 2.1, 2.0, 0.5, 1.3)
+        hochpass(vL, n, 150.0) : hochpass(vR, n, 150.0)
+        huelle(vL, vR, n, n - 900, 0.02, 3.0, 0.9, 0.006)
+        insMusik(n, ab, laut, 0.0, 0.08, 0.0, 0.85)
+    END SUB
+
+    ' --- Flaechen, Chor, Melodie --------------------------------------------------------------------
+    SUB flaeche(ab AS INTEGER, nr AS INTEGER, takte AS INTEGER, laut AS FLOAT, hz AS FLOAT, pump AS FLOAT, hall AS FLOAT, stelle AS INTEGER)
+        DIM n0 AS INTEGER : n0 = takte * TAKT_N - 6000
+        DIM n AS INTEGER : n = n0 + 3 * RATE
+        leeren(vL, vR, n)
+        DIM k AS INTEGER
+        FOR k = 0 TO 3
+            saegen(vL, vR, n, tonHz(noten.akkTon(nr, k)), 7, 14.0, 1.0, 0.34, 0.0, 0.0, nr * 4 + k)
+        NEXT
+        ' die obere Oktave nur gehaucht
+        saegen(vL, vR, n, tonHz(noten.akkTon(nr, 2) + 12), 5, 12.0, 1.0, 0.13, 0.0, 0.1, nr + 40)
+        tiefpass(vL, n, hz, 0.9, 1.9, 2.4, 0.4, 0.8) : tiefpass(vR, n, hz * 1.05, 0.9, 2.2, 2.4, 0.4, 0.8)
+        hochpass(vL, n, 190.0) : hochpass(vR, n, 190.0)
+        ' sie dreht sich: einmal in anderthalb Takten von Ohr zu Ohr
+        kreiseln(vL, vR, n, 1.5 * TAKT_N, 0.45, stelle)
+        huelle(vL, vR, n, n0, 0.6, 3.0, 0.85, 0.35)
+        insMusik(n, ab, laut, 0.0, hall, 0.0, pump)
+    END SUB
+
+    SUB chor(ab AS INTEGER, nr AS INTEGER, takte AS INTEGER, laut AS FLOAT, vonAuf AS FLOAT, bisAuf AS FLOAT, pump AS FLOAT)
+        DIM n0 AS INTEGER : n0 = takte * TAKT_N - 9000
+        DIM n AS INTEGER : n = n0 + 3 * RATE
+        leeren(vL, vR, n)
+        DIM k AS INTEGER
+        FOR k = 0 TO 3
+            saegen(vL, vR, n, tonHz(noten.akkTon(nr, k)), 5, 10.0, 1.0, 0.5, 0.0, 0.11, nr * 8 + k + 100)
+        NEXT
+        saegen(vL, vR, n, tonHz(noten.akkTon(nr, 0) - 12), 3, 7.0, 0.6, 0.35, 0.0, 0.08, nr + 180)
+        formanten(vL, n, vonAuf, bisAuf) : formanten(vR, n, vonAuf, bisAuf)
+        hochpass(vL, n, 210.0) : hochpass(vR, n, 210.0)
+        huelle(vL, vR, n, n0, 0.5, 3.0, 0.9, 0.35)
+        insMusik(n, ab, laut * 2.4, 0.0, 0.9, 0.1, pump)
+    END SUB
+
+    ' Glas: eine Spieluhr -- reine Teiltoene, nur der Anschlag klirrt. (Die
+    ' Teiltoene einer echten Glocke liegen neben der Tonart.)
+    SUB glas(ab AS INTEGER, midi AS INTEGER, laut AS FLOAT, pan AS FLOAT, pump AS FLOAT)
+        DIM n AS INTEGER : n = 3 * RATE
+        leeren(vL, vR, n)
+        DIM f AS FLOAT : f = tonHz(midi)
+        teilton(vL, vR, n, f, 0.6, 0.75, 0.5)
+        teilton(vL, vR, n, f * 1.0012, 0.3, 0.9, 1.9)
+        teilton(vL, vR, n, f * 2.0, 0.24, 0.6, 1.4)
+        teilton(vL, vR, n, f * 3.0, 0.1, 0.35, 2.4)
+        teilton(vL, vR, n, f * 4.0, 0.07, 0.2, 0.9)
+        teilton(vL, vR, n, f * 8.93, 0.03, 0.012, 1.8)
+        huelle(vL, vR, n, n - 6000, 0.001, 30.0, 0.9, 0.05)
+        insMusik(n, ab, laut, pan, 0.75, 0.6, pump)
+    END SUB
+
+    ' --- Klaenge mit einem Platz im Raum ---------------------------------------------
+    ' Ein Klacken hart an einer Seite. Am anderen Ohr kommt es 27 Werte spaeter
+    ' und leiser an -- so sitzt es neben dem Kopf und nicht im Ohr.
+    SUB klack(ab AS INTEGER, hz AS FLOAT, laut AS FLOAT, seite AS FLOAT, hall AS FLOAT)
+        DIM n AS INTEGER : n = 6000
+        leeren(vL, vR, n)
+        teilton(vL, vR, n, hz, 0.7, 0.012, 0.0)
+        teilton(vL, vR, n, hz * 1.53, 0.4, 0.007, 0.0)
+        teilton(vL, vR, n, hz * 0.41, 0.35, 0.02, 0.0)
+        huelle(vL, vR, n, n, 0.0005, 0.05, 0.0, 0.05)
+        DIM nah AS FLOAT : nah = 0.5 + 0.5 * ABS(seite)
+        DIM fern AS FLOAT : fern = 0.5 - 0.36 * ABS(seite)
+        DIM spaet AS INTEGER : spaet = INT(27.0 * ABS(seite))
+        mischen(drL, drL, vL, vL, n, ab + IIF(seite > 0.0, spaet, 0), laut * 0.5 * IIF(seite > 0.0, fern, nah), 0.0, 0.0, pumpe)
+        mischen(drR, drR, vL, vL, n, ab + IIF(seite < 0.0, spaet, 0), laut * 0.5 * IIF(seite < 0.0, fern, nah), 0.0, 0.0, pumpe)
+        mischen(haL, haR, vL, vL, n, ab, laut * hall, seite * 0.8, 0.0, pumpe)
+    END SUB
+
+    ' Sand: viele winzige Koerner, jedes an einem anderen Platz
+    SUB rieseln(ab AS INTEGER, n AS INTEGER, koerner AS INTEGER, laut AS FLOAT, keim AS INTEGER)
+        leeren(vL, vR, n)
+        DIM k AS INTEGER
+        DIM x AS INTEGER : x = keim * 977 + 5
+        FOR k = 0 TO koerner - 1
+            DIM wo AS INTEGER : wo = INT(streu(keim + k * 3) * (n - 400))
+            DIM g AS FLOAT : g = 0.2 + 0.8 * streu(keim + k * 3 + 1) ^ 3
+            DIM p AS FLOAT : p = streu(keim + k * 3 + 2)
+            DIM i AS INTEGER
+            FOR i = 0 TO 199
+                x = (x * 1103515245 + 12345) BAND 2147483647
+                DIM y AS FLOAT : y = ((x SHR 7) / 8388608.0 - 1.0) * g * EXP(-i / 28.0)
+                vL[wo + i] = vL[wo + i] + y * (1.0 - p)
+                vR[wo + i] = vR[wo + i] + y * p
+            NEXT
+        NEXT
+        hochpass(vL, n, 3200.0) : hochpass(vR, n, 3200.0)
+        insMusik(n, ab, laut, 0.0, 0.15, 0.0, 0.0)
+    END SUB
+
+    ' Wind, der einmal in `runde` Takten um den Kopf zieht
+    SUB wind(ab AS INTEGER, takte AS INTEGER, laut AS FLOAT, runde AS FLOAT, stelle AS INTEGER, keim AS INTEGER)
+        DIM n AS INTEGER : n = takte * TAKT_N
+        leeren(vL, vR, n)
+        rauschen(vL, vR, n, 1.0, keim)
+        bandpass(vL, n, 320.0 + 200.0 * streu(keim), 420.0 + 500.0 * streu(keim + 1), n / 44100.0, 1.6)
+        bandpass(vR, n, 340.0 + 200.0 * streu(keim), 440.0 + 500.0 * streu(keim + 1), n / 44100.0, 1.6)
+        DIM i AS INTEGER
+        FOR i = 0 TO n - 1
+            DIM w AS FLOAT : w = SIN(3.14159265 * i / n)
+            vL[i] = vL[i] * w * w : vR[i] = vR[i] * w * w
+        NEXT
+        kreiseln(vL, vR, n, runde * TAKT_N, 0.85, stelle)
+        insMusik(n, ab, laut, 0.0, 0.3, 0.0, 0.0)
+    END SUB
+
+    ' Etwas fliegt vorbei: ein Akkord aus Saegen im Rauschen, sechzig Meter weit
+    ' von einer Seite zur anderen, knapp am Kopf vorueber, und der Ton faellt.
+    ' `ab` ist der Augenblick, in dem es am naechsten ist.
+    SUB vorbei(ab AS INTEGER, midi AS INTEGER, laut AS FLOAT, vonLinks AS BOOLEAN, keim AS INTEGER)
+        DIM halb AS INTEGER : halb = INT(1.7 * RATE)
+        DIM n AS INTEGER : n = 2 * halb
+        IF ab - halb < 0 THEN RETURN
+        leeren(vL, vR, n)
+        rauschen(vL, vR, n, 0.35, keim)
+        saegen(vL, vR, n, tonHz(midi), 3, 14.0, 0.0, 0.8, 0.0, 0.0, keim)
+        saegen(vL, vR, n, tonHz(midi + 7), 2, 11.0, 0.0, 0.5, 0.0, 0.0, keim + 9)
+        tiefpass(vL, n, 700.0, 2.4, 1.65, 0.8, 0.0, 0.9)
+        hochpass(vL, n, 120.0)
+        DIM m AS INTEGER : m = n \ WEG_SCHRITT + 2
+        DIM px AS ARRAY OF FLOAT : px = feld(m)
+        DIM py AS ARRAY OF FLOAT : py = feld(m)
+        DIM pz AS ARRAY OF FLOAT : pz = feld(m)
+        DIM k AS INTEGER
+        FOR k = 0 TO m - 1
+            px[k] = (k * WEG_SCHRITT - halb) / 44100.0 * 19.0 * IIF(vonLinks, 1.0, -1.0)
+            py[k] = 0.4
+            pz[k] = 1.5
+        NEXT
+        DIM i AS INTEGER
+        FOR i = 0 TO n - 1
+            vL[i] = vL[i] * MIN(1.0, i / 20000.0) * MIN(1.0, (n - i) / 20000.0)
+        NEXT
+        raumklang(vL, n, px, py, pz, 1.0, muL, muR, haL, haR, ecL, ecR, ab - halb, laut, 0.35, 0.1, feld(REST_N), feld(8))
+    END SUB
+
+    ' Ein kurzer Akkord, der im Echo von Seite zu Seite springt
+    SUB stoss(ab AS INTEGER, nr AS INTEGER, laut AS FLOAT, hz AS FLOAT, pan AS FLOAT, pump AS FLOAT)
+        DIM n AS INTEGER : n = 15000
+        leeren(vL, vR, n)
+        DIM k AS INTEGER
+        FOR k = 0 TO 3
+            saegen(vL, vR, n, tonHz(noten.akkTon(nr, k)), 3, 9.0, 0.7, 0.4, 0.0, 0.0, nr * 4 + k + 60)
+        NEXT
+        tiefpass(vL, n, hz, 1.8, 0.002, 0.09, 0.0, 2.0) : tiefpass(vR, n, hz * 1.04, 1.8, 0.002, 0.09, 0.0, 2.0)
+        hochpass(vL, n, 260.0) : hochpass(vR, n, 260.0)
+        huelle(vL, vR, n, n, 0.002, 0.1, 0.0, 0.05)
+        insMusik(n, ab, laut, pan, 0.45, 1.1, pump)
+    END SUB
+
+    ' Die grosse Stimme in den Hoehepunkten: zwei Saegen und ein Rechteck eine
+    ' Oktave tiefer, angezerrt, das Filter singt mit; sie gleitet von Ton zu Ton.
+    SUB leitstimme(ab AS INTEGER, midi AS INTEGER, vorher AS INTEGER, achtel AS INTEGER, laut AS FLOAT, hz AS FLOAT, pump AS FLOAT)
+        DIM n0 AS INTEGER : n0 = achtel * 2 * SCHRITT - 500
+        DIM n AS INTEGER : n = n0 + 12000
+        leeren(vL, vR, n)
+        DIM gleit AS FLOAT : gleit = 0.0
+        IF vorher > 0 THEN gleit = CLAMP(vorher - midi, -7, 7) * 0.7
+        saegen(vL, vR, n, tonHz(midi), 4, 11.0, 0.55, 0.8, gleit, 0.07, midi)
+        saegen(vL, vR, n, tonHz(midi - 12), 2, 5.0, 0.25, 0.55, gleit, 0.0, midi + 70)
+        tiefpass(vL, n, hz, 1.5, 0.006, 0.28, 0.3, 2.1) : tiefpass(vR, n, hz * 1.03, 1.5, 0.006, 0.28, 0.3, 2.1)
+        saettigen(vL, n, 1.7) : saettigen(vR, n, 1.7)
+        hochpass(vL, n, 210.0) : hochpass(vR, n, 210.0)
+        huelle(vL, vR, n, n0, 0.004, 0.5, 0.75, 0.06)
+        insMusik(n, ab, laut, 0.0, 0.32, 0.42, pump)
+    END SUB
+
+    ' --- Die drei wandernden Stimmen, mono in ihren Bus ----------------------------------
+    ' Die Glocke: ein Zupfen mit Metall darin
+    SUB glocke(ab AS INTEGER, midi AS INTEGER, laut AS FLOAT, hell AS FLOAT)
+        DIM n AS INTEGER : n = INT(2.6 * RATE)
+        DIM f AS FLOAT : f = tonHz(midi)
+        leeren(vL, vR, n)
+        saegen(vL, vR, n, f, 2, 7.0, 0.0, 0.42, 0.0, 0.0, midi)
+        tiefpass(vL, n, 420.0 + 1200.0 * hell, 2.6, 0.001, 0.09, 0.0, 1.8)
+        teilton(vL, vR, n, f, 0.42, 0.7, 0.0)
+        teilton(vL, vR, n, f * 2.0, 0.2, 0.45, 0.0)
+        teilton(vL, vR, n, f * 3.0, 0.07 + 0.08 * hell, 0.25, 0.0)
+        teilton(vL, vR, n, f * 5.4, 0.05 + 0.07 * hell, 0.05, 0.0)
+        huelle(vL, vR, n, n - 6000, 0.0012, 20.0, 0.9, 0.05)
+        mischen(st0, st0, vL, vL, n, ab, laut * 0.5, 0.0, 0.0, pumpe)
+    END SUB
+
+    SUB zupfen(ab AS INTEGER, midi AS INTEGER, laut AS FLOAT, hz AS FLOAT)
+        DIM n AS INTEGER : n = 15000
+        leeren(vL, vR, n)
+        saegen(vL, vR, n, tonHz(midi), 2, 9.0, 0.0, 0.75, 0.0, 0.0, midi + 7)
+        tiefpass(vL, n, hz, 2.6, 0.001, 0.07, 0.0, 2.6)
+        hochpass(vL, n, 220.0)
+        huelle(vL, vR, n, n, 0.0012, 0.12, 0.0, 0.05)
+        mischen(st1, st1, vL, vL, n, ab, laut * 0.5, 0.0, 0.0, pumpe)
+    END SUB
+
+    ' Eine Menschenstimme, fast: Saegen durch die Formanten von "uh" nach "ah"
+    SUB singen(ab AS INTEGER, midi AS INTEGER, vorher AS INTEGER, halbe AS INTEGER, laut AS FLOAT)
+        DIM n0 AS INTEGER : n0 = halbe * 8 * SCHRITT - 2500
+        DIM n AS INTEGER : n = n0 + 22000
+        DIM gleit AS FLOAT : gleit = 0.0
+        IF vorher > 0 THEN gleit = CLAMP(vorher - midi, -5, 5) * 0.8
+        leeren(vL, vR, n)
+        saegen(vL, vR, n, tonHz(midi), 4, 9.0, 0.0, 0.9, gleit, 0.2, midi + 200)
+        formanten(vL, n, 0.1, 0.9)
+        hochpass(vL, n, 200.0)
+        huelle(vL, vR, n, n0, 0.14, 1.5, 0.85, 0.16)
+        mischen(st2, st2, vL, vL, n, ab, laut, 0.0, 0.0, pumpe)
+    END SUB
+
+    ' Die Stimmen auf ihre Wege schicken, `n` Werte ab Takt `takt`
+    SUB imRaum(n AS INTEGER)
+        DIM laut AS FLOAT : laut = 0.78
+        DIM hall AS FLOAT : hall = 0.24
+        DIM echo AS FLOAT : echo = 0.22
+        IF takt < AB_SCHLUCHT OR (takt >= AB_GEODE AND takt < AB_DOM) OR takt >= AB_MORGEN THEN
+            laut = 0.5 : hall = 0.4 : echo = 0.32
+        END IF
+        DIM v AS INTEGER
+        DIM k AS INTEGER
+        FOR v = 0 TO 2
+            FOR k = 0 TO n \ WEG_SCHRITT + 1
+                wege.ort(v, takt + k * WEG_SCHRITT / TAKT_N)
+                ortX[k] = wege.x : ortY[k] = wege.y : ortZ[k] = wege.z
+            NEXT
+            SELECT CASE v
+                CASE 0 : raumklang(st0, n, ortX, ortY, ortZ, 0.0, muL, muR, haL, haR, ecL, ecR, 0, laut, hall, echo, re0, zu0)
+                CASE 1 : raumklang(st1, n, ortX, ortY, ortZ, 0.0, muL, muR, haL, haR, ecL, ecR, 0, laut, hall * 0.6, echo, re1, zu1)
+                CASE 2 : raumklang(st2, n, ortX, ortY, ortZ, 0.0, muL, muR, haL, haR, ecL, ecR, 0, laut, hall * 1.4, echo * 0.5, re2, zu2)
+            END SELECT
+        NEXT
+        ruecken(st0) : ruecken(st1) : ruecken(st2)
+    END SUB
+
+    ' --- Die Partitur: ein Takt -------------------------------------------------------------
+    ' `ab` ist der Anfang des Takts im Fenster.
+    SUB taktSchreiben(t AS INTEGER, ab AS INTEGER)
+        DIM nr AS INTEGER : nr = noten.akkordNr(t)
+        DIM g AS INTEGER : g = noten.grund[nr]
+        DIM s AS INTEGER
+        DIM k AS INTEGER
+        DIM zwei AS BOOLEAN : zwei = (t MOD 2 = 0)
+        DIM groove AS BOOLEAN : groove = (t >= AB_SCHLUCHT AND t < 63) OR (t >= AB_DOM AND t < AB_MORGEN)
+        DIM gross AS BOOLEAN : gross = (t >= AB_UHRWERK AND t < AB_PLATTE) OR (t >= AB_DOM AND t < AB_SAEULEN) OR (t >= 112 AND t < AB_MORGEN)
+        DIM karg AS BOOLEAN : karg = (t >= AB_PLATTE AND t < AB_GEODE)
+        DIM ruhe AS BOOLEAN : ruhe = (t >= AB_GEODE AND t < AB_DOM)
+
+        ' --- Schlagzeug ---
+        FOR k = 0 TO 3
+            IF noten.kickAn(t, k) THEN kick(ab + k * SCHLAG_N, 0.66)
+        NEXT
+        IF groove THEN
+            FOR s = 0 TO 15
+                DIM wo AS INTEGER : wo = ab + s * SCHRITT
+                DIM lfd AS INTEGER : lfd = t * 16 + s
+                ' die ungeraden Sechzehntel kommen eine Spur zu spaet: es wiegt
+                IF s MOD 2 = 1 THEN wo = wo + 380
+                DIM still AS BOOLEAN : still = NOT noten.kickAn(t, s \ 4)
+                IF still THEN CONTINUE
+                IF s MOD 4 = 2 AND t >= 20 AND NOT (karg AND t < 56) THEN becken(wo, 0.06, IIF(gross, 0.66, 0.6), 0.1, lfd)
+                ' das geschlossene Becken laeuft in anderthalb Takten einmal von
+                ' links nach rechts und zurueck
+                IF s MOD 4 <> 2 AND t >= 18 THEN
+                    becken(wo + INT(streu(lfd) * 80.0), 0.012 + 0.012 * streu(s + t), IIF(s MOD 4 = 0, 0.26, 0.44) * (0.75 + 0.5 * streu(lfd * 5)), 0.85 * SIN(lfd * 0.2618), lfd + 5000)
+                END IF
+                IF (s = 4 OR s = 12) AND t >= 24 AND NOT karg THEN klatschen(wo, IIF(gross, 0.62, 0.46), lfd)
+                IF s = 12 AND karg AND t >= 52 THEN klatschen(wo, 0.34, lfd)
+            NEXT
+            ' Toene aus Holz: drei gegen vier, links, Mitte, rechts
+            IF t < AB_UHRWERK OR karg OR (t >= AB_SAEULEN AND t < 112) THEN
+                FOR s = 0 TO 15
+                    k = t * 16 + s
+                    IF k MOD 3 = 2 THEN klack(ab + s * SCHRITT, 520.0 + 170.0 * ((k \ 3) MOD 4), 0.6, ((k \ 3) MOD 3 - 1) * 0.9, 0.3)
+                NEXT
+            END IF
+            ' Fuellung am Ende jeder Achttaktgruppe, sie rollt von links nach rechts
+            IF t MOD 8 = 7 AND t <> 63 THEN
+                FOR k = 0 TO 5
+                    tom(ab + (10 + k) * SCHRITT, g + IIF(g < 34, 24, 12) - (k \ 2) * 5, 0.2 + 0.03 * k, -0.9 + 0.36 * k)
+                NEXT
+            END IF
+        END IF
+        ' Das Uhrwerk: tick ganz links, tack ganz rechts, das Pendel im Bild
+        IF (t >= 28 AND t < AB_PLATTE) OR (t >= 56 AND t < 63) THEN
+            klack(ab, 1900.0, 0.8, -1.0, 0.35)
+            klack(ab + 8 * SCHRITT, 1500.0, 0.8, 1.0, 0.35)
+            FOR s = 1 TO 15 STEP 2
+                klack(ab + s * SCHRITT, 3300.0 + 300.0 * (s MOD 3), 0.16, IIF((s \ 2) MOD 2 = 0, -0.8, 0.8), 0.2)
+            NEXT
+        END IF
+
+        ' --- Bass ---
+        IF (t >= AB_SCHLUCHT AND t < 63) OR (t >= AB_DOM AND t < AB_MORGEN + 2) THEN
+            DIM offen AS FLOAT
+            IF t < AB_UHRWERK THEN
+                offen = 0.05 + (t - AB_SCHLUCHT) / 30.0
+            ELSEIF t < AB_PLATTE THEN
+                offen = 0.65
+            ELSEIF karg THEN
+                offen = 0.2 + 0.5 * (0.5 - 0.5 * COS((t - AB_PLATTE) * 0.785))
+            ELSE
+                offen = IIF(gross, 0.75, 0.4)
+            END IF
+            FOR s = 0 TO 15
+                k = noten.bassMuster[s]
+                IF k = 0 OR NOT noten.kickAn(t, s \ 4) THEN CONTINUE
+                ' 2 = Oktave, 3 = Quinte
+                bass(ab + s * SCHRITT, g + IIF(k = 2, 12, IIF(k = 3, 7, 0)), 0.9, IIF(k = 1, 0.6, 0.45), offen + IIF(k > 1, 0.15, 0.0))
+            NEXT
+        END IF
+        IF zwei AND gross THEN knurren(ab, g, IIF(t = 46 OR t = 102, 1, 2), 0.15, IIF(t < AB_PLATTE, 500.0, 720.0), nr + 20)
+        ' tiefer Grundton, wo keine Bassdrum spielt
+        IF zwei AND (t < AB_SCHLUCHT OR ruhe OR (t >= AB_MORGEN AND t <= AB_MORGEN + 8)) AND t <> 78 THEN
+            DIM tn AS INTEGER : tn = IIF(t = AB_MORGEN + 8, 5, 2) * TAKT_N
+            leeren(vL, vR, tn)
+            teilton(vL, vR, tn, tonHz(g), 0.5, 30.0, 0.0)
+            teilton(vL, vR, tn, tonHz(g + 12), 0.3, 30.0, 0.3)
+            huelle(vL, vR, tn, tn - 40000, 0.5, 4.0, 0.85, 0.25)
+            insMusik(tn, ab, IIF(t < 8, 0.2, 0.28), 0.0, 0.0, 0.0, 0.0)
+        END IF
+
+        ' --- Flaechen und Chor ---
+        IF zwei AND NOT karg AND t < AB_MORGEN + 8 THEN
+            DIM fl AS FLOAT : fl = 0.13
+            DIM fz AS FLOAT : fz = 1300.0
+            DIM fp AS FLOAT : fp = 0.0
+            IF t >= AB_SCHLUCHT AND t < AB_UHRWERK THEN
+                fl = 0.15 : fz = 900.0 + 90.0 * (t - AB_SCHLUCHT) : fp = 0.6
+            ELSEIF gross THEN
+                fl = 0.2 : fz = 4200.0 : fp = 0.65
+            ELSEIF t >= AB_SAEULEN AND t < 112 THEN
+                fl = 0.17 : fz = 1500.0 : fp = 0.6
+            ELSEIF ruhe THEN
+                fl = 0.14 : fz = 1200.0 * 2.0 ^ (MAX(0, t - 70) / 6.0)
+            END IF
+            flaeche(ab, nr, 2, fl, fz, fp, 0.5, t * TAKT_N)
+        END IF
+        IF t = AB_MORGEN + 8 THEN flaeche(ab, 0, 4, 0.16, 1300.0, 0.0, 0.7, t * TAKT_N)
+        IF zwei THEN
+            IF t >= 72 AND t < AB_DOM THEN chor(ab, nr, 2, 0.12, 0.0, 0.7, 0.0)
+            IF t >= 96 AND t < AB_SAEULEN THEN chor(ab, nr, 2, 0.2, 0.4, 1.0, 0.55)
+            IF t >= 120 AND t < AB_MORGEN THEN chor(ab, nr, 2, 0.2, 0.4, 1.0, 0.55)
+            IF t >= AB_MORGEN AND t < AB_MORGEN + 8 THEN chor(ab, nr, 2, 0.1, 0.4, 0.0, 0.0)
+        END IF
+        ' im Kargen steht nur ein tiefer Doppelton, der kreist
+        IF karg AND zwei THEN knurren(ab, g + 12, 2, 0.07, 420.0, nr + 90)
+
+        ' --- Stoesse, die im Echo springen ---
+        IF (t >= AB_SCHLUCHT + 4 AND t < 62) OR (t >= AB_SAEULEN AND t < 112) OR (t >= AB_GEODE AND t < 70) THEN
+            DIM sl AS FLOAT : sl = IIF(gross, 0.13, IIF(ruhe, 0.1, 0.3))
+            DIM sz AS FLOAT : sz = 480.0 + 420.0 * (0.5 - 0.5 * COS(t * 0.3927))
+            stoss(ab + 3 * SCHRITT, nr, sl, sz, -0.75, 0.3)
+            IF NOT zwei THEN stoss(ab + 11 * SCHRITT, nr, sl * 0.85, sz * 1.15, 0.75, 0.3)
+        END IF
+
+        ' --- Die drei Stimmen ---
+        DIM ton AS INTEGER
+        DIM davor AS INTEGER
+        FOR s = 0 TO 15
+            wo = ab + s * SCHRITT
+            ton = noten.stimmTon(0, t, s)
+            IF ton > 0 THEN
+                DIM gl AS FLOAT : gl = 0.62
+                IF t < 8 THEN gl = 0.7
+                IF gross THEN gl = 0.5
+                IF karg OR (t >= AB_SAEULEN AND t < 112) THEN gl = 0.36
+                glocke(wo, ton, gl, IIF(ruhe OR t < AB_SCHLUCHT OR t >= AB_MORGEN, 0.25, 0.6))
+                IF gross OR t >= AB_MORGEN + 8 THEN glocke(wo, ton + 12, gl * 0.4, 0.3)
+            END IF
+            ton = noten.stimmTon(1, t, s)
+            IF ton > 0 THEN
+                DIM zl AS FLOAT : zl = 0.4
+                DIM zz AS FLOAT : zz = 700.0 + 500.0 * SIN(t * 0.3927)
+                IF t < AB_SCHLUCHT THEN
+                    zl = 0.3 : zz = 500.0
+                ELSEIF t < AB_UHRWERK THEN
+                    zz = noten.wegZwischen(t, 16, 32, 300.0, 1300.0)
+                ELSEIF ruhe THEN
+                    zl = 0.12 + 0.02 * (t - 70) : zz = noten.wegZwischen(t, 70, 80, 220.0, 1900.0)
+                ELSEIF gross THEN
+                    zl = 0.4 : zz = 1900.0
+                ELSEIF t >= AB_MORGEN THEN
+                    zl = 0.24 : zz = noten.wegZwischen(t, 128, 136, 900.0, 260.0)
+                END IF
+                zupfen(wo, ton, zl, zz)
+            END IF
+            ton = noten.stimmTon(2, t, s)
+            IF ton > 0 THEN
+                k = (t MOD 16) * 2 + s \ 8
+                davor = 0
+                IF k > 0 THEN davor = noten.gegen[k - 1]
+                DIM halbe AS INTEGER : halbe = 1
+                IF s = 0 THEN
+                    IF noten.gegen[k + 1] = ton THEN halbe = 2
+                END IF
+                singen(wo, ton, davor, halbe, IIF(gross, 0.75, IIF(karg, 0.6, 0.85)))
+            END IF
+        NEXT
+
+        ' --- Die grosse Stimme ---
+        IF (t >= AB_DOM AND t < AB_SAEULEN) OR (t >= 112 AND t < AB_MORGEN) OR (t >= 76 AND t < AB_DOM) THEN
+            DIM tt AS INTEGER : tt = noten.themaTakt(t)
+            FOR s = 0 TO 7
+                ton = noten.thema[tt * 8 + s]
+                IF ton <= 0 THEN CONTINUE
+                davor = 0
+                FOR k = 1 TO 8
+                    IF tt * 8 + s - k < 0 THEN EXIT FOR
+                    IF noten.thema[tt * 8 + s - k] > 0 THEN
+                        davor = noten.thema[tt * 8 + s - k]
+                        EXIT FOR
+                    END IF
+                NEXT
+                IF t < AB_DOM THEN
+                    leitstimme(ab + s * 2 * SCHRITT, ton, davor, noten.themaLang(tt * 8 + s), 0.06 + 0.03 * (t - 76), 350.0 * 2.0 ^ ((t - 76) * 0.6), 0.0)
+                ELSE
+                    leitstimme(ab + s * 2 * SCHRITT, ton, davor, noten.themaLang(tt * 8 + s), 0.24, IIF(t >= 96 AND t < AB_SAEULEN OR t >= 120, 3900.0, 2600.0), 0.35)
+                END IF
+            NEXT
+        END IF
+
+        ' --- Wueste: Wind und Sand ---
+        IF t MOD 4 = 0 AND (t < AB_SCHLUCHT OR (t >= AB_MORGEN - 4 AND t < TAKTE - 4)) THEN wind(ab, 6, 0.4, 3.0, t * TAKT_N, t + 3)
+        IF t < AB_SCHLUCHT OR t >= AB_MORGEN THEN
+            IF t < TAKTE - 2 THEN rieseln(ab, TAKT_N, 50, 0.28, t * 400)
+        END IF
+        IF karg THEN rieseln(ab, TAKT_N, 220 - 80 * (t MOD 2), 0.26, t * 400)
+        IF ruhe AND zwei THEN
+            FOR k = 0 TO 3
+                glas(ab + INT(streu(t * 11 + k) * 30.0) * SCHRITT, noten.akkTon(nr, 8 + INT(streu(t * 13 + k) * 3.9)), 0.07 + 0.04 * streu(t + k * 19), 1.8 * (streu(t * 3 + k) - 0.5), 0.0)
+            NEXT
+        END IF
+
+        ' --- Uebergaenge: etwas fliegt vorbei, genau am Schnitt ---
+        IF t = AB_SCHLUCHT - 2 OR t = 38 OR t = AB_PLATTE - 2 OR t = 94 OR t = 126 THEN vorbei(ab + 2 * TAKT_N, noten.grund[noten.akkordNr(t + 2)] + 24, 0.7, (t \ 2) MOD 2 = 0, t)
+        IF t = AB_UHRWERK - 2 OR t = AB_DOM - 2 OR t = AB_SAEULEN - 2 OR t = 110 THEN vorbei(ab + 2 * TAKT_N - 2 * SCHRITT, noten.grund[noten.akkordNr(t + 2)] + 24, 0.85, (t \ 2) MOD 2 = 0, t)
+        IF t = AB_SCHLUCHT OR t = AB_PLATTE OR t = AB_GEODE OR t = AB_SAEULEN OR t = AB_MORGEN THEN einsatz(ab, 0.6, t)
+        IF t = AB_UHRWERK OR t = AB_DOM OR t = 112 THEN einsatz(ab, 1.0, t)
+        IF t = 24 OR t = 40 OR t = 88 OR t = 96 OR t = 120 THEN einsatz(ab, 0.45, t)
+        IF t = AB_GEODE THEN schwall(ab, 3 * TAKT_N, 5000.0, 250.0, 0.9, FALSE, 0.25, 0.5, t)
+        IF t = 30 OR t = 110 THEN schwall(ab, 2 * TAKT_N, 400.0, 7000.0, 1.2, TRUE, 0.26, 0.3, t)
+        IF t = 76 THEN
+            schwall(ab, 4 * TAKT_N - SCHLAG_N, 300.0, 9000.0, 1.3, TRUE, 0.36, 0.35, t)
+            zug(ab, 4 * TAKT_N - SCHLAG_N, 55, 0.14)
+        END IF
+        ' der Wirbel: Viertel, Achtel, Sechzehntel, er kreist immer schneller;
+        ' das letzte Viertel schweigt
+        IF t >= 76 AND t < AB_DOM THEN
+            DIM schritt2 AS INTEGER : schritt2 = IIF(t < 78, 4, IIF(t < 79, 2, 1))
+            FOR s = 0 TO IIF(t = 79, 11, 15) STEP schritt2
+                DIM u AS FLOAT : u = (t - 76 + s / 16.0) / 4.0
+                wirbelSchlag(ab + s * SCHRITT, 0.08 + 0.2 * u, u, t * 16 + s, 0.85 * SIN(u * u * 26.0))
+            NEXT
+        END IF
+    END SUB
+
+    ' --- Ausschreiben ---
+    DIM takt AS INTEGER
+
+    SUB Init(abTakt AS INTEGER)
+        SUPER.Init()
+        noten = NEW Partitur()
+        wege = NEW Wege()
+        kickL = feld(KICK_N)
+        kickBauen(kickL)
+        st0 = feld(FENSTER_N) : st1 = feld(FENSTER_N) : st2 = feld(FENSTER_N)
+        ortX = feld(BLOCK_N \ WEG_SCHRITT + 4)
+        ortY = feld(BLOCK_N \ WEG_SCHRITT + 4)
+        ortZ = feld(BLOCK_N \ WEG_SCHRITT + 4)
+        re0 = feld(REST_N) : re1 = feld(REST_N) : re2 = feld(REST_N)
+        zu0 = feld(8) : zu1 = feld(8) : zu2 = feld(8)
+        takt = abTakt
+        ' die Schwankung im Hall an der Stelle, an der sie waere
+        hZ[9] = abTakt * TAKT_N / 16.0 * 0.00137
+    END SUB
+
+    ' Die naechsten acht Takte (hoechstens bis `bis`) nach `aus` ab `ausAb`
+    SUB block(bis AS INTEGER, aus AS BUFFER, ausAb AS INTEGER)
+        DIM anz AS INTEGER : anz = MIN(BLOCK_TAKTE, bis - takt)
+        DIM gr[9] AS FLOAT
+        DIM tr[9] AS FLOAT
+        DIM du[9] AS FLOAT
+        DIM fa[9] AS FLOAT
+        DIM k AS INTEGER
+        FOR k = 0 TO anz - 1
+            IF takt + k < TAKTE THEN taktSchreiben(takt + k, k * TAKT_N)
+        NEXT
+        imRaum(anz * TAKT_N)
+        FOR k = 0 TO 8
+            gr[k] = noten.musikGrenze(takt + k)
+            tr[k] = noten.trommelGrenze(takt + k)
+            fa[k] = noten.faderBei(takt + k)
+            du[k] = IIF(takt + k >= AB_SCHLUCHT AND noten.kickAn(takt + k, 0), 0.5, 0.0)
+        NEXT
+        blockFertig(anz * TAKT_N, gr, tr, du, fa, noten.nachhallBei(takt), aus, ausAb)
+        takt = takt + anz
+    END SUB
+END CLASS
+
+' --- Die Spur rechnen -----------------------------------------------------------------------
+' Ein Auftrag rechnet die Takte `von` bis `bis` und legt sie als rohe Werte
+' in eine Datei. Er beginnt acht Takte frueher: so sind Nachhall, Echo und
+' Kompressor an der Nahtstelle schon dort, wo sie beim Durchrechnen waeren.
+CONST SPUR_TAKTE = 146
+
+FUNCTION spurTeil(von AS INTEGER, bis AS INTEGER, datei AS STRING) AS STRING
+    DIM vor AS INTEGER : vor = IIF(von > 0, BLOCK_TAKTE, 0)
+    DIM sp AS Spieler : sp = NEW Spieler(von - vor)
+    DIM b AS BUFFER : b = BUFFER_NEW((bis - von + vor) * TAKT_N * 4)
+    WHILE sp.takt < bis
+        sp.block(bis, b, (sp.takt - von + vor) * TAKT_N * 4)
+        ' ein Zeichen je Block: daran sieht das Startbild, wie weit wir sind
+        FILE_APPEND(datei + ".n", ".")
+    WEND
+    FILE_WRITE_BYTES(datei, BUFFER_SLICE(b, vor * TAKT_N * 4, BUFFER_LEN(b)))
+    RETURN "fertig"
+END FUNCTION
+
+' Der Kopf einer WAV-Datei: Stereo, 16 Bit
+FUNCTION wavKopf(bytes AS INTEGER) AS BUFFER
+    DIM k AS BUFFER : k = BUFFER_FROM_STRING("RIFF....WAVEfmt ....................data....")
+    BUFFER_SET_U32(k, 4, 36 + bytes)
+    BUFFER_SET_U32(k, 16, 16)
+    BUFFER_SET_U16(k, 20, 1)
+    BUFFER_SET_U16(k, 22, 2)
+    BUFFER_SET_U32(k, 24, RATE)
+    BUFFER_SET_U32(k, 28, RATE * 4)
+    BUFFER_SET_U16(k, 32, 4)
+    BUFFER_SET_U16(k, 34, 16)
+    BUFFER_SET_U32(k, 40, bytes)
+    RETURN k
+END FUNCTION
