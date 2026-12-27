@@ -177,12 +177,19 @@ nichts darueber, ob gezeichnet wird.** Wenn Geometrie verschwindet, ist
   `build_wasm.py` loescht die Ausgabe jetzt selbst, sobald sich die Flags
   aendern (`erzwinge_relink`) -- und ebenso, wenn sich `program.dh` oder
   `assets/` geaendert haben, denn beides steckt in `dhrt.data`, das erst beim
-  Linken entsteht. Geloescht wird auch in `deps/`: dort liegt das eigentliche
-  Ergebnis, oben nur eine Kopie. Mit `CARGO_TARGET_DIR` (noetig, wenn der Pfad
-  des Repositorys ein Leerzeichen hat, das bricht die Flags von emcc) sucht
-  und kopiert das Skript dort; ein relativer Wert gilt vom Ausgabeordner aus.
+  Linken entsteht. Geloescht wird auch dort, wo das eigentliche Ergebnis liegt
+  (oben ist nur eine Kopie): in `deps/`, seit cargo 1.100 in
+  `build/drachenhauch_runtime/<pruefsumme>/out/`. Mit `CARGO_TARGET_DIR`
+  (noetig, wenn der Pfad des Repositorys ein Leerzeichen hat, das bricht die
+  Flags von emcc) sucht und kopiert das Skript dort; ein relativer Wert gilt
+  vom Ausgabeordner aus.
   Fehlt danach `dhrt.js`, `dhrt.wasm` oder (mit Assets) `dhrt.data`, meldet
   es einen Fehler statt "Fertig".
+* **Die `.wasm` nannte den Ordner des Nutzers.** Jede Fehlerstelle einer Crate
+  traegt ihren vollen Pfad ins Programm, und damit stand der Name des
+  Benutzerkontos hundertfach in einer Datei fuer die Website. `build_wasm.py`
+  kuerzt die Ordner jetzt (`--remap-path-prefix`, `ohne_bauordner`) und den Namen
+  des Datenpakets in `dhrt.js`. Eigene `RUSTFLAGS` bleiben erhalten.
 * **Der Status "fertig" im Playground luegt bei Grafik-Programmen.** ASYNCIFY
   laesst `callMain` schon beim ersten Bild zurueckkehren; das Programm laeuft
   danach weiter. Wer daraus "das Programm ist zu Ende" liest, sucht Fehler an

@@ -228,7 +228,7 @@ def _print_manual(info: dict, out_dir: str | Path = WEB) -> None:
     print(f"  cargo build --manifest-path {CRATE / 'Cargo.toml'} \\")
     print(f"    --target {TARGET} --features \"{FEATURES}\" --release")
     print(f"  -> {release_ordner(out_dir).as_posix()}/dhrt.{{js,wasm}} "
-          "(und deps/dhrt.data) nach web/ kopieren")
+          "(und dhrt.data aus build/.../out/ oder deps/) nach web/ kopieren")
 
 
 def copy_source(dh_path: str | Path, out_dir: str | Path = WEB) -> Path:
@@ -307,6 +307,60 @@ def release_ordner(out_dir: str | Path = WEB, env=None) -> Path:
     return basis / TARGET / "release"
 
 
+def ausgabe_ordner(rel: Path) -> list:
+    """Alle Ordner, in denen Ergebnisse des Linkers liegen koennen.
+
+    Oben in `release/` liegen Kopien. Das Original liegt bei aelterem cargo in
+    `deps/`, seit cargo 1.100 in `build/<paket>/<pruefsumme>/out/` -- und
+    `dhrt.data` (von emscripten, cargo kennt sie nicht) NUR dort. Der zuletzt
+    beschriebene Ordner steht vorn: zu jedem Satz Schalter gibt es einen.
+    """
+    rel = Path(rel)
+    neu = [p for p in (rel / "build").glob("drachenhauch_runtime*/*/out") if p.is_dir()]
+    def zeit(p: Path) -> int:
+        return max((f.stat().st_mtime_ns for f in p.glob("dhrt.*")), default=0)
+    return [rel, *sorted(neu, key=zeit, reverse=True), rel / "deps"]
+
+
+def ohne_bauordner(env: dict) -> str:
+    """rustc-Schalter, die die Ordner dieses Rechners aus der `.wasm` halten.
+
+    Jede Fehlerstelle einer Crate traegt ihren vollen Pfad ins Programm, und
+    der beginnt mit dem Ordner des Nutzers -- sein Name stand so hundertfach
+    in einer Datei, die auf eine Website soll. Gemeldet wird weiter die Datei
+    der Crate, nur ohne den Weg dorthin.
+
+    Als CARGO_ENCODED_RUSTFLAGS (Trenner 0x1f), weil RUSTFLAGS an Leerzeichen
+    zerfaellt und ein Nutzerordner eins haben kann. Was der Aufrufer selbst
+    gesetzt hat, bleibt davor stehen. Der letzte passende Schalter gewinnt:
+    erst der weite Ordner, dann die engeren.
+    """
+    flags = [f for f in env.get("CARGO_ENCODED_RUSTFLAGS", "").split("\x1f") if f]
+    if not flags:
+        flags = env.get("RUSTFLAGS", "").split()
+    cargo_home = env.get("CARGO_HOME") or str(Path.home() / ".cargo")
+    for ordner, name in ((Path.home(), "home"), (cargo_home, "cargo"), (ROOT, "drachenhauch")):
+        flags.append(f"--remap-path-prefix={ordner}={name}")
+    return "\x1f".join(flags)
+
+
+def paketname_kuerzen(js: Path) -> bool:
+    """`dhrt.js` nennt das Datenpaket mit dem vollen Pfad des Bauordners.
+    Geladen wird es unter `dhrt.data` neben der Seite; der Pfad ist nur ein
+    Name, und auf einer Website hat er nichts zu suchen."""
+    text = js.read_text(encoding="utf-8")
+    marke = 'PACKAGE_NAME="'
+    ab = text.find(marke)
+    if ab < 0:
+        return False
+    ab += len(marke)
+    pfad = text[ab:text.index('"', ab)]
+    if not pfad.endswith("/dhrt.data"):
+        return False
+    js.write_bytes(text.replace(pfad, "dhrt.data").encode("utf-8"))
+    return True
+
+
 def paket_stempel(out_dir: str | Path) -> str:
     """Was in das Datenpaket geht (`program.dh` und `assets/`), als Text aus
     Weg, Groesse und Aenderungszeit je Datei. Aendert sich eins davon, muss neu
@@ -341,14 +395,15 @@ def erzwinge_relink(flags: str, rel: Path | None = None, paket: str = "") -> boo
     Das Loeschen der Ausgabe ist der einfachste Zwang -- cargo linkt neu, sobald
     sie fehlt, kompiliert aber nichts unnoetig neu. Geloescht wird auch in
     `deps/`: dort liegt das eigentliche Ergebnis des Linkers, oben nur eine
-    Kopie -- fehlte nur die, holte cargo sie aus `deps/` zurueck, ohne zu linken.
+    Kopie -- fehlte nur die, holte cargo sie aus `deps/` zurueck, ohne zu linken
+    (seit cargo 1.100 aus `build/.../out/`, siehe `ausgabe_ordner`).
     """
     rel = release_ordner() if rel is None else Path(rel)
     stempel = rel / "emcc_flags.txt"
     inhalt = flags + "\n--\n" + paket
     if stempel.exists() and stempel.read_text(encoding="utf-8") == inhalt:
         return False
-    for ordner in (rel, rel / "deps"):
+    for ordner in ausgabe_ordner(rel):
         for muster in ("dhrt.js", "dhrt.wasm", "dhrt.data", "dhrt"):
             (ordner / muster).unlink(missing_ok=True)
     rel.mkdir(parents=True, exist_ok=True)
@@ -374,6 +429,7 @@ def build(dh_path: str | Path, out_dir: str | Path = WEB) -> int:
     env = dict(os.environ)
     # emscripten-Flags (absolute Embed-Pfade -> CWD-unabhaengig).
     env["EMCC_CFLAGS"] = " ".join(emcc_flags(out_dir))
+    env["CARGO_ENCODED_RUSTFLAGS"] = ohne_bauordner(env)
     rel = release_ordner(out_dir, env)
     if erzwinge_relink(env["EMCC_CFLAGS"], rel, paket_stempel(out_dir)):
         print("Flags oder Datenpaket geaendert -- es wird neu gelinkt.")
@@ -385,16 +441,16 @@ def build(dh_path: str | Path, out_dir: str | Path = WEB) -> int:
         print("cargo build fehlgeschlagen (siehe oben).")
         return rc
     # dhrt.data entsteht nur mit --preload-file (also wenn Assets dabei sind)
-    # und liegt bei den deps, nicht neben der .wasm -- ohne sie fehlen dem
-    # Programm im Browser alle Dateien.
+    # und liegt beim Original des Linkers, nicht neben der .wasm (siehe
+    # ausgabe_ordner) -- ohne sie fehlen dem Programm im Browser alle Dateien.
     mit_paket = (Path(out_dir) / "assets").is_dir()
     fehlt = []
     for name in ("dhrt.js", "dhrt.wasm", "dhrt.data"):
-        src = rel / name
-        if not src.exists():
-            src = rel / "deps" / name
-        if src.exists():
+        src = next((o / name for o in ausgabe_ordner(rel) if (o / name).exists()), None)
+        if src is not None:
             shutil.copy2(src, Path(out_dir) / name)
+            if name == "dhrt.js":
+                paketname_kuerzen(Path(out_dir) / name)
             print(f"kopiert: {Path(out_dir) / name} "
                   f"({src.stat().st_size / 1048576:.1f} MB)")
         elif name == "dhrt.data" and not mit_paket:
@@ -405,7 +461,7 @@ def build(dh_path: str | Path, out_dir: str | Path = WEB) -> int:
     if fehlt:
         # Nicht still "Fertig" sagen: im Ausgabeordner laege sonst der alte
         # Stand, und der Browser zeigte ihn, ohne dass es auffaellt.
-        print(f"FEHLER: {', '.join(fehlt)} nicht gefunden in {rel} (oder deps/) "
+        print(f"FEHLER: {', '.join(fehlt)} nicht gefunden in {rel} (auch nicht in build/ und deps/) "
               "-- der Ausgabeordner ist NICHT aktualisiert.")
         return 2
     print("\nFertig. Lokal testen:  py -m http.server -d web 8000  ->  http://localhost:8000")

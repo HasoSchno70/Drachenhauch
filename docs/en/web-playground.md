@@ -177,12 +177,18 @@ nothing about whether anything is drawn.** When geometry disappears,
   `build_wasm.py` now deletes the output itself as soon as the flags change
   (`erzwinge_relink`) -- and likewise when `program.dh` or `assets/` have
   changed, because both live in `dhrt.data`, which is only created when
-  linking. It also deletes in `deps/`: the real result lives there, the one
-  above is only a copy. With `CARGO_TARGET_DIR` (needed when the repository
+  linking. It also deletes where the real result lives (the one above is only
+  a copy): in `deps/`, since cargo 1.100 in
+  `build/drachenhauch_runtime/<hash>/out/`. With `CARGO_TARGET_DIR` (needed when the repository
   path contains a space, which breaks the emcc flags) the script looks and
   copies there; a relative value counts from the output folder. If
   `dhrt.js`, `dhrt.wasm` or (with assets) `dhrt.data` is missing afterwards,
   it reports an error instead of "done".
+* **The `.wasm` named the user's folder.** Every panic location of a crate
+  carries its full path into the program, so the name of the user account sat
+  hundreds of times in a file meant for a website. `build_wasm.py` now shortens
+  the folders (`--remap-path-prefix`, `ohne_bauordner`) and the name of the data
+  package in `dhrt.js`. Your own `RUSTFLAGS` are kept.
 * **The "done" status in the playground lies for graphics programs.**
   ASYNCIFY lets `callMain` return as early as the first frame; the program
   keeps running afterwards. Whoever reads "the program has ended" from that
