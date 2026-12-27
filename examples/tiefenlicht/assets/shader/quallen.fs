@@ -36,7 +36,7 @@ vec4 qualle(vec3 p, float ph, float keim) {
         float wf = (fract(w / seg) - 0.5) * seg * r;
         float rz = (0.92 * weit) * exp(-tie * 0.16) + welle;
         df = length(vec2(r - rz, wf + 0.10 * sin(tie * 3.1 + time * 1.2 + id * 2.1) * min(tie, 1.0)));
-        float lauf = exp(-pow(fract(tie * 0.42 - takt * 2.0 + hash1(id + 3.0) * 0.4) - 0.5, 2.0) * 40.0);
+        float lauf = glocke((fract(tie * 0.42 - takt * 2.0 + hash1(id + 3.0) * 0.4) - 0.5) * 6.325);
         faeden = exp(-df * 46.0) * smoothstep(laenge, laenge * 0.45, tie) * smoothstep(0.0, 0.35, tie) * (0.5 + 1.6 * lauf);
         // nicht ueber die Grenze zum Nachbarfaden hinwegspringen
         df = min(df, (0.5 - abs(fract(w / seg) - 0.5)) * seg * r + 0.13);

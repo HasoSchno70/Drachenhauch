@@ -21,6 +21,10 @@ out vec4 finalColor;
 
 float G() { return guete > 0.0 ? guete : 1.0; }
 mat2 dreh(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+// Glocke um 0. (pow mit negativer Basis ist nicht erlaubt: manche Treiber
+// machen daraus Schwarz.)
+float glocke(float x) { return exp(-x * x); }
+float hoch4(float x) { return x * x * x * x; }
 float hash1(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -115,10 +119,14 @@ vec3 sterne(vec3 d) {
 
 // --- Der Wal ---------------------------------------------------------------
 // Laenge rund 12, Kopf bei z = -5.4, Fluke bei z = +6.4. Er schwimmt mit einer
-// Welle, die zum Schwanz hin groesser wird.
+// Welle, die zum Schwanz hin groesser wird. Was er sonst tut, sagt die Szene:
+// `bogen` kruemmt den Ruecken (minus = Kopf und Schwanz nach unten), `fluegel`
+// hebt die Brustflossen.
+float bogen = 0.0;
+float fluegel = 0.0;
 float walBiegung(float z, float t) {
     float w = smoothstep(-4.0, 7.0, z);
-    return sin(z * 0.42 - t * 1.15) * (0.10 + 0.85 * w * w) ;
+    return sin(z * 0.42 - t * 1.15) * (0.10 + 0.85 * w * w) + bogen * (z + 1.0) * (z + 1.0);
 }
 float walRadius(float z) {
     float u = clamp((z + 5.4) / 11.2, 0.0, 1.0);
@@ -162,7 +170,7 @@ vec2 wal(vec3 p, float t) {
     vec3 b = q;
     b.x = abs(b.x);
     b -= vec3(0.95, -0.55, -2.0);
-    float schlag = 0.42 + 0.28 * sin(t * 0.62 + 0.6);
+    float schlag = 0.42 + 0.28 * sin(t * 0.62 + 0.6) - fluegel;
     b.xy = dreh(-schlag) * b.xy;
     b.xz = dreh(0.55) * b.xz;
     float bx = clamp(b.x / 3.4, 0.0, 1.0);
@@ -171,7 +179,7 @@ vec2 wal(vec3 p, float t) {
     brett *= 0.34;
     // Fluke: zwei Sicheln, quer zur Schwimmrichtung
     vec3 u = q - vec3(0.0, 0.0, 5.5);
-    u.yz = dreh(0.45 * cos(6.2 * 0.42 - t * 1.15)) * u.yz;
+    u.yz = dreh(0.45 * cos(6.2 * 0.42 - t * 1.15) + bogen * 9.0) * u.yz;
     float ux = abs(u.x);
     float ub = clamp(ux / 2.5, 0.0, 1.0);
     float vorn = 0.15 + 1.05 * ub * ub + 0.25 * ub;
@@ -180,7 +188,8 @@ vec2 wal(vec3 p, float t) {
     // so flach, dass der Strahl sonst durch die Spitzen hindurchspringt
     fluke /= 3.3 + 2.5 * ub;
     float fl = min(brett, fluke);
-    float d = smin(k, fl, 0.22);
+    // ein krummer Ruecken steht schraeg zum Mass: kleinere Schritte
+    float d = smin(k, fl, 0.22) / (1.0 + 9.0 * abs(bogen));
     return vec2(d, smoothstep(0.1, -0.1, fl - k));
 }
 vec3 walNormal(vec3 p, float t) {
@@ -253,7 +262,7 @@ vec3 walFarbe(vec3 p, vec3 q, vec3 n, vec3 rd, vec3 oben, float flosse, float t,
     c += (vec3(0.10, 0.32, 0.44) * (0.35 + 0.65 * (dot(n, oben) * 0.5 + 0.5)) + farbe * 0.10) * fr * 1.25;
     // Sternbilder: leise immer, hell auf den Toenen, eine Welle laeuft durch
     float z = walZeichnung(p, t, flosse);
-    float welle = exp(-pow(fract(q.z / 14.0 + 0.45 - t * 0.16) - 0.5, 2.0) * 46.0);
+    float welle = glocke((fract(q.z / 14.0 + 0.45 - t * 0.16) - 0.5) * 6.78);
     float pu = 0.20 + 0.85 * ton + 1.0 * welle + 0.8 * ruf;
     vec3 gl = mix(vec3(0.25, 0.95, 1.0), farbe * 1.3 + 0.15, 0.5 + 0.4 * sin(q.z * 0.6));
     c += gl * z * pu * 0.85;
@@ -268,6 +277,64 @@ vec3 walFarbe(vec3 p, vec3 q, vec3 n, vec3 rd, vec3 oben, float flosse, float t,
     c *= 1.0 - 0.6 * smoothstep(0.035, 0.0, maul) * smoothstep(-3.35, -3.7, q.z) * (1.0 - flosse);
     return c;
 }
+
+// Spritzwasser, gezeichnet auf einer Ebene quer zum Blick. g: Ort in Metern ab
+// der Stelle, an der es aufspritzt; s: Sekunden seither. `dauer` lang geht
+// Wasser hoch, mit hoechstens `v` Metern je Sekunde, aus einer Stelle von
+// `breit` Metern. Liefert, wie dicht es dort ist.
+const float FALL = 4.6;
+// Runde Tropfen in drei Groessen; je dichter das Wasser, desto mehr davon
+float tropfen(vec2 g, float s, float dichte) {
+    float r = 0.0;
+    for (int k = 0; k < 3; k++) {
+        float fk = float(k);
+        vec2 p = dreh(0.5 + fk * 1.1) * vec2(g.x, g.y + s * (1.5 - 0.6 * fk)) * (4.0 + 4.5 * fk) + fk * 17.3;
+        vec2 z = floor(p), h = hash2(z);
+        float gr = 0.12 + 0.24 * h.x * h.x;
+        float l = length(p - z - 0.5 - (h - 0.5) * 0.45);
+        r += step(hash(z + 3.3), dichte) * smoothstep(gr, gr * 0.3, l) * (1.0 - 0.2 * fk);
+    }
+    return r;
+}
+float gischt(vec2 g, float s, float dauer, float v, float breit) {
+    float aus = dauer + 2.0 * v / FALL;
+    float hoch = v * v / (2.0 * FALL);
+    if (s < 0.0 || s > aus || abs(g.x) > breit + hoch * 1.7 || g.y > hoch * 1.15 || g.y < -0.3) return 0.0;
+    float summe = 0.0;
+    int n = int(150.0 * G());
+    // zerrissen statt glatt: Wasser zerfaellt in der Luft
+    vec2 z = g + 0.30 * (vec2(fbm(g * 1.7 + vec2(0.0, -s)), fbm(g * 1.7 + vec2(17.0, -s))) - 0.48);
+    for (int i = 0; i < n; i++) {
+        float fi = float(i) + 0.37;
+        float h1 = hash1(fi), h2 = hash1(fi * 1.73 + 3.1), h3 = hash1(fi * 2.31 + 7.7), h4 = hash1(fi * 3.17 + 1.9);
+        float alter = s - dauer * h1 * h1;
+        if (alter < 0.0) continue;
+        // steile Strahlen gehen hoch, flache fallen bald: daraus wird die Krone
+        float w = (h2 - 0.5) * 1.9;
+        vec2 ve = v * (0.30 + 0.70 * h3) * (1.0 - 0.35 * abs(w)) * vec2(sin(w), cos(w));
+        vec2 p = vec2((h4 - 0.5) * breit + 0.4 * breit * w, 0.0) + ve * alter;
+        p.y -= 0.5 * FALL * alter * alter;
+        if (p.y < -0.2) continue;
+        ve.y -= FALL * alter;
+        vec2 r = ve / max(length(ve), 0.3);
+        vec2 q = z - p;
+        float laengs = dot(q, r), quer = dot(q, vec2(-r.y, r.x));
+        float gr = (0.035 + 0.075 * h4 * h4) * (1.0 + 0.40 * alter);
+        summe += exp(-quer * quer / (gr * gr) - laengs * laengs / (gr * gr * (1.5 + 0.9 * dot(ve, ve)))) * (0.45 + 0.55 * h1) / (1.0 + 0.45 * alter);
+    }
+    // der Schleier dazwischen: feiner Nebel, der hochsteht und verweht
+    float auf = 0.0, u = s / aus;
+    auf = hoch * 0.62 * sin(3.1416 * clamp(u * 1.05, 0.0, 1.0));
+    float br = breit * 0.6 + hoch * (0.22 + 0.55 * u);
+    vec2 k = vec2(g.x / br, g.y / max(auf, 0.05));
+    float fetzen = fbm(vec2(g.x * 1.5, g.y * 0.9 - s * 1.6) + 1.4 * fbm(g * 1.2 + s * 0.5));
+    float huelle = exp(-k.x * k.x * 2.2) * smoothstep(1.25, 0.15, k.y + 0.5 * (fetzen - 0.4)) * smoothstep(-0.2, 0.1, g.y);
+    summe += huelle * smoothstep(0.28, 0.72, fetzen) * 1.9 * (1.0 - u) * smoothstep(0.0, 0.35, s);
+    // innen weiss und dicht, aussen loest es sich in Tropfen auf
+    return summe * 0.50 + 1.6 * tropfen(g, s, summe) * smoothstep(0.03, 0.30, summe);
+}
+// Mondlicht im Spritzwasser
+vec3 gischtFarbe() { return vec3(0.62, 0.80, 0.95) + farbe * 0.12; }
 
 float glaetten = 0.0;
 // Zum Schluss jeder Szene: Vignette, Filmkorn, Tonwert, Blende, Schrift

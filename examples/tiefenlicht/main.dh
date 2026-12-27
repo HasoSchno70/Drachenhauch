@@ -571,21 +571,21 @@ END SUB
 
 SUB beschriftung(takt AS FLOAT)
     mittig("T I E F E N L I C H T", 280, 58, zeigen(takt, 1.5, 7.0), TRUE)
-    zweisprachig("eine Reise in Drachenhauch", "a journey in Drachenhauch", 354, 22, zeigen(takt, 3.0, 7.0))
-    zweisprachig("Atme aus.", "Breathe out.", 590, 30, zeigen(takt, 10.0, 14.0))
-    zweisprachig("Je tiefer, desto heller.", "The deeper, the brighter.", 610, 28, zeigen(takt, 18.0, 23.0))
+    zweisprachig("eine Reise ins Licht", "a journey into the light", 354, 22, zeigen(takt, 3.0, 7.0))
+    zweisprachig("Lass dich sinken.", "Let yourself sink.", 590, 30, zeigen(takt, 10.0, 14.0))
+    zweisprachig("Hier unten leuchtet das Leben.", "Down here, life glows.", 610, 28, zeigen(takt, 18.0, 23.0))
     zweisprachig("Viele werden eins.", "Many become one.", 620, 28, zeigen(takt, 41.0, 44.5))
-    zweisprachig("Hörst du sie?", "Can you hear her?", 600, 30, zeigen(takt, 49.5, 54.0))
-    zweisprachig("Das Meer hört hier nicht auf.", "The sea does not end here.", 620, 28, zeigen(takt, 82.0, 87.0))
-    zweisprachig("Schließ die Augen. Schwebe.", "Close your eyes. Float.", 120, 30, zeigen(takt, 106.5, 112.0))
+    zweisprachig("Hörst du den Wal singen?", "Can you hear the whale singing?", 600, 30, zeigen(takt, 49.5, 54.0))
+    zweisprachig("Und der Himmel wird zum Meer.", "And the sky becomes the sea.", 620, 28, zeigen(takt, 82.0, 87.0))
+    zweisprachig("Schwerelos über Wiesen aus Licht.", "Weightless above meadows of light.", 120, 30, zeigen(takt, 106.5, 112.0))
     zweisprachig("Niemand reist allein.", "No one travels alone.", 56, 28, zeigen(takt, 129.0, 134.0))
     ' Abspann
     ' links neben der Glitzerbahn des Mondes
     links("Tiefenlicht", 300, 54, zeigen(takt, 139.0, 148.2), TRUE)
     links("von Hans Schnorrenberger", 376, 24, zeigen(takt, 140.0, 148.2), TRUE)
     links("by Hans Schnorrenberger", 408, 15, 0.6 * zeigen(takt, 140.0, 148.2), FALSE)
-    links("Jeder Ton und jedes Bild gerechnet, in Drachenhauch", 470, 20, zeigen(takt, 141.5, 148.2), TRUE)
-    links("Every note and every picture computed, in Drachenhauch", 498, 14, 0.6 * zeigen(takt, 141.5, 148.2), FALSE)
+    links("Töne und Bilder: berechnet mit Drachenhauch", 470, 20, zeigen(takt, 141.5, 148.2), TRUE)
+    links("Sound and images: computed with Drachenhauch", 498, 14, 0.6 * zeigen(takt, 141.5, 148.2), FALSE)
 END SUB
 
 ' --- Ein Bild -----------------------------------------------------------------------------------
@@ -695,7 +695,7 @@ IF mitTon THEN
             CLS(BLACK)
             DIM auf AS FLOAT : auf = IIF(beenden, 0.0, MIN(1.0, (GET_TIME() - t0) / 1.2))
             mittig("T I E F E N L I C H T", 290, 40, 0.6 * auf, TRUE)
-            zweisprachig("die Musik entsteht ...", "the music is being computed ...", 366, 18, 0.65 * auf)
+            zweisprachig("die Musik wird berechnet ...", "computing the music ...", 366, 18, 0.65 * auf)
             IF NOT beenden THEN
                 DIM lx AS INTEGER : lx = flB \ 2 - INT(160 * flMass)
                 BOX(lx, zeile(440), lx + INT(320 * flMass), zeile(440) + 1, RGB(16, 30, 48))

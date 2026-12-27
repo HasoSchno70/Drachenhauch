@@ -32,3 +32,17 @@ FUNCTION bmKanten(b AS INTEGER) AS INTEGER
     NEXT
     RETURN n
 END FUNCTION
+
+' Wie viele kleine helle Punkte in einem Ausschnitt liegen (Spritzwasser,
+' Funken): heller als der Punkt 6 weiter rechts
+FUNCTION bmTropfen(b AS INTEGER, x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, y1 AS INTEGER) AS INTEGER
+    DIM n AS INTEGER
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR x = x0 TO x1 STEP 3
+        FOR y = y0 TO y1 STEP 3
+            IF bmHell(b, x, y) - bmHell(b, x + 6, y) > 25.0 THEN n = n + 1
+        NEXT
+    NEXT
+    RETURN n
+END FUNCTION

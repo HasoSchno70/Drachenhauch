@@ -23,7 +23,7 @@ void main() {
     c += (farbe * 0.7 + vec3(0.0, 0.15, 0.2)) * exp(-r * r * 5.0) * (0.07 + 0.10 * kick + 0.08 * ton);
     // der Ring auf jeden Schlag
     float rp = fract(takt * 4.0);
-    c += (farbe * 0.6 + 0.15) * exp(-pow((r - 0.06 - rp * 1.15) * 11.0, 2.0)) * (1.0 - rp) * (1.0 - rp) * 0.22 * step(0.001, kick);
+    c += (farbe * 0.6 + 0.15) * glocke((r - 0.06 - rp * 1.15) * 11.0) * (1.0 - rp) * (1.0 - rp) * 0.22 * step(0.001, kick);
     // Gluehen: Abtastungen auf einer Spirale um den Bildpunkt
     vec3 g = vec3(0.0);
     float su = 0.0;
