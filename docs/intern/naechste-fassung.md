@@ -164,6 +164,8 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 * Studio: ein Projekt, das `studioDbPfad$` nur mit dem Dateinamen ruft,
   startet wieder. Seit 2026.53 verlangte die Funktion einen zweiten
   Parameter (#749).
+* Die Demos Nachtflug und Lichterglanz (`examples/`) brachen mitten in der
+  Musik ab, mit der Meldung, die Lautstärke gehe nur bis 1 (seit 2026.54).
 * **`NET_UDP_SEND` an `255.255.255.255`** ging nicht hinaus (Windows-Fehler
   10013). Der Rundruf findet Mitspieler und Geräte im eigenen Netz
   ([Handbuch](../module-net.md)).
@@ -336,6 +338,8 @@ recorded per game step, and the user interface is new.
   a page in the back; `GUI_SHOWN` now reports them as not shown there (#749).
 * Studio: a project that calls `studioDbPfad$` with the file name only starts
   again. Since 2026.53 the function required a second parameter (#749).
+* The demos Nachtflug and Lichterglanz (`examples/`) stopped in the middle of
+  the music, reporting that the volume only goes up to 1 (since 2026.54).
 * **`NET_UDP_SEND` to `255.255.255.255`** did not go out (Windows error
   10013). The broadcast finds players and devices on your own network
   ([manual](../en/module-net.md)).

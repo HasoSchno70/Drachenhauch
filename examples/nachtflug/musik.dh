@@ -798,7 +798,10 @@ SUB spielen(k AS SOUND, n AS INTEGER, vol AS FLOAT)
     IF ausschreiben THEN
         AUDIO_SOUND_MIX(lied, k, INT(n * msJeSchritt()), vol)
     ELSE
-        AUDIO_PLAY_AT(k, uhr, n - versatz, vol)
+        ' Live geht die Lautstaerke bis 1, mehr ist ein Fehler. Was die
+        ' Partitur lauter will, klingt hier voll; nur in der WAV wird es
+        ' verstaerkt (AUDIO_SOUND_MIX nimmt bis 4).
+        AUDIO_PLAY_AT(k, uhr, n - versatz, MIN(1.0, vol))
     END IF
 END SUB
 
