@@ -1,0 +1,397 @@
+' Die Demo Sandklang (examples/sandklang): die Musik an ihrer WAV-Datei, der
+' Raumklang an einem einzelnen Knacks, die Naht zwischen zwei einzeln
+' gerechneten Teilen und jede Szene einmal ab ihrem Takt. Ein Shader, der nicht
+' uebersetzt, liefert Schwarz, eine verdrehte Blende Weiss. Gezeichnet wird in
+' Stufe 4 (ein Viertel der Punkte) und ohne Musik (--stumm), damit es auch ohne
+' Grafikkarte schnell geht. Die beiden Musikfaelle laufen immer mit
+' Maschinencode (DHRT_JIT=an, auch wenn die CI ihn abschaltet).
+--- langsam
+
+=== die musik ist stereo und hat ihre form
+' Die Wueste und der Kristall leiser, die ersten Schlaege mitten in den drei
+' Hoehepunkten laut, am Ende still
+--- programm ../../../examples/sandklang/main.dh
+--- argumente
+--wav
+{fall}/sandklang.wav
+--- umgebung
+DHRT_JIT=an
+--- enthaelt
+geschrieben: 
+--- ton sandklang.wav
+kanaele 2
+kanaele verschieden
+dauer 282.5 +-0.05
+spitze 0.93 +-0.02
+pegel 3000 14000 > 0.05
+pegel 3000 14000 < 0.7
+pegel 77410 77510 > 0.4
+pegel 170300 170400 > 0.4
+pegel 232230 232330 > 0.4
+pegel 282300 282540 < 0.02
+
+=== was rechts ist, kommt rechts frueher und lauter an
+' Ein Knacks vier Meter entfernt: rechts, links und genau vorn. Gemessen wird,
+' wann er am Ohr seine Spitze hat und wie hoch sie ist. Zwischen den Ohren
+' liegen bis zu 0,65 ms, das sind 29 Abtastwerte.
+IMPORT "raum_dort.dh"
+CONST N = 512
+DIM l[N] AS FLOAT
+DIM r[N] AS FLOAT
+FUNCTION spitzeBei(f AS ARRAY OF FLOAT) AS INTEGER
+    DIM i AS INTEGER
+    DIM b AS INTEGER
+    FOR i = 1 TO N - 1
+        IF ABS(f[i]) > ABS(f[b]) THEN b = i
+    NEXT
+    RETURN b
+END FUNCTION
+SUB knacks(x AS FLOAT, z AS FLOAT, breit AS BOOLEAN)
+    DIM q[N] AS FLOAT
+    DIM wx[N \ 64 + 1] AS FLOAT
+    DIM wy[N \ 64 + 1] AS FLOAT
+    DIM wz[N \ 64 + 1] AS FLOAT
+    DIM h1[N] AS FLOAT
+    DIM h2[N] AS FLOAT
+    DIM e1[N] AS FLOAT
+    DIM e2[N] AS FLOAT
+    DIM rest[REST_N] AS FLOAT
+    DIM zu[6] AS FLOAT
+    DIM i AS INTEGER
+    FOR i = 0 TO N \ 64
+        wx[i] = x : wz[i] = z
+    NEXT
+    FOR i = 0 TO N - 1
+        l[i] = 0.0 : r[i] = 0.0
+        ' breit: ein Pfeifen ganz oben, um zu messen, was die Ohrmuschel nimmt
+        IF breit THEN q[i] = IIF((i \ 2) MOD 2 = 0, 1.0, -1.0)
+    NEXT
+    IF NOT breit THEN q[100] = 1.0
+    raumklang(q, N, wx, wy, wz, 0.0, l, r, h1, h2, e1, e2, 0, 1.0, 0.0, 0.0, rest, zu)
+END SUB
+knacks(4.0, 0.0, FALSE)
+DIM d AS INTEGER : d = spitzeBei(l) - spitzeBei(r)
+PRINT "rechts: spaeter am linken Ohr "; d >= 26 AND d <= 31; ", dort viel leiser "; ABS(l[spitzeBei(l)]) < 0.4 * ABS(r[spitzeBei(r)])
+knacks(-4.0, 0.0, FALSE)
+d = spitzeBei(r) - spitzeBei(l)
+PRINT "links: spaeter am rechten Ohr "; d >= 26 AND d <= 31; ", dort viel leiser "; ABS(r[spitzeBei(r)]) < 0.4 * ABS(l[spitzeBei(l)])
+knacks(0.0, 4.0, FALSE)
+PRINT "vorn: gleich "; spitzeBei(l) = spitzeBei(r) AND ABS(l[spitzeBei(l)] - r[spitzeBei(r)]) < 0.001
+knacks(0.0, 4.0, TRUE)
+DIM vorn AS FLOAT : vorn = ABS(l[401])
+knacks(0.0, -4.0, TRUE)
+PRINT "hinten dumpfer: "; ABS(l[401]) < 0.6 * vorn
+--- datei raum_dort.dh
+IMPORT "{sammlung}/../../../examples/sandklang/raum.dh"
+--- erwartet
+rechts: spaeter am linken Ohr TRUE, dort viel leiser TRUE
+links: spaeter am rechten Ohr TRUE, dort viel leiser TRUE
+vorn: gleich TRUE
+hinten dumpfer: TRUE
+
+=== die stimmen gleiten und springen nie
+' Auch an den Schnitten nicht: in einem Zweiunddreissigstel (60 ms) kommt
+' keine Stimme weiter als einen Meter. Und jede ist mal links, mal rechts.
+IMPORT "raum_dort.dh"
+DIM w AS Wege : w = NEW Wege()
+DIM v AS INTEGER
+DIM i AS INTEGER
+FOR v = 0 TO 2
+    DIM weit AS FLOAT : weit = 0.0
+    DIM links AS FLOAT : links = 0.0
+    DIM rechts AS FLOAT : rechts = 0.0
+    w.ort(v, 0.0)
+    FOR i = 1 TO 144 * 32
+        DIM x AS FLOAT : x = w.x
+        DIM y AS FLOAT : y = w.y
+        DIM z AS FLOAT : z = w.z
+        w.ort(v, i / 32.0)
+        weit = MAX(weit, SQR((w.x - x) ^ 2 + (w.y - y) ^ 2 + (w.z - z) ^ 2))
+        links = MIN(links, w.x) : rechts = MAX(rechts, w.x)
+    NEXT
+    PRINT v; ": "; weit > 0.05 AND weit < 1.0; " "; links < -2.5 AND rechts > 2.5
+NEXT
+--- datei raum_dort.dh
+IMPORT "{sammlung}/../../../examples/sandklang/raum.dh"
+--- erwartet
+0: TRUE TRUE
+1: TRUE TRUE
+2: TRUE TRUE
+
+=== keine zwei stimmen liegen einen halbton nebeneinander
+' Thema, gezupfte Figur, singende Stimme und Flaeche, Sechzehntel fuer
+' Sechzehntel: ein Halbton oder eine kleine None zwischen zwei Stimmen, die
+' zugleich klingen, reibt. Und kein Ton liegt ausserhalb von g-Moll
+' (cis e fis gis h).
+IMPORT "stueck_dort.dh"
+DIM p AS Partitur : p = NEW Partitur()
+DIM st[7] AS INTEGER
+DIM wer AS ARRAY OF INTEGER : wer = [0, 1, 2, 3, 3, 3, 3]
+DIM t AS INTEGER
+DIM s AS INTEGER
+DIM i AS INTEGER
+DIM j AS INTEGER
+DIM reibt AS INTEGER
+DIM fremd AS INTEGER
+DIM geprueft AS INTEGER
+FOR t = 0 TO AB_MORGEN + 7
+    ' ein Akkordwechsel nimmt den Stimmen ihre alten Toene
+    IF t MOD 2 = 0 THEN st[0] = 0 : st[1] = 0 : st[2] = 0
+    FOR s = 0 TO 15
+        FOR i = 0 TO 2
+            IF p.stimmTon(i, t, s) > 0 THEN st[i] = p.stimmTon(i, t, s)
+        NEXT
+        FOR i = 0 TO 3
+            st[3 + i] = p.akkTon(p.akkordNr(t), i)
+        NEXT
+        FOR i = 0 TO 6
+            IF st[i] = 0 THEN CONTINUE
+            SELECT CASE st[i] MOD 12
+                CASE 1, 4, 6, 8, 11 : fremd = fremd + 1
+            END SELECT
+            FOR j = 0 TO i - 1
+                IF st[j] = 0 OR wer[i] = wer[j] THEN CONTINUE
+                geprueft = geprueft + 1
+                IF ABS(st[i] - st[j]) = 1 OR ABS(st[i] - st[j]) = 13 THEN reibt = reibt + 1
+            NEXT
+        NEXT
+    NEXT
+NEXT
+PRINT "geprueft: "; geprueft > 10000
+PRINT "Reibungen: "; reibt; ", tonartfremd: "; fremd
+--- datei stueck_dort.dh
+IMPORT "{sammlung}/../../../examples/sandklang/stueck.dh"
+--- erwartet
+geprueft: TRUE
+Reibungen: 0, tonartfremd: 0
+
+=== ein teil klingt an der naht wie das ganze
+' Jeder Auftrag rechnet acht Takte Vorlauf. Takt 24 bis 32 einmal allein und
+' einmal als Ende eines laengeren Stuecks: dieselben Werte (bis auf die
+' letzte Stelle der Rundung).
+IMPORT "stueck_dort.dh"
+DIM a AS BUFFER
+DIM b AS BUFFER
+DIM i AS INTEGER
+DIM d AS INTEGER
+DIM laut AS INTEGER
+PRINT spurTeil(24, 32, "a.raw")
+PRINT spurTeil(16, 32, "b.raw")
+a = FILE_READ_BYTES("a.raw")
+b = FILE_READ_BYTES("b.raw")
+PRINT BUFFER_LEN(a) = 8 * TAKT_N * 4; " "; BUFFER_LEN(b) = 2 * BUFFER_LEN(a)
+' die ersten zwei Sekunden hinter der Naht
+FOR i = 0 TO 4 * RATE - 1
+    d = MAX(d, ABS(BUFFER_GET_I16(a, i * 2) - BUFFER_GET_I16(b, BUFFER_LEN(a) + i * 2)))
+    laut = MAX(laut, ABS(BUFFER_GET_I16(a, i * 2)))
+NEXT
+PRINT "Abweichung klein: "; IIF(d <= 40, "TRUE", STR$(d)); ", laut genug: "; laut > 3000
+--- umgebung
+DHRT_JIT=an
+--- datei stueck_dort.dh
+IMPORT "{sammlung}/../../../examples/sandklang/stueck.dh"
+--- erwartet
+fertig
+fertig
+TRUE TRUE
+Abweichung klein: TRUE, laut genug: TRUE
+
+=== duenen in der abendsonne
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+10
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 115) < 23
+PRINT "Einzelheiten da: "; bmKanten(b) > 549
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== die schlucht
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+26
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 139) < 28
+PRINT "Einzelheiten da: "; bmKanten(b) > 76
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== das uhrwerk
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+40
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 107) < 21
+PRINT "Einzelheiten da: "; bmKanten(b) > 1588
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== die platte, sechzigtausend koerner
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+57.8
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 71) < 14
+PRINT "Einzelheiten da: "; bmKanten(b) > 1048
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== die geode
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+72
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 98) < 20
+PRINT "Einzelheiten da: "; bmKanten(b) > 1593
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== der dom
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+87
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 114) < 23
+PRINT "Einzelheiten da: "; bmKanten(b) > 1637
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== das feld aus saeulen
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+118
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 140) < 28
+PRINT "Einzelheiten da: "; bmKanten(b) > 1434
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
+
+=== morgen mit abspann
+--- programm ../../../examples/sandklang/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/sandklang/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+140
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Helligkeit passt: "; ABS(bmMittel(b) - 168) < 34
+PRINT "Einzelheiten da: "; bmKanten(b) > 775
+--- erwartet
+Helligkeit passt: TRUE
+Einzelheiten da: TRUE
