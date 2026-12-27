@@ -6,13 +6,17 @@ vec4 zelle(vec2 p) {              // xy: Lage in der Zelle, zw: Mitte
     p /= WE;
     vec2 a = mod(p, HE) - HE * 0.5, b = mod(p - HE * 0.5, HE) - HE * 0.5;
     vec2 g = dot(a, a) < dot(b, b) ? a : b;
-    return vec4(g, p - g) * WE;
+    // die Mitte ganzzahlig: der Zufall je Saeule (hash) kippte sonst schon bei
+    // einem Rechenfehler in der letzten Stelle, und ganze Saeulen flimmerten
+    vec2 mi = round((p - g) / (HE * 0.5)) * HE * 0.5;
+    return vec4(p - mi, mi) * WE;
 }
+float los(vec2 c) { return hash(round(c / (WE * HE * 0.5)) + 0.5); }
 float hoch(vec2 c) {
     float h = 0.95 * sin(c.x * 0.21 + time * 0.42 + 1.4 * sin(c.y * 0.11 - time * 0.13));
     h += 0.75 * sin(c.y * 0.27 - time * 0.55 + 1.1 * sin(c.x * 0.16));
     h += 0.28 * sin(length(c - vec2(0.0, 40.0)) * 0.9 - time * 1.1);
-    h += 0.22 * hash(c * 7.0);
+    h += 0.22 * los(c);
     for (int i = 0; i < 3; i++) {
         vec2 d = c - L[i].xz;
         float q = dot(d, d);
@@ -94,9 +98,9 @@ void main() {
             vec3 q = p + son * float(k) * 0.34 + no * 0.03;
             sch = min(sch, 1.0 - smoothstep(-0.02, 0.10, hoch(zelle(q.xz).zw) - q.y));
         }
-        vec3 po = vec3(0.90, 0.87, 0.85) * (0.93 + 0.10 * hash(ze.zw));
+        vec3 po = vec3(0.90, 0.87, 0.85) * (0.93 + 0.10 * los(ze.zw));
         // jede dreissigste ist vergoldet
-        float gold = step(0.967, hash(ze.zw * 3.0 + 1.0));
+        float gold = step(0.967, los(ze.zw + 60.0 * WE * HE));
         po = mix(po, vec3(1.0, 0.64, 0.26), gold);
         c = po * (vec3(1.75, 1.10, 0.68) * max(dot(no, son), 0.0) * sch + vec3(0.15, 0.20, 0.42) * ao * (0.55 + 0.45 * no.y));
         vec3 r = reflect(rd, no);

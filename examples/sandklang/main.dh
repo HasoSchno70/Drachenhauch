@@ -191,14 +191,50 @@ END IF
 DIM schriftGross AS INTEGER : schriftGross = LOADFONT("serif", 72)
 DIM schrift AS INTEGER : schrift = LOADFONT("sans", 32)
 
+' Die Kristalle der Geode stehen fest: Lage, Richtung und Masse rechnet das
+' Programm einmal und schreibt sie als Tafel in den Shader. Jeder Bildpunkt
+' muesste sie sonst von vorn ausrechnen (gemessen: halb so schnell).
+CONST KRISTALLE = 460
+FUNCTION kristallTafel() AS STRING
+    DIM a AS STRING
+    DIM b AS STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO KRISTALLE - 1
+        ' Fuss auf einer Fibonacci-Kugel, leicht schief gewachsen
+        DIM z AS FLOAT : z = 1.0 - (2.0 * i + 1.0) / KRISTALLE
+        DIM s AS FLOAT : s = SQR(MAX(0.0, 1.0 - z * z))
+        DIM w AS FLOAT : w = i * 2.39996323
+        DIM fx AS FLOAT : fx = COS(w) * s
+        DIM fz AS FLOAT : fz = SIN(w) * s
+        DIM ax AS FLOAT : ax = -fx - 0.95 * (streu(i * 5 + 1) - 0.5)
+        DIM ay AS FLOAT : ay = -z - 0.95 * (streu(i * 5 + 2) - 0.5)
+        DIM az AS FLOAT : az = -fz - 0.95 * (streu(i * 5 + 3) - 0.5)
+        DIM n AS FLOAT : n = SQR(ax * ax + ay * ay + az * az)
+        ax = ax / n : ay = ay / n : az = az / n
+        ' viele kleine, wenige grosse
+        DIM h AS FLOAT : h = streu(i * 5 + 4)
+        DIM g AS FLOAT : g = streu(i * 5 + 5)
+        DIM dick AS FLOAT : dick = 0.24 + 0.62 * h ^ 3
+        DIM lang AS FLOAT : lang = 0.75 + 3.2 * g * g * (0.35 + 0.65 * h)
+        DIM m AS FLOAT : m = lang * 0.5 - 0.2
+        IF i > 0 THEN a = a + "," : b = b + ","
+        a = a + vec4$(fx * 7.4 + ax * m, z * 7.4 + ay * m, fz * 7.4 + az * m, lang * 0.5 + 0.45 + dick)
+        b = b + vec4$(ax, ay, az, dick)
+    NEXT
+    DIM k AS STRING : k = STR$(KRISTALLE)
+    RETURN "const int N = " + k + ";" + CHR$(10) + "const vec4 KUGEL[" + k + "] = vec4[](" + a + ");" + CHR$(10) + "const vec4 ACHSE[" + k + "] = vec4[](" + b + ");" + CHR$(10) + "//"
+END FUNCTION
+FUNCTION vec4$(x AS FLOAT, y AS FLOAT, z AS FLOAT, w AS FLOAT) AS STRING
+    RETURN "vec4(" + FORMAT$(x, "%.4f") + "," + FORMAT$(y, "%.4f") + "," + FORMAT$(z, "%.4f") + "," + FORMAT$(w, "%.4f") + ")"
+END FUNCTION
+
 ' Der gemeinsame Vorspann (Angaben, Rauschen, die drei Lichter) steht vor jeder Szene
 FUNCTION quelle(name AS STRING) AS STRING
     RETURN BUFFER_TO_STRING$(FILE_READ_BYTES("assets/shader/" + name))
 END FUNCTION
 DIM vorspann AS STRING : vorspann = quelle("gemeinsam.glsl")
 FUNCTION szene(name AS STRING) AS INTEGER
-    DIM h AS INTEGER : h = SHADER_LOAD(vorspann + CHR$(10) + quelle(name + ".fs"))
-    RETURN h
+    RETURN SHADER_LOAD(vorspann + CHR$(10) + REPLACE$(quelle(name + ".fs"), "//KRISTALLE", IIF(name = "geode", kristallTafel(), "")))
 END FUNCTION
 
 ' Die Zeichenflaeche: im Fenster 1280 x 720, im Vollbild je nach Bildschirm

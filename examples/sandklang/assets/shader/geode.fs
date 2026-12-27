@@ -5,21 +5,16 @@
 // Kein Abtasten in Schritten: ein Kristall ist ein Koerper aus 13 Ebenen, und
 // den Schnitt mit einem Strahl kann man ausrechnen. Darum sind die Kanten
 // scharf, und der Strahl kann hinein, innen spiegeln und wieder heraus.
-const int N = 460;
 const float WAND = 7.4;
+//KRISTALLE   (main.dh setzt hier die Tafeln KUGEL und ACHSE und ihre Laenge N ein)
 vec3 achseX, achseY, achseZ, fuss;
 float dick, lang;
-// der i-te Kristall: Fuss auf einer Fibonacci-Kugel, leicht schief gewachsen
+// der i-te Kristall. KUGEL: Mitte und Radius der Huellkugel, ACHSE: Richtung
+// zur Spitze und Dicke; Laenge und Fuss folgen daraus.
 void kristall(int i) {
-    float x = float(i);
-    float ha = hash1(x * 1.7 + 0.3), hb = hash1(x * 3.1 + 5.0);
-    float ph = 2.39996323 * x, z = 1.0 - (2.0 * x + 1.0) / float(N), s = sqrt(max(1.0 - z * z, 0.0));
-    vec3 ri = vec3(cos(ph) * s, z, sin(ph) * s);
-    fuss = ri * WAND;
-    achseZ = -normalize(ri + 0.95 * (vec3(hash1(x + 11.0), hash1(x + 23.0), hash1(x + 37.0)) - 0.5));
-    // viele kleine, wenige grosse
-    dick = 0.24 + 0.62 * hb * hb * hb;
-    lang = 0.75 + 3.2 * ha * ha * (0.35 + 0.65 * hb);
+    achseZ = ACHSE[i].xyz; dick = ACHSE[i].w;
+    lang = 2.0 * (KUGEL[i].w - 0.45 - dick);
+    fuss = KUGEL[i].xyz - achseZ * (lang * 0.5 - 0.2);
 }
 void drehachsen(int i) {
     vec3 u = normalize(cross(achseZ, vec3(0.31, 0.77, 0.55)));
@@ -50,11 +45,12 @@ int treffer(vec3 ro, vec3 rd, inout float t, out vec3 no) {
     int w = -1;
     no = vec3(0.0);
     for (int i = 0; i < N; i++) {
-        kristall(i);
         // erst eine Kugel um den ganzen Kristall: die meisten fallen hier weg
-        vec3 m = fuss + achseZ * (lang * 0.5 - 0.2) - ro;
-        float r = lang * 0.5 + 0.45 + dick, b = dot(m, rd);
-        if (dot(m, m) - b * b > r * r || b < -r || b - r > t) continue;
+        vec4 k = KUGEL[i];
+        vec3 m = k.xyz - ro;
+        float b = dot(m, rd);
+        if (dot(m, m) - b * b > k.w * k.w || b < -k.w || b - k.w > t) continue;
+        kristall(i);
         drehachsen(i);
         mat3 zu = mat3(achseX, achseY, achseZ);
         vec3 nr, nh;
@@ -84,11 +80,17 @@ vec3 ferne(vec3 p, vec3 d) {
 vec3 krusteFarbe(vec3 p, vec3 rd) {
     vec3 no = -normalize(p);
     float r = fbm3(p * 1.7);
-    // Druse: viele winzige Kristalle, jeder mit eigener Neigung
-    vec3 z = floor(p * 9.0 + 1.5 * vec3(rausch3(p * 4.0), rausch3(p * 4.0 + 9.0), rausch3(p * 4.0 + 17.0)));
+    // Druse: viele kleine Koerner, jedes mit eigener Neigung
+    vec3 q = p * 5.5, z = vec3(0.0);
+    float nah = 9.0;
+    for (int k = 0; k < 8; k++) {
+        vec3 g = floor(q - 0.5) + vec3(float(k & 1), float(k >> 1 & 1), float(k >> 2));
+        vec3 e = g + 0.15 + 0.7 * vec3(hash3(g + 3.0), hash3(g + 31.0), hash3(g + 57.0)) - q;
+        if (dot(e, e) < nah) { nah = dot(e, e); z = g; }
+    }
     vec3 nk = normalize(no + 0.5 * (vec3(hash3(z), hash3(z + 7.1), hash3(z + 13.7)) - 0.5));
     vec3 st = mix(vec3(0.34, 0.09, 0.40), vec3(0.95, 0.38, 0.72), r * r * 1.5);
-    vec3 c = st * (0.16 + lichterAuf(p, nk, 5.0) * 0.8);
+    vec3 c = st * (0.16 + lichterAuf(p, nk, 5.0) * 0.8) * (1.15 - 0.75 * nah);
     return c + lichterSpiegel(p, reflect(rd, nk), 16.0) * 0.16;
 }
 // Licht durch einen Kristall: hinein, bis zu drei Spiegelungen, heraus
