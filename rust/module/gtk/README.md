@@ -152,6 +152,7 @@ zweimal `GTK_BUILDER_GET` liefert dasselbe.
 | `GTK_TEXT_GET_CURSOR(widget)`, `GTK_TEXT_SET_CURSOR(widget, pos)` | cursor in characters from 0 like `MID$`, -1 = end; setting scrolls it into view / Schreibmarke |
 | `GTK_TEXT_GET_SELECTION_START`, `GTK_TEXT_GET_SELECTION_END` `(widget)`, `GTK_TEXT_SELECT(widget, start, end)` | the selection / Auswahl |
 | `GTK_TEXT_INSERT(widget, text)` | at the cursor, replacing the selection; one undo step / an der Schreibmarke einfügen |
+| `GTK_TEXT_MOVE_SELECTION(widget, pos)` | moves the selection to `pos`, as if dragged with the mouse; the cursor ends up behind it; one undo step / verschiebt die Auswahl an `pos`, wie mit der Maus gezogen |
 | `GTK_TEXT_REPLACE(widget, start, end, text)` | one undo step / ersetzen |
 | `GTK_TEXT_SCROLL_TO(widget, pos, align = -1)` | into view; `align` 0..1 = at that height / in Sicht rollen |
 | `GTK_TEXT_POS_AT(widget, x = -1, y = -1)` | the character at a point, without `x`, `y` under the mouse event being handled (`button-press-event`); -1 = none there / das Zeichen an einem Punkt, sonst unter dem laufenden Mausereignis |
