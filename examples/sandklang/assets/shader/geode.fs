@@ -6,15 +6,18 @@
 // den Schnitt mit einem Strahl kann man ausrechnen. Darum sind die Kanten
 // scharf, und der Strahl kann hinein, innen spiegeln und wieder heraus.
 const float WAND = 7.4;
-//KRISTALLE   (main.dh setzt hier die Tafeln KUGEL und ACHSE und ihre Laenge N ein)
+const int N = 460;
+uniform sampler2D tafel;          // von main.dh: je Kristall eine Spalte
 vec3 achseX, achseY, achseZ, fuss;
 float dick, lang;
-// der i-te Kristall. KUGEL: Mitte und Radius der Huellkugel, ACHSE: Richtung
-// zur Spitze und Dicke; Laenge und Fuss folgen daraus.
+vec3 zeile(int i, int y) { return texelFetch(tafel, ivec2(i, y), 0).rgb; }
+vec3 mitte(int i) { return (zeile(i, 0) * 65280.0 + zeile(i, 1) * 255.0) / 4095.0 - 8.0; }
+// der i-te Kristall: Richtung zur Spitze, Dicke, Laenge und Fuss
 void kristall(int i) {
-    achseZ = ACHSE[i].xyz; dick = ACHSE[i].w;
-    lang = 2.0 * (KUGEL[i].w - 0.45 - dick);
-    fuss = KUGEL[i].xyz - achseZ * (lang * 0.5 - 0.2);
+    vec3 e = zeile(i, 3);
+    achseZ = normalize(zeile(i, 2) * 2.0 - 1.0);
+    dick = e.x; lang = e.y * 4.0;
+    fuss = mitte(i) - achseZ * (lang * 0.5 - 0.2);
 }
 void drehachsen(int i) {
     vec3 u = normalize(cross(achseZ, vec3(0.31, 0.77, 0.55)));
@@ -46,10 +49,9 @@ int treffer(vec3 ro, vec3 rd, inout float t, out vec3 no) {
     no = vec3(0.0);
     for (int i = 0; i < N; i++) {
         // erst eine Kugel um den ganzen Kristall: die meisten fallen hier weg
-        vec4 k = KUGEL[i];
-        vec3 m = k.xyz - ro;
-        float b = dot(m, rd);
-        if (dot(m, m) - b * b > k.w * k.w || b < -k.w || b - k.w > t) continue;
+        vec3 e = zeile(i, 3), m = mitte(i) - ro;
+        float r = e.y * 2.0 + 0.45 + e.x, b = dot(m, rd);
+        if (dot(m, m) - b * b > r * r || b < -r || b - r > t) continue;
         kristall(i);
         drehachsen(i);
         mat3 zu = mat3(achseX, achseY, achseZ);

@@ -192,12 +192,17 @@ DIM schriftGross AS INTEGER : schriftGross = LOADFONT("serif", 72)
 DIM schrift AS INTEGER : schrift = LOADFONT("sans", 32)
 
 ' Die Kristalle der Geode stehen fest: Lage, Richtung und Masse rechnet das
-' Programm einmal und schreibt sie als Tafel in den Shader. Jeder Bildpunkt
-' muesste sie sonst von vorn ausrechnen (gemessen: halb so schnell).
+' Programm einmal und legt sie als kleines Bild ab, je Kristall eine Spalte zu
+' vier Punkten (geode.fs liest sie mit texelFetch). Jeder Bildpunkt muesste sie
+' sonst von vorn ausrechnen (gemessen: halb so schnell); als Tafel im Quelltext
+' des Shaders brauchte Direct3D im Browser Sekunden zum Uebersetzen.
 CONST KRISTALLE = 460
-FUNCTION kristallTafel() AS STRING
-    DIM a AS STRING
-    DIM b AS STRING
+' drei Werte 0..1 als ein Bildpunkt
+SUB punkt(b AS INTEGER, x AS INTEGER, y AS INTEGER, r AS FLOAT, g AS FLOAT, bl AS FLOAT)
+    IMAGE_DRAW_RECT(b, x, y, 1, 1, RGB(ROUND(r * 255.0), ROUND(g * 255.0), ROUND(bl * 255.0)))
+END SUB
+FUNCTION kristallBild() AS INTEGER
+    DIM b AS INTEGER : b = IMAGE_NEW(KRISTALLE, 4, BLACK)
     DIM i AS INTEGER
     FOR i = 0 TO KRISTALLE - 1
         ' Fuss auf einer Fibonacci-Kugel, leicht schief gewachsen
@@ -217,15 +222,16 @@ FUNCTION kristallTafel() AS STRING
         DIM dick AS FLOAT : dick = 0.24 + 0.62 * h ^ 3
         DIM lang AS FLOAT : lang = 0.75 + 3.2 * g * g * (0.35 + 0.65 * h)
         DIM m AS FLOAT : m = lang * 0.5 - 0.2
-        IF i > 0 THEN a = a + "," : b = b + ","
-        a = a + vec4$(fx * 7.4 + ax * m, z * 7.4 + ay * m, fz * 7.4 + az * m, lang * 0.5 + 0.45 + dick)
-        b = b + vec4$(ax, ay, az, dick)
+        ' die Mitte der Huellkugel in 16 Bit je Achse (-8..8): oberes Byte, unteres
+        DIM mx AS INTEGER : mx = INT((fx * 7.4 + ax * m + 8.0) * 4095.0)
+        DIM my AS INTEGER : my = INT((z * 7.4 + ay * m + 8.0) * 4095.0)
+        DIM mz AS INTEGER : mz = INT((fz * 7.4 + az * m + 8.0) * 4095.0)
+        punkt(b, i, 0, (mx SHR 8) / 255.0, (my SHR 8) / 255.0, (mz SHR 8) / 255.0)
+        punkt(b, i, 1, (mx BAND 255) / 255.0, (my BAND 255) / 255.0, (mz BAND 255) / 255.0)
+        punkt(b, i, 2, ax * 0.5 + 0.5, ay * 0.5 + 0.5, az * 0.5 + 0.5)
+        punkt(b, i, 3, dick, lang / 4.0, 0.0)
     NEXT
-    DIM k AS STRING : k = STR$(KRISTALLE)
-    RETURN "const int N = " + k + ";" + CHR$(10) + "const vec4 KUGEL[" + k + "] = vec4[](" + a + ");" + CHR$(10) + "const vec4 ACHSE[" + k + "] = vec4[](" + b + ");" + CHR$(10) + "//"
-END FUNCTION
-FUNCTION vec4$(x AS FLOAT, y AS FLOAT, z AS FLOAT, w AS FLOAT) AS STRING
-    RETURN "vec4(" + FORMAT$(x, "%.4f") + "," + FORMAT$(y, "%.4f") + "," + FORMAT$(z, "%.4f") + "," + FORMAT$(w, "%.4f") + ")"
+    RETURN b
 END FUNCTION
 
 ' Der gemeinsame Vorspann (Angaben, Rauschen, die drei Lichter) steht vor jeder Szene
@@ -234,7 +240,7 @@ FUNCTION quelle(name AS STRING) AS STRING
 END FUNCTION
 DIM vorspann AS STRING : vorspann = quelle("gemeinsam.glsl")
 FUNCTION szene(name AS STRING) AS INTEGER
-    RETURN SHADER_LOAD(vorspann + CHR$(10) + REPLACE$(quelle(name + ".fs"), "//KRISTALLE", IIF(name = "geode", kristallTafel(), "")))
+    RETURN SHADER_LOAD(vorspann + CHR$(10) + quelle(name + ".fs"))
 END FUNCTION
 
 ' Die Zeichenflaeche: im Fenster 1280 x 720, im Vollbild je nach Bildschirm
@@ -270,6 +276,7 @@ DIM szSh[SZENEN] AS INTEGER
 DIM si AS INTEGER
 FOR si = 0 TO SZENEN - 2 : szSh[si] = szene(szName[si]) : NEXT
 szSh[SZENEN - 1] = szSh[0]
+DIM geodeTafel AS INTEGER : geodeTafel = kristallBild()
 
 ' --- Guete --------------------------------------------------------------------------
 ' Je Szene die gewaehlte Stufe (-1 = noch nicht gezeigt); eine neue beginnt
@@ -393,7 +400,7 @@ SUB sandZeichnen(takt AS FLOAT, sh AS INTEGER)
         sandStreuen()
         sandZeit = MAX(0.0, f - 1.5)
     END IF
-    ' feste Schritte, hundertzwanzig je Takt: jeder Rechner zeigt dieselbe Figur
+    ' feste Schritte, sechzig je Takt: jeder Rechner zeigt dieselbe Figur
     DIM nochmal AS INTEGER
     WHILE sandZeit < f AND nochmal < 200
         DIM k AS INTEGER : k = CLAMP(INT(FLOOR((sandZeit + 0.0001) / 2.0)), 0, 7)
@@ -501,6 +508,7 @@ SUB bildZeichnen(takt AS FLOAT, zeit AS FLOAT, blende AS FLOAT)
     CLS(BLACK)
     IF szName[nr] = "platte" THEN sandZeichnen(takt, sh)
     IF szName[nr] = "duenen" THEN SHADER_SET(sh, "ende", IIF(nr > 0, 1.0, 0.0))
+    IF szName[nr] = "geode" THEN SHADER_SET_TEXTURE(sh, "tafel", geodeTafel)
     SHADER_SET(sh, "time", zeit)
     SHADER_SET(sh, "takt", takt)
     SHADER_SET(sh, "fort", CLAMP((takt - szAb[nr]) / (ende - szAb[nr]), 0.0, 1.0))
