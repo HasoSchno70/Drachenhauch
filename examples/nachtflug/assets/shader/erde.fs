@@ -193,7 +193,7 @@ void main() {
     c *= 1.0 - 0.3 * dot(uv * 0.9, uv * 0.9);
     c += (hash(fragTexCoord * resolution + time) - 0.5) * 0.01;
     c = c / (1.0 + c);
-    c = pow(c, vec3(0.9));
+    c = pow(max(c, 0.0), vec3(0.9));
     c = uebergang(c, uv);
     vec3 oberlage = texture(texture0, fragTexCoord).rgb;
     finalColor = vec4(c * hell + oberlage, 1.0);

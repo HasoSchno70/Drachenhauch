@@ -124,7 +124,7 @@ void main() {
     c *= 1.0 - 0.3 * dot(uv, uv);
     c += (hash2(fragTexCoord * resolution + time) - 0.5) * 0.012;
     c = c / (1.0 + c);
-    c = pow(c, vec3(1.1));
+    c = pow(max(c, 0.0), vec3(1.1));
     c = uebergang(c, uv);
     // ganz am Ende: hell werden, hinein in den weissen Blitz des Hoehepunkts
     c = mix(c, vec3(1.0, 0.97, 0.92), smoothstep(0.94, 1.0, fort));

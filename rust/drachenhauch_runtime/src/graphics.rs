@@ -21,7 +21,34 @@ use raylib::prelude::*;
 // (`WHILE ... FLIP() ... WEND`) mit dem Browser, statt den Tab einzufrieren.
 #[cfg(target_os = "emscripten")]
 extern "C" {
-    fn emscripten_sleep(ms: std::os::raw::c_uint);
+    /// rust/web_bibliothek.js: bis zum naechsten Bild des Bildschirms warten,
+    /// fruehestens `ms` nach dem vorigen (0 = beim naechsten).
+    fn dhrt_bild_abwarten(ms: f64);
+}
+
+/// Browser: wann das Programm zuletzt an den Browser abgegeben hat.
+#[cfg(target_os = "emscripten")]
+static WEB_ABGEGEBEN: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Will jemand das Fenster schliessen? Im Browser nie -- raylib wartet dort
+/// aber bei JEDER Frage 12 ms, und eine Schleife `WHILE NOT QUITREQUESTED()`
+/// kam so nie auf 60 Bilder. FLIP gibt schon ab; gewartet wird darum nur, wenn
+/// das lange her ist (eine Schleife ohne FLIP hinge sonst fest).
+fn fenster_soll_zu(rl: &RaylibHandle) -> bool {
+    #[cfg(target_os = "emscripten")]
+    {
+        let zuletzt = *WEB_ABGEGEBEN.lock().unwrap_or_else(|e| e.into_inner());
+        if zuletzt.is_some_and(|t| t.elapsed().as_millis() < 100) { return false; }
+    }
+    let zu = rl.window_should_close();
+    #[cfg(target_os = "emscripten")]
+    web_abgegeben();
+    zu
+}
+
+#[cfg(target_os = "emscripten")]
+fn web_abgegeben() {
+    *WEB_ABGEGEBEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
 }
 use raylib::core::shaders::RaylibShader;   // get_shader_location auf Shader
 use raylib::core::texture::RaylibRenderTexture2D;   // .texture() auf RenderTexture2D
@@ -2050,6 +2077,10 @@ pub struct Graphics {
     max_frames: Option<u64>,
     /// WINDOW_WAIT_EVENTS: hoechstens so lange wartet FLIP (0 = nie).
     warten_max: f64,
+    /// Browser: Mindestabstand zweier Bilder in ms aus SETFPS (0 = jedes Bild
+    /// des Bildschirms).
+    #[cfg(target_os = "emscripten")]
+    web_bildabstand: f64,
     /// Was die gui fuer dieses Bild meldete (Sekunden bis zum naechsten).
     bild_bedarf: f64,
     /// Stand des Eingabezaehlers (leerlauf.rs) und wann er sich zuletzt aenderte.
@@ -2811,6 +2842,7 @@ impl Graphics {
         if crate::umgebung::schalter("DHRT_OFFSCREEN") {
             rl.set_window_position(-3000, -3000);
         }
+        #[cfg(not(target_os = "emscripten"))]
         rl.set_target_fps(60);
         // Web: die HTML-Leinwand auf die Fenstergroesse bringen.
         //
@@ -2977,6 +3009,8 @@ impl Graphics {
             atlases: Vec::new(), atlas_frei: Vec::new(),
             frame_count: 0,
             max_frames,
+            #[cfg(target_os = "emscripten")]
+            web_bildabstand: 1000.0 / 60.0,
             warten_max: 0.0, bild_bedarf: f64::INFINITY, leerlauf_stand: 0,
             // Ohne Eingabe seit dem Start kein Nachlauf: eine Sekunde zurueck.
             leerlauf_eingabe: std::time::Instant::now().checked_sub(std::time::Duration::from_secs(1)).unwrap_or_else(std::time::Instant::now),
@@ -8619,7 +8653,14 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         if self.max_frames.is_some() { (self.flips + 1) as f64 / 60.0 } else { self.rl.get_time() }
     }
     pub fn fps(&self) -> i64 { self.rl.get_fps() as i64 }
-    pub fn set_target_fps(&mut self, n: i64) { self.rl.set_target_fps(n.max(0) as u32); }
+    pub fn set_target_fps(&mut self, n: i64) {
+        // Browser: gewartet wird am Bildende auf den Bildschirm
+        // (dhrt_bild_abwarten), nicht in raylib -- das drehte sich dort im Kreis.
+        #[cfg(target_os = "emscripten")]
+        { self.web_bildabstand = if n > 0 { 1000.0 / n as f64 } else { 0.0 }; }
+        #[cfg(not(target_os = "emscripten"))]
+        self.rl.set_target_fps(n.max(0) as u32);
+    }
     pub fn set_window_title(&mut self, title: &str) { self.titel = title.to_string(); self.rl.set_window_title(&self.thread, title); }
     pub fn save_screenshot(&mut self, path: &str) -> Result<(), String> { self.write_screenshot(path, "SAVESCREENSHOT") }
 
@@ -8883,7 +8924,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// sich nicht von selbst; raylib setzt die Anfrage je Bild zurueck
     /// (PollInputEvents), wer weitermacht, macht einfach weiter.
     pub fn close_requested(&self) -> bool {
-        self.rl.window_should_close()
+        fenster_soll_zu(&self.rl)
     }
 
     /// MOUSE_VISIBLE(an) -- OS-Maus-Cursor zeigen/verstecken (Spiele mit
@@ -9261,7 +9302,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         if let Some(mx) = self.max_frames {
             if self.frame_count >= mx { return true; }
         }
-        self.rl.window_should_close()
+        fenster_soll_zu(&self.rl)
     }
 
     // --- Shadow-Mapping ---
@@ -9685,7 +9726,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         // Stack ab; beim naechsten Frame geht es hier weiter.
         #[cfg(target_os = "emscripten")]
         {
-            unsafe { emscripten_sleep(0); }
+            unsafe { dhrt_bild_abwarten(self.web_bildabstand); }
+            web_abgegeben();
             crate::web_speicher::takt();
         }
 

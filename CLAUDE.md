@@ -451,6 +451,11 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   `rust/build_wasm.py`); was dort nicht übersetzt, fällt in der Website-CI
   auf. Wer ein Feature abspaltet, das ein Beispiel der Spielwiese braucht,
   nimmt es dort mit auf (`physik` fehlte so sechs Wochen).
+- Im Browser wartet FLIP auf den Bildschirm (`dhrt_bild_abwarten`,
+  `rust/web_bibliothek.js`), nie über einen Zeitgeber: der ist dort auf 16 ms
+  genau, zwei je Bild waren 32 Bilder in der Sekunde. Auch
+  `window_should_close` von raylib wartet dort -- gefragt wird über
+  `fenster_soll_zu`.
 
 ## Arbeitsablauf: Branch + Pull Request
 
