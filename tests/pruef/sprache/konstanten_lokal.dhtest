@@ -1,0 +1,561 @@
+' CONST in einer SUB/FUNCTION, einer Methode, einem Lambda (2026-12-29): sie
+' gilt nur dort und verdeckt Globales wie ein lokales DIM. Bis 2026.62 legte
+' sie einen GLOBALEN Eintrag unter ihrem Namen an, und nur, wenn es den Namen
+' noch nicht gab -- sonst galt sie still nie (Rauchzeichen: `CONST FENSTER =
+' 400` neben einer globalen `fenster`). Format: docs/werkzeuge.md.
+
+=== verdeckt eine globale variable
+DIM fenster AS INTEGER = 5
+FUNCTION f() AS INTEGER
+    CONST FENSTER = 400
+    RETURN FENSTER
+END FUNCTION
+PRINT f(); " "; fenster
+--- erwartet
+400 5
+
+=== auch wenn das globale dim erst danach steht
+FUNCTION f() AS INTEGER
+    CONST FENSTER = 400
+    RETURN FENSTER
+END FUNCTION
+PRINT f()
+DIM fenster AS INTEGER = 5
+PRINT f(); " "; fenster
+--- erwartet
+400
+400 5
+
+=== verdeckt eine globale konstante
+CONST FENSTER = 5
+FUNCTION f() AS INTEGER
+    CONST FENSTER = 400
+    RETURN FENSTER * 2
+END FUNCTION
+PRINT f(); " "; FENSTER * 2
+--- erwartet
+800 10
+
+=== zwei funktionen haben je ihre eigene
+FUNCTION a() AS INTEGER
+    CONST NEU = 400
+    RETURN NEU
+END FUNCTION
+FUNCTION b() AS STRING
+    CONST NEU = "sieben"
+    RETURN NEU
+END FUNCTION
+PRINT a(); " "; b(); " "; a()
+--- erwartet
+400 sieben 400
+
+=== nach dem aufruf ist sie im hauptprogramm nicht da
+SUB s()
+    CONST NEU = 400
+END SUB
+s()
+PRINT NEU
+--- fehler
+Variable 'neu' nicht deklariert
+
+=== check nennt den namen als nicht sichtbar
+IMPORT "helfer.dh"
+dlStarten(["--check", "durchsickern.dh"])
+PRINT INSTR(dlAus, "ist an dieser Stelle aber nicht sichtbar") >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei durchsickern.dh
+SUB s()
+    CONST NEU = 400
+    PRINT NEU
+END SUB
+s()
+PRINT NEU
+--- erwartet
+TRUE
+
+=== ein wert, der erst beim laufen feststeht
+' Jeder Aufruf und jede Runde rechnet ihn neu.
+DIM wert AS INTEGER = 1
+FUNCTION doppelt(n AS INTEGER) AS INTEGER
+    CONST WERT = n * 2
+    RETURN WERT + 1
+END FUNCTION
+SUB runden()
+    DIM i AS INTEGER
+    FOR i = 1 TO 3
+        CONST QUADRAT = i * i
+        PRINT QUADRAT; " ";
+    NEXT
+    PRINT
+END SUB
+PRINT doppelt(3); " "; doppelt(10); " "; wert
+runden()
+--- erwartet
+7 21 1
+1 4 9 
+
+=== rechts vom gleich meint der name noch das globale
+CONST N = 10
+DIM faktor AS INTEGER = 3
+FUNCTION f(stufe AS INTEGER) AS INTEGER
+    IF stufe = 1 THEN
+        CONST N = N * 2
+    ELSE
+        CONST N = N * faktor
+    END IF
+    RETURN N
+END FUNCTION
+FUNCTION g() AS INTEGER
+    CONST FAKTOR = faktor + 1
+    RETURN FAKTOR
+END FUNCTION
+PRINT f(1); " "; f(2); " "; N; " "; g(); " "; faktor
+--- erwartet
+20 30 10 4 3
+
+=== vor der zeile gilt noch das globale
+CONST N = 10
+SUB s()
+    PRINT N; " ";
+    CONST N = 20
+    PRINT N
+END SUB
+s()
+--- erwartet
+10 20
+
+=== in zwei zweigen mit verschiedenem wert und typ
+FUNCTION tempo(schnell AS BOOLEAN) AS INTEGER
+    IF schnell THEN
+        CONST T = 20
+    ELSE
+        CONST T = 10
+    END IF
+    RETURN T * 2
+END FUNCTION
+SUB arten(a AS INTEGER)
+    SELECT CASE a
+        CASE 1
+            CONST W = "text"
+        CASE 2
+            CONST W AS FLOAT = 1
+        CASE ELSE
+            CONST W = 3
+    END SELECT
+    PRINT W; " "; TYPEOF(W)
+END SUB
+PRINT tempo(TRUE); " "; tempo(FALSE)
+arten(1) : arten(2) : arten(3)
+--- erwartet
+40 20
+text STRING
+1.0 FLOAT
+3 INTEGER
+
+=== in einem block gilt sie dahinter weiter
+' Wie ein DIM: ein Block macht keinen eigenen Bereich auf.
+SUB s()
+    IF TRUE THEN
+        CONST TIEF = 7
+    END IF
+    PRINT TIEF
+END SUB
+s()
+--- erwartet
+7
+
+=== mit typ
+SUB s()
+    CONST A AS FLOAT = 2
+    CONST B AS INTEGER = 3
+    CONST C AS STRING = "x"
+    PRINT A; " "; TYPEOF(A); " "; A + B; " "; C + "y"
+END SUB
+s()
+--- erwartet
+2.0 FLOAT 5.0 xy
+
+=== mit falschem typ bricht die zeile ab
+SUB s()
+    CONST ZAHL AS INTEGER = "sieben"
+END SUB
+s()
+--- fehler
+erwartet INTEGER
+
+=== feld, map, objekt und funktion als wert
+CLASS Tier
+    DIM hp AS INTEGER
+END CLASS
+FUNCTION doppelt(x AS INTEGER) AS INTEGER
+    RETURN x * 2
+END FUNCTION
+SUB s()
+    CONST LISTE = [3, 1, 2]
+    CONST ZUORD = {"a": 1}
+    CONST TIER = NEW Tier()
+    CONST F = doppelt
+    TIER.hp = 5
+    ARRAY_PUSH(LISTE, 9)
+    PRINT LEN(LISTE); " "; LISTE[3]; " "; ZUORD["a"]; " "; TIER.hp; " "; F(4)
+END SUB
+s()
+--- erwartet
+4 9 1 5 8
+
+=== in einer methode verdeckt sie das feld
+CLASS Kiste
+    DIM breite AS INTEGER
+    SUB Init()
+        breite = 3
+    END SUB
+    FUNCTION mitKonst() AS INTEGER
+        CONST BREITE = 40
+        RETURN BREITE * 2
+    END FUNCTION
+    FUNCTION ohne() AS INTEGER
+        RETURN breite
+    END FUNCTION
+END CLASS
+DIM k AS Kiste = NEW Kiste()
+PRINT k.mitKonst(); " "; k.ohne()
+--- erwartet
+80 3
+
+=== ein lambda nimmt sie mit
+DIM N AS INTEGER = 1
+FUNCTION bauen(m AS INTEGER) AS FUNCREF
+    CONST N = 100
+    CONST SPAET = m * 2
+    RETURN FUNCTION(x) x + N + SPAET
+END FUNCTION
+DIM f AS FUNCREF = bauen(3)
+PRINT f(1); " "; N
+--- erwartet
+107 1
+
+=== im lambda ist sie eine konstante geblieben
+FUNCTION bauen() AS FUNCREF
+    CONST N = 100
+    RETURN SUB() N = 5
+END FUNCTION
+--- fehler
+Im Lambda ist 'n' eine Kopie
+
+=== die laufvariable einer comprehension verdeckt sie
+SUB s()
+    CONST N = 5
+    PRINT [N * 10 FOR N IN [1, 2]]; " "; N
+END SUB
+s()
+--- erwartet
+(10, 20) 5
+
+=== in einer rekursion hat jeder aufruf seine eigene
+FUNCTION tief(n AS INTEGER) AS STRING
+    CONST HIER = n * 10
+    IF n = 0 THEN RETURN STR$(HIER)
+    DIM t AS STRING = tief(n - 1)
+    RETURN t + " " + STR$(HIER)
+END FUNCTION
+PRINT tief(3)
+--- erwartet
+0 10 20 30
+
+=== in einer koroutine
+FUNCTION zaehlen() AS INTEGER
+    CONST SCHRITT = 5
+    YIELD SCHRITT
+    YIELD SCHRITT * 2
+    RETURN 0
+END FUNCTION
+DIM schritt AS INTEGER = 1
+DIM c AS COROUTINE = zaehlen()
+PRINT CORO_RESUME(c); " "; schritt; " "; CORO_RESUME(c)
+--- erwartet
+5 1 10
+
+=== im finally, das der uebersetzer mehrfach ausgibt
+CONST N = 10
+FUNCTION f(fruh AS BOOLEAN) AS INTEGER
+    TRY
+        IF fruh THEN RETURN 1
+        THROW "x"
+    CATCH e
+        PRINT "gefangen ";
+    FINALLY
+        CONST N = N + 1
+        CONST ZEIT = LEN(STR$(N))
+        PRINT N; " "; ZEIT
+    END TRY
+    RETURN N
+END FUNCTION
+PRINT f(TRUE)
+PRINT f(FALSE)
+--- erwartet
+11 2
+1
+gefangen 11 2
+11
+
+=== eine feste legt die groesse eines feldes fest
+' Ein Feld von Structs braucht seine hinteren Groessen beim Uebersetzen;
+' vorher galt dort nur eine globale CONST.
+STRUCT Punkt LAYOUT C
+    x AS LONG
+END STRUCT
+CONST M = 2
+SUB s()
+    CONST M = 4
+    DIM p[3, M] AS Punkt
+    DIM a[M] AS INTEGER
+    p[2, 3].x = 7
+    PRINT p[2, 3].x; " "; LEN(a)
+END SUB
+s()
+--- erwartet
+7 4
+
+=== dieselbe feste konstante zweimal bleibt erlaubt
+' Wie im Hauptprogramm.
+SUB s()
+    CONST N = 5
+    PRINT N; " ";
+    CONST N = 5
+    PRINT N
+END SUB
+s()
+--- erwartet
+5 5
+
+=== in einer schleife rechnet sie wie jede andere zahl
+' Genug Runden fuer den Maschinencode.
+DIM schritt AS INTEGER = 1000
+FUNCTION summe(bis AS INTEGER) AS INTEGER
+    CONST SCHRITT = 3
+    CONST VERSATZ = bis MOD 7
+    DIM s AS INTEGER, i AS INTEGER
+    FOR i = 1 TO bis
+        CONST HALB = i \ 2
+        s = s + HALB * SCHRITT + VERSATZ
+    NEXT
+    RETURN s
+END FUNCTION
+FUNCTION bruch(bis AS INTEGER) AS FLOAT
+    CONST F AS FLOAT = 1
+    DIM s AS FLOAT, i AS INTEGER
+    WHILE i < bis
+        i = i + 1
+        s = s + F / 2
+    WEND
+    RETURN s
+END FUNCTION
+PRINT summe(100000); " "; bruch(20000); " "; schritt
+--- erwartet
+7500500000 10000.0 1000
+
+=== ueber dhc dasselbe
+IMPORT "helfer.dh"
+dlStarten(["--dumpbc", CWD$() + "/quelle.dh"])
+WRITEALL(CWD$() + "/quelle.dhc", dlAus)
+dlStarten([CWD$() + "/quelle.dhc"])
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei quelle.dh
+DIM fenster AS INTEGER = 5
+FUNCTION f() AS INTEGER
+    CONST FENSTER = 400
+    RETURN FENSTER
+END FUNCTION
+PRINT f(); " "; fenster
+--- erwartet
+400 5
+
+=== zuweisung faellt beim uebersetzen auf
+' Auch neben einer globalen Variable gleichen Namens.
+DIM n AS INTEGER
+SUB s()
+    CONST N = 5
+    N = 6
+END SUB
+PRINT "vorher"
+--- fehler
+fall.dh:5: Compile-Fehler: Zuweisung an die Konstante 'n'
+
+=== anhaengen faellt auf
+SUB s()
+    CONST T = "a"
+    T += "b"
+END SUB
+--- fehler
+Zuweisung an die Konstante 't'
+
+=== als laufvariable faellt sie auf
+SUB s()
+    CONST I = 5
+    FOR i = 1 TO 3
+    NEXT
+END SUB
+--- fehler
+Zuweisung an die Konstante 'i'
+
+=== als laufvariable von for each faellt sie auf
+SUB s()
+    CONST W = 5
+    FOR EACH k, w IN {"a": 1}
+    NEXT
+END SUB
+--- fehler
+Zuweisung an die Konstante 'w'
+
+=== als catch-variable faellt sie auf
+SUB s()
+    CONST E = 5
+    TRY
+        THROW "x"
+    CATCH e
+    END TRY
+END SUB
+--- fehler
+Zuweisung an die Konstante 'e'
+
+=== input in eine konstante faellt auf
+SUB s()
+    CONST E = 5
+    INPUT E
+END SUB
+--- fehler
+Zuweisung an die Konstante 'e'
+
+=== read in eine konstante faellt auf
+DATA 1
+SUB s()
+    CONST E = 5
+    READ E
+END SUB
+--- fehler
+Zuweisung an die Konstante 'e'
+
+=== tupel in eine konstante faellt auf
+SUB s()
+    CONST B = 5
+    DIM a AS INTEGER
+    (a, b) = (1, 2)
+END SUB
+--- fehler
+Zuweisung an die Konstante 'b'
+
+=== byref mit einer konstante faellt auf
+SUB hoch(BYREF x AS INTEGER)
+    x = x + 1
+END SUB
+SUB s()
+    CONST B = 5
+    hoch(B)
+END SUB
+--- fehler
+Zuweisung an die Konstante 'b'
+
+=== byref an eine methode faellt auf
+CLASS K
+    SUB hoch(BYREF x AS INTEGER)
+        x = x + 1
+    END SUB
+END CLASS
+SUB s()
+    CONST B = 5
+    DIM k AS K = NEW K()
+    k.hoch(B)
+END SUB
+--- fehler
+Zuweisung an die Konstante 'b'
+
+=== byref aus einem lambda faellt auf
+SUB hoch(BYREF x AS INTEGER)
+    x = x + 1
+END SUB
+FUNCTION bauen() AS FUNCREF
+    CONST B = 5
+    RETURN SUB() hoch(B)
+END FUNCTION
+--- fehler
+Zuweisung an die Konstante 'b'
+
+=== heisst wie eine funktion, die gerufen wird
+FUNCTION auslassen(n AS INTEGER) AS INTEGER
+    RETURN n
+END FUNCTION
+SUB s()
+    CONST AUSLASSEN = 3
+    PRINT auslassen(1)
+END SUB
+--- fehler
+Namens-Kollision: 'auslassen' ist zugleich eine Konstante (CONST) und eine SUB/FUNCTION
+
+=== dim nach const im selben unterprogramm
+SUB s()
+    CONST N = 5
+    DIM n AS INTEGER
+END SUB
+--- fehler
+Namens-Kollision: 'n' ist zugleich eine Variable und eine CONST
+
+=== const neben einem parameter gleichen namens
+' Bis 2026.62 gewann still der Parameter.
+FUNCTION f(n AS INTEGER) AS INTEGER
+    CONST N = 5
+    RETURN n
+END FUNCTION
+--- fehler
+Namens-Kollision: 'n' ist zugleich eine CONST und eine Variable
+
+=== zweimal in einer zeile
+SUB s()
+    CONST N = 5 : CONST N = 6
+END SUB
+--- fehler
+CONST n: in fall.dh:2 schon angelegt
+
+=== zweimal mit verschiedenem wert
+' Bis 2026.62 gewann still die erste.
+SUB s()
+    CONST N = 5
+    IF TRUE THEN
+        CONST N = 6
+    END IF
+END SUB
+--- fehler
+CONST n: in fall.dh:3 schon angelegt -- eine CONST behaelt ihren Wert.
+
+=== check warnt, wenn sie eine andere konstante verdeckt
+' Nicht bei gleichem festem Wert, und bei einer Variable so wenig wie ein DIM.
+IMPORT "helfer.dh"
+dlStarten(["--check", "anders.dh"])
+PRINT INSTR(dlAus, "Lokale Konstante 'n' verdeckt die globale Konstante gleichen Namens") >= 0
+dlStarten(["--check", "gleich.dh"])
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei anders.dh
+CONST N = 1
+SUB s()
+    CONST N = 2
+    PRINT N
+END SUB
+s()
+PRINT N
+--- datei gleich.dh
+CONST N = 1
+DIM fenster AS INTEGER = 5
+SUB s()
+    CONST N = 1
+    CONST FENSTER = 2
+    PRINT N; FENSTER
+END SUB
+s()
+PRINT N; fenster
+--- erwartet
+TRUE
+[]
