@@ -88,6 +88,14 @@ pub(crate) fn fangen() -> Fang {
 }
 
 impl Fang {
+    /// Wird stderr gefangen (Fensterprogramm ohne Konsole)?
+    pub(crate) fn aktiv(&self) -> bool {
+        #[cfg(windows)]
+        { self.puffer.is_some() }
+        #[cfg(not(windows))]
+        { false }
+    }
+
     /// Am Ende: mit Fehler beendet und etwas auf stderr? Dann zeigen.
     pub(crate) fn ende(&self, fehler: bool) {
         #[cfg(windows)]

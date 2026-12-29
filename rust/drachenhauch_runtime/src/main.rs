@@ -13,6 +13,7 @@
 //! --native` reicht den Namen der `.dh`-Quelldatei durch.
 
 mod argument;
+mod absturz;
 mod aehnlich;
 mod animfsm;
 // dhrt als Hauptprogramm eines .app-Bundles (Notarisierung braucht ein echtes
@@ -480,6 +481,8 @@ fn main() -> ExitCode {
     // Fehler auf stderr gingen ins Leere -- am Ende als Meldungsfenster
     // zeigen (konsole.rs).
     let fang = konsole::fangen();
+    // Ein Absturz in einer Bibliothek soll nicht stumm enden (absturz.rs).
+    absturz::einrichten(fang.aktiv());
     let code = main_innen();
     fang.ende(code != ExitCode::SUCCESS);
     code

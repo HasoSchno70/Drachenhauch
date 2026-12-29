@@ -859,6 +859,16 @@ CATCH e
 END TRY
 ```
 
+Ein Absturz im eigenen Prozess beendet das Programm, `TRY` hält ihn nicht
+auf. Unter Windows sagt dhrt dabei, in welcher Bibliothek es geschah: „Das
+Programm ist abgestuerzt: Speicherzugriffsfehler (0xC0000005) in
+messgeraet.dll.“
+
+Bekommt das Programm in diesem Augenblick keinen Speicher mehr, steht
+„Vermutlich ist der Arbeitsspeicher ausgegangen“ dabei -- dann ist nicht der
+Aufruf falsch, sondern der Rechner voll, etwa mit sehr vielen Fenstern
+zugleich. Das gilt für jeden Absturz, auch ohne `DECLARE`.
+
 ## Was es (noch) nicht gibt
 
 * Ein Struct als Wert hinter `...` (siehe

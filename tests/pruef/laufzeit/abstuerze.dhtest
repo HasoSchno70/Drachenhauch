@@ -146,3 +146,60 @@ links daneben C80000
 mitten drin C80000 A141E
 weich klein A141E
 weich gross A141E
+
+=== ein absturz unter einem bibliotheksaufruf nennt sich
+' Bis 2026.62 endete dhrt dabei stumm mit -1073741819. Zum Rufer der FFI
+' (erzeugter Maschinencode) kennt Windows keinen Weg nach oben, der
+' gewoehnliche Faenger wird nie gefragt (absturz.rs, `vorab`).
+DECLARE SUB RtlFillMemory LIB "kernel32" (ziel AS ZEIGER, n AS ZEIGER, w AS LONG)
+RtlFillMemory(16, 8, 0)
+PRINT "danach"
+--- system windows
+--- fehler
+Das Programm ist abgestuerzt: Speicherzugriffsfehler (0xC0000005) in ntdll.dll.
+
+=== ein absturz in einem fremden faden nennt sich auch
+' Ohne erzeugten Code auf dem Stapel: der Weg ueber den gewoehnlichen Faenger
+DECLARE FUNCTION CreateThread LIB "kernel32" (a AS ZEIGER, n AS ZEIGER, f AS ZEIGER, p AS ZEIGER, art AS ULONG, id AS ZEIGER) AS ZEIGER
+DECLARE SUB Sleep LIB "kernel32" (ms AS ULONG)
+DIM h AS INTEGER : h = CreateThread(0, 0, 16, 0, 0, 0)
+Sleep(20000)
+PRINT "danach"
+--- system windows
+--- fehler
+Das Programm ist abgestuerzt: Speicherzugriffsfehler (0xC0000005).
+
+=== geht der speicher aus, steht der grund dabei
+' Das Programm begrenzt sich selbst auf 200 MB (Job-Objekt mit
+' JOB_OBJECT_LIMIT_PROCESS_MEMORY), damit der Rechner nichts davon merkt.
+DECLARE FUNCTION CreateJobObjectW LIB "kernel32" (a AS ZEIGER, b AS ZEIGER) AS ZEIGER
+DECLARE FUNCTION SetInformationJobObject LIB "kernel32" (j AS ZEIGER, art AS LONG, d AS BUFFER, n AS ULONG) AS BOOLEAN
+DECLARE FUNCTION GetCurrentProcess LIB "kernel32" () AS ZEIGER
+DECLARE FUNCTION AssignProcessToJobObject LIB "kernel32" (j AS ZEIGER, p AS ZEIGER) AS BOOLEAN
+DECLARE SUB RtlFillMemory LIB "kernel32" (ziel AS ZEIGER, n AS ZEIGER, w AS LONG)
+DIM job AS INTEGER : job = CreateJobObjectW(0, 0)
+DIM g AS BUFFER : g = BUFFER_NEW(144)
+BUFFER_SET_I32(g, 16, 256)
+BUFFER_SET_I32(g, 112, 200 * 1048576)
+IF NOT SetInformationJobObject(job, 9, g, 144) THEN EXIT(0)
+IF NOT AssignProcessToJobObject(job, GetCurrentProcess()) THEN EXIT(0)
+RtlFillMemory(16, 8, 0)
+--- system windows
+--- fehler
+Speicherzugriffsfehler (0xC0000005) in ntdll.dll. Vermutlich ist der Arbeitsspeicher ausgegangen: Windows gibt keine 256 MB mehr her
+
+=== was eine bibliothek selbst abfaengt, bleibt still
+' IsBadReadPtr liest die Adresse und faengt den Zugriffsfehler selbst
+IMPORT "helfer.dh"
+dlStarten(["run", CWD$() + "/kind.dh"])
+PRINT "code "; dlCode; ", "; TRIM$(dlAus)
+PRINT "fehlerausgabe ["; TRIM$(dlErr); "]"
+--- system windows
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei kind.dh
+DECLARE FUNCTION IsBadReadPtr LIB "kernel32" (p AS ZEIGER, n AS ZEIGER) AS LONG
+PRINT "schlecht "; IsBadReadPtr(16, 8)
+--- erwartet
+code 0, schlecht 1
+fehlerausgabe []

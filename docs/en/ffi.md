@@ -855,6 +855,15 @@ CATCH e
 END TRY
 ```
 
+A crash in your own process ends the program, `TRY` does not stop it. On
+Windows dhrt says in which library it happened: "The program crashed: access
+violation (0xC0000005) in messgeraet.dll."
+
+If the program gets no more memory at that moment, "Probably out of memory"
+is added -- then the call is not wrong, the computer is full, for example
+with very many windows at once. This applies to every crash, also without
+`DECLARE`.
+
 ## What does not exist (yet)
 
 * A struct by value behind `...` (see
