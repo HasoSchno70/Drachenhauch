@@ -182,6 +182,10 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
   der Name des Benutzerkontos).
 * **Nachtflug und Lichterglanz:** Im Licht der Szenenwechsel standen schwarze
   Punkte, am deutlichsten bei der Erde und beim Adventskranz.
+* **Sicherheit, nur Linux:** Eine einzige Nachricht eines anderen Programms
+  konnte ein laufendes Programm vom D-Bus abschneiden (`zbus`,
+  RUSTSEC-2026-0724). Danach antworteten das Symbol im Infobereich und der
+  Anschluss an den Bildschirmleser nicht mehr. Behoben mit zbus 5.19.1.
 
 ## Unter der Haube
 
@@ -370,6 +374,10 @@ recorded per game step, and the user interface is new.
   account was in there).
 * **Nachtflug and Lichterglanz:** black dots stood in the light of the scene
   changes, most clearly at the Earth and the Advent wreath.
+* **Security, Linux only:** a single message from another program could cut a
+  running program off from D-Bus (`zbus`, RUSTSEC-2026-0724). After that the
+  tray icon and the connection to the screen reader no longer answered. Fixed
+  with zbus 5.19.1.
 
 ## Under the hood
 
