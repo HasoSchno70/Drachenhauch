@@ -162,6 +162,11 @@ DIM PI AS FLOAT          ' Fehler: kann nicht erneut deklariert werden
 
 Auch `FOR i = 1 TO 10` schmeißt, wenn `i` als CONST deklariert wurde.
 
+Wo eine `CONST` gilt, richtet sich wie bei `DIM` danach, wo sie steht: im
+Hauptprogramm überall, in einer SUB, FUNCTION oder Methode nur dort. Dort
+verdeckt sie ein globales `x` (Variable oder Konstante) und bekommt ihren Wert
+bei jedem Aufruf neu.
+
 ## Keine Closures, keine verschachtelten SUBs
 
 Drachenhauch erlaubt keine SUB/FUNCTION innerhalb einer SUB/FUNCTION. Jede Routine sieht ihren eigenen lokalen Scope + (bei Methoden) Felder + Globals — fertig. Es gibt keinen "äußeren" lokalen Scope den man closen könnte.
@@ -172,6 +177,7 @@ Drachenhauch erlaubt keine SUB/FUNCTION innerhalb einer SUB/FUNCTION. Jede Routi
 |---|---|
 | `x = 5` in SUB ohne lokales `DIM x` | schreibt das globale `x` (oder Feld bei Methode) |
 | `DIM x AS INT` in SUB | erzeugt lokale `x`, schattet ab |
+| `CONST X = 5` in SUB | erzeugt eine lokale Konstante, schattet ab |
 | `DIM x` in IF/WHILE/FOR | landet im umschließenden SUB/Top-Level-Scope |
 | FOR `i` ohne vorheriges DIM | wird automatisch deklariert (INTEGER, oder FLOAT bei FLOAT-Bounds) |
 | FOR `i` nach Schleife lesen | erlaubt, hat den Endwert |

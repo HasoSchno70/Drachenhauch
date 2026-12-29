@@ -198,6 +198,32 @@ einem Auftrag (`TASK_START`, `dhrt call`), in dem das Hauptprogramm nicht
 läuft. Eine Konstante, deren Wert erst beim Laufen feststeht
 (`CONST START = MILLIS()`), bleibt ein gewöhnlicher Wert.
 
+Eine `CONST` in einer SUB, FUNCTION oder Methode gilt nur dort, wie ein `DIM`:
+Sie verdeckt eine globale Variable oder Konstante gleichen Namens, und ihr
+Wert wird bei jedem Aufruf neu bestimmt.
+
+```basic
+CONST RAND = 40                      ' überall sichtbar
+DIM breite AS INTEGER = 640
+
+FUNCTION innen(faktor AS INTEGER) AS INTEGER
+    CONST RAND = 5                   ' nur hier, verdeckt die globale
+    CONST BREITE = 100 * faktor      ' nur hier, verdeckt die Variable
+    RETURN BREITE - 2 * RAND
+END FUNCTION
+
+PRINT innen(1); " "; innen(2)        ' 90 190
+PRINT RAND; " "; breite              ' 40 640
+```
+
+Sie gilt ab ihrer Zeile bis zum Ende des Unterprogramms, auch wenn sie in
+einem `IF` oder einer Schleife steht; rechts vom `=` meint derselbe Name noch
+den äußeren (`CONST RAND = RAND * 2`). Beschreiben lässt sie sich auch dort
+nicht, weder mit `=` noch als Laufvariable, `INPUT`-Ziel oder BYREF-Argument.
+`dhrt --check` warnt, wenn sie eine globale Konstante mit anderem Wert
+verdeckt. Bis zur Fassung 2026.62 war eine solche `CONST` in Wahrheit global:
+Gab es den Namen schon, wurde sie still übergangen.
+
 ## Zahlen-Literale
 
 Klassische Schreibweisen:

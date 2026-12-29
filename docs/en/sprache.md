@@ -196,6 +196,32 @@ a job (`TASK_START`, `dhrt call`) in which the main program does not
 run. A constant whose value is only known at run time
 (`CONST START = MILLIS()`) remains an ordinary value.
 
+A `CONST` in a SUB, FUNCTION or method applies only there, like a `DIM`: it
+shadows a global variable or constant of the same name, and its value is
+determined anew on every call.
+
+```basic
+CONST RAND = 40                      ' visible everywhere
+DIM breite AS INTEGER = 640
+
+FUNCTION innen(faktor AS INTEGER) AS INTEGER
+    CONST RAND = 5                   ' only here, shadows the global one
+    CONST BREITE = 100 * faktor      ' only here, shadows the variable
+    RETURN BREITE - 2 * RAND
+END FUNCTION
+
+PRINT innen(1); " "; innen(2)        ' 90 190
+PRINT RAND; " "; breite              ' 40 640
+```
+
+It applies from its line to the end of the routine, even if it stands in an
+`IF` or a loop; to the right of the `=` the same name still means the outer
+one (`CONST RAND = RAND * 2`). It cannot be written to there either, neither
+with `=` nor as a loop variable, `INPUT` target or BYREF argument.
+`dhrt --check` warns if it shadows a global constant with a different value.
+Up to version 2026.62 such a `CONST` was in truth global: if the name already
+existed, it was silently skipped.
+
 ## Number literals
 
 Classic notations:

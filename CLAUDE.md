@@ -183,6 +183,11 @@ Einheitsmatrix, `VEC2` = Nullvektor; `model::neutrales_element`).
   Schreibweise). Vorbelegte Namen (`red`, `pi`,
   `KEY_*`) dürfen als Variable verschattet werden; eine Variable darf heißen wie
   ein Builtin, `LEN(s)` meint dann trotzdem den Builtin.
+- **Eine `CONST` in einem Unterprogramm gilt nur dort** und verdeckt Globales
+  wie ein `DIM`. Sie ist ein gewöhnlicher lokaler Platz; dass niemand sie
+  beschreibt, prüft allein der Compiler -- jeder neue Weg, in eine Variable zu
+  schreiben, ruft `pruefe_konst_ziel`. (Ein `ENUM` dort geht noch über den
+  globalen Namen.)
 - **`MID$`/`INSTR`/`INSTRREV` zählen ab 0**, nicht gefunden = -1.
 - **`/` liefert immer FLOAT**, `\` rundet nach unten wie FLOOR (auch negativ),
   `MOD` passt dazu. Ein Index aus `/` ist ein Fehler.
