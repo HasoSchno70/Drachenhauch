@@ -724,6 +724,9 @@ tafel! {
     gtk gtk_drag_dest_find_target: unsafe extern "C" fn(P, P, P) -> P;
     gtk gtk_drag_get_data: unsafe extern "C" fn(P, P, P, c_uint);
     gtk gtk_drag_dest_get_target_list: FPP;
+    gtk gtk_drag_get_source_widget: FPP;
+    gdk gdk_keymap_get_modifier_state: FPi;
+    gtk gtk_text_buffer_insert_range: unsafe extern "C" fn(P, P, P, P);
     gtk gtk_target_list_find: unsafe extern "C" fn(P, P, *mut c_uint) -> GBool;
     gtk gtk_target_list_add: unsafe extern "C" fn(P, P, c_uint, c_uint);
     gtk gtk_target_list_remove: unsafe extern "C" fn(P, P);
@@ -1061,7 +1064,10 @@ fn widget_nummer(r: &Ruf, g: &Gtk, p: P) -> Result<i64, Fehler> {
         art_von(g, p)
     };
     if art == Art::Fenster { unsafe { fenster_zaehlen(g, p) } }
-    if art == Art::Textbereich { unsafe { puffer::verlauf_anbinden(g, (g.gtk_text_view_get_buffer)(p)) } }
+    if art == Art::Textbereich { unsafe {
+        puffer::verlauf_anbinden(g, (g.gtk_text_view_get_buffer)(p));
+        ziehen::verschieben_anbinden(g, p);
+    } }
     let w = Box::new(Widget { p, art, nr: Cell::new(-1) });
     let zeiger: *const Widget = &*w;
     let nr = r.handle_anlegen(WIDGET, w)?;
@@ -2950,6 +2956,7 @@ modul!("gtk",
         befehl!("GTK_TEXT_GET_SELECTION_END", "GTK_TEXT_GET_SELECTION_END(widget: GTKWIDGET) AS INTEGER", puffer::selection_end),
         befehl!("GTK_TEXT_SELECT", "GTK_TEXT_SELECT(widget: GTKWIDGET, start: INTEGER, end: INTEGER)", puffer::select),
         befehl!("GTK_TEXT_INSERT", "GTK_TEXT_INSERT(widget: GTKWIDGET, text: STRING)", puffer::insert),
+        befehl!("GTK_TEXT_MOVE_SELECTION", "GTK_TEXT_MOVE_SELECTION(widget: GTKWIDGET, pos: INTEGER)", puffer::move_selection),
         befehl!("GTK_TEXT_REPLACE", "GTK_TEXT_REPLACE(widget: GTKWIDGET, start: INTEGER, end: INTEGER, text: STRING)", puffer::replace),
         befehl!("GTK_TEXT_POS_AT", "GTK_TEXT_POS_AT(widget: GTKWIDGET, x: INTEGER = -1, y: INTEGER = -1) AS INTEGER", puffer::pos_at),
         befehl!("GTK_TEXT_GET_MENU", "GTK_TEXT_GET_MENU(widget: GTKWIDGET) AS GTKWIDGET", puffer::get_menu),
@@ -3052,7 +3059,7 @@ ruft_code![
     "GTK_SET_VALUE", "GTK_SET_CHECKED", "GTK_SET_SELECTED", "GTK_SET_PROPERTY", "GTK_CSS", "GTK_ADD_CLASS",
     "GTK_REMOVE_CLASS", "GTK_BUILDER_FREE", "GTK_MESSAGE$", "GTK_FILE_OPEN$", "GTK_FILE_SAVE$",
     "GTK_MENU_CHECK", "GTK_LISTBOX_CLEAR", "GTK_HEADERBAR", "GTK_HEADERBAR_ADD", "GTK_WINDOW_SET_FULLSCREEN",
-    "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE",
+    "GTK_SET_SETTING", "GTK_TEXT_SET_CURSOR", "GTK_TEXT_SELECT", "GTK_TEXT_INSERT", "GTK_TEXT_REPLACE", "GTK_TEXT_MOVE_SELECTION",
     "GTK_TEXT_SCROLL_TO", "GTK_TEXT_TAG_SET", "GTK_TEXT_TAG_APPLY", "GTK_TEXT_TAG_REMOVE", "GTK_TEXT_UNDO",
     "GTK_TEXT_IMAGE_SET", "GTK_TEXT_IMAGE_CLEAR", "GTK_SNAPSHOT", "GTK_CANVAS_SAVE", "GTK_EVENT_SEND",
     "GTK_TEXT_REDO", "GTK_DRAG_SOURCE", "GTK_DROP_TARGET", "GTK_RADIO", "GTK_FILES_OPEN", "GTK_FOLDER_OPEN$", "GTK_DROP_FILES", "GTK_CALENDAR",
@@ -3188,6 +3195,7 @@ doku!(
         ("GTK_TEXT_GET_SELECTION_END", "Ende der Auswahl (ohne Auswahl die Schreibmarke)", "end of the selection (the cursor if nothing is selected)"),
         ("GTK_TEXT_SELECT", "waehlt von start bis end aus, die Schreibmarke ans Ende", "selects from start to end, the cursor goes to the end"),
         ("GTK_TEXT_INSERT", "fuegt an der Schreibmarke ein (ersetzt die Auswahl), ein Schritt fuer Rueckgaengig", "inserts at the cursor (replacing the selection), one step for undo"),
+        ("GTK_TEXT_MOVE_SELECTION", "verschiebt die Auswahl an die Stelle pos, wie mit der Maus gezogen; die Schreibmarke steht danach dahinter, ein Schritt fuer Rueckgaengig", "moves the selection to pos, as if dragged with the mouse; the cursor ends up behind it, one step for undo"),
         ("GTK_TEXT_REPLACE", "ersetzt start bis end durch den Text, ein Schritt fuer Rueckgaengig", "replaces start to end with the text, one step for undo"),
         ("GTK_TEXT_POS_AT", "das Zeichen an einem Punkt des Textbereichs, ohne x, y unter dem Mausereignis, das gerade laeuft (\"button-press-event\"); -1 = dort steht keins", "the character at a point of the text area, without x, y under the mouse event being handled (\"button-press-event\"); -1 = none there"),
         ("GTK_TEXT_IMAGE_SET", "zeichnet ein Bild ueber die Zeile mit der Stelle pos, der Text bleibt, wie er ist; je Zeile eines, bis ihre Auszeichnungen abgenommen werden", "draws a picture above the line containing pos, the text stays as it is; one per line, until its tags are removed"),

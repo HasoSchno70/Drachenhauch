@@ -863,6 +863,102 @@ GTK_TEXT_REPLACE: das Ende 2 liegt vor dem Anfang 4
 GTK_TEXT_UNDO: ein Fenster ist kein Textbereich (GTK_TEXTAREA)
 GTK_TEXT_TAG_SET: GtkTextTag hat keine Eigenschaft 'dicke'
 
+=== eine auswahl verschieben, wie mit der maus gezogen
+' GTK_TEXT_MOVE_SELECTION: nach hinten, nach vorn, an sich selbst vorbei, ans
+' Ende; ein Schritt fuer Rueckgaengig, die Auszeichnung zieht mit. Dieselbe
+' Funktion verschiebt gezogenen Text (ziehen.rs: text_verschoben).
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("verschieben", 300, 200)
+DIM t AS GTKWIDGET = GTK_TEXTAREA()
+GTK_ADD(f, t)
+GTK_TEXT_TAG_SET(t, "fett", "weight", 700)
+SUB schieb(von AS INTEGER, bis AS INTEGER, nach AS INTEGER)
+    GTK_SET_TEXT(t, "eins ZWÄI drei vier")
+    GTK_TEXT_TAG_APPLY(t, "fett", 5, 7)
+    GTK_TEXT_SELECT(t, von, bis)
+    GTK_TEXT_MOVE_SELECTION(t, nach)
+    PRINT "["; GTK_GET_TEXT$(t); "] marke "; GTK_TEXT_GET_CURSOR(t); " auswahl "; GTK_TEXT_GET_SELECTION_END(t) - GTK_TEXT_GET_SELECTION_START(t);
+    DIM s AS STRING = GTK_GET_TEXT$(t)
+    IF INSTR(s, "ZW") >= 0 THEN PRINT " fett "; GTK_TEXT_HAS_TAG(t, "fett", INSTR(s, "ZW"));
+    DIM n AS INTEGER = 0
+    WHILE GTK_TEXT_UNDO(t)
+        n = n + 1
+    WEND
+    PRINT " zurueck "; n; " "; GTK_GET_TEXT$(t) = "eins ZWÄI drei vier"
+END SUB
+schieb(5, 10, 15)
+schieb(5, 9, -1)
+schieb(5, 10, 0)
+schieb(10, 15, 5)
+schieb(5, 9, 5)
+schieb(5, 9, 7)
+schieb(5, 5, 0)
+TRY : GTK_TEXT_MOVE_SELECTION(t, 99) : CATCH m : PRINT m : END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+[eins drei ZWÄI vier] marke 15 auswahl 0 fett TRUE zurueck 1 TRUE
+[eins  drei vierZWÄI] marke 19 auswahl 0 fett TRUE zurueck 1 TRUE
+[ZWÄI eins drei vier] marke 5 auswahl 0 fett TRUE zurueck 1 TRUE
+[eins drei ZWÄI vier] marke 10 auswahl 0 fett TRUE zurueck 1 TRUE
+[eins ZWÄI drei vier] marke 9 auswahl 4 fett TRUE zurueck 0 TRUE
+[eins ZWÄI drei vier] marke 9 auswahl 4 fett TRUE zurueck 0 TRUE
+[eins ZWÄI drei vier] marke 5 auswahl 0 fett TRUE zurueck 0 TRUE
+GTK_TEXT_MOVE_SELECTION: Stelle 99 liegt nicht im Text (0 bis 19)
+
 === kopfleiste, liste, haekchen, umschalter, sinnbilder, css mit namen
 ' Die Bausteine fuer ein Programm mit eigenem Gesicht: Kopfleiste statt
 ' Titelleiste, Menueknopf mit Aufklapper, Menuepunkte mit Haekchen, eine

@@ -34,6 +34,10 @@ const EIGEN: &std::ffi::CStr = c"dh-ablage-eigen";
 const SAME_APP: c_uint = 1;
 const ACTION_COPY: c_int = 2;
 const BUTTON1: c_uint = 1 << 8;
+/// `GDK_CONTROL_MASK`
+const STRG: c_int = 1 << 2;
+/// `GTK_TEXT_WINDOW_WIDGET`
+const TEXT_WINDOW_WIDGET: c_int = 1;
 const ACTION_MOVE: c_int = 4;
 const DEFAULT_MOTION: c_int = 1;
 const DEFAULT_HIGHLIGHT: c_int = 2;
@@ -233,6 +237,13 @@ unsafe extern "C" fn hinaus(p: P, _ctx: P, _zeit: c_uint, _d: P) {
     ROLLT.with(|r| r.set((std::ptr::null_mut(), 0, 0)));
 }
 
+/// Faellt etwas auf ein Widget mit eigener Ablage (Textbereich, Eingabefeld),
+/// das weder Datei noch aus `GTK_DRAG_SOURCE` ist, gehoert es dem Widget:
+/// Text, den man markiert und an eine andere Stelle zieht. Schloesse das Modul
+/// das Ablegen hier selbst ab, waere der Text an der alten Stelle geloescht
+/// und an der neuen nie angekommen.
+fn widget_nimmt_selbst(eigene_ablage: bool, unsere_art: bool) -> bool { eigene_ablage && !unsere_art }
+
 unsafe extern "C" fn gefallen(p: P, ctx: P, x: c_int, y: c_int, zeit: c_uint, _d: P) -> GBool {
     let Some(g) = GTK.get() else { return 0 };
     STELLE.with(|s| s.set((x, y)));
@@ -241,8 +252,44 @@ unsafe extern "C" fn gefallen(p: P, ctx: P, x: c_int, y: c_int, zeit: c_uint, _d
         (g.gtk_drag_get_data)(p, ctx, art, zeit);
         return 1;
     }
+    let art = (g.gtk_drag_dest_find_target)(p, ctx, std::ptr::null_mut());
+    let unser = art == (g.gdk_atom_intern)(ZIELART.as_ptr(), 0);
+    if widget_nimmt_selbst(eigene_ablage(g, p), unser) { return 0; }
     (g.gtk_drag_finish)(ctx, 1, 0, zeit);
     spaeter_ablegen(g, p);
+    1
+}
+
+/// Markierten Text in seinem Textbereich verschieben: jeder Textbereich hoert
+/// dafuer auf "drag-drop", vor `gefallen`.
+pub(crate) unsafe fn verschieben_anbinden(g: &Gtk, p: P) {
+    if einmal(g, p, c"dh-verschieben") { haengen(g, p, c"drag-drop", text_verschoben as *const ()); }
+}
+
+/// GTK 3 fuegt den Text erst ein und laesst die Quelle dann ihre Auswahl
+/// loeschen. Unter Windows kommt dieses Loeschen zu spaet -- das Einfuegen hat
+/// die Auswahl schon aufgehoben, und der Text stand danach zweimal da. Darum
+/// verschiebt das Modul selbst. Strg beim Ziehen kopiert weiter (GTK).
+unsafe extern "C" fn text_verschoben(p: P, ctx: P, x: c_int, y: c_int, zeit: c_uint, _d: P) -> GBool {
+    let Some(g) = GTK.get() else { return 0 };
+    if (g.gtk_drag_get_source_widget)(ctx) != p { return 0; }
+    // GTK_DRAG_SOURCE an demselben Textbereich zieht keinen Text aus ihm
+    if QUELLEN.with(|q| q.borrow().contains_key(&(p as usize))) { return 0; }
+    // Die Aktion des Ziehens taugt dafuer nicht: ohne Strg steht dort unter
+    // Windows je nach GTK auch "kopieren".
+    let tasten = (g.gdk_keymap_get_modifier_state)((g.gdk_keymap_get_for_display)((g.gdk_display_get_default)()));
+    if tasten & STRG != 0 { return 0; }
+    let puffer = (g.gtk_text_view_get_buffer)(p);
+    // Die Einfuegemarke fuehrt GTK nur alle 100 ms nach -- bei einem schnellen
+    // Zug steht sie noch woanders. Darum aus der Stelle des Zeigers.
+    let (mut bx, mut by) = (0, 0);
+    (g.gtk_text_view_window_to_buffer_coords)(p, TEXT_WINDOW_WIDGET, x, y, &mut bx, &mut by);
+    let mut it = puffer::neuer_iter();
+    (g.gtk_text_view_get_iter_at_location)(p, puffer::zeiger(&mut it), bx, by);
+    let pos = puffer::stelle_von(g, puffer::zeiger(&mut it));
+    if !puffer::auswahl_verschieben(g, puffer, pos) { return 0; }
+    // Ist nichts mehr ausgewaehlt, loescht die Quelle auch nichts mehr.
+    (g.gtk_drag_finish)(ctx, 1, 0, zeit);
     1
 }
 
@@ -464,7 +511,15 @@ unsafe extern "C" fn in_sicht(p: P) -> GBool {
 
 #[cfg(test)]
 mod tests {
-    use super::schritt;
+    use super::{schritt, widget_nimmt_selbst};
+
+    #[test]
+    fn gezogener_text_gehoert_dem_textbereich() {
+        assert!(widget_nimmt_selbst(true, false));    // Text im Textbereich verschoben
+        assert!(!widget_nimmt_selbst(true, true));    // aus GTK_DRAG_SOURCE auf ein Textfeld
+        assert!(!widget_nimmt_selbst(false, true));   // aus GTK_DRAG_SOURCE auf ein anderes Widget
+        assert!(!widget_nimmt_selbst(false, false));
+    }
 
     #[test]
     fn am_rand_rollt_es_je_naeher_desto_schneller() {

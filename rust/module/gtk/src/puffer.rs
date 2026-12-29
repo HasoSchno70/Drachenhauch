@@ -336,6 +336,38 @@ pub(crate) fn insert(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Die Auswahl an die Stelle `pos`, als ein Schritt fuer Rueckgaengig; die
+/// Schreibmarke steht danach hinter ihr, nichts ist mehr ausgewaehlt.
+/// FALSE = es gibt nichts zu verschieben (keine Auswahl, oder `pos` liegt darin).
+pub(crate) unsafe fn auswahl_verschieben(g: &Gtk, puffer: P, pos: i64) -> bool {
+    let (a, e) = auswahl(g, puffer);
+    if a == e || (pos >= a && pos <= e) { return false; }
+    let n = e - a;
+    (g.gtk_text_buffer_begin_user_action)(puffer);
+    let (mut ia, mut ie, mut ip) = (neuer_iter(), neuer_iter(), neuer_iter());
+    iter_bei(g, puffer, a as c_int, &mut ia);
+    iter_bei(g, puffer, e as c_int, &mut ie);
+    iter_bei(g, puffer, pos as c_int, &mut ip);
+    // samt den Auszeichnungen
+    (g.gtk_text_buffer_insert_range)(puffer, zeiger(&mut ip), zeiger(&mut ia), zeiger(&mut ie));
+    let schub = if pos <= a { n } else { 0 };
+    iter_bei(g, puffer, (a + schub) as c_int, &mut ia);
+    iter_bei(g, puffer, (e + schub) as c_int, &mut ie);
+    (g.gtk_text_buffer_delete)(puffer, zeiger(&mut ia), zeiger(&mut ie));
+    iter_bei(g, puffer, (if pos <= a { pos + n } else { pos }) as c_int, &mut ip);
+    (g.gtk_text_buffer_place_cursor)(puffer, zeiger(&mut ip));
+    (g.gtk_text_buffer_end_user_action)(puffer);
+    true
+}
+
+pub(crate) fn move_selection(r: &mut Ruf) -> Result<(), Fehler> {
+    let g = gtk(r)?;
+    let (ansicht, puffer) = textbereich(r, 0)?;
+    let pos = stelle(r, g, puffer, 1, true)?;
+    unsafe { if auswahl_verschieben(g, puffer, pos as i64) { marke_zeigen(g, ansicht, puffer) } }
+    Ok(())
+}
+
 pub(crate) fn replace(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let (_, puffer) = textbereich(r, 0)?;
