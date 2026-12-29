@@ -225,6 +225,10 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   (`vm::konstant_rechnen`) -- nie eine zweite Rechnung.
 - Beide Wege zum Programm (direkt und über .dhc) gehen durch
   `model::func_bauen`/`programm_bauen`: Nachgetragenes nur dort.
+- `absturz.rs` meldet einen Absturz unter Windows; der Code dort läuft
+  womöglich ohne freien Speicher und fordert selbst KEINEN an (kein `format!`,
+  kein `eprintln!`). -1073741819 bei vielen Fenstern zugleich heißt meist:
+  Arbeitsspeicher voll, nicht Fehler im Programm.
 - Objektfelder über `feld_platz`; eine PROPERTY darf NIE in einen Merkplatz.
 - Wer `typ_von` ändert, lässt `dhrt test tests/pruef` mit
   `DHRT_CHECK_TYPES=1` laufen.

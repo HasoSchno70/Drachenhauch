@@ -191,3 +191,31 @@ Serif, gedrehter Text, Kreis, Bild). Sechs Gegenproben, je genau ein Fall
 fiel: Einstieg ins Lager aus, PDF_PREVIEW nur mit Fenster, Schrift ohne
 Kennung, Pixelschrift geglaettet, LOADIMAGE ohne Pfad-Cache, kein eigener
 Fehler im Lager.
+
+## Stumme Abstuerze bei vielen Fenstern (2026-12-29)
+
+Tiefenlicht-Faelle endeten mit -1073741819 ohne Meldung, sobald vier Laeufe
+der Sammlung zugleich liefen. Verdaechtigt waren kalte Shader und die neue
+Exe; ueber 100 Starts mit frischem Shader oder frischer Exe widerlegten beides.
+Gleichzeitig liefen aus einer anderen Sitzung Dutzende Spielfenster: bei rund
+60 Fenstern war der zugesagte Speicher zu Ende. Ein kleiner Debugger (ctypes)
+zeigte die Stelle -- `GenImageFontAtlas`/`ImageFromImage` in raylib schreiben
+in ein ungeprueftes malloc, manchmal traf es `nvoglv64.dll`. Nachstellen laesst
+es sich ohne vollen Rechner: ein Job-Objekt begrenzt EINEN Prozess (Tiefenlicht
+braucht 207 MB).
+
+`absturz.rs` meldet seither jeden Absturz. Zwei Funde beim Bauen:
+
+- `SetUnhandledExceptionFilter` allein schweigt, wenn erzeugter Maschinencode
+  auf dem Stapel liegt (Rufer der FFI, Bereiche des JIT): ohne Abwickeldaten
+  findet Windows den Weg nach oben nicht und beendet den Prozess, ohne den
+  Faenger zu fragen. Darum geht `vorab` (vektorisierter Behandler) den Stapel
+  selbst hinauf und meldet nur, wenn er an solchem Code endet und vorher keine
+  fremde Bibliothek einen Behandler hat -- `IsBadReadPtr` faengt seinen
+  Zugriffsfehler selbst und muss still bleiben.
+- `#[link(name = "user32")]` fuer `MessageBoxW` stritt sich mit raylib um
+  `ShowCursor` (LNK2005); ueber die `windows`-Crate geht es.
+
+Offen: was das Programm zuvor PRINTete, geht beim Absturz verloren, wenn die
+Ausgabe umgeleitet ist (der Puffer liegt in Rust). Pruefung in
+`tests/pruef/laufzeit/abstuerze.dhtest`, vier Gegenproben.

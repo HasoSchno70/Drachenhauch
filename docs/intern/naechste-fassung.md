@@ -146,6 +146,10 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 
 ## Behoben
 
+* **Ein Absturz endet unter Windows nicht mehr stumm.** Es blieb nur der
+  Rückgabewert -1073741819. Jetzt steht da, in welcher Datei es geschah, und
+  wenn der Arbeitsspeicher ausgegangen ist, steht das dabei. Ein Programm
+  ohne Konsole zeigt dieselbe Meldung in einem Fenster.
 * Kommazahlen aus JSON kommen genau zurück, auch aus Spielständen
   (`SAVE_LOAD`). Gut jede zehnte lag um eine letzte Stelle daneben (#737).
 * `END` direkt vor `END SELECT` im `CASE ELSE` geht (#741).
@@ -335,6 +339,10 @@ recorded per game step, and the user interface is new.
 
 ## Fixed
 
+* **A crash on Windows is no longer silent.** All that was left was the exit
+  code -1073741819. Now it says in which file it happened, and if memory ran
+  out, it says so too. A program without a console shows the same message in
+  a window.
 * Decimals from JSON come back exactly, from saved games (`SAVE_LOAD`) too.
   More than one in ten was off by one last digit (#737).
 * `END` right before `END SELECT` in `CASE ELSE` works (#741).
