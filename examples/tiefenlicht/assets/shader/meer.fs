@@ -77,7 +77,7 @@ void main() {
             if (h < 0.0) {
                 // genau eingrenzen, sonst zeichnen die Schritte Hoehenlinien
                 float u = v;
-                for (int k = 0; k < 8; k++) {
+                for (int k = NULL(); k < 8; k++) {
                     float mi = 0.5 * (u + s);
                     vec3 q = ro + rd * mi;
                     if (q.y < flut(q.xz, ro.xz, 4)) s = mi; else u = mi;
@@ -121,13 +121,19 @@ void main() {
         vec3 fern = himmel(normalize(vec3(rd.x, 0.012, rd.z)), 0.0);
         c = mix(fern * 0.85, c, dunst);
     }
-    // Ausklang: weit draussen hebt der Wal den Ruecken, dann die Fluke
+    // Ausklang: weit draussen hebt der Wal den Ruecken und blaest, dann kommt
+    // die Fluke hoch, tropft ab und schlaegt aufs Wasser
     if (ende > 0.5) {
-        float f = clamp((fort - 0.10) / 0.62, 0.0, 1.0);
-        vec3 wo = vec3(5.5 - 9.0 * f, mix(-3.4, 0.2, smoothstep(0.0, 0.45, f)) - 7.0 * smoothstep(0.55, 1.0, f), ro.z + 33.0);
-        float ni = mix(-0.30, 1.05, smoothstep(0.30, 0.75, f));
+        float s = (takt - 136.0) * 1.846;
+        const float BLAS = 7.4, SCHLAG = 15.0;
+        float f = clamp((s - 2.6) / 16.0, 0.0, 1.0);
+        float hau = smoothstep(SCHLAG - 0.9, SCHLAG + 0.15, s);
+        vec3 wo = vec3(11.6 - 9.0 * f, mix(-3.4, 0.2, smoothstep(0.0, 0.42, f)) - 2.0 * hau - 6.5 * smoothstep(SCHLAG, SCHLAG + 3.4, s), ro.z + 33.0);
+        float ni = mix(-0.30, 1.12, smoothstep(0.30, 0.66, f)) - 0.62 * hau;
+        // beim Abtauchen macht er den Ruecken rund, zum Schlag holt er aus
+        bogen = -0.018 * smoothstep(0.28, 0.45, f) * (1.0 - smoothstep(0.52, 0.68, f)) + 0.014 * smoothstep(SCHLAG - 2.6, SCHLAG - 0.9, s) - 0.030 * hau;
+        float gier = mix(1.25, 0.42, smoothstep(0.35, 0.70, f));
         vec3 o = ro - wo, d = rd;
-        float gier = mix(1.25, 0.30, smoothstep(0.35, 0.75, f));
         o.xz = dreh(gier) * o.xz; d.xz = dreh(gier) * d.xz;
         o.yz = dreh(-ni) * o.yz; d.yz = dreh(-ni) * d.yz;
         float nah;
@@ -143,6 +149,49 @@ void main() {
             vec3 ob = vec3(0, 1, 0); ob.yz = dreh(-ni) * ob.yz;
             vec3 k = walFarbe(p, q, n, d, ob, wal(p, time * 0.9).y, time * 0.9, 0.9, 0.3);
             c = mix(c, k * 0.9, 0.93);
+        }
+        // Alles Wasser auf einer Ebene durch den Wal, quer zum Blick
+        if (rd.z > 0.05) {
+            float te = 33.0 / rd.z;
+            vec2 g = (ro + rd * te).xy;
+            // wo der Koerper und wo die Fluke im Wasser steht
+            vec2 hin = vec2(sin(gier) * cos(ni), sin(ni));
+            float flx = wo.x - hin.x * 5.6;
+            float dicht = 0.0;
+            // der Blas: ein Atemstoss, der verweht
+            float b = s - BLAS;
+            if (b > 0.0 && b < 4.5) {
+                vec2 q = g - vec2(11.6 - 9.0 * (BLAS - 2.6) / 16.0 + 3.0, 0.9);
+                q.x += 0.25 * b * max(q.y, 0.0) * 0.6;
+                float ho = 4.2 * (1.0 - exp(-b * 2.2));
+                float breit = 0.16 + 0.26 * max(q.y, 0.0) * (0.5 + 0.35 * b);
+                float fetzen = fbm(vec2(q.x * 2.2, q.y * 1.4 - b * 2.0) + 3.0);
+                dicht += 1.5 * exp(-q.x * q.x / (breit * breit)) * smoothstep(ho, ho * 0.45, q.y) * smoothstep(-0.3, 0.2, q.y) * (0.35 + 1.1 * fetzen) * exp(-b * 0.75);
+            }
+            // es stroemt von der gehobenen Fluke
+            float tr = smoothstep(9.6, 11.0, s) * (1.0 - smoothstep(SCHLAG - 1.0, SCHLAG, s));
+            if (tr > 0.0) {
+                float flh = max(wo.y + sin(ni) * 6.0, 0.0);
+                float x = (g.x - flx) / 2.3;
+                float vor = smoothstep(0.52, 0.82, rausch(vec2(g.x * 6.5, g.y * 0.9 + s * 3.4)));
+                dicht += tr * vor * exp(-hoch4(x)) * smoothstep(flh, flh * 0.55, g.y) * smoothstep(-0.2, 0.2, g.y) * 0.55 * exp(-max(s - 11.0, 0.0) * 0.28);
+            }
+            // der Schlag
+            float hieb = 1.5 * gischt(g - vec2(3.7, 0.0), s - SCHLAG + 0.10, 0.9, 7.8, 3.2)
+                       + 1.3 * gischt(vec2(3.4 - g.x, g.y), s - SCHLAG - 0.10, 1.3, 5.6, 4.2);
+            // Schaum bleibt auf dem Wasser zurueck
+            c = mix(c, gischtFarbe() * 0.92, 1.0 - exp(-dicht));
+            // vor der Mondbahn steht es im Gegenlicht: unten im Schatten, der
+            // Kamm hell, sonst ginge es im Glanz unter
+            vec3 gf = mix(vec3(0.16, 0.27, 0.40), vec3(0.95, 1.0, 1.05), clamp(0.18 + 0.11 * g.y + 0.38 * hieb, 0.0, 1.0));
+            c = mix(c, gf, 1.0 - exp(-1.5 * hieb));
+            if (l > 0.0) {
+                vec3 p = ro + rd * l;
+                vec2 zs = (p.xz - vec2(3.6, ro.z + 32.0)) * vec2(1.0, 0.30);
+                float gross = 2.4 + 0.9 * max(s - SCHLAG, 0.0);
+                float netz = smoothstep(0.40, 0.68, fbm(p.xz * vec2(1.3, 0.8) + time * 0.1));
+                c += gischtFarbe() * netz * exp(-hoch4(length(zs) / gross)) * 0.5 * smoothstep(0.0, 0.5, s - SCHLAG) * exp(-max(s - SCHLAG - 1.0, 0.0) * 0.35);
+            }
         }
     }
     // ins Wasser: alles wird tuerkis

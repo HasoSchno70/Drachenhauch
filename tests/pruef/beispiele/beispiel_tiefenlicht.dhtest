@@ -260,6 +260,29 @@ PRINT "Einzelheiten da: "; bmKanten(b) > 352
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
 
+=== beim durchbruch spritzt das wasser
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+73.3
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Tropfen da: "; bmTropfen(b, 1060, 330, 1260, 550) > 100
+--- erwartet
+Tropfen da: TRUE
+
 === sprung ueber das sternenmeer
 --- programm ../../../examples/tiefenlicht/main.dh
 --- ersetzen FILE_READ_BYTES("assets/shader/" + name)
@@ -384,3 +407,26 @@ PRINT "Einzelheiten da: "; bmKanten(b) > 576
 --- erwartet
 Helligkeit passt: TRUE
 Einzelheiten da: TRUE
+
+=== am schluss schlaegt die fluke auf
+--- programm ../../../examples/tiefenlicht/main.dh
+--- ersetzen FILE_READ_BYTES("assets/shader/" + name)
+FILE_READ_BYTES("{sammlung}/../../../examples/tiefenlicht/assets/shader/" + name)
+--- argumente
+--fenster
+--stumm
+--stufe
+4
+--ab
+144.5
+--- umgebung
+DHRT_FRAMES=32
+DHRT_SCREENSHOT={fall}/bild.png
+--- datei mass.dh
+IMPORT "{sammlung}/../_hilfen/bildmass.dh"
+--- nachher
+IMPORT "mass.dh"
+DIM b AS INTEGER : b = LOADIMAGE("bild.png")
+PRINT "Tropfen da: "; bmTropfen(b, 560, 300, 960, 410) > 45
+--- erwartet
+Tropfen da: TRUE

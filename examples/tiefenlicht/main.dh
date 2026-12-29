@@ -331,6 +331,12 @@ DIM farbeB AS FLOAT
 ' Gestalt an: ein Strudel, eine atmende Kugel, eine Doppelhelix -- und zum
 ' Schluss der Wal, dem wir gleich begegnen.
 CONST FISCHE = 5000
+' Wo es keinen Maschinencode gibt (im Browser), wird gestaffelt: je Bild ist nur
+' jeder SCHUB-te Fisch dran, und seine Richtung und Farbe nur jedes TRAEGE-te
+' Mal. Hier rechnet jedes Bild alle ganz.
+CONST SCHUB = 1
+CONST TRAEGE = 1
+CONST FISCHMASS = 1.0
 DIM fisch AS INTEGER : fisch = MESH_SPHERE(1.0, 7, 10)
 DIM schwanz AS INTEGER : schwanz = MESH_CONE(1.0, 1.0, 8)
 ' die Schwanzflosse: ein flacher Kegel hinten am Rumpf (der eine Kugel ist)
@@ -338,12 +344,16 @@ DIM anRumpf AS MAT4 : anRumpf = MAT4_MUL(MAT4_TRANSLATE(0.0, 0.0, -1.42), MAT4_M
 DIM fA[FISCHE] AS FLOAT       ' drei feste Zufallszahlen je Fisch
 DIM fB[FISCHE] AS FLOAT
 DIM fC[FISCHE] AS FLOAT
-DIM fX[FISCHE] AS FLOAT       ' wo er im letzten Bild war
+DIM fX[FISCHE] AS FLOAT       ' wo er ist
 DIM fY[FISCHE] AS FLOAT
 DIM fZ[FISCHE] AS FLOAT
+DIM fVX[FISCHE] AS FLOAT      ' wo er war, als seine Richtung zuletzt dran war
+DIM fVY[FISCHE] AS FLOAT
+DIM fVZ[FISCHE] AS FLOAT
 DIM fWX[FISCHE] AS FLOAT      ' sein Platz am Wal (ohne Schwimmwelle)
 DIM fWY[FISCHE] AS FLOAT
 DIM fWZ[FISCHE] AS FLOAT
+DIM fDreh[FISCHE] AS MAT4     ' Richtung und Groesse, noch ohne Ort
 DIM fMat[FISCHE] AS MAT4
 DIM fSchwanz[FISCHE] AS MAT4
 DIM fFarbe[FISCHE] AS INTEGER
@@ -360,6 +370,8 @@ SUB schwarmVorbereiten()
     DIM i AS INTEGER
     FOR i = 0 TO FISCHE - 1
         fA[i] = RND() : fB[i] = RND() : fC[i] = RND()
+        ' unsichtbar, bis er das erste Mal dran war
+        fDreh[i] = MAT4_SCALE(0.0, 0.0, 0.0) : fMat[i] = fDreh[i] : fSchwanz[i] = fDreh[i]
         ' Platz am Wal -- dieselben Masse wie walRadius und wal in gemeinsam.glsl
         DIM u AS FLOAT
         DIM w AS FLOAT
@@ -392,7 +404,7 @@ END SUB
 DIM zX[FISCHE] AS FLOAT
 DIM zY[FISCHE] AS FLOAT
 DIM zZ[FISCHE] AS FLOAT
-SUB gestalt(g AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
+SUB gestalt(g AS INTEGER, ab AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
     DIM i AS INTEGER
     DIM w AS FLOAT
     DIM r AS FLOAT
@@ -401,7 +413,7 @@ SUB gestalt(g AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
     SELECT CASE g
         CASE 0
             ' der Strudel: oben weit, unten eng, innen schneller
-            FOR i = 0 TO anz - 1
+            FOR i = ab TO anz - 1 STEP SCHUB
                 l = fA[i] * 2.0 - 1.0
                 r = 1.6 + 1.7 * (l + 1.0) + fC[i] * fC[i] * 3.2
                 w = fB[i] * 2.0 * PI + zeit * 5.2 / (r + 1.4) + l * 1.2
@@ -411,7 +423,7 @@ SUB gestalt(g AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
             NEXT
         CASE 1
             ' die Kugel: Breitenkreise gegeneinander, sie atmet mit der Bassdrum
-            FOR i = 0 TO anz - 1
+            FOR i = ab TO anz - 1 STEP SCHUB
                 l = 2.0 * fA[i] - 1.0
                 q = SQR(1.0 - l * l)
                 r = 5.0 + 0.7 * kick + 0.5 * SIN(l * 9.0 + zeit * 2.2) - fC[i] * fC[i] * 2.4
@@ -424,7 +436,7 @@ SUB gestalt(g AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
             NEXT
         CASE 2
             ' die Doppelhelix: zwei Baender und dazwischen Sprossen
-            FOR i = 0 TO anz - 1
+            FOR i = ab TO anz - 1 STEP SCHUB
                 l = (fA[i] - 0.5) * 21.0
                 IF i MOD 5 = 0 THEN
                     l = FLOOR(l / 1.05) * 1.05
@@ -440,7 +452,7 @@ SUB gestalt(g AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
             NEXT
         CASE 3
             ' der Wal, er schwimmt
-            FOR i = 0 TO anz - 1
+            FOR i = ab TO anz - 1 STEP SCHUB
                 l = fWZ[i]
                 q = CLAMP((l + 4.0) / 11.0, 0.0, 1.0)
                 q = q * q * (3.0 - 2.0 * q)
@@ -454,10 +466,11 @@ SUB gestalt(g AS INTEGER, anz AS INTEGER, zeit AS FLOAT, kick AS FLOAT)
 END SUB
 
 ' Die Verwandlung: wo die Fische in diesem Bild sind (nX..), und wohin sie
-' seit dem letzten schwimmen (nGier, nNeig)
+' seither schwimmen (nGier, nNeig)
 DIM nX[FISCHE] AS FLOAT
 DIM nY[FISCHE] AS FLOAT
 DIM nZ[FISCHE] AS FLOAT
+DIM schwarmBild AS INTEGER     ' zaehlt die Bilder, fuer die Staffelung
 DIM nGier[FISCHE] AS FLOAT
 DIM nNeig[FISCHE] AS FLOAT
 DIM nGross[FISCHE] AS FLOAT
@@ -480,32 +493,47 @@ SUB schwarmZeichnen(takt AS FLOAT, zeit AS FLOAT, kick AS FLOAT, ton AS FLOAT, s
     ' Verwandlung: nicht alle zugleich, und auf einem Bogen; nach der Haelfte
     ' der vier Takte sind alle da
     DIM wandel AS BOOLEAN : wandel = g > 0 AND im * 0.85 - 0.55 < 1.0
+    ' wer in diesem Bild dran ist (siehe SCHUB): ab eins jeder SCHUB-te mit
+    ' seinem Ort, ab zwei die mit Richtung und Farbe
+    DIM eins AS INTEGER : eins = schwarmBild MOD SCHUB
+    DIM zwei AS INTEGER : zwei = schwarmBild MOD (SCHUB * TRAEGE)
+    schwarmBild = schwarmBild + 1
     IF wandel THEN
-        gestalt(g - 1, anz, zeit, kick)
-        FOR i = 0 TO anz - 1
+        gestalt(g - 1, eins, anz, zeit, kick)
+        FOR i = eins TO anz - 1 STEP SCHUB
             nX[i] = zX[i] : nY[i] = zY[i] : nZ[i] = zZ[i]
         NEXT
     END IF
-    gestalt(g, anz, zeit, kick)
-    FOR i = 0 TO anz - 1
-        m = 1.0
-        IF wandel THEN
+    gestalt(g, eins, anz, zeit, kick)
+    IF wandel THEN
+        FOR i = eins TO anz - 1 STEP SCHUB
             m = CLAMP(im * 0.85 - fC[i] * 0.55, 0.0, 1.0)
             m = m * m * (3.0 - 2.0 * m)
-        END IF
-        DIM bo AS FLOAT : bo = SIN(m * PI) * 2.2
-        DIM x AS FLOAT : x = nX[i] + (zX[i] - nX[i]) * m + bo * SIN(fA[i] * 9.0)
-        DIM y AS FLOAT : y = nY[i] + (zY[i] - nY[i]) * m + bo * COS(fB[i] * 9.0)
-        DIM z AS FLOAT : z = nZ[i] + (zZ[i] - nZ[i]) * m + bo * SIN(fB[i] * 7.0 + 2.0)
-        ' ein wenig Eigensinn
-        x = x + 0.13 * SIN(zeit * 2.1 + fA[i] * 50.0)
-        y = y + 0.13 * SIN(zeit * 1.7 + fB[i] * 50.0)
-        DIM dx AS FLOAT : dx = x - fX[i]
-        DIM dy AS FLOAT : dy = y - fY[i]
-        DIM dz AS FLOAT : dz = z - fZ[i]
-        fX[i] = x : fY[i] = y : fZ[i] = z
+            DIM bo AS FLOAT : bo = SIN(m * PI) * 2.2
+            zX[i] = nX[i] + (zX[i] - nX[i]) * m + bo * SIN(fA[i] * 9.0)
+            zY[i] = nY[i] + (zY[i] - nY[i]) * m + bo * COS(fB[i] * 9.0)
+            zZ[i] = nZ[i] + (zZ[i] - nZ[i]) * m + bo * SIN(fB[i] * 7.0 + 2.0)
+        NEXT
+    END IF
+    ' ein wenig Eigensinn
+    DIM e1 AS FLOAT : e1 = zeit * 2.1
+    DIM e2 AS FLOAT : e2 = zeit * 1.7
+    FOR i = eins TO anz - 1 STEP SCHUB
+        fX[i] = zX[i] + 0.13 * SIN(e1 + fA[i] * 50.0)
+        fY[i] = zY[i] + 0.13 * SIN(e2 + fB[i] * 50.0)
+        fZ[i] = zZ[i]
+    NEXT
+    FOR i = zwei TO anz - 1 STEP SCHUB * TRAEGE
+        DIM dx AS FLOAT : dx = fX[i] - fVX[i]
+        DIM dy AS FLOAT : dy = fY[i] - fVY[i]
+        DIM dz AS FLOAT : dz = fZ[i] - fVZ[i]
+        fVX[i] = fX[i] : fVY[i] = fY[i] : fVZ[i] = fZ[i]
         ' am Wal schwimmen sie der Schnauze nach
-        IF g = 3 THEN dx = dx - 0.16 * m
+        IF g = 3 THEN
+            m = 1.0
+            IF wandel THEN m = SMOOTHSTEP(0.0, 1.0, im * 0.85 - fC[i] * 0.55)
+            dx = dx - 0.16 * SCHUB * TRAEGE * m
+        END IF
         nGier[i] = ATAN2(dx, dz)
         nNeig[i] = -ATAN2(dy, SQR(dx * dx + dz * dz) + 0.000001)
     NEXT
@@ -514,10 +542,10 @@ SUB schwarmZeichnen(takt AS FLOAT, zeit AS FLOAT, kick AS FLOAT, ton AS FLOAT, s
     DIM fr AS FLOAT : fr = farbeR
     DIM fg AS FLOAT : fg = farbeG
     DIM fbl AS FLOAT : fbl = farbeB
-    FOR i = 0 TO anz - 1
+    FOR i = zwei TO anz - 1 STEP SCHUB * TRAEGE
         DIM r AS FLOAT : r = SQR(fX[i] * fX[i] + fY[i] * fY[i] + fZ[i] * fZ[i]) - welle
         DIM wl AS FLOAT : wl = EXP(-r * r * 0.35) * kick
-        nGross[i] = (0.028 + 0.030 * fB[i] * fB[i]) * (1.0 + 0.6 * wl)
+        nGross[i] = FISCHMASS * (0.028 + 0.030 * fB[i] * fB[i]) * (1.0 + 0.6 * wl)
         DIM ab AS FLOAT : ab = SQR((fX[i] - kx) * (fX[i] - kx) + (fY[i] - ky) * (fY[i] - ky) + (fZ[i] - kz) * (fZ[i] - kz))
         DIM fu AS FLOAT : fu = SIN(zeit * 3.0 + fA[i] * 40.0)
         DIM li AS FLOAT : li = EXP(-(ab - kr + 5.0) * 0.17) * (0.34 + 0.26 * ton + 0.95 * wl + 0.30 * fu * fu)
@@ -533,10 +561,12 @@ SUB schwarmZeichnen(takt AS FLOAT, zeit AS FLOAT, kick AS FLOAT, ton AS FLOAT, s
         END IF
         fFarbe[i] = RGB(MIN(255, INT(cr * li)), MIN(255, INT(cg * li)), MIN(255, INT(cb * li)))
     NEXT
-    FOR i = 0 TO anz - 1
+    FOR i = zwei TO anz - 1 STEP SCHUB * TRAEGE
         DIM gr AS FLOAT : gr = nGross[i]
-        fMat[i] = MAT4_MUL(MAT4_TRANSLATE(fX[i], fY[i], fZ[i]), MAT4_MUL(MAT4_ROTATE_Y(nGier[i]), _
-                  MAT4_MUL(MAT4_ROTATE_X(nNeig[i]), MAT4_SCALE(gr * 0.6, gr, gr * 3.0))))
+        fDreh[i] = MAT4_MUL(MAT4_ROTATE_Y(nGier[i]), MAT4_MUL(MAT4_ROTATE_X(nNeig[i]), MAT4_SCALE(gr * 0.6, gr, gr * 3.0)))
+    NEXT
+    FOR i = eins TO anz - 1 STEP SCHUB
+        fMat[i] = MAT4_MUL(MAT4_TRANSLATE(fX[i], fY[i], fZ[i]), fDreh[i])
         fSchwanz[i] = MAT4_MUL(fMat[i], anRumpf)
     NEXT
     MODEL_INSTANCED(fisch, fMat, fFarbe, anz)
@@ -571,21 +601,21 @@ END SUB
 
 SUB beschriftung(takt AS FLOAT)
     mittig("T I E F E N L I C H T", 280, 58, zeigen(takt, 1.5, 7.0), TRUE)
-    zweisprachig("eine Reise in Drachenhauch", "a journey in Drachenhauch", 354, 22, zeigen(takt, 3.0, 7.0))
-    zweisprachig("Atme aus.", "Breathe out.", 590, 30, zeigen(takt, 10.0, 14.0))
-    zweisprachig("Je tiefer, desto heller.", "The deeper, the brighter.", 610, 28, zeigen(takt, 18.0, 23.0))
+    zweisprachig("eine Reise ins Licht", "a journey into the light", 354, 22, zeigen(takt, 3.0, 7.0))
+    zweisprachig("Lass dich sinken.", "Let yourself sink.", 590, 30, zeigen(takt, 10.0, 14.0))
+    zweisprachig("Hier unten leuchtet das Leben.", "Down here, life glows.", 610, 28, zeigen(takt, 18.0, 23.0))
     zweisprachig("Viele werden eins.", "Many become one.", 620, 28, zeigen(takt, 41.0, 44.5))
-    zweisprachig("Hörst du sie?", "Can you hear her?", 600, 30, zeigen(takt, 49.5, 54.0))
-    zweisprachig("Das Meer hört hier nicht auf.", "The sea does not end here.", 620, 28, zeigen(takt, 82.0, 87.0))
-    zweisprachig("Schließ die Augen. Schwebe.", "Close your eyes. Float.", 120, 30, zeigen(takt, 106.5, 112.0))
+    zweisprachig("Hörst du den Wal singen?", "Can you hear the whale singing?", 600, 30, zeigen(takt, 49.5, 54.0))
+    zweisprachig("Und der Himmel wird zum Meer.", "And the sky becomes the sea.", 620, 28, zeigen(takt, 82.0, 87.0))
+    zweisprachig("Schwerelos über Wiesen aus Licht.", "Weightless above meadows of light.", 120, 30, zeigen(takt, 106.5, 112.0))
     zweisprachig("Niemand reist allein.", "No one travels alone.", 56, 28, zeigen(takt, 129.0, 134.0))
     ' Abspann
     ' links neben der Glitzerbahn des Mondes
     links("Tiefenlicht", 300, 54, zeigen(takt, 139.0, 148.2), TRUE)
     links("von Hans Schnorrenberger", 376, 24, zeigen(takt, 140.0, 148.2), TRUE)
     links("by Hans Schnorrenberger", 408, 15, 0.6 * zeigen(takt, 140.0, 148.2), FALSE)
-    links("Jeder Ton und jedes Bild gerechnet, in Drachenhauch", 470, 20, zeigen(takt, 141.5, 148.2), TRUE)
-    links("Every note and every picture computed, in Drachenhauch", 498, 14, 0.6 * zeigen(takt, 141.5, 148.2), FALSE)
+    links("Töne und Bilder: berechnet mit Drachenhauch", 470, 20, zeigen(takt, 141.5, 148.2), TRUE)
+    links("Sound and images: computed with Drachenhauch", 498, 14, 0.6 * zeigen(takt, 141.5, 148.2), FALSE)
 END SUB
 
 ' --- Ein Bild -----------------------------------------------------------------------------------
@@ -695,7 +725,7 @@ IF mitTon THEN
             CLS(BLACK)
             DIM auf AS FLOAT : auf = IIF(beenden, 0.0, MIN(1.0, (GET_TIME() - t0) / 1.2))
             mittig("T I E F E N L I C H T", 290, 40, 0.6 * auf, TRUE)
-            zweisprachig("die Musik entsteht ...", "the music is being computed ...", 366, 18, 0.65 * auf)
+            zweisprachig("die Musik wird berechnet ...", "computing the music ...", 366, 18, 0.65 * auf)
             IF NOT beenden THEN
                 DIM lx AS INTEGER : lx = flB \ 2 - INT(160 * flMass)
                 BOX(lx, zeile(440), lx + INT(320 * flMass), zeile(440) + 1, RGB(16, 30, 48))

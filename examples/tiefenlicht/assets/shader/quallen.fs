@@ -36,7 +36,7 @@ vec4 qualle(vec3 p, float ph, float keim) {
         float wf = (fract(w / seg) - 0.5) * seg * r;
         float rz = (0.92 * weit) * exp(-tie * 0.16) + welle;
         df = length(vec2(r - rz, wf + 0.10 * sin(tie * 3.1 + time * 1.2 + id * 2.1) * min(tie, 1.0)));
-        float lauf = exp(-pow(fract(tie * 0.42 - takt * 2.0 + hash1(id + 3.0) * 0.4) - 0.5, 2.0) * 40.0);
+        float lauf = glocke((fract(tie * 0.42 - takt * 2.0 + hash1(id + 3.0) * 0.4) - 0.5) * 6.325);
         faeden = exp(-df * 46.0) * smoothstep(laenge, laenge * 0.45, tie) * smoothstep(0.0, 0.35, tie) * (0.5 + 1.6 * lauf);
         // nicht ueber die Grenze zum Nachbarfaden hinwegspringen
         df = min(df, (0.5 - abs(fract(w / seg) - 0.5)) * seg * r + 0.13);
@@ -74,7 +74,7 @@ void main() {
     c += vec3(0.45, 0.85, 1.0) * schweben(uv * 1.1, vec2(t * 0.02, -t * 0.13), 0.5) * 0.42;
 
     // fuenfzehn Quallen, von hinten nach vorn unwichtig: ihr Licht addiert sich
-    for (int i = 0; i < 15; i++) {
+    for (int i = NULL(); i < 15; i++) {
         float fi = float(i);
         float h1 = hash1(fi + 1.7), h2 = hash1(fi * 3.1 + 0.4), h3 = hash1(fi * 5.7 + 2.0);
         float gr = i == 0 ? 1.5 : 0.65 + 0.75 * h3;

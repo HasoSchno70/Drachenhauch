@@ -61,10 +61,10 @@ weichen dem Thema aus: nirgends liegen zwei Töne einen Halbton nebeneinander.
 | 16–32 | der Bass setzt ein, alles öffnet sich langsam | Quallen, die mit dem Schlag schwimmen (`quallen.fs`) |
 | 32–48 | das Thema, erster Höhepunkt | Schwarm aus fünftausend Fischen: Strudel, Kugel, Doppelhelix, Wal (`schwarm.fs`) |
 | 48–72 | die Ruhe: Klavier, Chor und Walgesang, dann der Aufstieg | der Wal (`wal.fs`) |
-| 72–104 | zweiter Höhepunkt | er springt aus dem Meer und schwimmt weiter in den Himmel (`sterne.fs`) |
+| 72–104 | zweiter Höhepunkt | er bricht aus dem Meer, dass es spritzt, dreht sich und schwimmt weiter in den Himmel (`sterne.fs`) |
 | 104–120 | schweben, der Anlauf zum Schluss | eine Wiese aus Licht (`schweben.fs`) |
 | 120–136 | das Thema über den hellen Akkorden | drei Wale über den Wolken (`licht.fs`) |
-| 136–148 | Klavier allein, A-Dur | wieder das Mondmeer, eine Fluke, Abspann |
+| 136–148 | Klavier allein, A-Dur | wieder das Mondmeer: der Wal bläst, hebt die Fluke und schlägt aufs Wasser, Abspann |
 
 Gerechnet wird in acht Aufträgen nebeneinander (`TASK_START`). Jeder nimmt sich
 ein Stück des Titels und beginnt acht Takte früher, damit an der Naht Hall und
@@ -82,8 +82,9 @@ Stelle, an der die Wiedergabe gerade steht.
 Jede Szene ist ein Fragment-Shader, gezeichnet mit `POSTFX`. Was alle brauchen
 (Rauschen, Sterne, Lichtschäfte, der Wal, die Blende durch Licht), steht in
 `gemeinsam.glsl`; `main.dh` setzt diesen Text vor jede Szene. Der Wal ist eine
-Formel: ein Abstandsfeld mit Schwimmwelle, schlagenden Flossen und leuchtender
-Zeichnung.
+Formel: ein Abstandsfeld mit Schwimmwelle, biegsamem Rücken, schlagenden Flossen
+und leuchtender Zeichnung. Das Spritzwasser sind hundertfünfzig geworfene
+Strahlen, die in runde Tropfen zerfallen (`gischt`).
 
 Die Fische sind echte 3D-Körper in nur zwei Zeichenaufrufen
 (`MODEL_INSTANCED`, einer für die Rümpfe, einer für die Schwanzflossen). Wo jeder schwimmt, rechnet Drachenhauch in jedem Bild neu,

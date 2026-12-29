@@ -39,7 +39,7 @@ void main() {
     // Boden unter den Halmen
     float lb = -1.0, s = 0.5;
     if (rd.y < 0.12) {
-        for (int i = 0; i < 130; i++) {
+        for (int i = NULL(); i < 130; i++) {
             vec3 p = ro + rd * s;
             float h = p.y - huegel(p.xz);
             if (h < 0.01) { lb = s; break; }
@@ -52,7 +52,7 @@ void main() {
     if (lb > 0.0) {
         vec3 p = ro + rd * lb;
         float r = length(p.xz - vec2(0.0, zug + 16.0));
-        float w = exp(-pow(fract(r * 0.045 - takt * 2.0) - 0.5, 2.0) * 30.0);
+        float w = glocke((fract(r * 0.045 - takt * 2.0) - 0.5) * 5.477);
         vec3 g = mix(vec3(0.0, 0.10, 0.16), farbe * 0.22, 0.5) * (0.35 + 1.3 * w * (0.4 + puls));
         g *= 0.5 + 0.8 * fbm(p.xz * 1.4);
         c = mix(g, c * mix(0.85, 1.0, smoothstep(12.0, 70.0, lb)), 1.0 - exp(-max(lb - 6.0, 0.0) * 0.022));
@@ -75,7 +75,7 @@ void main() {
         vec2 fu = (id + 0.36 + 0.28 * ha) * zelle;
         float bo = huegel(fu);
         float r = length(fu - vec2(0.0, zug + 16.0));
-        float we = exp(-pow(fract(r * 0.045 - takt * 2.0) - 0.5, 2.0) * 30.0);
+        float we = glocke((fract(r * 0.045 - takt * 2.0) - 0.5) * 5.477);
         float ho = (0.75 + 1.15 * ha.x) * (1.0 + 0.35 * we);
         vec2 wind = vec2(sin(time * 0.9 + fu.x * 0.35 + fu.y * 0.2), cos(time * 0.7 + fu.y * 0.3)) * 0.11 + normalize(fu - vec2(0.0, zug + 16.0)) * we * 0.12;
         // naechste Stelle auf dem Strahl, dann Hoehe am Halm

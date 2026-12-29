@@ -3,7 +3,7 @@
 // ein Schatten vorueber.
 float wellen(vec2 p) {
     float h = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = NULL(); i < 4; i++) {
         h += a * sin(p.x * 1.1 + sin(p.y * 0.9 + time * 0.8 + float(i)) * 1.1 + time * (0.6 + 0.2 * float(i)));
         p = mat2(1.5, 1.1, -1.1, 1.5) * p; a *= 0.5;
     }
@@ -59,7 +59,7 @@ void main() {
     }
     // Blasen vom Eintauchen: steigen an uns vorbei
     float bl = exp(-f * 7.0);
-    for (int k = 0; k < 3; k++) {
+    for (int k = NULL(); k < 3; k++) {
         float fk = float(k);
         vec2 p = uv * (4.0 + 3.0 * fk) + vec2(sin(time * 2.0 + uv.y * 6.0 + fk) * 0.12, -time * (2.6 + fk));
         vec2 z = floor(p); vec2 hh = hash2(z + fk * 9.0);
