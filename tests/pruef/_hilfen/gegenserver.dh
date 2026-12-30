@@ -7,6 +7,8 @@
 ' Rumpf und Antwort laufen als Bytes (NET_RECV_BYTES / NET_SEND mit BUFFER).
 '   routen   GET /hello, GET /file, POST /echo, sonst 404
 '   abbruch  verspricht 1000000 Bytes und schliesst nach ein paar
+'   tropfen  8 Stuecke zu 1000 Bytes mit der Verzoegerung dazwischen; /ohne nennt keine
+'            Laenge, /stumm schickt nach dem ersten Stueck 4 s nichts mehr
 '   langsam  antwortet nach der Verzoegerung mit "spaet aber da"
 '   echo     spiegelt Methode, Pfad, Kopfzeilen und Rumpf als JSON; /rohe-bytes
 '   cloud    der REST-Vertrag von cloudserver/server.dh (Speicherstaende, Bestenliste)
@@ -162,6 +164,18 @@ SUB antworten(c AS NET_SOCKET, kopfteil AS STRING, rumpf AS BUFFER)
         NET_SEND(c, "HTTP/1.1 200 OK" + CRLF + "Content-Length: 1000000" + CRLF + CRLF + "nur ein paar bytes")
         SLEEP(50)
         NET_CLOSE(c)
+    ELSEIF modus = "tropfen" THEN
+        DIM k AS INTEGER
+        TRY
+            NET_SEND(c, "HTTP/1.1 200 OK" + CRLF + IIF(pfad = "/ohne", "", "Content-Length: 8000" + CRLF) + "Connection: close" + CRLF + CRLF)
+            FOR k = 1 TO 8
+                NET_SEND(c, REPEAT$(STR$(k), 1000))
+                SLEEP(IIF(pfad = "/stumm", 4000, verzoegerung))
+            NEXT
+        CATCH e
+            ' Der Klient hat abgebrochen -- genau das prueft ein Fall.
+        END TRY
+        NET_CLOSE(c)
     ELSEIF modus = "langsam" THEN
         sendenText(c, 200, "X-Demo: async" + CRLF, "spaet aber da")
     ELSEIF modus = "echo" THEN
@@ -221,7 +235,7 @@ WHILE TRUE
         DIM laenge AS INTEGER : laenge = 0
         IF kopf$(kopfteil, "Content-Length") <> "" THEN laenge = VAL(kopf$(kopfteil, "Content-Length"))
         IF BUFFER_LEN(daten[i]) < ende + 4 + laenge THEN CONTINUE
-        IF MILLIS() - seit[i] < verzoegerung THEN CONTINUE
+        IF modus <> "tropfen" AND MILLIS() - seit[i] < verzoegerung THEN CONTINUE
         antworten(socks[i], kopfteil, BUFFER_SLICE(daten[i], ende + 4, ende + 4 + laenge))
         fertig[i] = TRUE
     NEXT

@@ -313,7 +313,7 @@ Vollständige Doku im [docs/](docs/README.md)-Ordner:
 | Modul | Wofür |
 |---|---|
 | [`net`](docs/module-net.md) | TCP und UDP, von Haus aus nicht blockierend — friert den Spielablauf nicht ein |
-| [`html`](docs/module-html.md) | HTTP GET/POST/Download + HTML auslesen |
+| [`html`](docs/module-html.md) | HTTP GET/POST, Downloads im Hintergrund mit Fortschritt, HTML auslesen |
 | [`httpd`](docs/module-httpd.md) | die andere Richtung: ein kleiner Webserver im Takt der Hauptschleife — Bedienoberfläche im Heimnetz |
 | [`mqtt`](docs/module-mqtt.md) | das Pub/Sub-Protokoll der IoT-Welt — der Weg zum ESP32 **über WLAN**; QoS 0/1, TLS (`mqtts://`) |
 | [`websocket`](docs/module-websocket.md), [`osc`](docs/module-osc.md), [`mdns`](docs/module-mdns.md) | WebSocket-Client und -Server, Open Sound Control (TouchOSC, Pure Data) und Geräte als `esp32.local` finden -- oder das eigene Programm dort ankündigen |

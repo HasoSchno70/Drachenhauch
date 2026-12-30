@@ -3,7 +3,9 @@
 //! kaputtes HTML hinnimmt statt abzubrechen. Feature `http`.
 #![cfg(feature = "http")]
 
-use std::io::Read;
+use std::io::{Read, Write};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Wie sich dhrt bei einem Server meldet: Name, Fassung und wo es zu Hause
@@ -23,6 +25,8 @@ pub struct HttpResult {
     pub status: i64,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// Ein Download: wo die Datei liegt (`body` ist dann leer).
+    pub datei: Option<String>,
 }
 
 pub struct HttpErr {
@@ -44,7 +48,7 @@ fn collect_headers(resp: &Antwort) -> Vec<(String, String)> {
         .collect()
 }
 
-fn finish(resp: Antwort) -> Result<HttpResult, HttpErr> {
+fn finish(resp: Antwort, lauf: Option<&Arc<Lauf>>) -> Result<HttpResult, HttpErr> {
     let status = resp.status().as_u16() as i64;
     let headers = collect_headers(&resp);
     let mut body = Vec::new();
@@ -53,14 +57,14 @@ fn finish(resp: Antwort) -> Result<HttpResult, HttpErr> {
     // haette einen still abgeschnittenen Body, ohne jeden Hinweis darauf.
     // `into_reader` hat keine eigene Grenze (anders als `read_to_vec` mit
     // 10 MB); die Grenze ist diese hier.
-    let mut limited = resp.into_body().into_reader().take(MAX_READ_BYTES as u64 + 1);
+    let mut limited = rumpf(resp, lauf).take(MAX_READ_BYTES as u64 + 1);
     match limited.read_to_end(&mut body) {
         Ok(_) if body.len() > MAX_READ_BYTES => Err(HttpErr {
             msg: format!("HTTP-Antwort ueberschreitet das Limit von {} Byte", MAX_READ_BYTES),
             status,
             headers,
         }),
-        Ok(_) => Ok(HttpResult { status, headers, body }),
+        Ok(_) => Ok(HttpResult { status, headers, body, datei: None }),
         Err(e) => Err(HttpErr {
             msg: format!("der Rumpf der Antwort liess sich nicht lesen: {}", e),
             status,
@@ -156,6 +160,12 @@ pub struct Anfrage {
     /// Eigene CA (PEM-Datei) statt der oeffentlichen Wurzeln --
     /// NET_SET_TLS_CA, wie bei MQTT und WS (Bericht 2, G5).
     pub ca: Option<String>,
+    /// Die Frist gilt fuer jedes Warten auf Daten statt fuer die ganze
+    /// Anfrage: ein grosser Download darf Stunden dauern, eine stumme
+    /// Leitung nicht.
+    pub frist_je_lesen: bool,
+    /// Fortschritt und Abbruch eines Abrufs im Hintergrund.
+    pub lauf: Option<Arc<Lauf>>,
 }
 
 impl Anfrage {
@@ -168,6 +178,8 @@ impl Anfrage {
             timeout: TIMEOUT_SECS * 1000,
             fehlerstatus_als_antwort: false,
             ca: None,
+            frist_je_lesen: false,
+            lauf: None,
         }
     }
 }
@@ -179,14 +191,20 @@ impl Anfrage {
 /// gesetzt: kein Proxy aus der Umgebung (ureq 3 liest `HTTP_PROXY` & Co.),
 /// hoechstens 5 Weiterleitungen (ureq 3: 10), ein Fehlerstatus ist eine
 /// Antwort (entschieden wird in `http_request`). Die Zeitgrenze gilt fuer
-/// die ganze Anfrage samt Rumpf wie `timeout` in ureq 2.
-fn agent(ca: Option<&str>, timeout_ms: u64) -> Result<ureq::Agent, HttpErr> {
+/// die ganze Anfrage samt Rumpf wie `timeout` in ureq 2 -- ausser mit
+/// `je_lesen`: dann fuer Namen, Verbindung und jedes einzelne Lesen.
+fn agent(ca: Option<&str>, timeout_ms: u64, je_lesen: bool) -> Result<ureq::Agent, HttpErr> {
     let konfig = ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(5)
         .http_status_as_error(false)
-        .user_agent(USER_AGENT)
-        .timeout_global(Some(Duration::from_millis(timeout_ms)));
+        .user_agent(USER_AGENT);
+    let frist = Some(Duration::from_millis(timeout_ms));
+    let konfig = if je_lesen {
+        konfig.timeout_resolve(frist).timeout_connect(frist).timeout_per_read(frist).timeout_per_write(frist)
+    } else {
+        konfig.timeout_global(frist)
+    };
     // Der Anbieter ausdruecklich (ring, wie alle TLS-Verbindungen): ureq ist
     // ohne eigenen eingebunden (Cargo.toml).
     let tls = ureq::tls::TlsConfig::builder()
@@ -240,9 +258,9 @@ pub fn pruefe_header(name: &str, wert: &str) -> Result<(), String> {
     crate::kodierung::kopfzeile_pruefen("HTTP_SET_HEADER", name, wert)
 }
 
-/// Schickt eine beliebige HTTP-Anfrage ab -- der EINE Weg, alles andere ruft
-/// hier herein.
-pub fn http_request(anfrage: &Anfrage) -> Result<HttpResult, HttpErr> {
+/// Baut die Anfrage und schickt sie ab -- der EINE Weg, `http_request` und
+/// `http_download` lesen nur noch die Antwort.
+fn abschicken(anfrage: &Anfrage) -> Result<Antwort, HttpErr> {
     let m = anfrage.methode.to_ascii_uppercase();
     if !METHODEN.contains(&m.as_str()) {
         return Err(HttpErr {
@@ -257,7 +275,8 @@ pub fn http_request(anfrage: &Anfrage) -> Result<HttpResult, HttpErr> {
             return Err(HttpErr { msg, status: 0, headers: vec![] });
         }
     }
-    let a = agent(anfrage.ca.as_deref(), anfrage.timeout)?;
+    let a = agent(anfrage.ca.as_deref(), anfrage.timeout, anfrage.frist_je_lesen)?;
+    if let Some(l) = &anfrage.lauf { l.agent_merken(&a)?; }
     // Die Vorgabe `User-Agent` setzt der Agent; eine eigene Kopfzeile
     // gleichen Namens gewinnt (ureq setzt seine nur, wo keine steht).
     // KEIN geratener Content-Type: welchen Typ ein Rumpf hat, weiss nur der
@@ -271,12 +290,17 @@ pub fn http_request(anfrage: &Anfrage) -> Result<HttpResult, HttpErr> {
     } else {
         a.run(anfrage_bauen(&m, &anfrage.url, &anfrage.header, anfrage.body.as_slice())?)
     };
-    match antwort {
-        Ok(resp) if resp.status().as_u16() >= 400 && !anfrage.fehlerstatus_als_antwort =>
-            Err(status_fehler(&resp, &anfrage.url)),
-        Ok(resp) => finish(resp),
-        Err(e) => Err(map_err(e, &anfrage.url)),
+    antwort.map_err(|e| map_err(e, &anfrage.url))
+}
+
+/// Schickt eine beliebige HTTP-Anfrage ab und liest die Antwort in den
+/// Speicher.
+pub fn http_request(anfrage: &Anfrage) -> Result<HttpResult, HttpErr> {
+    let resp = abschicken(anfrage)?;
+    if resp.status().as_u16() >= 400 && !anfrage.fehlerstatus_als_antwort {
+        return Err(status_fehler(&resp, &anfrage.url));
     }
+    finish(resp, anfrage.lauf.as_ref())
 }
 
 // Fruehere `http_get`/`http_post`-Kurzformen gibt es hier nicht mehr: seit
@@ -291,47 +315,187 @@ pub struct HttpDownloadResult {
     pub bytes: i64,
 }
 
-/// Wie http_get, aber streamt den Body direkt in eine Datei statt ihn
-/// komplett im RAM zu puffern (grosse/unerwartete Antworten wuerden sonst
-/// unbegrenzt Speicher belegen, bevor ueberhaupt geschrieben wird). Bricht
-/// der Transfer mitten im Body ab, wird die unvollstaendige Datei geloescht
-/// statt einen abgeschnittenen Rest liegen zu lassen.
+/// Laedt eine Datei, ohne sie im Speicher zu halten.
+///
+/// Geschrieben wird in eine Datei daneben (`ziel.<nummer>.part`), die erst am
+/// Ende den Namen des Ziels bekommt: ein Programm sieht nie eine halbe Datei,
+/// und bricht die Uebertragung ab, bleibt eine vorhandene die alte.
 ///
 /// Die Anfrage baut die VM wie fuer HTTP_GET (`Anfrage`): mit den Kopfzeilen
 /// aus HTTP_SET_HEADER und der Zeitgrenze aus HTTP_TIMEOUT. Bis 2026.53 baute
 /// HTTP_DOWNLOAD seine eigene und liess beides weg -- eine Datei hinter
 /// `Authorization: Bearer ...` liess sich so nicht laden.
 pub fn http_download(anfrage: &Anfrage, path: &str) -> Result<HttpDownloadResult, HttpErr> {
-    for (k, v) in &anfrage.header {
-        if let Err(msg) = pruefe_header(k, v) {
-            return Err(HttpErr { msg, status: 0, headers: vec![] });
-        }
-    }
+    let resp = abschicken(anfrage)?;
     let url = anfrage.url.as_str();
-    let a = agent(anfrage.ca.as_deref(), anfrage.timeout)?;
-    let resp = a.run(anfrage_bauen("GET", url, &anfrage.header, ())?).map_err(|e| map_err(e, url))?;
     if resp.status().as_u16() >= 400 {
         return Err(status_fehler(&resp, url));
     }
     let status = resp.status().as_u16() as i64;
     let headers = collect_headers(&resp);
-    let file = std::fs::File::create(path).map_err(|e| HttpErr {
-        msg: format!("HTTP_DOWNLOAD: Datei nicht schreibbar: {}", e),
-        status, headers: headers.clone(),
-    })?;
-    let mut writer = std::io::BufWriter::new(file);
-    let mut reader = resp.into_body().into_reader();
-    match std::io::copy(&mut reader, &mut writer) {
-        Ok(bytes) => Ok(HttpDownloadResult { status, headers, bytes: bytes as i64 }),
-        Err(e) => {
+    let fehler = |msg: String| HttpErr { msg, status, headers: headers.clone() };
+    let schreiben = |e: std::io::Error| fehler(format!("Datei '{}' nicht schreibbar: {}", path, e));
+    let ziel = std::path::Path::new(path);
+    // Ein Geraet (/dev/null) oder ein Verweis bleibt, was es ist: dort hinein
+    // wird direkt geschrieben, ein Umbenennen ersetzte es.
+    let direkt = std::fs::symlink_metadata(ziel).is_ok_and(|m| !m.is_file());
+    let neben = if direkt { ziel.to_path_buf() } else { teil_pfad(ziel) };
+    let weg = || if !direkt { let _ = std::fs::remove_file(&neben); };
+    let datei = match &anfrage.lauf {
+        Some(l) => l.datei_anlegen(&neben, direkt),
+        None => std::fs::File::create(&neben),
+    }.map_err(schreiben)?;
+    let mut writer = std::io::BufWriter::new(datei);
+    let mut reader = rumpf(resp, anfrage.lauf.as_ref());
+    // Lesen und Schreiben getrennt melden: eine volle Platte ist kein
+    // Verbindungsfehler (bis 2026.62 hiess sie so).
+    let mut puffer = vec![0u8; 64 * 1024];
+    let mut bytes = 0i64;
+    loop {
+        let n = match reader.read(&mut puffer) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) => {
+                drop(writer);
+                weg();
+                return Err(fehler(format!("Verbindung beim Lesen abgebrochen: {}{}", e, still_hinweis(&e))));
+            }
+        };
+        if let Err(e) = writer.write_all(&puffer[..n]) {
             drop(writer);
-            let _ = std::fs::remove_file(path);
-            Err(HttpErr {
-                msg: format!("HTTP_DOWNLOAD: Verbindung beim Lesen abgebrochen: {}", e),
-                status, headers,
-            })
+            weg();
+            return Err(schreiben(e));
         }
+        bytes += n as i64;
     }
+    let zu = writer.into_inner().map_err(|e| e.into_error()).map(drop);
+    // Ein Abbruch kann bei einer Antwort ohne Laenge wie ihr Ende aussehen.
+    if anfrage.lauf.as_ref().is_some_and(|l| l.abgebrochen()) {
+        weg();
+        return Err(fehler("abgebrochen".to_string()));
+    }
+    let fertig = zu.and_then(|_| if direkt { Ok(()) } else { std::fs::rename(&neben, ziel) });
+    if let Err(e) = fertig {
+        weg();
+        return Err(schreiben(e));
+    }
+    Ok(HttpDownloadResult { status, headers, bytes })
+}
+
+/// Der Name, unter dem eine Datei waehrend des Ladens liegt. Mit Nummer: zwei
+/// Downloads auf dasselbe Ziel (Abbrechen und gleich neu starten) schreiben
+/// nie in dieselbe Datei.
+fn teil_pfad(ziel: &std::path::Path) -> std::path::PathBuf {
+    static NUMMER: AtomicU64 = AtomicU64::new(1);
+    let mut name = ziel.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}-{}.part", std::process::id(), NUMMER.fetch_add(1, Ordering::Relaxed)));
+    ziel.with_file_name(name)
+}
+
+fn still_hinweis(e: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind as K;
+    let zeit = matches!(e.kind(), K::TimedOut | K::WouldBlock)
+        || matches!(e.get_ref().and_then(|i| i.downcast_ref::<ureq::Error>()), Some(ureq::Error::Timeout(_)));
+    if zeit { " -- keine Antwort in der Zeitgrenze (HTTP_TIMEOUT)" } else { "" }
+}
+
+/// Was das Programm von einem Abruf im Hintergrund sieht und womit es ihn
+/// anhaelt: geteilt zwischen der VM und dem Faden, der laedt.
+#[derive(Default)]
+pub struct Lauf {
+    geladen: AtomicU64,
+    /// Laenge laut Server + 1; 0 = unbekannt.
+    gesamt: AtomicU64,
+    griff: Mutex<Griff>,
+}
+
+#[derive(Default)]
+struct Griff {
+    abbruch: bool,
+    agent: Option<ureq::Agent>,
+    /// Die Datei, die beim Abbrechen verschwindet.
+    teil: Option<std::path::PathBuf>,
+}
+
+impl Lauf {
+    pub fn geladen(&self) -> i64 { self.geladen.load(Ordering::Relaxed) as i64 }
+    /// -1, solange der Server keine Laenge genannt hat.
+    pub fn gesamt(&self) -> i64 { self.gesamt.load(Ordering::Relaxed) as i64 - 1 }
+    fn griff(&self) -> std::sync::MutexGuard<'_, Griff> { self.griff.lock().unwrap_or_else(|e| e.into_inner()) }
+    fn abgebrochen(&self) -> bool { self.griff().abbruch }
+
+    /// Die Uebertragung anhalten: Verbindung zu, halbe Datei weg. Der Faden
+    /// endet am naechsten Lesen von selbst.
+    pub fn abbrechen(&self) {
+        let mut g = self.griff();
+        g.abbruch = true;
+        if let Some(a) = g.agent.take() { a.shutdown(); }
+        if let Some(t) = g.teil.take() { let _ = std::fs::remove_file(t); }
+    }
+
+    fn agent_merken(&self, a: &ureq::Agent) -> Result<(), HttpErr> {
+        let mut g = self.griff();
+        if g.abbruch { return Err(HttpErr { msg: "abgebrochen".into(), status: 0, headers: vec![] }); }
+        g.agent = Some(a.clone());
+        Ok(())
+    }
+
+    /// Unter derselben Sperre wie `abbrechen`: nach einem Abbruch entsteht
+    /// keine Datei mehr, die niemand wegraeumt.
+    fn datei_anlegen(&self, p: &std::path::Path, direkt: bool) -> std::io::Result<std::fs::File> {
+        let mut g = self.griff();
+        if g.abbruch { return Err(std::io::Error::other("abgebrochen")); }
+        let f = std::fs::File::create(p)?;
+        if !direkt { g.teil = Some(p.to_path_buf()); }
+        Ok(f)
+    }
+}
+
+/// Zaehlt mit, was ankommt, und weckt ein Fenster im Leerlauf
+/// (WINDOW_WAIT_EVENTS) hoechstens zehnmal je Sekunde -- sonst stuende der
+/// Fortschrittsbalken dort still.
+struct Zaehler<L: Read> { innen: L, lauf: Option<Arc<Lauf>>, geweckt: std::time::Instant }
+
+impl<L: Read> Read for Zaehler<L> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.innen.read(buf)?;
+        if let Some(l) = &self.lauf {
+            l.geladen.fetch_add(n as u64, Ordering::Relaxed);
+            if self.geweckt.elapsed() >= Duration::from_millis(100) {
+                self.geweckt = std::time::Instant::now();
+                #[cfg(feature = "graphics")]
+                crate::leerlauf::wecken();
+            }
+        }
+        Ok(n)
+    }
+}
+
+/// Der Rumpf einer Antwort zum Lesen, mitgezaehlt fuer HTTP_RECEIVED.
+fn rumpf(resp: Antwort, lauf: Option<&Arc<Lauf>>) -> Zaehler<impl Read> {
+    let body = resp.into_body();
+    if let (Some(l), Some(n)) = (lauf, body.content_length()) { l.gesamt.store(n.saturating_add(1), Ordering::Relaxed); }
+    // Der erste Stand gleich: `geweckt` liegt in der Vergangenheit.
+    let jetzt = std::time::Instant::now();
+    Zaehler { innen: body.into_reader(), lauf: lauf.cloned(),
+              geweckt: jetzt.checked_sub(Duration::from_secs(1)).unwrap_or(jetzt) }
+}
+
+/// Die laufenden Abrufe der VM (HTTP_*_START), je Nummer mit ihrem `Lauf`.
+/// Endet das Programm, brechen die offenen ab und lassen keine halbe Datei
+/// liegen.
+#[derive(Default)]
+pub struct Laeufe(std::collections::HashMap<i64, Arc<Lauf>>);
+
+impl Laeufe {
+    pub fn merken(&mut self, id: i64, l: Arc<Lauf>) { self.0.insert(id, l); }
+    pub fn holen(&self, id: i64) -> Option<&Arc<Lauf>> { self.0.get(&id) }
+    pub fn vergessen(&mut self, id: i64) { self.0.remove(&id); }
+    pub fn abbrechen(&mut self, id: i64) { if let Some(l) = self.0.remove(&id) { l.abbrechen(); } }
+}
+
+impl Drop for Laeufe {
+    fn drop(&mut self) { for l in self.0.values() { l.abbrechen(); } }
 }
 
 // --- URL-Encoding -----------------------------------------------------------

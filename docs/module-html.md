@@ -27,6 +27,9 @@ als es nur Seiten las.
 | HTTP | `HTTP_SET_TIMEOUT(ms)` | — | dieselbe Frist in Millisekunden (1..600000) — wie jede Frist; `HTTP_TIMEOUT` zählt Sekunden |
 | HTTP (Hintergrund) | `HTTP_REQUEST_START(method$, url$ [, body [, headers]])` | INTEGER (Abruf-Nummer) |  |
 | HTTP (Hintergrund) | `HTTP_GET_START(url$)` | INTEGER (Abruf-Nummer) |  |
+| HTTP (Hintergrund) | `HTTP_DOWNLOAD_START(url$, path$)` | INTEGER (Abruf-Nummer) | eine Datei im Hintergrund herunterladen, auch eine sehr große |
+| HTTP (Hintergrund) | `HTTP_RECEIVED(request)` | INTEGER (Bytes) | wie viele Bytes ein laufender Abruf schon geladen hat |
+| HTTP (Hintergrund) | `HTTP_TOTAL(request)` | INTEGER (Bytes) | wie groß die Antwort eines laufenden Abrufs wird; -1 = unbekannt |
 | HTTP (Hintergrund) | `HTTP_READY(request)` | BOOLEAN |  |
 | HTTP (Hintergrund) | `HTTP_RESULT(request)` | STRING (Response-Body) |  |
 | HTTP (Hintergrund) | `HTTP_CANCEL(request)` | — |  |
@@ -170,6 +173,9 @@ Für alles, was in einer Schleife läuft, gibt es darum denselben Abruf zum Nach
 |---|---|
 | `HTTP_REQUEST_START(method$, url$ [, body [, headers]])` → INTEGER | startet **jede** Anfrage im Hintergrund |
 | `HTTP_GET_START(url$)` → INTEGER | Kurzform davon für GET |
+| `HTTP_DOWNLOAD_START(url$, path$)` → INTEGER | lädt eine Datei im Hintergrund auf die Platte ([mehr](#große-dateien-mit-fortschritt)) |
+| `HTTP_RECEIVED(request)` → INTEGER | wie viele Bytes schon da sind |
+| `HTTP_TOTAL(request)` → INTEGER | wie viele es werden; -1, solange der Server es nicht gesagt hat |
 | `HTTP_READY(request)` → BOOLEAN | ist die Antwort da? (fragt nach, wartet nicht; unbekannte Nummer = Fehler) |
 | `HTTP_RESULT(request)` → STRING | holt den Body ab und gibt den Platz frei |
 | `HTTP_CANCEL(request)` | Abruf verwerfen (unbekannte Nummer = No-Op) |
@@ -217,8 +223,57 @@ Nach `HTTP_RESULT` stehen `HTTP_STATUS()` und `HTTP_HEADER()` genau wie nach `HT
 - **Nummern bleiben stabil** (Tombstones wie bei `timer`): eine abgeholte oder abgebrochene Nummer wird nicht neu vergeben. Ein Programm kann eine alte Nummer also nicht versehentlich auf einen fremden Abruf beziehen.
 - **Eine Nummer, die es nicht (mehr) gibt** — nie gestartet, schon abgeholt oder abgebrochen —, ist bei `HTTP_READY` und `HTTP_RESULT` ein Fehler (bis 2026.53 lieferte `HTTP_READY` dann FALSE, und `WHILE NOT HTTP_READY(n)` lief ewig). `HTTP_CANCEL` nimmt sie still hin, `HTTP_URL$` liefert "".
 - **Die erste Nummer ist 0** (wie bei `timer`). Wer sich "kein Abruf unterwegs" merken will, nimmt -1 -- ein frisches `DIM abruf AS INTEGER` ist 0 und damit schon die Nummer des ersten Abrufs.
-- **Abbrechen stoppt den Abruf nicht mitten im Netz** — er läuft zu Ende, sein Ergebnis wird verworfen. Das Programm wartet dabei auf nichts.
-- **Jede Methode.** `HTTP_GET_START` ist die Kurzform für GET; `HTTP_REQUEST_START` nimmt jede Methode samt Rumpf und Kopfzeilen (siehe Tabelle). Ein `HTTP_DOWNLOAD` im Hintergrund gibt es nicht -- dafür `HTTP_GET_START` und nach `HTTP_RESULT` den rohen Rumpf aus `HTTP_BYTES()` mit `WRITEALL_BYTES` sichern.
+- **Abbrechen schließt die Verbindung** (bis 2026.62 lief der Abruf zu Ende und nur sein Ergebnis wurde verworfen). Das Programm wartet dabei auf nichts.
+- **Jede Methode.** `HTTP_GET_START` ist die Kurzform für GET; `HTTP_REQUEST_START` nimmt jede Methode samt Rumpf und Kopfzeilen (siehe Tabelle). Dateien lädt `HTTP_DOWNLOAD_START`.
+
+### Große Dateien mit Fortschritt
+
+`HTTP_GET_START` hält die Antwort im Speicher (höchstens 64 MB).
+`HTTP_DOWNLOAD_START` schreibt sie gleich auf die Platte, und zwei Befehle
+sagen, wie weit es ist:
+
+```basic
+IMPORT "html"
+
+DIM laden AS HTTP_JOB
+DIM anteil AS FLOAT
+DIM meldung AS STRING
+DIM laeuft AS BOOLEAN
+laden = HTTP_DOWNLOAD_START("https://example.com/karten.zip", "karten.zip")
+laeuft = TRUE
+
+SCREEN(420, 120, "Download")
+WHILE NOT QUITREQUESTED()
+    CLS(RGB(20, 24, 32))
+    IF laeuft THEN
+        IF KEYHIT(KEY_ESCAPE) THEN
+            HTTP_CANCEL(laden)
+            laeuft = FALSE : meldung = "abgebrochen"
+        ELSEIF HTTP_READY(laden) THEN
+            laeuft = FALSE
+            TRY
+                meldung = "gespeichert: " + HTTP_RESULT(laden)
+            CATCH e
+                meldung = e
+            END TRY
+        ELSE
+            meldung = STR$(HTTP_RECEIVED(laden) \ 1024) + " KB"
+            IF HTTP_TOTAL(laden) > 0 THEN anteil = HTTP_RECEIVED(laden) / HTTP_TOTAL(laden)
+        END IF
+    END IF
+    FILLRECT(20, 60, INT(380 * anteil), 16, RGB(120, 220, 140))
+    TEXT(20, 30, meldung, RGB(220, 220, 220))
+    FLIP()
+WEND
+```
+
+- **Die Zieldatei erscheint erst, wenn alles da ist.** Bis dahin liegt daneben eine Datei, die auf `.part` endet. Schlägt der Download fehl, bleibt eine vorhandene Datei die alte.
+- **`HTTP_CANCEL` hält die Übertragung sofort an** und räumt die angefangene Datei weg, ebenso das Ende des Programms.
+- **`HTTP_TIMEOUT` begrenzt hier das Warten, nicht den ganzen Download:** Er darf Stunden dauern, bricht aber ab, wenn so lange gar nichts mehr ankommt. Bei `HTTP_DOWNLOAD` gilt die Zeitgrenze für die ganze Übertragung.
+- **`HTTP_TOTAL` ist -1, solange die Größe unbekannt ist.** Manche Server nennen sie nie; dann zeigt man nur die geladenen Bytes.
+- **`HTTP_RESULT` liefert den vollen Pfad der Datei**, `HTTP_BYTES()` ist danach leer.
+- **Mit `WINDOW_WAIT_EVENTS`** weckt der Download das Fenster bis zu zehnmal in der Sekunde und wenn er fertig ist.
+- Einen abgebrochenen Download fortsetzen geht nicht, er beginnt von vorn.
 
 ## URL-Helpers
 
@@ -311,7 +366,7 @@ PRINT "Stars: ", JSON_GET_INT(info, "stargazers_count")
 - **Kopfzeilen werden geprüft**, bevor sie rausgehen: ein Zeilenumbruch im Wert wird abgelehnt. Sonst ließen sich über einen Wert aus einer Benutzereingabe beliebige weitere Kopfzeilen einschmuggeln (Header-Injection).
 - **Timeout**: 10 Sekunden, änderbar mit `HTTP_TIMEOUT(sekunden)` (1..600). Ein blockierender HTTP-Aufruf im Render-Tick friert die UI trotzdem ein — in einer Schleife gehören darum `HTTP_REQUEST_START`/`HTTP_READY`/`HTTP_RESULT` hin (siehe [Abrufe im Hintergrund](#abrufe-im-hintergrund)).
 - **Kein SSRF-Schutz**: `HTTP_GET`/`HTTP_POST`/`HTTP_DOWNLOAD` akzeptieren jede erreichbare URL, inklusive `localhost`/privater IPs/interner Dienste — das Modul filtert das bewusst nicht (Drachenhauch-Programme laufen lokal vertrauenswürdig). Wer fremden/eingebetteten DH-Code ausführt (Multiplayer-Skripte, Mod-Support), sollte das selbst absichern (z.B. URL-Allowlist vor dem Aufruf prüfen) — die Runtime tut es nicht für dich.
-- **`HTTP_DOWNLOAD`** streamt direkt in die Zieldatei (kein voller In-Memory-Puffer vorher) — bei sehr großen Downloads bleibt so nur der Festplattenplatz relevant, nicht der RAM-Verbrauch. Bricht der Transfer mitten im Body ab, wird die unvollständige Datei automatisch gelöscht statt einen abgeschnittenen Rest liegen zu lassen.
+- **`HTTP_DOWNLOAD`** streamt direkt in die Zieldatei (kein voller In-Memory-Puffer vorher) — bei sehr großen Downloads bleibt so nur der Festplattenplatz relevant, nicht der RAM-Verbrauch. Bricht der Transfer mitten im Body ab, bleibt kein abgeschnittener Rest liegen, und eine vorhandene Zieldatei bleibt, wie sie war.
 
 ## Komplettes Beispiel
 
