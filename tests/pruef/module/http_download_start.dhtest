@@ -1,0 +1,312 @@
+' HTTP_DOWNLOAD_START, HTTP_RECEIVED, HTTP_TOTAL und HTTP_CANCEL (html.rs, Lauf).
+' Gegenserver: tests/pruef/_hilfen/gegenserver.dh, Modus tropfen.
+' Format: docs/werkzeuge.md, dhrt test.
+
+=== fortschritt, laenger als die zeitgrenze
+IMPORT "html"
+FUNCTION starten$(modus AS STRING, verz AS STRING) AS STRING
+    ' Gegenserver als Kind: er schreibt seinen Port in diesen Ordner.
+    ' Rueckgabe "basis|prozess".
+    DIM portdatei AS STRING : portdatei = CWD$() + "/port.txt"
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", modus, verz, "-", portdatei)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 15000
+        IF FILEEXISTS(portdatei) THEN
+            IF TRIM$(READALL$(portdatei)) <> "" THEN RETURN "http://127.0.0.1:" + TRIM$(READALL$(portdatei)) + "|" + STR$(p)
+        END IF
+        SLEEP(10)
+    WEND
+    RETURN "|" + STR$(p)
+END FUNCTION
+FUNCTION teile() AS INTEGER
+    RETURN LEN(DIRLIST(CWD$(), "*.part"))
+END FUNCTION
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("tropfen", "200"), "|")
+DIM h AS HTTP_JOB
+' 1,6 s Download bei 1 s HTTP_TIMEOUT: die Frist gilt fuer jedes Warten.
+HTTP_TIMEOUT(1)
+WRITEALL("ziel.bin", "alt")
+h = HTTP_DOWNLOAD_START(srv[0] + "/x", "ziel.bin")
+PRINT HTTP_TOTAL(h) = -1 OR HTTP_TOTAL(h) = 8000
+DIM zwischen AS BOOLEAN, alt AS BOOLEAN, daneben AS BOOLEAN, bekannt AS BOOLEAN
+WHILE NOT HTTP_READY(h)
+    IF HTTP_RECEIVED(h) > 0 AND HTTP_RECEIVED(h) < 8000 THEN
+        zwischen = TRUE
+        IF READALL$("ziel.bin") = "alt" THEN alt = TRUE
+        IF teile() = 1 THEN daneben = TRUE
+        IF HTTP_TOTAL(h) = 8000 THEN bekannt = TRUE
+    END IF
+    SLEEP(20)
+WEND
+PRINT zwischen; " "; alt; " "; daneben; " "; bekannt
+PRINT HTTP_RECEIVED(h); " von "; HTTP_TOTAL(h)
+PRINT BASENAME(HTTP_RESULT(h)); " "; HTTP_STATUS(); " "; BUFFER_LEN(HTTP_BYTES())
+PRINT FILESIZE("ziel.bin"); " "; LEFT$(READALL$("ziel.bin"), 1); RIGHT$(READALL$("ziel.bin"), 1); " "; teile()
+PROCESS_KILL(VAL(srv[1]))
+--- argumente
+{sammlung}/../_hilfen/gegenserver.dh
+--- erwartet
+TRUE
+TRUE TRUE TRUE TRUE
+8000 von 8000
+ziel.bin 200 0
+8000 18 0
+
+=== ohne laenge ist das ganze unbekannt, auch bei http_get_start
+IMPORT "html"
+FUNCTION starten$(modus AS STRING, verz AS STRING) AS STRING
+    ' Gegenserver als Kind: er schreibt seinen Port in diesen Ordner.
+    ' Rueckgabe "basis|prozess".
+    DIM portdatei AS STRING : portdatei = CWD$() + "/port.txt"
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", modus, verz, "-", portdatei)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 15000
+        IF FILEEXISTS(portdatei) THEN
+            IF TRIM$(READALL$(portdatei)) <> "" THEN RETURN "http://127.0.0.1:" + TRIM$(READALL$(portdatei)) + "|" + STR$(p)
+        END IF
+        SLEEP(10)
+    WEND
+    RETURN "|" + STR$(p)
+END FUNCTION
+FUNCTION teile() AS INTEGER
+    RETURN LEN(DIRLIST(CWD$(), "*.part"))
+END FUNCTION
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("tropfen", "20"), "|")
+DIM h AS HTTP_JOB
+h = HTTP_DOWNLOAD_START(srv[0] + "/ohne", "ziel.bin")
+WHILE NOT HTTP_READY(h) : SLEEP(5) : WEND
+PRINT HTTP_RECEIVED(h); " von "; HTTP_TOTAL(h)
+HTTP_RESULT(h)
+PRINT FILESIZE("ziel.bin")
+h = HTTP_GET_START(srv[0] + "/x")
+WHILE NOT HTTP_READY(h) : SLEEP(5) : WEND
+PRINT HTTP_RECEIVED(h); " von "; HTTP_TOTAL(h); " "; LEN(HTTP_RESULT(h))
+PROCESS_KILL(VAL(srv[1]))
+--- argumente
+{sammlung}/../_hilfen/gegenserver.dh
+--- erwartet
+8000 von -1
+8000
+8000 von 8000 8000
+
+=== abbrechen raeumt sofort auf
+IMPORT "html"
+FUNCTION starten$(modus AS STRING, verz AS STRING) AS STRING
+    ' Gegenserver als Kind: er schreibt seinen Port in diesen Ordner.
+    ' Rueckgabe "basis|prozess".
+    DIM portdatei AS STRING : portdatei = CWD$() + "/port.txt"
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", modus, verz, "-", portdatei)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 15000
+        IF FILEEXISTS(portdatei) THEN
+            IF TRIM$(READALL$(portdatei)) <> "" THEN RETURN "http://127.0.0.1:" + TRIM$(READALL$(portdatei)) + "|" + STR$(p)
+        END IF
+        SLEEP(10)
+    WEND
+    RETURN "|" + STR$(p)
+END FUNCTION
+FUNCTION teile() AS INTEGER
+    RETURN LEN(DIRLIST(CWD$(), "*.part"))
+END FUNCTION
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("tropfen", "150"), "|")
+DIM h AS HTTP_JOB
+WRITEALL("ziel.bin", "alt")
+h = HTTP_DOWNLOAD_START(srv[0] + "/x", "ziel.bin")
+WHILE HTTP_RECEIVED(h) = 0 : SLEEP(5) : WEND
+PRINT "daneben "; teile()
+HTTP_CANCEL(h)
+PRINT "nachher "; teile(); " "; HTTP_PENDING()
+TRY
+    PRINT HTTP_RECEIVED(h)
+CATCH e
+    PRINT e
+END TRY
+' So lange, wie der Rest gebraucht haette: es kommt nichts nach.
+SLEEP(1500)
+PRINT READALL$("ziel.bin"); " "; teile()
+PROCESS_KILL(VAL(srv[1]))
+--- argumente
+{sammlung}/../_hilfen/gegenserver.dh
+--- erwartet
+daneben 1
+nachher 0 0
+HTTP_RECEIVED: das HTTP_JOB-Handle 0 ist schon abgeholt oder abgebrochen
+alt 0
+
+=== eine stumme leitung endet an der zeitgrenze
+IMPORT "html"
+FUNCTION starten$(modus AS STRING, verz AS STRING) AS STRING
+    ' Gegenserver als Kind: er schreibt seinen Port in diesen Ordner.
+    ' Rueckgabe "basis|prozess".
+    DIM portdatei AS STRING : portdatei = CWD$() + "/port.txt"
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", modus, verz, "-", portdatei)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 15000
+        IF FILEEXISTS(portdatei) THEN
+            IF TRIM$(READALL$(portdatei)) <> "" THEN RETURN "http://127.0.0.1:" + TRIM$(READALL$(portdatei)) + "|" + STR$(p)
+        END IF
+        SLEEP(10)
+    WEND
+    RETURN "|" + STR$(p)
+END FUNCTION
+FUNCTION teile() AS INTEGER
+    RETURN LEN(DIRLIST(CWD$(), "*.part"))
+END FUNCTION
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("tropfen", "0"), "|")
+DIM h AS HTTP_JOB
+HTTP_TIMEOUT(1)
+WRITEALL("ziel.bin", "alt")
+DIM t0 AS INTEGER : t0 = MILLIS()
+h = HTTP_DOWNLOAD_START(srv[0] + "/stumm", "ziel.bin")
+WHILE NOT HTTP_READY(h) : SLEEP(5) : WEND
+PRINT "vor dem server "; MILLIS() - t0 < 3000
+TRY
+    PRINT HTTP_RESULT(h)
+CATCH e
+    PRINT LEFT$(e, INSTR(e, "abgebrochen") + 11); INSTR(e, "keine Antwort in der Zeitgrenze (HTTP_TIMEOUT)") > 0
+END TRY
+PRINT READALL$("ziel.bin"); " "; teile()
+PROCESS_KILL(VAL(srv[1]))
+--- argumente
+{sammlung}/../_hilfen/gegenserver.dh
+--- erwartet
+vor dem server TRUE
+HTTP_RESULT: Verbindung beim Lesen abgebrochenTRUE
+alt 0
+
+=== fehler beim abholen: abgeschnitten, nicht da, kein ordner
+IMPORT "html"
+FUNCTION starten$(modus AS STRING, verz AS STRING) AS STRING
+    ' Gegenserver als Kind: er schreibt seinen Port in diesen Ordner.
+    ' Rueckgabe "basis|prozess".
+    DIM portdatei AS STRING : portdatei = CWD$() + "/port.txt"
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", modus, verz, "-", portdatei)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 15000
+        IF FILEEXISTS(portdatei) THEN
+            IF TRIM$(READALL$(portdatei)) <> "" THEN RETURN "http://127.0.0.1:" + TRIM$(READALL$(portdatei)) + "|" + STR$(p)
+        END IF
+        SLEEP(10)
+    WEND
+    RETURN "|" + STR$(p)
+END FUNCTION
+FUNCTION teile() AS INTEGER
+    RETURN LEN(DIRLIST(CWD$(), "*.part"))
+END FUNCTION
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("abbruch", "0"), "|")
+DIM h AS HTTP_JOB
+SUB laden(url AS STRING, ziel AS STRING)
+    DIM j AS HTTP_JOB = HTTP_DOWNLOAD_START(url, ziel)
+    WHILE NOT HTTP_READY(j) : SLEEP(5) : WEND
+    TRY
+        PRINT HTTP_RESULT(j)
+    CATCH e
+        PRINT LEFT$(e, 46); " "; HTTP_STATUS()
+    END TRY
+END SUB
+WRITEALL("ziel.bin", "alt")
+laden(srv[0] + "/x", "ziel.bin")
+PRINT READALL$("ziel.bin"); " "; teile()
+laden(srv[0] + "/x", "gibtsnicht/ziel.bin")
+PROCESS_KILL(VAL(srv[1]))
+DELETEFILE("port.txt")
+srv = SPLIT$(starten$("routen", "0"), "|")
+laden(srv[0] + "/nope", "ziel.bin")
+PRINT READALL$("ziel.bin")
+PROCESS_KILL(VAL(srv[1]))
+--- argumente
+{sammlung}/../_hilfen/gegenserver.dh
+--- enthaelt
+HTTP_RESULT: Verbindung beim Lesen abgebrochen 200
+alt 0
+HTTP_RESULT: Datei '
+HTTP_RESULT: HTTP 404 Not Found - http://127.0 404
+alt
+
+=== das ende des programms laesst keine halbe datei liegen
+IMPORT "html"
+FUNCTION starten$(modus AS STRING, verz AS STRING) AS STRING
+    ' Gegenserver als Kind: er schreibt seinen Port in diesen Ordner.
+    ' Rueckgabe "basis|prozess".
+    DIM portdatei AS STRING : portdatei = CWD$() + "/port.txt"
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", modus, verz, "-", portdatei)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 15000
+        IF FILEEXISTS(portdatei) THEN
+            IF TRIM$(READALL$(portdatei)) <> "" THEN RETURN "http://127.0.0.1:" + TRIM$(READALL$(portdatei)) + "|" + STR$(p)
+        END IF
+        SLEEP(10)
+    WEND
+    RETURN "|" + STR$(p)
+END FUNCTION
+FUNCTION teile() AS INTEGER
+    RETURN LEN(DIRLIST(CWD$(), "*.part"))
+END FUNCTION
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("tropfen", "150"), "|")
+' Der Lader ist ein eigener Prozess: endete der Server mit ihm, raeumte schon
+' die abgerissene Verbindung auf, und der Fall bewiese nichts.
+DIM lader AS INTEGER : lader = PROCESS_START("dhrt", "run", CWD$() + "/lader.dh", "--", srv[0] + "/x")
+WHILE PROCESS_RUNNING(lader) : SLEEP(10) : WEND
+PRINT "waehrenddessen "; READALL$("vorher.txt")
+PRINT "nachher "; teile(); " "; FILEEXISTS("ziel.bin")
+PROCESS_KILL(VAL(srv[1]))
+--- argumente
+{sammlung}/../_hilfen/gegenserver.dh
+--- datei lader.dh
+IMPORT "html"
+DIM h AS HTTP_JOB
+h = HTTP_DOWNLOAD_START(ARG$(0), "ziel.bin")
+WHILE HTTP_RECEIVED(h) = 0 : SLEEP(5) : WEND
+WRITEALL("vorher.txt", STR$(LEN(DIRLIST(CWD$(), "*.part"))))
+EXIT(0)
+--- erwartet
+waehrenddessen 1
+nachher 0 FALSE
+
+=== fortschritt weckt ein wartendes fenster
+IMPORT "html"
+FUNCTION starten$(modus AS STRING, verz AS STRING) AS STRING
+    ' Gegenserver als Kind: er schreibt seinen Port in diesen Ordner.
+    ' Rueckgabe "basis|prozess".
+    DIM portdatei AS STRING : portdatei = CWD$() + "/port.txt"
+    DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", modus, verz, "-", portdatei)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 15000
+        IF FILEEXISTS(portdatei) THEN
+            IF TRIM$(READALL$(portdatei)) <> "" THEN RETURN "http://127.0.0.1:" + TRIM$(READALL$(portdatei)) + "|" + STR$(p)
+        END IF
+        SLEEP(10)
+    WEND
+    RETURN "|" + STR$(p)
+END FUNCTION
+FUNCTION teile() AS INTEGER
+    RETURN LEN(DIRLIST(CWD$(), "*.part"))
+END FUNCTION
+TRY
+    SCREEN(200, 100, "T", 1)
+CATCH e
+    PRINT "UEBERSPRINGEN: kein Fenster moeglich"
+    EXIT(0)
+END TRY
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("tropfen", "300"), "|")
+DIM h AS HTTP_JOB
+' Ohne Wecken stuende FLIP nach dem Nachlauf bis zu 10 s.
+WINDOW_WAIT_EVENTS(10)
+DIM t0 AS INTEGER : t0 = MILLIS()
+WHILE MILLIS() - t0 < 500 : FLIP() : WEND
+h = HTTP_DOWNLOAD_START(srv[0] + "/x", "ziel.bin")
+DIM staende AS INTEGER, zuletzt AS INTEGER
+t0 = MILLIS()
+WHILE NOT HTTP_READY(h)
+    FLIP()
+    IF HTTP_RECEIVED(h) <> zuletzt THEN staende = staende + 1
+    zuletzt = HTTP_RECEIVED(h)
+WEND
+PRINT "rechtzeitig "; MILLIS() - t0 < 6000
+PRINT "staende "; staende >= 4
+PROCESS_KILL(VAL(srv[1]))
+--- argumente
+{sammlung}/../_hilfen/gegenserver.dh
+--- erwartet
+rechtzeitig TRUE
+staende TRUE

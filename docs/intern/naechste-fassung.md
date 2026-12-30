@@ -67,6 +67,13 @@ einem Schlüssel, `CRYPTO_DECRYPT_TEXT$` und `CRYPTO_DECRYPT` machen es
 rückgängig. `CRYPTO_KEY` macht aus einem Passwort einen Schlüssel für viele
 Nachrichten.
 
+**Große Downloads** ([Handbuch](../module-html.md)): `HTTP_DOWNLOAD_START`
+lädt im Hintergrund auf die Platte, `HTTP_RECEIVED` und `HTTP_TOTAL` nennen
+den Fortschritt, auch bei `HTTP_GET_START`. `HTTP_CANCEL` hält die
+Übertragung jetzt wirklich an. Eine Zieldatei erscheint erst, wenn sie ganz
+da ist, auch bei `HTTP_DOWNLOAD`. Ein fertiger Auftrag im Hintergrund weckt
+`WINDOW_WAIT_EVENTS`.
+
 **Sortieren für Menschen** ([Handbuch](../builtins-core.md)):
 `ARRAY_SORT_NATURAL` stellt `Öl` zu `O` und `Datei 9` vor `Datei 10`,
 `TEXT_COMPARE` vergleicht zwei Texte so. `SORT` bleibt, wie es ist.
@@ -268,6 +275,13 @@ A collecting place until the version gets its notes. State: `main` up to
 `CRYPTO_ENCRYPT` encrypt texts and bytes with a password or a key,
 `CRYPTO_DECRYPT_TEXT$` and `CRYPTO_DECRYPT` undo it. `CRYPTO_KEY` turns a
 password into a key for many messages.
+
+**Large downloads** ([manual](../en/module-html.md)): `HTTP_DOWNLOAD_START`
+downloads to disk in the background, `HTTP_RECEIVED` and `HTTP_TOTAL` tell the
+progress, for `HTTP_GET_START` too. `HTTP_CANCEL` now really stops the
+transfer. A target file only appears once it is complete, with
+`HTTP_DOWNLOAD` as well. A finished job in the background wakes
+`WINDOW_WAIT_EVENTS`.
 
 **Sorting for people** ([manual](../en/builtins-core.md)):
 `ARRAY_SORT_NATURAL` puts `Öl` next to `O` and `Datei 9` before `Datei 10`,
