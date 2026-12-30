@@ -1545,15 +1545,17 @@ fn sammlung_laufen(exe: &std::path::Path, pfad: &std::path::Path, filter: Option
             let i = { let mut n = naechster.lock().unwrap(); let i = *n; *n += 1; i };
             if i >= faelle.len() { break; }
             let f = &faelle[i];
-            // Die Zeitgrenze gilt dem ganzen Fall, ab jetzt: Fall > Sammlung >
-            // Vorgabe des Laeufers (`--zeitgrenze 0` schaltet sie ab).
-            let grenze = f.zeitgrenze.or(grenze_sammlung).or(grenze_vorgabe);
-            let frist = grenze.map(|s| std::time::Instant::now() + std::time::Duration::from_secs(s));
             let dir = wurzel.join(format!("fall_{}", i));
             let _ = std::fs::create_dir_all(&dir);
             // Ein Platz aus dem gemeinsamen Vorrat (`test_plaetze`): Sammlungen
             // laufen nebeneinander, zusammen aber nie mehr Faelle als Plaetze.
             let _platz = platz_nehmen();
+            // Die Zeitgrenze gilt dem ganzen Fall, ab jetzt: Fall > Sammlung >
+            // Vorgabe des Laeufers (`--zeitgrenze 0` schaltet sie ab). Erst
+            // HINTER dem Platz: das Warten zaehlte sonst mit, und in einem
+            // vollen Lauf fiel ab und zu ein gesunder Fall kurz nach dem Start.
+            let grenze = f.zeitgrenze.or(grenze_sammlung).or(grenze_vorgabe);
+            let frist = grenze.map(|s| std::time::Instant::now() + std::time::Duration::from_secs(s));
             let erg = (|| {
                 if let Some(systeme) = &f.system {
                     if !pruefsammlung::system_passt(systeme) {

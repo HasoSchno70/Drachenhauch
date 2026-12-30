@@ -358,8 +358,9 @@ error. The CI always runs everything.
 it takes longer, `dhrt test` ends it together with the programs it started
 and reports it as FEHL with "Zeitgrenze von N s ueberschritten (Hauptlauf)"
 and the last lines it printed — before, a hanging case held up the whole
-run. `--- zeitgrenze N` before the first case sets the limit for every case
-of the file, inside a case only for that case (the case wins);
+run. The time counts from the moment the case has a free slot; waiting for one
+does not count. `--- zeitgrenze N` before the first case sets the limit for
+every case of the file, inside a case only for that case (the case wins);
 `dhrt test --zeitgrenze N` changes the default, `--zeitgrenze 0` switches it
 off. Check programs (`*_pruefung.dh`) have the same default. A case that fails on a machine without
 a display or sound card counts as skipped, not as failed (recognized by the
