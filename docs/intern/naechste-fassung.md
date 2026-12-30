@@ -199,7 +199,9 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 * **Sicherheit, nur Linux:** Eine einzige Nachricht eines anderen Programms
   konnte ein laufendes Programm vom D-Bus abschneiden (`zbus`,
   RUSTSEC-2026-0724). Danach antworteten das Symbol im Infobereich und der
-  Anschluss an den Bildschirmleser nicht mehr. Behoben mit zbus 5.19.1.
+  Anschluss an den Bildschirmleser nicht mehr. Auch der Speicher ließ sich
+  so füllen oder das Programm beenden (`zbus` und `zvariant`,
+  RUSTSEC-2026-0740 und -0741). Behoben mit zbus 5.19.2 und zvariant 5.15.2.
 
 ## Unter der Haube
 
@@ -404,8 +406,9 @@ recorded per game step, and the user interface is new.
   changes, most clearly at the Earth and the Advent wreath.
 * **Security, Linux only:** a single message from another program could cut a
   running program off from D-Bus (`zbus`, RUSTSEC-2026-0724). After that the
-  tray icon and the connection to the screen reader no longer answered. Fixed
-  with zbus 5.19.1.
+  tray icon and the connection to the screen reader no longer answered. It
+  could also fill up the memory or end the program (`zbus` and `zvariant`,
+  RUSTSEC-2026-0740 and -0741). Fixed with zbus 5.19.2 and zvariant 5.15.2.
 
 ## Under the hood
 
