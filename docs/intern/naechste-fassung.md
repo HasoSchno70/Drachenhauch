@@ -162,6 +162,9 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
   Sprachausgabe die Schuld (#738).
 * `dhrt test`: zwei gleichnamige Sammlungen in verschiedenen Ordnern
   überschrieben sich die Dateien (#716, #717).
+* `dhrt test`: die Zeitgrenze eines Falls zählt erst, wenn er einen freien
+  Platz hat. Bisher zählte das Warten mit, und in einem großen Lauf fiel ab
+  und zu ein gesunder Fall mit „Zeitgrenze … ueberschritten“.
 * Der Befehl zum Holen eines Moduls nennt überall `--als <name>`; ohne das
   fand `IMPORT` das Modul nicht (#736).
 * Verschachtelte Reiter (`GUI_TABCONTROL` in `GUI_TABCONTROL`): die Seite
@@ -360,6 +363,9 @@ recorded per game step, and the user interface is new.
   (#738).
 * `dhrt test`: two collections of the same name in different folders
   overwrote each other's files (#716, #717).
+* `dhrt test`: the time limit of a case starts once it has a free slot.
+  Waiting used to count, so in a large run a sound case failed now and then
+  with "Zeitgrenze … ueberschritten".
 * The command for fetching a module names `--als <name>` everywhere; without
   it `IMPORT` did not find the module (#736).
 * Nested tabs (`GUI_TABCONTROL` inside `GUI_TABCONTROL`): the page of an

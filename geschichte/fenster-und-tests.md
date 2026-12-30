@@ -219,3 +219,18 @@ braucht 207 MB).
 Offen: was das Programm zuvor PRINTete, geht beim Absturz verloren, wenn die
 Ausgabe umgeleitet ist (der Puffer liegt in Rust). Pruefung in
 `tests/pruef/laufzeit/abstuerze.dhtest`, vier Gegenproben.
+
+## Die Zeitgrenze zaehlte das Warten mit (2026-12-30)
+
+In der CI fiel ab und zu ein Fall mit "Zeitgrenze von 300 s ueberschritten
+(Hauptlauf)": sechsmal seit 2026-12-11, jedes Mal ein anderer, unter Ubuntu und
+Windows, immer aus einer Modul-Sammlung (`modul_gtk`, `modul_hop` ...). Seit die
+Sammlungen nebeneinander laufen, startet jede bis zu so viele Faeden, wie es
+Plaetze gibt, und die meisten warten in `platz_nehmen` -- die Frist rechnete
+`sammlung_laufen` aber VOR dem Warten aus. Auf den Laeufern (vier Plaetze, ueber
+200 Modulbauten mit cargo) wartete ein Fall Minuten: `modul_liste`, ein Fall,
+allein 0,7 s, stand dort mit bis zu 114 s in der Bilanz. Jetzt beginnt die Frist
+hinter `platz_nehmen`. Die Protokolle nennen die Wartezeit nicht; bewiesen ist
+der Fehler im Laeufer (acht Schlaf-Faelle von je 4 s mit Grenze 10 s: eine Sammlung
+allein gruen, vier nebeneinander 16 von 32 gefallen), nicht jeder einzelne der
+sechs. Faellt danach noch einer, haengt er oder ist selbst zu langsam.

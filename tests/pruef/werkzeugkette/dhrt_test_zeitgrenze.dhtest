@@ -142,3 +142,32 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 eine sekunde 1 TRUE
 ohne 0
 falsch 2 TRUE
+
+=== das warten auf einen freien platz zaehlt nicht
+' Vier Sammlungen mit je acht Faellen laufen nebeneinander und teilen sich
+' hoechstens acht Plaetze. Jeder Fall braucht 2 s und darf 6; der letzte
+' wartet laenger als das, bevor er ueberhaupt drankommt.
+IMPORT "helfer.dh"
+DIM z AS ARRAY OF STRING : z = []
+DIM i AS INTEGER
+ARRAY_PUSH(z, "--- zeitgrenze 6")
+FOR i = 1 TO 8
+    ARRAY_PUSH(z, "=== schlaeft " + STR$(i))
+    ARRAY_PUSH(z, "SLEEP(2000) : PRINT 1")
+    ARRAY_PUSH(z, "--- erwartet")
+    ARRAY_PUSH(z, "1")
+NEXT
+MKDIR("viele")
+FOR i = 1 TO 4
+    WRITEALL("viele/s" + STR$(i) + ".dhtest", JOIN$(z, CHR$(10)) + CHR$(10))
+NEXT
+dlStarten(["test", "viele"])
+PRINT "rueckgabe "; dlCode
+PRINT "alle gelaufen "; (LEN(SPLIT$(dlAus, "(8 Faelle")) - 1)
+PRINT "abgebrochen "; (LEN(SPLIT$(dlAus, "Zeitgrenze von")) - 1)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+rueckgabe 0
+alle gelaufen 4
+abgebrochen 0

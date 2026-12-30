@@ -351,6 +351,8 @@ Läufe zusammen (`--- vorher`, Hauptlauf, `--- nochmal`, `--- zwischen`,
 die er gestartet hat, und meldet ihn als FEHL mit
 „Zeitgrenze von N s ueberschritten (Hauptlauf)“ und den letzten Zeilen, die
 er ausgegeben hat — vorher hielt ein hängender Fall den ganzen Lauf an.
+Die Zeit zählt, sobald der Fall einen freien Platz hat; das Warten darauf
+zählt nicht mit.
 `--- zeitgrenze N` vor dem ersten Fall setzt die Grenze für alle Fälle der
 Datei, innerhalb eines Falls nur für ihn (der Fall gewinnt);
 `dhrt test --zeitgrenze N` ändert die Vorgabe, `--zeitgrenze 0` schaltet
