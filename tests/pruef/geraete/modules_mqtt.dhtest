@@ -220,7 +220,12 @@ PRINT "abgemeldet "; MQTT_UNSUBSCRIBE(h, "a/b")
 SLEEP(100)
 MQTT_UPDATE(h)
 MQTT_DISCONNECT(h)
-SLEEP(200)
+' Der Broker schreibt sein Protokoll nach jedem Paket neu und beendet sich
+' nach dem DISCONNECT -- erst dann steht es fest.
+t0 = MILLIS()
+WHILE PROCESS_RUNNING(brokerProzess) AND MILLIS() - t0 < 10000
+    SLEEP(10)
+WEND
 PRINT JOIN$(READLINES("port.txt.log"), " ")
 --- datei start.dh
 IMPORT "mqtt"
