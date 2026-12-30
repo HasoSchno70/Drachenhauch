@@ -224,3 +224,93 @@ PRINT z1 <> z2
 --- erwartet
 TRUE
 TRUE
+
+=== verschluesselt mit openssl, gelesen von crypto_decrypt
+' Beide Muster und den Schluessel hat OpenSSL gerechnet, nicht dhrt. Sie sind
+' zugleich die Zusage, dass einmal Verschluesseltes lesbar bleibt.
+DIM k AS BUFFER = BUFFER_NEW(32)
+DIM i AS INTEGER
+FOR i = 0 TO 31 : BUFFER_SET(k, i, i) : NEXT
+PRINT CRYPTO_DECRYPT_TEXT$("REhDAQBgYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnf+GhVVMyg/R1BjmFshQy+LAt55rqKi6iRMR3+QiD0pEzzyM9vs", k)
+PRINT CRYPTO_DECRYPT_TEXT$("REhDAQFAQUJDREVGR0hJSktMTU5PYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3ak4ygf9RDckVCjPSw5OWLubDE1n5MOn93XRCo1QQlJ5BIzmZgg==", "Maus und Käse")
+PRINT BUFFER_TO_HEX$(CRYPTO_KEY("Maus und Käse", "salz-der-app"))
+--- erwartet
+Käse kostet 3,50 €
+Käse kostet 3,50 €
+1cfe116c295383e107a15f8071b9616b262c2cc2c01de4674e1124e33a15a6a7
+
+=== crypto hin und zurueck, text und bytes, passwort und schluessel
+DIM text AS STRING = "Kontostand: 12,34 €" + CHR$(10) + "🐉"
+DIM a AS STRING = CRYPTO_ENCRYPT_TEXT$(text, "Maus")
+PRINT CRYPTO_DECRYPT_TEXT$(a, "Maus") = text; " "; INSTR(BASE64_ENCODE(text), LEFT$(a, 8))
+' dasselbe noch einmal sieht anders aus
+PRINT a = CRYPTO_ENCRYPT_TEXT$(text, "Maus")
+DIM k AS BUFFER = RANDOM_BYTES(32)
+DIM b AS BUFFER = BUFFER_FROM_HEX("00ff0080")
+DIM c AS BUFFER = CRYPTO_ENCRYPT(b, k)
+PRINT BUFFER_TO_HEX$(CRYPTO_DECRYPT(c, k)); " "; BUFFER_LEN(c)
+PRINT BUFFER_INDEXOF(CRYPTO_ENCRYPT("Kontostand", k), BUFFER_FROM_STRING("Konto"))
+PRINT "["; CRYPTO_DECRYPT_TEXT$(CRYPTO_ENCRYPT_TEXT$("", k), k); "]"
+' Text- und Byteform sind dieselben Bytes
+PRINT CRYPTO_DECRYPT_TEXT$(BUFFER_TO_BASE64$(CRYPTO_ENCRYPT("Hallo", k)), k)
+PRINT CRYPTO_DECRYPT_TEXT$(CRYPTO_ENCRYPT_TEXT$("abgeleitet", CRYPTO_KEY("p", "12345678")), CRYPTO_KEY("p", "12345678"))
+--- erwartet
+TRUE -1
+FALSE
+00ff0080 49
+-1
+[]
+Hallo
+abgeleitet
+
+=== crypto sagt, was nicht stimmt
+SUB versuch(f AS FUNCREF)
+    TRY
+        PRINT "ging: "; f()
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+DIM k AS BUFFER = RANDOM_BYTES(32)
+DIM mitPasswort AS STRING = CRYPTO_ENCRYPT_TEXT$("x", "Maus")
+DIM c AS BUFFER = CRYPTO_ENCRYPT(BUFFER_FROM_HEX("ff"), k)
+versuch(FUNCTION() CRYPTO_DECRYPT_TEXT$(mitPasswort, "maus"))
+versuch(FUNCTION() CRYPTO_DECRYPT_TEXT$(mitPasswort, k))
+versuch(FUNCTION() CRYPTO_DECRYPT_TEXT$(BUFFER_TO_BASE64$(c), k))
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_DECRYPT(c, "Maus")))
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_DECRYPT(c, RANDOM_BYTES(32))))
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_DECRYPT(c, RANDOM_BYTES(16))))
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_DECRYPT(BUFFER_SLICE(c, 0, 20), k)))
+versuch(FUNCTION() CRYPTO_DECRYPT_TEXT$("kein Base64!", k))
+versuch(FUNCTION() CRYPTO_DECRYPT_TEXT$("", k))
+versuch(FUNCTION() CRYPTO_ENCRYPT_TEXT$("x", ""))
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_ENCRYPT("x", 5)))
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_KEY("", "12345678")))
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_KEY("p", "1234567")))
+BUFFER_SET(c, BUFFER_LEN(c) - 1, (BUFFER_GET(c, BUFFER_LEN(c) - 1) + 1) MOD 256)
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_DECRYPT(c, k)))
+BUFFER_SET(c, 3, 2)
+versuch(FUNCTION() BUFFER_LEN(CRYPTO_DECRYPT(c, k)))
+--- erwartet
+CRYPTO_DECRYPT_TEXT$: falsches Passwort oder veraenderte Daten
+CRYPTO_DECRYPT_TEXT$: verschluesselt wurde mit einem Passwort (STRING), nicht mit einem Schluessel
+CRYPTO_DECRYPT_TEXT$: der Inhalt ist kein Text (CRYPTO_DECRYPT liefert ihn als BUFFER)
+CRYPTO_DECRYPT: verschluesselt wurde mit einem Schluessel (BUFFER), nicht mit einem Passwort
+CRYPTO_DECRYPT: falscher Schluessel oder veraenderte Daten
+CRYPTO_DECRYPT: ein Schluessel hat 32 Bytes, erhalten 16 (CRYPTO_KEY macht einen aus einem Passwort)
+CRYPTO_DECRYPT: die Daten sind unvollstaendig
+CRYPTO_DECRYPT_TEXT$: das sind keine mit CRYPTO_ENCRYPT verschluesselten Daten
+CRYPTO_DECRYPT_TEXT$: das sind keine mit CRYPTO_ENCRYPT verschluesselten Daten
+CRYPTO_ENCRYPT_TEXT$: das Passwort darf nicht leer sein
+CRYPTO_ENCRYPT: erwartet STRING oder BUFFER (Arg 2), erhalten INTEGER
+CRYPTO_KEY: das Passwort darf nicht leer sein
+CRYPTO_KEY: das Salz braucht mindestens 8 Bytes, erhalten 7
+CRYPTO_DECRYPT: falscher Schluessel oder veraenderte Daten
+CRYPTO_DECRYPT: die Daten kommen aus einer neueren Fassung von Drachenhauch
+
+=== crypto auf englisch
+PRINT CRYPTO_DECRYPT_TEXT$(CRYPTO_ENCRYPT_TEXT$("x", "Maus"), "maus")
+--- umgebung
+DHRT_LANG=en
+--- fehler
+CRYPTO_DECRYPT_TEXT$: wrong password or changed data

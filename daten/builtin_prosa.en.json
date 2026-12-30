@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2948,
+ "count": 2953,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -414,6 +414,11 @@
   "COS": "Trigonometry (x in radians)",
   "COUNT": "number of non-overlapping occurrences of part",
   "CRC32": "CRC-32 checksum of the UTF-8 bytes",
+  "CRYPTO_DECRYPT": "decrypts them",
+  "CRYPTO_DECRYPT_TEXT$": "turns it back into the text",
+  "CRYPTO_ENCRYPT": "encrypts bytes (BUFFER) or a text",
+  "CRYPTO_ENCRYPT_TEXT$": "encrypts a text; the result is Base64 and fits into JSON, INI or a database",
+  "CRYPTO_KEY": "turns a password into a key for many messages",
   "CSV_FORMAT$": "2D array as CSV text",
   "CSV_LOAD": "read a file, 2D",
   "CSV_PARSE": "split text, 2D (rows × columns); a quotation that does not close is an error with the line (until 2026.54 it silently read to the end)",

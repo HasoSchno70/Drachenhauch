@@ -2566,3 +2566,15 @@ PNG fuer das Symbol ging nicht	PNG for the icon failed
 {}: '{}' ist keine Zeitzone -- erwartet einen Namen wie 'Europe/Berlin' oder 'UTC'{}	{}: '{}' is not a time zone -- expected a name such as 'Europe/Berlin' or 'UTC'{}
 {}: der Zeitpunkt liegt zu weit weg	{}: the point in time is too far away
 ARRAY_SORT_NATURAL: nur ARRAY OF STRING	ARRAY_SORT_NATURAL: only ARRAY OF STRING
+{}: das Passwort darf nicht leer sein	{}: the password must not be empty
+CRYPTO_KEY: das Salz braucht mindestens {} Bytes, erhalten {}	CRYPTO_KEY: the salt needs at least {} bytes, got {}
+{}: ein Schluessel hat {} Bytes, erhalten {} (CRYPTO_KEY macht einen aus einem Passwort)	{}: a key has {} bytes, got {} (CRYPTO_KEY makes one from a password)
+{}: {} Bytes sind zu viel (hoechstens {})	{}: {} bytes are too many (at most {})
+CRYPTO_DECRYPT_TEXT$: der Inhalt ist kein Text (CRYPTO_DECRYPT liefert ihn als BUFFER)	CRYPTO_DECRYPT_TEXT$: the content is not a text (CRYPTO_DECRYPT returns it as a BUFFER)
+das sind keine mit CRYPTO_ENCRYPT verschluesselten Daten	this is not data encrypted with CRYPTO_ENCRYPT
+die Daten kommen aus einer neueren Fassung von Drachenhauch	the data comes from a newer version of Drachenhauch
+die Daten sind unvollstaendig	the data is incomplete
+falscher Schluessel oder veraenderte Daten	wrong key or changed data
+falsches Passwort oder veraenderte Daten	wrong password or changed data
+verschluesselt wurde mit einem Schluessel (BUFFER), nicht mit einem Passwort	it was encrypted with a key (BUFFER), not with a password
+verschluesselt wurde mit einem Passwort (STRING), nicht mit einem Schluessel	it was encrypted with a password (STRING), not with a key

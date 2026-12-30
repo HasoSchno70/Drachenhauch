@@ -3,6 +3,7 @@
 //! braucht, steht in den `try_*`-Familien der VM (`vm_*.rs`); die letzte
 //! Familie ruft hier herein (`Vm::familie_rufen`).
 
+use zeroize::Zeroizing;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{Read, Seek, Write};
@@ -4371,6 +4372,52 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             for i in 0..x.len() { diff |= x[i] ^ y[i]; }
             Ok(Value::Bool(diff == 0))
         }
+        // ===== Verschluesseln (krypto.rs) =====
+        // Das zweite Argument entscheidet: STRING ist ein Passwort (langsam mit
+        // Absicht), BUFFER ein fertiger Schluessel von 32 Bytes.
+        "crypto_key" => {
+            arity!(2);
+            let passwort = Zeroizing::new(a_text(a, 0, "CRYPTO_KEY")?.as_bytes().to_vec());
+            if passwort.is_empty() { return err("CRYPTO_KEY: das Passwort darf nicht leer sein".to_string()); }
+            let salz = need_daten(&a[1], "CRYPTO_KEY")?;
+            if salz.len() < crate::krypto::SALZ_MINDESTENS {
+                return err(format!("CRYPTO_KEY: das Salz braucht mindestens {} Bytes, erhalten {}", crate::krypto::SALZ_MINDESTENS, salz.len()));
+            }
+            let s = crate::krypto::aus_passwort(&passwort, &salz).map_err(|e| format!("CRYPTO_KEY: {}", e))?;
+            Ok(neuer_buffer(s.to_vec()))
+        }
+        "crypto_encrypt" | "crypto_encrypt_text$" => {
+            arity!(2);
+            let gross = name.to_uppercase();
+            let als_text = name.ends_with('$');
+            let inhalt = Zeroizing::new(if als_text { a_text(a, 0, &gross)?.as_bytes().to_vec() } else { need_daten(&a[0], &gross)? });
+            let geheimnis = krypto_geheimnis(a, &gross)?;
+            if inhalt.len() as i64 > MAX_BUFFER - crate::krypto::ZUSATZ as i64 {
+                return err(format!("{}: {} Bytes sind zu viel (hoechstens {})", gross, inhalt.len(), MAX_BUFFER - crate::krypto::ZUSATZ as i64));
+            }
+            let c = crate::krypto::verschluesseln(&inhalt, &geheimnis).map_err(|e| format!("{}: {}", gross, e))?;
+            Ok(if als_text { Value::str_rc(b64_encode(&c)) } else { neuer_buffer(c) })
+        }
+        "crypto_decrypt" => {
+            arity!(2);
+            let daten = buf_h(&a[0], "CRYPTO_DECRYPT")?.borrow().clone();
+            let geheimnis = krypto_geheimnis(a, "CRYPTO_DECRYPT")?;
+            crate::krypto::entschluesseln(&daten, &geheimnis)
+                .map(neuer_buffer)
+                .map_err(|e| format!("CRYPTO_DECRYPT: {}", e))
+        }
+        "crypto_decrypt_text$" => {
+            arity!(2);
+            // Was kein Base64 ist, kann auch nichts Verschluesseltes sein --
+            // die leere Bytefolge meldet genau das.
+            let daten = b64_decode(a_text(a, 0, "CRYPTO_DECRYPT_TEXT$")?).unwrap_or_default();
+            let geheimnis = krypto_geheimnis(a, "CRYPTO_DECRYPT_TEXT$")?;
+            let klar = crate::krypto::entschluesseln(&daten, &geheimnis).map_err(|e| format!("CRYPTO_DECRYPT_TEXT$: {}", e))?;
+            match String::from_utf8(klar) {
+                Ok(s) => Ok(Value::str_rc(s)),
+                Err(_) => err("CRYPTO_DECRYPT_TEXT$: der Inhalt ist kein Text (CRYPTO_DECRYPT liefert ihn als BUFFER)".to_string()),
+            }
+        }
         "uuid4$" => {
             arity!(0);
             Ok(Value::str_rc(&uuid::Uuid::new_v4().to_string()))
@@ -7074,6 +7121,24 @@ fn need_daten(v: &Value, fn_: &str) -> Result<Vec<u8>, String> {
         Value::Str(s) => Ok(s.as_bytes().to_vec()),
         Value::Buffer(b) => Ok(b.borrow().clone()),
         andere => Err(format!("{}: erwartet STRING oder BUFFER, erhalten {}", fn_, andere.type_name())),
+    }
+}
+
+/// Das zweite Argument der CRYPTO-Befehle: Passwort (STRING) oder Schluessel
+/// (BUFFER, genau 32 Bytes).
+fn krypto_geheimnis(a: &[Value], fn_: &str) -> Result<crate::krypto::Geheimnis, String> {
+    use crate::krypto::{Geheimnis, SCHLUESSEL};
+    match &a[1] {
+        Value::Str(s) if s.is_empty() => Err(format!("{}: das Passwort darf nicht leer sein", fn_)),
+        Value::Str(s) => Ok(Geheimnis::Passwort(Zeroizing::new(s.as_bytes().to_vec()))),
+        Value::Buffer(b) => {
+            let b = b.borrow();
+            match <[u8; SCHLUESSEL]>::try_from(&b[..]) {
+                Ok(s) => Ok(Geheimnis::Schluessel(Zeroizing::new(s))),
+                Err(_) => Err(format!("{}: ein Schluessel hat {} Bytes, erhalten {} (CRYPTO_KEY macht einen aus einem Passwort)", fn_, SCHLUESSEL, b.len())),
+            }
+        }
+        anderes => Err(crate::argument::erwartet(fn_, "STRING oder BUFFER", Some(2), anderes)),
     }
 }
 
