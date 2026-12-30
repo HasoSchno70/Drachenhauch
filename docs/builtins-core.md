@@ -1704,6 +1704,63 @@ token = BUFFER_TO_HEX$(RANDOM_BYTES(32))
 > zum Mitspielen braucht — ETags, alte Prüfsummen-Listen, git-Objektnamen. Für
 > eine *eigene* Sicherheitsentscheidung ist `SHA256$` die Antwort.
 
+### Texte und Bytes verschlüsseln
+
+| Funktion | Zweck |
+|---|---|
+| `CRYPTO_ENCRYPT_TEXT$(text, key)` → STRING | verschlüsselt einen Text; das Ergebnis ist Base64 und passt in JSON, INI oder eine Datenbank |
+| `CRYPTO_DECRYPT_TEXT$(text, key)` → STRING | macht daraus wieder den Text |
+| `CRYPTO_ENCRYPT(data, key)` → BUFFER | verschlüsselt Bytes (`BUFFER`) oder einen Text |
+| `CRYPTO_DECRYPT(data, key)` → BUFFER | entschlüsselt sie |
+| `CRYPTO_KEY(password, salt)` → BUFFER | macht aus einem Passwort einen Schlüssel für viele Nachrichten |
+
+`key` ist entweder ein **Passwort** (`STRING`) oder ein **Schlüssel** aus genau
+32 Bytes (`BUFFER`):
+
+```basic
+DIM geheim AS STRING
+geheim = CRYPTO_ENCRYPT_TEXT$("Kontostand: 12,34 €", "ein langer Satz")
+PRINT geheim                       ' jedes Mal anders, auch bei gleichem Text
+
+TRY
+    PRINT CRYPTO_DECRYPT_TEXT$(geheim, "ein langer Satz")
+CATCH e
+    PRINT e      ' ... falsches Passwort oder veraenderte Daten
+END TRY
+```
+
+Ein falsches Passwort und ein einziges verändertes Byte sind ein Fehler, nie
+falsche Daten. Welches von beiden es war, lässt sich nicht unterscheiden.
+
+**Mit einem Passwort dauert jeder Aufruf mit Absicht spürbar lange** (rund eine
+Zehntelsekunde, 64 MB Speicher), damit niemand Millionen Passwörter
+durchprobieren kann. Für viele Nachrichten, etwa übers Netz, macht man den
+Schlüssel einmal und nimmt dann ihn:
+
+```basic
+' Beide Seiten kennen Passwort und Salz und kommen auf denselben Schlüssel.
+DIM schluessel AS BUFFER = CRYPTO_KEY("ein langer Satz", "mein-programm-v1")
+DIM paket AS BUFFER = CRYPTO_ENCRYPT("Hallo", schluessel)
+PRINT BUFFER_TO_STRING(CRYPTO_DECRYPT(paket, schluessel))
+
+DIM zufaellig AS BUFFER = RANDOM_BYTES(32)     ' oder ganz ohne Passwort
+```
+
+Das Salz ist nicht geheim, es muss nur mindestens 8 Bytes haben und auf beiden
+Seiten gleich sein. Ein eigenes je Programm oder Nutzer verhindert, dass sich
+fertige Listen vorberechneter Schlüssel lohnen.
+
+Gerechnet wird mit **Argon2id** (64 MB, drei Durchgänge) und
+**XChaCha20-Poly1305**, denselben Verfahren wie im Modul
+[vault](modul-vault.md). `vault` ist der richtige Weg für Dateien hinter einem
+Passwort, das man später ändern will.
+
+> **Was es nicht kann.** Ein Passwort oder Schlüssel, der im Programm steht,
+> lässt sich aus dem Programm herauslesen. Ein Spielstand ist damit vor
+> neugierigen Blicken geschützt, nicht vor jemandem, der es ernst meint. Wer
+> eine alte Nachricht noch einmal schickt, schickt eine gültige: dagegen hilft
+> eine laufende Nummer im Inhalt. Und die Länge verrät, wie lang der Text war.
+
 ## Spiel-Helfer
 
 | Funktion | Zweck |

@@ -61,6 +61,12 @@ dieser Datei (git). Stand: `main` bis #749 (2026-12-23).
 
 ## Neu
 
+**Verschlüsseln** ([Handbuch](../builtins-core.md)): `CRYPTO_ENCRYPT_TEXT$`
+und `CRYPTO_ENCRYPT` verschlüsseln Texte und Bytes mit einem Passwort oder
+einem Schlüssel, `CRYPTO_DECRYPT_TEXT$` und `CRYPTO_DECRYPT` machen es
+rückgängig. `CRYPTO_KEY` macht aus einem Passwort einen Schlüssel für viele
+Nachrichten.
+
 **Große Downloads** ([Handbuch](../module-html.md)): `HTTP_DOWNLOAD_START`
 lädt im Hintergrund auf die Platte, `HTTP_RECEIVED` und `HTTP_TOTAL` nennen
 den Fortschritt, auch bei `HTTP_GET_START`. `HTTP_CANCEL` hält die
@@ -269,6 +275,11 @@ A collecting place until the version gets its notes. State: `main` up to
   once while drawing, split it into pieces.
 
 ## New
+
+**Encrypting** ([manual](../en/builtins-core.md)): `CRYPTO_ENCRYPT_TEXT$` and
+`CRYPTO_ENCRYPT` encrypt texts and bytes with a password or a key,
+`CRYPTO_DECRYPT_TEXT$` and `CRYPTO_DECRYPT` undo it. `CRYPTO_KEY` turns a
+password into a key for many messages.
 
 **Large downloads** ([manual](../en/module-html.md)): `HTTP_DOWNLOAD_START`
 downloads to disk in the background, `HTTP_RECEIVED` and `HTTP_TOTAL` tell the

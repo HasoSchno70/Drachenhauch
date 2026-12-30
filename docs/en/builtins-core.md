@@ -1702,6 +1702,63 @@ token = BUFFER_TO_HEX$(RANDOM_BYTES(32))
 > to play along — ETags, old checksum lists, git object names. For
 > a security decision *of your own*, `SHA256$` is the answer.
 
+### Encrypting texts and bytes
+
+| Function | Purpose |
+|---|---|
+| `CRYPTO_ENCRYPT_TEXT$(text, key)` → STRING | encrypts a text; the result is Base64 and fits into JSON, INI or a database |
+| `CRYPTO_DECRYPT_TEXT$(text, key)` → STRING | turns it back into the text |
+| `CRYPTO_ENCRYPT(data, key)` → BUFFER | encrypts bytes (`BUFFER`) or a text |
+| `CRYPTO_DECRYPT(data, key)` → BUFFER | decrypts them |
+| `CRYPTO_KEY(password, salt)` → BUFFER | turns a password into a key for many messages |
+
+`key` is either a **password** (`STRING`) or a **key** of exactly 32 bytes
+(`BUFFER`):
+
+```basic
+DIM geheim AS STRING
+geheim = CRYPTO_ENCRYPT_TEXT$("Kontostand: 12,34 €", "ein langer Satz")
+PRINT geheim                       ' different every time, even for the same text
+
+TRY
+    PRINT CRYPTO_DECRYPT_TEXT$(geheim, "ein langer Satz")
+CATCH e
+    PRINT e      ' ... wrong password or changed data
+END TRY
+```
+
+A wrong password and a single changed byte are an error, never wrong data.
+Which of the two it was cannot be told apart.
+
+**With a password every call takes noticeably long on purpose** (about a tenth
+of a second, 64 MB of memory), so that nobody can try millions of passwords.
+For many messages, over the network for example, make the key once and then use
+that:
+
+```basic
+' Both sides know password and salt and arrive at the same key.
+DIM schluessel AS BUFFER = CRYPTO_KEY("ein langer Satz", "mein-programm-v1")
+DIM paket AS BUFFER = CRYPTO_ENCRYPT("Hallo", schluessel)
+PRINT BUFFER_TO_STRING(CRYPTO_DECRYPT(paket, schluessel))
+
+DIM zufaellig AS BUFFER = RANDOM_BYTES(32)     ' or without any password
+```
+
+The salt is not secret, it only needs at least 8 bytes and has to be the same
+on both sides. One of its own per program or user makes ready-made lists of
+precomputed keys useless.
+
+It is computed with **Argon2id** (64 MB, three passes) and
+**XChaCha20-Poly1305**, the same methods as in the module
+[vault](modul-vault.md). `vault` is the right way for files behind a password
+that you want to change later.
+
+> **What it cannot do.** A password or key that is written in the program can
+> be read out of the program. A saved game is protected from curious eyes that
+> way, not from somebody who means it. Whoever sends an old message once more
+> sends a valid one: a running number in the content helps against that. And
+> the length tells how long the text was.
+
 ## Game helpers
 
 | Function | Purpose |

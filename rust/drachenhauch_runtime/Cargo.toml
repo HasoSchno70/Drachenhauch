@@ -108,6 +108,12 @@ sha2 = "0.11"
 sha1 = "0.11"
 md-5 = "0.11"
 hmac = "0.13"
+# Verschluesseln im Speicher (CRYPTO_*, src/krypto.rs). Dieselbe Familie und
+# dieselbe digest-Generation wie sha2 0.11; ohne `password-hash`, das nur die
+# Textform fuer gespeicherte Passwoerter braucht.
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
+zeroize = "1.9"
 uuid = { version = "1", features = ["v4"] }
 getrandom = "0.4"
 # mDNS-Antworter (src/mdns.rs): SO_REUSEADDR/-PORT auf 5353 neben dem

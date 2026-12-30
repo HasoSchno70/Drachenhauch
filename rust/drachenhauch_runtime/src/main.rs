@@ -51,6 +51,7 @@ mod web_speicher;
 mod chart;
 mod csv;
 mod kodierung;
+mod krypto;
 mod ini;
 mod xml;
 #[cfg(feature = "pdf")]

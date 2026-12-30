@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2958,
+ "count": 2963,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -413,6 +413,11 @@
   "COS": "Trigonometrie (x in Radiant)",
   "COUNT": "Anzahl nicht-überlappender Vorkommen von part",
   "CRC32": "CRC-32-Prüfsumme der UTF-8-Bytes",
+  "CRYPTO_DECRYPT": "entschlüsselt sie",
+  "CRYPTO_DECRYPT_TEXT$": "macht daraus wieder den Text",
+  "CRYPTO_ENCRYPT": "verschlüsselt Bytes (BUFFER) oder einen Text",
+  "CRYPTO_ENCRYPT_TEXT$": "verschlüsselt einen Text; das Ergebnis ist Base64 und passt in JSON, INI oder eine Datenbank",
+  "CRYPTO_KEY": "macht aus einem Passwort einen Schlüssel für viele Nachrichten",
   "CSV_FORMAT$": "2D-Array als CSV-Text",
   "CSV_LOAD": "Datei lesen, 2D",
   "CSV_PARSE": "Text zerlegen, 2D (Zeilen × Spalten); eine Anführung, die nicht schließt, ist ein Fehler mit der Zeile (bis 2026.54 las sie still bis zum Ende)",
