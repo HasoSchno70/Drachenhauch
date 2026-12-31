@@ -412,7 +412,7 @@ See also [Language reference → Arrays](sprache.md#arrays).
 | `ARRAY_DIM_LEN(arr, n)` → INTEGER | size of the n-th dimension (0-based) — formerly `DIMSIZE` |
 | `SORT(arr[, descending])`, `REVERSE(arr)` | sort / reverse a 1D array IN PLACE |
 | `SORT(arr, descending)` | sort descending with a BOOLEAN flag |
-| `SORT(arr, comparator)` | sort with a FUNCREF comparator `cmp(a, b)` → INTEGER (<0/0/>0), stable. A bound method (`regel.cmp`) is allowed too |
+| `SORT(arr, comparator)` | sort with a FUNCREF comparator `cmp(a, b)` → INTEGER (<0/0/>0), stable (it must not change the length of the array). A bound method (`regel.cmp`) is allowed too |
 | `ARRAY_SORT_NATURAL(arr, descending = FALSE)` | sort texts the way you look them up: umlauts and accents next to the base letter (`Öl` at `O`), upper and lower case alike, numbers as numbers (`Datei 9` before `Datei 10`) |
 | `ARRAY_INDEXOF(arr, value)` → INTEGER | first index of v, otherwise -1 (`LBOUND - 1` for an array with a lower bound of its own) |
 | `ARRAY_MAP(arr, function)` → ARRAY | new array with `function(x)` for each element, e.g. `ARRAY_MAP(a, FUNCTION(x) x * 2)`; keeps a lower bound of its own |

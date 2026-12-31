@@ -23,7 +23,7 @@ IMPORT "imgfx"
 
 | Funktion | Rückgabe / Wirkung |
 |---|---|
-| `IMAGE_CROP(image, x, y, w, h)` | IMAGE (neu, Ausschnitt `w × h` ab `x,y`) |
+| `IMAGE_CROP(image, x, y, w, h)` | IMAGE (neu, Ausschnitt `w × h` ab `x,y`). Ragt er über den Rand, zählt nur der Teil im Bild; liegt er ganz daneben, ist das ein Fehler |
 | `IMAGE_RESIZE_CANVAS(image, w, h, offx, offy[, fill])` | IMAGE (neu): Bild auf Leinwand `w × h` ab Offset `offx,offy`; freie Fläche mit `fill` (Default schwarz) |
 | `IMAGE_BLUR(image, radius)` | IMAGE (neu, Gauß-Weichzeichner, `radius` in px) |
 | `IMAGE_BRIGHTNESS(image, n)` | IMAGE (neu): Helligkeit, `n` = `-255..255` |

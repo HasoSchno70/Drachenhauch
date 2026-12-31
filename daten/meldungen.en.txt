@@ -2582,3 +2582,12 @@ falscher Schluessel oder veraenderte Daten	wrong key or changed data
 falsches Passwort oder veraenderte Daten	wrong password or changed data
 verschluesselt wurde mit einem Schluessel (BUFFER), nicht mit einem Passwort	it was encrypted with a key (BUFFER), not with a password
 verschluesselt wurde mit einem Passwort (STRING), nicht mit einem Schluessel	it was encrypted with a password (STRING), not with a key
+IMAGE_CROP: der Ausschnitt ({}, {}, {}x{}) liegt ausserhalb des Bildes ({}x{})	IMAGE_CROP: the section ({}, {}, {}x{}) lies outside the image ({}x{})
+'{}': kein Zeichen verlangt	'{}': no characters requested
+die Schriftdatei ist beschaedigt oder unvollstaendig	the font file is damaged or incomplete
+die Groesse {} ist zu gross, hoechstens {}	the size {} is too large, at most {}
+in der Groesse {} passen die Zeichen nicht in eine Textur -- eine kleinere Groesse oder weniger Zeichen nehmen	at size {} the characters do not fit into one texture -- use a smaller size or fewer characters
+IMAGE_DRAW_TEXT: der Text enthaelt ein Nullzeichen	IMAGE_DRAW_TEXT: the text contains a NUL character
+GUI_TABLE_FILTER: Spalte {} gibt es nicht -- die Tabelle hat {} Spalten	GUI_TABLE_FILTER: there is no column {} -- the table has {} columns
+SORT: der Comparator hat die Laenge des Feldes geaendert ({} -> {})	SORT: the comparator changed the length of the array ({} -> {})
+Ausdruck zu tief verschachtelt (mehr als {} Ebenen)	Expression nested too deeply (more than {} levels)
