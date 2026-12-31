@@ -432,7 +432,7 @@ impl Gui {
     /// Senkrechter Schieber: wie GUI_SLIDER, nur steht `h` statt `w`, und der
     /// Wert waechst nach oben.
     pub fn vslider(&mut self, win: i64, x: i32, y: i32, h: i32, mn: f64, mx: f64, default: f64) -> Result<i64, String> {
-        if mx <= mn { return Err("GUI_VSLIDER: max muss > min sein".into()); }
+        if !(mx > mn) { return Err("GUI_VSLIDER: max muss > min sein".into()); }
         let sw = self.m_roh("slider_h");
         let mut wd = Self::blank(Kind::Slider, x, y, sw, h);
         wd.min = mn; wd.max = mx; wd.value = default.clamp(mn, mx); wd.vert = true;

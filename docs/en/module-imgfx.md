@@ -23,7 +23,7 @@ IMPORT "imgfx"
 
 | Function | Returns / effect |
 |---|---|
-| `IMAGE_CROP(image, x, y, w, h)` | IMAGE (new, section `w × h` starting at `x,y`) |
+| `IMAGE_CROP(image, x, y, w, h)` | IMAGE (new, section `w × h` starting at `x,y`). If it reaches past the edge, only the part inside the image counts; if it lies entirely outside, that is an error |
 | `IMAGE_RESIZE_CANVAS(image, w, h, offx, offy[, fill])` | IMAGE (new): image on a canvas `w × h` at offset `offx,offy`; free area filled with `fill` (default black) |
 | `IMAGE_BLUR(image, radius)` | IMAGE (new, Gaussian blur, `radius` in px) |
 | `IMAGE_BRIGHTNESS(image, n)` | IMAGE (new): brightness, `n` = `-255..255` |

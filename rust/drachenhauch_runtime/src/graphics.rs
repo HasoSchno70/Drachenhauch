@@ -244,10 +244,42 @@ pub(crate) fn bild_skaliert(mut img: Image, w: i32, h: i32, filter: Option<crate
     }
 }
 
+/// Text fuer raylibs C-Aufrufe: ohne Nullzeichen, an denen sie enden.
+fn ohne_null(t: &str) -> std::borrow::Cow<'_, str> {
+    if t.contains('\0') { t.replace('\0', "").into() } else { t.into() }
+}
+
+/// Die Nummer eines Fingers fuer raylib. Es nimmt sie als `int`: darueber
+/// wuerde sie negativ und laese vor dem Feld der Finger (Absturz).
+fn finger_nr(i: i64) -> u32 { i.clamp(0, i32::MAX as i64) as u32 }
+
+/// Ein Kreis, der weit ueber das Bild reicht: Zeile fuer Zeile IM Bild.
+/// raylibs ImageDrawCircle laeuft den ganzen Umfang ab und rechnet dabei in
+/// `int` -- mit einem riesigen Radius kam es nie zurueck.
+fn riesenkreis(img: &mut Image, cx: i64, cy: i64, r: i64, farbe: Color) {
+    for y in 0..img.height as i64 {
+        let dy = y - cy;
+        if dy.abs() > r { continue; }
+        let halb = ((r as f64 + dy as f64) * (r as f64 - dy as f64)).sqrt().round() as i64;
+        let (von, bis) = ((cx - halb).max(0), (cx + halb).min(img.width as i64 - 1));
+        if von <= bis { img.draw_rectangle(von as i32, y as i32, (bis - von + 1) as i32, 1, farbe); }
+    }
+}
+
 /// IMAGE_CROP: ein Ausschnitt.
 pub(crate) fn bild_zugeschnitten(mut img: Image, x: i32, y: i32, w: i32, h: i32) -> Result<Image, String> {
     if w <= 0 || h <= 0 { return Err("IMAGE_CROP: w und h muessen > 0 sein".into()); }
-    img.crop(Rectangle::new(x as f32, y as f32, w as f32, h as f32));
+    // Den Teil nehmen, der im Bild liegt -- hier gerechnet, nicht in raylib:
+    // ImageCrop zieht einen Ausschnitt links oder oberhalb des Bildes auf eine
+    // negative Breite und stuerzt ab (0xC0000005) oder liefert "5 x -15".
+    let (links, oben) = (x.max(0) as i64, y.max(0) as i64);
+    let rechts = (x as i64 + w as i64).min(img.width as i64);
+    let unten = (y as i64 + h as i64).min(img.height as i64);
+    if rechts <= links || unten <= oben {
+        return Err(format!("IMAGE_CROP: der Ausschnitt ({}, {}, {}x{}) liegt ausserhalb des Bildes ({}x{})",
+                           x, y, w, h, img.width, img.height));
+    }
+    img.crop(Rectangle::new(links as f32, oben as f32, (rechts - links) as f32, (unten - oben) as f32));
     Ok(img)
 }
 
@@ -270,6 +302,7 @@ pub(crate) type VorschauSchriften = HashMap<(String, i32), (Font, String)>;
 /// Zeichenbilder fuer ImageDrawTextEx entstehen trotzdem.
 #[cfg(feature = "pdf")]
 fn schrift_aus_speicher(daten: &[u8], groesse: i32, zeichen: &str) -> Option<Font> {
+    crate::schriftpruefung::backbar(daten, groesse, zeichen).ok()?;
     let text = std::ffi::CString::new(zeichen).ok()?;
     let art = std::ffi::CString::new(".ttf").ok()?;
     let laenge = i32::try_from(daten.len()).ok()?;
@@ -2491,6 +2524,9 @@ fn ttc_erste_schrift(daten: &[u8]) -> Option<Vec<u8>> {
 /// Standardschrift (DHRT_FONT) und die Ausweich-Schriften.
 fn schrift_laden(rl: &mut RaylibHandle, thread: &RaylibThread, pfad: &str, groesse: i32, zeichen: &str) -> Result<Font, String> {
     let (daten, art) = schrift_daten(pfad)?;
+    let zeichen = &*ohne_null(zeichen);
+    if zeichen.is_empty() { return Err(format!("'{}': kein Zeichen verlangt", pfad)); }
+    crate::schriftpruefung::backbar(&daten, groesse, zeichen).map_err(|e| format!("'{}': {}", pfad, e))?;
     ohne_warnungen(|| rl.load_font_from_memory(thread, art, &daten, groesse.max(4), Some(zeichen)))
         .map_err(|e| format!("'{}': {}", pfad, e))
 }
@@ -2503,6 +2539,7 @@ pub(crate) fn schrift_daten(pfad: &str) -> Result<(Vec<u8>, &'static str), Strin
             .ok_or_else(|| format!("'{}' ist keine eingebaute Schrift", name));
     }
     let daten = std::fs::read(pfad).map_err(|e| format!("'{}': {}", pfad, e))?;
+    crate::schriftpruefung::aufbau_pruefen(&daten).map_err(|e| format!("'{}': {}", pfad, e))?;
     Ok(match ttc_erste_schrift(&daten) {
         Some(erste) => (erste, ".ttf"),
         None => {
@@ -2804,7 +2841,7 @@ impl Graphics {
         // Warnungen/Fehler (z.B. fehlgeschlagenes Texture-Load).
         let mut builder = raylib::init();
         builder.size(win_w, win_h)
-            .title(title)
+            .title(&title.replace('\0', " "))
             .log_level(raylib_meldestufe());
         // FLAG_WINDOW_TRANSPARENT MUSS vor build() gesetzt sein (GLFW-Hint).
         if transparent { builder.transparent(); }
@@ -3158,7 +3195,9 @@ impl Graphics {
     /// Ausweich-Schriften -- dieselbe Aufteilung wie `zeichne_text`, sonst
     /// misst ein Layout etwas anderes, als am Ende dasteht.
     fn breite_mit(&self, h: i64, s: &str, size: f32) -> f32 {
-        // Gemessen wird, was dasteht -- geformte Glyphen sind anders breit.
+        // Gemessen wird, was dasteht -- geformte Glyphen sind anders breit,
+        // und Nullzeichen zeichnet `emit` nicht.
+        let s = &*ohne_null(s);
         let s = &*self.visuell(s);
         self.glyphen_pruefen(h, s);
         let basis = self.font_von(h);
@@ -3403,8 +3442,7 @@ impl Graphics {
         let win_h = height * scale;
         self.rl.clear_window_state(WindowState::default().set_window_hidden(true));
         self.rl.set_window_size(win_w, win_h);
-        self.rl.set_window_title(&self.thread, title);
-        self.titel = title.to_string();
+        self.set_window_title(title);
         // Szene-Render-Target an die neue Groesse anpassen (Post-Processing).
         self.scene_rt = render_ziel(&mut self.rl, &self.thread, win_w as u32, win_h as u32).ok();
     }
@@ -3433,7 +3471,13 @@ impl Graphics {
         self.rl.toggle_borderless_windowed();
     }
 
-    fn emit(&mut self, c: Cmd) {
+    fn emit(&mut self, mut c: Cmd) {
+        // EINE Stelle fuer jeden gezeichneten Text, auch den der gui: raylib
+        // nimmt C-Zeichenketten, und ein Nullzeichen darin beendete erst FLIP
+        // (`CString::new(..).unwrap()`), weit weg von der Ursache.
+        if let Cmd::Text(_, _, t, ..) | Cmd::TextStil(_, _, t, ..) | Cmd::TextRot(_, _, t, ..) = &mut c {
+            if t.contains('\0') { t.retain(|z| z != '\0'); }
+        }
         // Ist ein Render-Target aktiv (RENDERTARGET_BEGIN), gehen alle Draws in
         // dessen Command-Buffer statt in den aktiven Layer.
         if let Some(rt) = self.active_rt {
@@ -3447,7 +3491,9 @@ impl Graphics {
     // --- Render-Targets (RENDERTARGET_*) ---
     /// Legt ein neues Render-Target (RenderTexture2D) an -> Handle (Index).
     pub fn rendertarget_new(&mut self, w: i32, h: i32, behalten: bool) -> Result<i64, String> {
-        let rt = render_ziel(&mut self.rl, &self.thread, w.max(1) as u32, h.max(1) as u32)
+        // Vor dem Anlegen: die leere Textur belegt Breite*Hoehe*4 Bytes.
+        let (w, h) = Self::check_gentex_dims("RENDERTARGET_NEW", w, h)?;
+        let rt = render_ziel(&mut self.rl, &self.thread, w as u32, h as u32)
             .map_err(|e| format!("RENDERTARGET_NEW: {}", e))?;
         self.render_targets.push(RenderTarget::neu(rt, behalten));
         self.rt_eigene.insert(self.render_targets.len() - 1);
@@ -6342,6 +6388,8 @@ impl Graphics {
         if eingebaut.is_none() { crate::builtins::datei_da(path, "LOADFONT_SDF")?; }
         let (daten, _) = schrift_daten(path).map_err(|e| format!("LOADFONT_SDF: Font nicht ladbar: {}", e))?;
         let size = size.clamp(8, 256);
+        crate::schriftpruefung::backbar(&daten, size, &chars)
+            .map_err(|e| format!("LOADFONT_SDF: Font nicht ladbar: '{}': {}", path, e))?;
         let cps: Vec<i32> = chars.chars().map(|c| c as i32).collect();
         let roh = unsafe {
             use raylib::ffi;
@@ -6958,7 +7006,11 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let i = idx as usize;
         if !self.tex_ok(idx) { return Err(self.tex_fehler(idx, "IMAGE_DRAW_CIRCLE")); }
         let t = &mut self.textures[i];
-        t.img.draw_circle(cx, cy, r.max(0), col(color));
+        if r <= 8192 && cx.unsigned_abs() < 1 << 24 && cy.unsigned_abs() < 1 << 24 {
+            t.img.draw_circle(cx, cy, r.max(0), col(color));
+        } else {
+            riesenkreis(&mut t.img, cx as i64, cy as i64, r.max(0) as i64, col(color));
+        }
         self.reupload_tex(i)
     }
     pub fn image_draw_rect(&mut self, idx: i64, x: i32, y: i32, w: i32, h: i32, color: i64) -> Result<(), String> {
@@ -7087,6 +7139,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         // durch null (0xC0000094 bei Groesse 0 oder 1); riesig wird das
         // Zwischenbild zu gross (999999: 0xC0000005).
         let size = size.max(2);
+        if text.contains('\0') { return Err("IMAGE_DRAW_TEXT: der Text enthaelt ein Nullzeichen".into()); }
         Self::text_flaeche_pruefen("IMAGE_DRAW_TEXT", text, size)?;
         let t = &mut self.textures[i];
         t.img.draw_text(text, x, y, size, col(color));
@@ -8590,14 +8643,14 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     // aber Multitouch, Wisch und Pinch waren gar nicht erreichbar.
     pub fn touch_count(&self) -> i64 { self.rl.get_touch_point_count() as i64 }
     pub fn touch_x(&self, i: i64) -> f64 {
-        self.rl.get_touch_position(i.max(0) as u32).x as f64 / self.scale.max(1) as f64
+        self.rl.get_touch_position(finger_nr(i)).x as f64 / self.scale.max(1) as f64
     }
     pub fn touch_y(&self, i: i64) -> f64 {
-        self.rl.get_touch_position(i.max(0) as u32).y as f64 / self.scale.max(1) as f64
+        self.rl.get_touch_position(finger_nr(i)).y as f64 / self.scale.max(1) as f64
     }
     /// TOUCH_ID(i): stabile Finger-Kennung -- damit laesst sich ein Finger ueber
     /// Frames hinweg verfolgen, auch wenn ein anderer dazwischen losgelassen wird.
-    pub fn touch_id(&self, i: i64) -> i64 { self.rl.get_touch_point_id(i.max(0) as u32) as i64 }
+    pub fn touch_id(&self, i: i64) -> i64 { self.rl.get_touch_point_id(finger_nr(i)) as i64 }
 
     /// GESTURE$(): erkannte Geste dieses Frames als Name ("" = keine).
     /// Namen statt Zahlen, damit BASIC-Code lesbar bleibt.
@@ -8661,7 +8714,11 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         #[cfg(not(target_os = "emscripten"))]
         self.rl.set_target_fps(n.max(0) as u32);
     }
-    pub fn set_window_title(&mut self, title: &str) { self.titel = title.to_string(); self.rl.set_window_title(&self.thread, title); }
+    pub fn set_window_title(&mut self, title: &str) {
+        // Wie nativfenster.rs: ein Nullzeichen wird ein Leerzeichen.
+        self.titel = title.replace('\0', " ");
+        self.rl.set_window_title(&self.thread, &self.titel);
+    }
     pub fn save_screenshot(&mut self, path: &str) -> Result<(), String> { self.write_screenshot(path, "SAVESCREENSHOT") }
 
     /// Schreibt einen Screenshot robust unter `path` (relativ = zum cwd).

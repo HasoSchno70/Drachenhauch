@@ -261,7 +261,8 @@ impl Gui {
     pub(super) fn ft_rel(d: &DateiBaum, pfad: &str) -> String {
         let p = Self::ft_weg_normal(pfad);
         let w = format!("{}/", d.wurzel);
-        if p.len() > w.len() && p[..w.len()].eq_ignore_ascii_case(&w) { p[w.len()..].to_string() }
+        // `get`: die Laenge der Wurzel kann mitten in einem Umlaut des Wegs enden.
+        if p.len() > w.len() && p.get(..w.len()).is_some_and(|a| a.eq_ignore_ascii_case(&w)) { p[w.len()..].to_string() }
         else if p.eq_ignore_ascii_case(&d.wurzel) { String::new() }
         else { p }
     }

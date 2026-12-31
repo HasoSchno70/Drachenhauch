@@ -1560,7 +1560,7 @@
   "IMAGE_CONTRAST": "IMAGE (neu): Kontrast, n = -100..100",
   "IMAGE_CONVOLVE": "Faltung mit einem quadratischen Kern (3×3, 5×5 …, ARRAY OF FLOAT) -- ein neues Bild",
   "IMAGE_COPY": "IMAGE (tiefer Klon)",
-  "IMAGE_CROP": "IMAGE (neu, Ausschnitt w × h ab x,y)",
+  "IMAGE_CROP": "IMAGE (neu, Ausschnitt w × h ab x,y). Ragt er über den Rand, zählt nur der Teil im Bild; liegt er ganz daneben, ist das ein Fehler",
   "IMAGE_DITHER": "IMAGE — Farbtiefe senken und den Fehler verteilen. Nur 5,6,5,0 / 5,5,5,1 / 4,4,4,4 — alles andere wird abgelehnt, weil raylib sonst ein unbrauchbares Format liefert",
   "IMAGE_DRAW_CIRCLE": "gefüllter Kreis ins Image",
   "IMAGE_DRAW_IMAGE": "ein Bild in ein anderes zeichnen, mit Deckkraft gemischt; wahlweise nur ein Ausschnitt der Quelle (qw/qh = -1: bis zum Rand, so geht auch tint: allein)",

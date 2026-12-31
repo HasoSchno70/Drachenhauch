@@ -619,3 +619,22 @@ PRINT "mehr rot "; rot[1] > rot[0]
 beide rot TRUE
 name rueckt nach rechts TRUE
 mehr rot TRUE
+
+=== ein umlaut an der naht der wurzel
+' Die Laenge der Wurzel ("w/") endet mitten im ü von "Fürth.txt" -- das
+' ergab einen "internen Fehler der Laufzeit".
+IMPORT "gui"
+SCREEN(400, 300, "T", 1)
+DIM w AS GUI_WINDOW
+w = GUI_WINDOW("T", 10, 10, 360, 260)
+DIM ft AS GUI_WIDGET : ft = GUI_FILETREE(w, 20, 20, 200, 200, "w")
+PRINT GUI_FILETREE_IS_DIR(ft, "Fürth.txt")
+GUI_FILETREE_SELECT(ft, "Fürth.txt")
+PRINT BASENAME(GUI_FILETREE_SELECTED$(ft))
+--- datei w/Fürth.txt
+x
+--- umgebung
+DHRT_FRAMES=1
+--- erwartet
+FALSE
+Fürth.txt

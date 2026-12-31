@@ -415,8 +415,8 @@ const ARTEN: &[(&str, &str)] = &[
 ];
 
 fn ist_privat(zeilen: &[&str], zeile: usize) -> bool {
-    zeile >= 1 && zeile <= zeilen.len() && zeilen[zeile - 1].trim_start().len() >= 7
-        && zeilen[zeile - 1].trim_start()[..7].eq_ignore_ascii_case("private")
+    zeile >= 1 && zeile <= zeilen.len()
+        && zeilen[zeile - 1].trim_start().get(..7).is_some_and(|a| a.eq_ignore_ascii_case("private"))
 }
 
 /// Der Kommentarblock am Dateianfang -- die Beschreibung der Datei.
@@ -426,7 +426,7 @@ fn kopfkommentar(zeilen: &[&str]) -> String {
         let s = z.trim();
         if s.is_empty() { if raus.is_empty() { continue; } break; }
         if let Some(r) = s.strip_prefix('\'') { raus.push(r.trim_start_matches('\'').trim().to_string()); }
-        else if s.len() >= 4 && s[..4].eq_ignore_ascii_case("rem ") { raus.push(s[4..].trim().to_string()); }
+        else if s.get(..4).is_some_and(|a| a.eq_ignore_ascii_case("rem ")) { raus.push(s[4..].trim().to_string()); }
         else { break; }
     }
     raus.join("\n").trim().to_string()

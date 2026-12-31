@@ -203,3 +203,117 @@ PRINT "schlecht "; IsBadReadPtr(16, 8)
 --- erwartet
 code 0, schlecht 1
 fehlerausgabe []
+
+=== sort mit einem widerspruechlichen vergleich
+' Der Mischtrick: Rusts sort_by bricht ohne feste Ordnung ab, und das kam als
+' "interner Fehler der Laufzeit" heraus (1943 von 2000 Laeufen).
+DIM a[200] AS INTEGER
+DIM runde AS INTEGER
+DIM i AS INTEGER
+DIM fehler AS INTEGER
+FOR runde = 1 TO 100
+    FOR i = 0 TO 199 : a[i] = i : NEXT
+    TRY
+        SORT(a, FUNCTION(x, y) RND_INT(0, 2) - 1)
+    CATCH e
+        fehler = fehler + 1
+    END TRY
+    DIM summe AS INTEGER
+    FOR i = 0 TO 199 : summe = summe + a[i] : NEXT
+    IF summe <> 19900 THEN fehler = fehler + 1
+NEXT
+PRINT fehler
+--- erwartet
+0
+
+=== sort bleibt stabil und meldet fehler des vergleichs
+DIM w AS ARRAY OF STRING
+w = ["b1", "a1", "c1", "a2", "b2", "a3", "c2"]
+SORT(w, FUNCTION(x, y) ASC(x) - ASC(y))
+PRINT JOIN$(w, " ")
+SORT(w, FUNCTION(x, y) ASC(y) - ASC(x))
+PRINT JOIN$(w, " ")
+TRY
+    SORT(w, FUNCTION(x, y) "x")
+CATCH e
+    PRINT e
+END TRY
+FUNCTION kuerzer(x AS STRING, y AS STRING) AS INTEGER
+    IF LEN(w) > 3 THEN ARRAY_POP(w)
+    RETURN 0
+END FUNCTION
+TRY
+    SORT(w, kuerzer)
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+a1 a2 a3 b1 b2 c1 c2
+c1 c2 b1 b2 a1 a2 a3
+SORT: Comparator muss INTEGER liefern, erhielt STRING
+SORT: der Comparator hat die Laenge des Feldes geaendert (7 -> 3)
+
+=== eine lange kette von objekten wird abgebaut
+' Je Glied gab Rust einen Aufruf tiefer frei; eine Million sprengte den
+' Stapel. Ebenso Felder und Maps, die ineinander stecken.
+CLASS Glied
+    DIM naechster AS Glied
+END CLASS
+SUB kette()
+    DIM k AS Glied
+    DIM i AS INTEGER
+    FOR i = 1 TO 1000000
+        DIM neu AS Glied : neu = NEW Glied()
+        neu.naechster = k
+        k = neu
+    NEXT
+    PRINT "Objekte"
+END SUB
+SUB karten()
+    DIM k AS MAP OF ANY
+    DIM i AS INTEGER
+    FOR i = 1 TO 1000000
+        DIM neu AS MAP OF ANY
+        neu["n"] = k
+        k = neu
+    NEXT
+    PRINT "Maps"
+END SUB
+SUB felder()
+    DIM k AS ARRAY OF ANY
+    DIM i AS INTEGER
+    FOR i = 1 TO 1000000
+        DIM neu AS ARRAY OF ANY
+        ARRAY_PUSH(neu, k)
+        k = neu
+    NEXT
+    PRINT "Felder"
+END SUB
+kette()
+karten()
+felder()
+PRINT "frei"
+--- erwartet
+Objekte
+Maps
+Felder
+frei
+
+=== zigtausend klammern sind ein fehler im quelltext
+IMPORT "helfer.dh"
+SUB probe(name AS STRING, quelle AS STRING)
+    WRITEALL("tief.dh", quelle)
+    dlStarten(["run", CWD$() + "/tief.dh"])
+    PRINT name; " "; dlCode; " "; (INSTR(dlAus + dlErr, "Ausdruck zu tief verschachtelt (mehr als 500 Ebenen)") >= 0)
+END SUB
+probe("Klammern", "PRINT " + REPEAT$("(", 20000) + "1" + REPEAT$(")", 20000))
+probe("Minus", "PRINT " + REPEAT$("- ", 20000) + "1")
+probe("NOT", "PRINT " + REPEAT$("NOT ", 20000) + "TRUE")
+probe("450", "PRINT " + REPEAT$("(", 450) + "1" + REPEAT$(")", 450))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+Klammern 2 TRUE
+Minus 2 TRUE
+NOT 2 TRUE
+450 0 FALSE

@@ -411,7 +411,7 @@ Siehe auch [Sprachreferenz → Arrays](sprache.md#arrays).
 | `ARRAY_DIM_LEN(arr, n)` → INTEGER | Größe der n-ten Dimension (0-basiert) — bisher `DIMSIZE` |
 | `SORT(arr[, descending])`, `REVERSE(arr)` | 1D IN PLACE sortieren / umkehren |
 | `SORT(arr, descending)` | mit BOOLEAN-Flag absteigend sortieren |
-| `SORT(arr, comparator)` | mit FUNCREF-Comparator `cmp(a, b)` → INTEGER (<0/0/>0) sortieren, stabil. Auch eine gebundene Methode (`regel.cmp`) ist erlaubt |
+| `SORT(arr, comparator)` | mit FUNCREF-Comparator `cmp(a, b)` → INTEGER (<0/0/>0) sortieren, stabil (die Länge des Feldes darf er dabei nicht ändern). Auch eine gebundene Methode (`regel.cmp`) ist erlaubt |
 | `ARRAY_SORT_NATURAL(arr, descending = FALSE)` | Texte sortieren, wie man sie im Verzeichnis sucht: Umlaute beim Grundbuchstaben (`Öl` bei `O`), Groß/klein gleich, Zahlen als Zahl (`Datei 9` vor `Datei 10`) |
 | `ARRAY_INDEXOF(arr, value)` → INTEGER | erster Index von v, sonst -1 (bei einem Feld mit eigener Untergrenze `LBOUND - 1`) |
 | `ARRAY_MAP(arr, function)` → ARRAY | neues Feld mit `function(x)` je Element, z.B. `ARRAY_MAP(a, FUNCTION(x) x * 2)`; behält eine eigene Untergrenze |
