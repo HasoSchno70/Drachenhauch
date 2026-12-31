@@ -1,0 +1,176 @@
+' Was die Pruefung zum Jahresende 2026 fand: Werte und Dateien, mit denen
+' ein Programm an TRY vorbei endete, haengen blieb oder einen "internen
+' Fehler" bekam. Jeder davon ist jetzt ein Ergebnis oder ein Fehler mit
+' Namen. Format: docs/werkzeuge.md, dhrt test.
+
+=== image_crop nimmt den teil im bild
+' Links oder oberhalb: 0xC0000005 oder ein Bild von 5 x -15.
+DIM b AS IMAGE : b = IMAGE_NEW(16, 9, 0)
+SUB zeige(x AS INTEGER, y AS INTEGER, w AS INTEGER, h AS INTEGER)
+    TRY
+        DIM c AS IMAGE : c = IMAGE_CROP(b, x, y, w, h)
+        PRINT IMAGE_WIDTH(c); "x"; IMAGE_HEIGHT(c)
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+IMAGE_DRAW_RECT(b, 0, 0, 1, 1, RED)
+zeige(2, 3, 5, 4)
+zeige(12, 6, 10, 10)
+zeige(-2, -3, 8, 8)
+PRINT IMAGE_GET_PIXEL(IMAGE_CROP(b, -2, -3, 8, 8), 0, 0) = RED
+zeige(-20, 0, 5, 5)
+zeige(0, -20, 5, 5)
+zeige(16, 0, 4, 4)
+zeige(2147483000, 0, 2147483000, 4)
+--- erwartet
+5x4
+4x3
+6x5
+TRUE
+IMAGE_CROP: der Ausschnitt (-20, 0, 5x5) liegt ausserhalb des Bildes (16x9)
+IMAGE_CROP: der Ausschnitt (0, -20, 5x5) liegt ausserhalb des Bildes (16x9)
+IMAGE_CROP: der Ausschnitt (16, 0, 4x4) liegt ausserhalb des Bildes (16x9)
+IMAGE_CROP: der Ausschnitt (2147483000, 0, 2147483000x4) liegt ausserhalb des Bildes (16x9)
+
+=== kaputte schriftdateien sind ein fehler
+' Leer und halb: 0xC0000005 in LOADFONT und LOADFONT_SDF; 20000 Punkte: eine
+' Assertion in stb_truetype.
+SCREEN(200, 100, "T")
+SUB zeige(datei AS STRING, groesse AS INTEGER, sdf AS BOOLEAN)
+    DIM f AS FONT
+    TRY
+        IF sdf THEN
+            f = LOADFONT_SDF(datei, groesse)
+        ELSE
+            f = LOADFONT(datei, groesse)
+        END IF
+        PRINT "geladen"
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+DIM ganz AS BUFFER : ganz = FILE_READ_BYTES(ARGPATH$(0))
+FILE_WRITE_BYTES("ganz.ttf", ganz)
+FILE_WRITE_BYTES("halb.ttf", BUFFER_SLICE(ganz, 0, BUFFER_LEN(ganz) \ 2))
+zeige("ganz.ttf", 20, FALSE)
+zeige("leer.ttf", 20, FALSE)
+zeige("leer.ttf", 20, TRUE)
+zeige("halb.ttf", 20, FALSE)
+zeige("halb.ttf", 20, TRUE)
+zeige("ganz.ttf", 20000, FALSE)
+--- vorher
+FILE_WRITE("leer.ttf", "")
+--- argumente
+{sammlung}/../../../examples/assets/roboto_medium.ttf
+--- umgebung
+DHRT_FRAMES=1
+--- erwartet
+geladen
+LOADFONT: Font nicht ladbar: 'leer.ttf': die Schriftdatei ist beschaedigt oder unvollstaendig
+LOADFONT_SDF: Font nicht ladbar: 'leer.ttf': die Schriftdatei ist beschaedigt oder unvollstaendig
+LOADFONT: Font nicht ladbar: 'halb.ttf': die Schriftdatei ist beschaedigt oder unvollstaendig
+LOADFONT_SDF: Font nicht ladbar: 'halb.ttf': die Schriftdatei ist beschaedigt oder unvollstaendig
+LOADFONT: Font nicht ladbar: 'ganz.ttf': die Groesse 20000 ist zu gross, hoechstens 4096
+
+=== ein nullzeichen im text zeichnet nichts
+' FLIP scheiterte daran ("interner Fehler"), TEXT_WIDTH gab 0.
+' Der Titel: die Meldung hiess "Kein Fenster moeglich", und daran gaelte der
+' Fall als uebersprungen -- darum die Gegenfrage mit heilem Titel.
+TRY
+    SCREEN(200, 100, "a" + CHR$(0) + "b")
+CATCH e
+    ' Ohne Bildschirm scheitert auch dies, und der Fall wird uebersprungen.
+    SCREEN(200, 100, "ab")
+    PRINT "SCREEN scheitert am Titel"
+END TRY
+WINDOW_SET_TITLE("c" + CHR$(0) + "d")
+DIM t AS STRING : t = "Hal" + CHR$(0) + "lo"
+PRINT TEXT_WIDTH(t) = TEXT_WIDTH("Hallo"); " "; TEXT_WIDTH(t) > 0
+TEXT(1, 1, t, WHITE)
+TEXTROT(50, 50, t, 30.0)
+FLIP()
+DIM b AS IMAGE : b = IMAGE_NEW(20, 20, 0)
+TRY
+    IMAGE_DRAW_TEXT(b, 0, 0, t, 10, WHITE)
+CATCH e
+    PRINT e
+END TRY
+PRINT "lebt"
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+TRUE TRUE
+IMAGE_DRAW_TEXT: der Text enthaelt ein Nullzeichen
+lebt
+
+=== ein nullzeichen im textbereich der gui
+IMPORT "gui"
+SCREEN(300, 200, "T")
+DIM w AS GUI_WINDOW : w = GUI_WINDOW("T", 10, 10, 260, 160)
+DIM ta AS GUI_WIDGET : ta = GUI_TEXTAREA(w, 10, 30, 200, 100)
+GUI_SET_TEXT(ta, "eins" + CHR$(0) + "zwei")
+GUI_UPDATE()
+GUI_DRAW()
+FLIP()
+PRINT LEN(GUI_TEXT$(ta))
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+9
+
+=== riesige zahlen haengen nicht und fordern nichts an
+SCREEN(200, 100, "T")
+DIM b AS IMAGE : b = IMAGE_NEW(16, 9, 0)
+IMAGE_DRAW_CIRCLE(b, 8, 4, 2147483647, RED)
+PRINT IMAGE_GET_PIXEL(b, 0, 0) = RED; " "; IMAGE_GET_PIXEL(b, 15, 8) = RED
+' Der Rand eines grossen Kreises: links davon bleibt das Bild leer.
+DIM r AS IMAGE : r = IMAGE_NEW(16, 9, 0)
+IMAGE_DRAW_CIRCLE(r, 10008, 4, 10000, RED)
+PRINT IMAGE_GET_PIXEL(r, 7, 4) = RED; " "; IMAGE_GET_PIXEL(r, 8, 4) = RED
+TRY
+    PRINT RENDERTARGET_NEW(2147483647, 2147483647)
+CATCH e
+    PRINT e
+END TRY
+PRINT TOUCH_X(2147483648); " "; TOUCH_Y(2147483648); " "; TOUCH_ID(2147483648)
+--- umgebung
+DHRT_FRAMES=1
+--- erwartet
+TRUE TRUE
+FALSE TRUE
+RENDERTARGET_NEW: Breite*Hoehe ueberschreitet das Limit von 64000000 Pixeln (erhalten 2147483647x2147483647)
+-1.0 -1.0 -1
+
+=== grenzwerte der gui
+IMPORT "gui"
+SCREEN(300, 200, "T")
+DIM w AS GUI_WINDOW : w = GUI_WINDOW("T", 10, 10, 260, 160)
+DIM nan AS FLOAT : nan = 1e308 * 10 - 1e308 * 10
+SUB probe(f AS FUNCREF)
+    TRY
+        f()
+        PRINT "ging"
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+probe(FUNCTION() GUI_KNOB(w, 10, 10, 40, nan, 1.0, 0.0))
+probe(FUNCTION() GUI_VSLIDER(w, 10, 10, 40, 0.0, nan, 0.0))
+probe(FUNCTION() GUI_SLIDER(w, 10, 10, 40, 0.0, nan, 0.0))
+DIM kopf[2] AS STRING
+kopf[0] = "a" : kopf[1] = "b"
+DIM t AS GUI_WIDGET : t = GUI_GRID(w, 10, 10, 200, 100, kopf, 2)
+GUI_TABLE_FILTER(t, 1, "x")
+TRY
+    GUI_TABLE_FILTER(t, 100000000, "x")
+CATCH e
+    PRINT e
+END TRY
+--- umgebung
+DHRT_FRAMES=1
+--- erwartet
+GUI_KNOB: max muss > min sein
+GUI_VSLIDER: max muss > min sein
+GUI_SLIDER: max muss > min sein
+GUI_TABLE_FILTER: Spalte 100000000 gibt es nicht -- die Tabelle hat 2 Spalten

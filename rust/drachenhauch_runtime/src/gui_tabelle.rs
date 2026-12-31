@@ -593,6 +593,10 @@ impl Gui {
     pub fn table_filter(&mut self, h: i64, col: i64, text: String) -> Result<(), String> {
         let t = self.tbl_mut(h, "GUI_TABLE_FILTER")?;
         if col < 0 { return Err("GUI_TABLE_FILTER: Spalte darf nicht negativ sein".into()); }
+        // Ohne die Grenze legte eine Riesenzahl hier Gigabytes an leeren Filtern an.
+        if col >= t.n_cols() as i64 {
+            return Err(format!("GUI_TABLE_FILTER: Spalte {} gibt es nicht -- die Tabelle hat {} Spalten", col, t.n_cols()));
+        }
         let c = col as usize;
         while t.filters.len() <= c { t.filters.push(String::new()); }
         t.filters[c] = text;

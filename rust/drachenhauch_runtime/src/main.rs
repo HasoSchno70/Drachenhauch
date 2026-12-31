@@ -193,6 +193,8 @@ mod graphics;
 #[cfg(feature = "graphics")]
 mod schriftschaerfe;
 #[cfg(feature = "graphics")]
+mod schriftpruefung;
+#[cfg(feature = "graphics")]
 mod bildschaerfe;
 #[cfg(feature = "graphics")]
 mod bildlager;

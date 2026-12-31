@@ -5988,7 +5988,7 @@ impl Gui {
     /// ohne Kreisbewegung der Maus auskommt.
     pub fn knob(&mut self, win: i64, x: i32, y: i32, groesse: i32,
                 mn: f64, mx: f64, default: f64) -> Result<i64, String> {
-        if mx <= mn { return Err("GUI_KNOB: max muss > min sein".into()); }
+        if !(mx > mn) { return Err("GUI_KNOB: max muss > min sein".into()); }
         let s = groesse.max(16);
         let mut wd = Self::blank(Kind::Knob, x, y, s, s);
         wd.min = mn; wd.max = mx; wd.value = default.clamp(mn, mx);
@@ -5996,7 +5996,7 @@ impl Gui {
     }
 
     pub fn slider(&mut self, win: i64, x: i32, y: i32, w: i32, mn: f64, mx: f64, default: f64) -> Result<i64, String> {
-        if mx <= mn { return Err("GUI_SLIDER: max muss > min sein".into()); }
+        if !(mx > mn) { return Err("GUI_SLIDER: max muss > min sein".into()); }
         let sh = self.m_roh("slider_h");
         let mut wd = Self::blank(Kind::Slider, x, y, w, sh);
         wd.min = mn; wd.max = mx; wd.value = default.clamp(mn, mx);
@@ -6006,7 +6006,7 @@ impl Gui {
     /// Schaltflaechen, in Schritten von `step`, geklemmt auf [mn, mx].
     pub fn spinner(&mut self, win: i64, x: i32, y: i32, w: i32, mn: f64, mx: f64,
                    default: f64, step: f64) -> Result<i64, String> {
-        if mx <= mn { return Err("GUI_SPINNER: max muss > min sein".into()); }
+        if !(mx > mn) { return Err("GUI_SPINNER: max muss > min sein".into()); }
         let h = (self.m_roh("title_h") + 2).max(26);
         let mut wd = Self::blank(Kind::Spinner, x, y, w.max(48), h);
         wd.min = mn; wd.max = mx; wd.value = default.clamp(mn, mx);
