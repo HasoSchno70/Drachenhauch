@@ -178,7 +178,7 @@ je Spielschritt festhalten, und die Oberfläche ist neu.
 * „Methode … ist mehrfach deklariert“ nennt die Zeile (#741).
 * `PDF_PREVIEW` zeigt Ligaturen ganz: „Hoffmann“ statt „Hof mann“ (#721).
 * `PDF_PREVIEW` hing bei den meisten gestrichelten Linien, deren Strichlänge
-  in Bildpunkten keine ganze Zahl war (`PDF_DASH(p, 2.2)`).
+  in Bildpunkten keine ganze Zahl war (`PDF_DASH(p, 2.2)`, #766).
 * `AUTOMATION_PLAY` meldet eine Tastennummer, die es nicht gibt, statt das
   Programm abstürzen zu lassen (#733).
 * `URL_OPEN` öffnet Adressen auch in einer Laufzeit ohne Grafik (#709).

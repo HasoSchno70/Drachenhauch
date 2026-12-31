@@ -175,7 +175,7 @@ recorded per game step, and the user interface is new.
 * `PDF_PREVIEW` shows ligatures completely: "Hoffmann" instead of "Hof mann"
   (#721).
 * `PDF_PREVIEW` hung on most dashed lines whose dash length was not a whole
-  number of pixels (`PDF_DASH(p, 2.2)`).
+  number of pixels (`PDF_DASH(p, 2.2)`, #766).
 * `AUTOMATION_PLAY` reports a key number that does not exist instead of
   crashing the program (#733).
 * `URL_OPEN` opens addresses in a runtime without graphics too (#709).
