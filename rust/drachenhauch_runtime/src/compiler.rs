@@ -149,6 +149,28 @@ struct TryRahmen {
     finally_block: Vec<Node>,
 }
 
+/// Eine CONST in einem Unterprogramm (`Ctx::konst_plaetze`).
+#[derive(Clone)]
+struct KonstPlatz {
+    /// Ihr Wert, wenn er beim Uebersetzen feststeht.
+    wert: Option<crate::value::Value>,
+    /// Darf `falten` ihn einsetzen? Nicht, wenn zwei Zweige sie anlegen.
+    einsetzen: bool,
+    /// Der feste Wert je Zeile, in der sie angelegt wird.
+    je_zeile: HashMap<u32, Option<crate::value::Value>>,
+}
+
+/// Die CONST eines Rumpfs, vor dem Uebersetzen gesammelt.
+#[derive(Default)]
+struct KonstRumpf {
+    /// Namen, die an mehr als einer Stelle angelegt werden (zwei Zweige eines
+    /// IF): ihr Wert wird nie eingesetzt.
+    mehrfach: std::collections::HashSet<String>,
+    /// (Name, Zeile der ersten, Zeile der zweiten): die erste gilt an der
+    /// Stelle der zweiten noch, die ueberschriebe sie also.
+    doppelt: Vec<(String, u32, u32)>,
+}
+
 /// Konstanter Wert im Pool -- wird wie `serialize._enc` kodiert.
 #[derive(Clone)]
 enum CVal {
@@ -215,6 +237,12 @@ struct Ctx {
     local_slots: HashMap<String, usize>,
     local_types: Vec<String>,
     local_defaults: Vec<CVal>,
+    /// Die Plaetze, die eine CONST dieses Unterprogramms haelt. Nach PLATZ
+    /// und nicht nach Name: die Laufvariable einer Comprehension verdeckt eine
+    /// CONST gleichen Namens und hat einen eigenen Platz.
+    konst_plaetze: HashMap<usize, KonstPlatz>,
+    /// Was `konstanten_im_rumpf` ueber die CONST dieses Rumpfs weiss.
+    konst_rumpf: KonstRumpf,
     /// Je DIM-Name (klein) der zuerst deklarierte Typ + seine Zeile. Nur fuer
     /// die Warnung bei einer zweiten Deklaration mit ANDEREM Typ -- ein
     /// eigener Ctx je Funktion, also stimmt der Geltungsbereich von selbst.
@@ -255,6 +283,7 @@ impl Ctx {
               try_stack: vec![],
               try_gesamt: 0,
               local_slots: HashMap::new(), local_types: vec![], local_defaults: vec![],
+              konst_plaetze: HashMap::new(), konst_rumpf: Default::default(),
               dim_types: HashMap::new(), dim_pfade: HashMap::new(), feste_grenzen: HashMap::new(),
               grenz_warnungen: vec![], grenz_frei: Default::default(), stmt_pfad: vec![],
               is_main: true, is_sub: true, current_class: None,
@@ -282,6 +311,10 @@ impl Ctx {
         let d = enc(&type_default(type_name));
         self.emit(oc::DECLARE_LOCAL, json!([slot, type_name, d]));
         slot
+    }
+    /// Haelt `name` hier eine CONST dieses Unterprogramms?
+    fn ist_lokale_konst(&self, name: &str) -> bool {
+        self.local_slots.get(name).map_or(false, |s| self.konst_plaetze.contains_key(s))
     }
     fn alloc_temp(&mut self, type_name: &str) -> usize {
         let slot = self.local_types.len();
@@ -1286,19 +1319,9 @@ impl Compiler {
                         self.merke_global_typ(name, t, &None);
                     }
                     self.alloc_slot(name);
-                    // Steht der Wert beim Uebersetzen fest, wird die CONST
-                    // eingesetzt (`falten`). Mit Typangabe nur, wenn der Wert
-                    // dazu passt (eine Ganzzahl fuer FLOAT wird Kommazahl) --
-                    // alles andere bleibt der Laufzeit ueberlassen. Zwei
-                    // verschiedene Werte (CONST in zwei Zweigen): nie einsetzen.
-                    use crate::value::Value as W;
-                    let wert = self.falten(value).and_then(|v| match (v, type_name.as_deref()) {
-                        (v, None) => Some(v),
-                        (W::Int(i), Some("float")) => Some(W::Float(i as f64)),
-                        (v @ W::Int(_), Some("integer")) | (v @ W::Float(_), Some("float"))
-                        | (v @ W::Str(_), Some("string")) | (v @ W::Bool(_), Some("boolean")) => Some(v),
-                        _ => None,
-                    });
+                    // Zwei verschiedene Werte (CONST in zwei Zweigen): nie
+                    // einsetzen.
+                    let wert = self.konst_wert(type_name.as_deref(), value);
                     let key = name.to_lowercase();
                     let neu = match (self.konst_werte.get(&key), wert) {
                         (None, w) => w,
@@ -1344,6 +1367,30 @@ impl Compiler {
         Ok(())
     }
 
+    /// Der Wert einer CONST, wenn er beim Uebersetzen feststeht -- dann setzt
+    /// `falten` ihn ein. Mit Typangabe nur, wenn der Wert dazu passt (eine
+    /// Ganzzahl fuer FLOAT wird Kommazahl); alles andere bleibt der Laufzeit
+    /// ueberlassen.
+    fn konst_wert(&self, type_name: Option<&str>, value: &Node) -> Option<crate::value::Value> {
+        use crate::value::Value as W;
+        match (self.falten(value)?, type_name) {
+            (v, None) => Some(v),
+            (W::Int(i), Some("float")) => Some(W::Float(i as f64)),
+            (v @ W::Int(_), Some("integer")) | (v @ W::Float(_), Some("float"))
+            | (v @ W::Str(_), Some("string")) | (v @ W::Bool(_), Some("boolean")) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// Darf hier in `name` geschrieben werden? Nicht in eine CONST dieses
+    /// Unterprogramms. Zur Laufzeit ist sie ein gewoehnlicher lokaler Platz,
+    /// darum muss JEDER Weg, der in einen Namen schreibt, hier vorbei:
+    /// Zuweisung, FOR, FOR EACH, CATCH, INPUT, READ, Tupel, BYREF.
+    fn pruefe_konst_ziel(&self, name: &str) -> CR {
+        if self.ctx.ist_lokale_konst(name) { return Err(konst_ziel_msg(name)); }
+        Ok(())
+    }
+
     fn stmt(&mut self, s: &Node) -> CR {
         // Zeilen-Wrapper auspacken + aktuelle Quell-Zeile setzen (Stufe B);
         // alle folgenden emit() erben sie.
@@ -1374,10 +1421,9 @@ impl Compiler {
                 // gleichen Namens verdeckt die Konstante; dann ist es keine.
                 if !self.ctx.local_slots.contains_key(name.as_str()) && !self.is_field(name)
                     && self.global_consts.contains(&name.to_lowercase()) {
-                    return Err(format!(
-                        "Zuweisung an die Konstante '{}' -- eine CONST behaelt ihren Wert. Was sich aendern soll, ist eine Variable (DIM).",
-                        name));
+                    return Err(konst_ziel_msg(name));
                 }
+                self.pruefe_konst_ziel(name)?;
                 self.ctx.grenz_frei.insert(name.to_lowercase());
                 if let Node::Call { callee, .. } = &**value {
                     if let Node::Identifier(n) = &**callee { self.pruefe_sub_als_wert(n)?; }
@@ -1578,10 +1624,15 @@ impl Compiler {
             }
             Node::Select { subject, cases, else_block } =>
                 self.stmt_select(subject, cases, else_block),
-            Node::ForEach { var, var2, iterable, body } => self.stmt_foreach(var, var2.as_deref(), iterable, body),
+            Node::ForEach { var, var2, iterable, body } => {
+                for n in [Some(var), var2.as_ref()].into_iter().flatten() { self.pruefe_konst_ziel(n)?; }
+                self.stmt_foreach(var, var2.as_deref(), iterable, body)
+            }
             Node::Repeat { body, condition } => self.stmt_repeat(body, condition),
-            Node::Try { body, catch_var, catch_block, has_catch, finally_block } =>
-                self.stmt_try(body, catch_var, catch_block, *has_catch, finally_block),
+            Node::Try { body, catch_var, catch_block, has_catch, finally_block } => {
+                self.pruefe_konst_ziel(catch_var)?;
+                self.stmt_try(body, catch_var, catch_block, *has_catch, finally_block)
+            }
             Node::Throw { value, code } => {
                 // Reihenfolge auf dem Stack: erst der Code (falls da), dann
                 // die Meldung -- die VM nimmt sie in dieser Reihenfolge
@@ -2863,6 +2914,9 @@ impl Compiler {
         // `bereich_beenden` in SEINEN Bereich -- traege man es hier ein,
         // waere jede Funktions-Variable programmweit "bekannt".
         if self.ctx.is_main { self.merke_deklariert(name); }
+        if self.ctx.ist_lokale_konst(name) {
+            return Err(name_clash_msg(name, "eine Variable", "eine CONST"));
+        }
         self.warn_shadowed_const(name);
         let eff = if array_dims.is_some() { format!("array:{}", type_name) }
                   else { type_name.to_string() };
@@ -3173,6 +3227,7 @@ impl Compiler {
     }
 
     fn stmt_input(&mut self, prompt: &Option<Box<Node>>, target: &str) -> CR {
+        self.pruefe_konst_ziel(target)?;
         let has_prompt = prompt.is_some();
         if let Some(p) = prompt { self.expr(p)?; }
         if let Some(&slot) = self.ctx.local_slots.get(target) {
@@ -3193,6 +3248,7 @@ impl Compiler {
     fn emit_store_target(&mut self, target: &Node) -> CR {
         match target {
             Node::Identifier(name) => {
+                self.pruefe_konst_ziel(name)?;
                 if let Some(&slot) = self.ctx.local_slots.get(name) {
                     self.ctx.emit(oc::STORE_LOCAL, json!(slot));
                 } else {
@@ -3223,6 +3279,7 @@ impl Compiler {
 
     fn stmt_for(&mut self, var: &str, start: &Node, end: &Node,
                 step: &Option<Box<Node>>, body: &[Node]) -> CR {
+        self.pruefe_konst_ziel(var)?;
         // Schleifenvariable deklarieren. In einer Funktion ZUERST is_main pruefen
         // -> funktions-lokaler Slot (shadowt einen gleichnamigen Global). Sonst
         // korrumpiert eine FOR-Variable, die einem Top-Level-Global gleicht (z.B.
@@ -3387,13 +3444,97 @@ impl Compiler {
         Ok(())
     }
 
+    /// `CONST` in einer SUB/FUNCTION/Methode oder einem Lambda: ein lokaler
+    /// Platz wie bei `DIM`, nur dass niemand hineinschreiben darf
+    /// (`pruefe_konst_ziel`). Bis 2026.62 legte sie einen GLOBALEN Eintrag
+    /// unter ihrem Namen an, und nur, wenn es den Namen noch nicht gab: neben
+    /// einer globalen `fenster` galt `CONST FENSTER = 400` still nie, und von
+    /// zwei Funktionen mit je eigener `CONST NEU` bekam die zweite den Wert
+    /// der ersten (Rauchzeichen, 2026-12-29).
+    fn stmt_const_lokal(&mut self, name: &str, type_name: Option<&str>, value: &Node) -> CR {
+        let da = self.ctx.local_slots.get(name).copied();
+        if da.map_or(false, |s| !self.ctx.konst_plaetze.contains_key(&s)) {
+            return Err(name_clash_msg(name, "eine CONST", "eine Variable"));
+        }
+        // Der Wert meint mit dem eigenen Namen immer den von aussen
+        // (`CONST N = N * 2`) -- auch im zweiten Zweig eines IF und in einem
+        // FINALLY, das der Compiler je Ausgang noch einmal ausgibt.
+        if da.is_some() { self.ctx.local_slots.remove(name); }
+        let mehrfach = self.ctx.konst_rumpf.mehrfach.contains(name);
+        let wert = self.konst_wert(type_name, value);
+        // Der Typ des Platzes: angesagt, sonst der des Werts, wo er feststeht
+        // -- der Maschinencode rechnet damit. Legen zwei Zweige sie an, darf
+        // jeder einen anderen haben.
+        let angesagt = type_name.map(|t| self.typ_norm(t));
+        let typ = match &angesagt {
+            _ if mehrfach => "any".to_string(),
+            Some(t) => t.clone(),
+            None => match self.typ_von(value) {
+                Typ::Int => "integer".to_string(), Typ::Float => "float".to_string(),
+                Typ::Str => "string".to_string(), Typ::Bool => "boolean".to_string(),
+                Typ::Klasse(k) => k,
+                _ => "any".to_string(),
+            },
+        };
+        if da.is_none() { self.warn_konst_verdeckt(name, wert.as_ref()); }
+        let r = self.expr(value);
+        if let Some(s) = da { self.ctx.local_slots.insert(name.to_string(), s); }
+        r?;
+        let zeile = self.ctx.cur_line;
+        let slot = match da {
+            Some(s) => {
+                // Gilt die erste hier noch, ueberschriebe die zweite sie --
+                // ausser mit demselben festen Wert (wie im Hauptprogramm).
+                for (n, erste, zweite) in &self.ctx.konst_rumpf.doppelt {
+                    if n != name || *zweite != zeile { continue; }
+                    let alt = self.ctx.konst_plaetze[&s].je_zeile.get(erste);
+                    if let (Some(Some(a)), Some(b)) = (alt, &wert) {
+                        if crate::value::value_eq(a, b) { continue; }
+                    }
+                    return Err(format!(
+                        "CONST {}: in {} schon angelegt -- eine CONST behaelt ihren Wert. Zweiten Namen vergeben, oder mit DIM eine Variable anlegen.",
+                        name, self.wo(*erste)));
+                }
+                s
+            }
+            None => {
+                let s = self.ctx.local_types.len();
+                self.ctx.local_slots.insert(name.to_string(), s);
+                self.ctx.local_defaults.push(type_default(&typ));
+                self.ctx.local_types.push(typ);
+                self.ctx.konst_plaetze.insert(s, KonstPlatz {
+                    wert: wert.clone(), einsetzen: !mehrfach, je_zeile: HashMap::new() });
+                s
+            }
+        };
+        if let Some(k) = self.ctx.konst_plaetze.get_mut(&slot) { k.je_zeile.insert(zeile, wert); }
+        if let (true, Some(t)) = (mehrfach, &angesagt) {
+            // Der gemeinsame Platz traegt keinen Typ -- der angesagte gilt
+            // trotzdem (`CONST X AS FLOAT = 1` ist 1.0).
+            let tmp = self.ctx.alloc_anon_slot(t);
+            self.ctx.emit(oc::STORE_LOCAL, json!(tmp));
+            self.ctx.emit(oc::LOAD_LOCAL, json!(tmp));
+        }
+        self.ctx.emit(oc::STORE_LOCAL, json!(slot));
+        Ok(())
+    }
+
+    /// Eine lokale CONST verdeckt eine globale: dieselbe Warnung wie bei einem
+    /// lokalen DIM (`warn_shadowed_const`) -- nur nicht, wenn beide denselben
+    /// festen Wert haben, denn dann ist es gleich, welche gemeint war.
+    fn warn_konst_verdeckt(&mut self, name: &str, wert: Option<&crate::value::Value>) {
+        let klein = name.to_lowercase();
+        if !self.global_consts.contains(&klein) { return; }
+        if let (Some(Some(aussen)), Some(innen)) = (self.konst_werte.get(&klein), wert) {
+            if crate::value::value_eq(aussen, innen) { return; }
+        }
+        self.warnings.push((self.ctx.cur_line, format!(
+            "Lokale Konstante '{}' verdeckt die globale Konstante gleichen Namens. Innerhalb dieser Funktion meint der Name ab hier die lokale, mit ihrem eigenen Wert.", name)));
+    }
+
     fn stmt_const(&mut self, name: &str, type_name: Option<&str>, value: &Node) -> CR {
-        // Auch eine CONST deklariert einen Namen -- und die auf oberster
-        // Ebene bekommt zwar einen Slot, eine INNERHALB einer SUB aber nicht
-        // (siehe der Review-Fund unten). Ohne diese Zeile meldete die
-        // Tippfehler-Warnung `CONST MAXT = 200` in einer Funktion als
-        // unbekannt: gefunden am Buch-Beispiel `tippspiel.dh`, nachdem 208
-        // Beispieldateien sauber durchgelaufen waren.
+        if !self.ctx.is_main { return self.stmt_const_lokal(name, type_name, value); }
+        // Auch eine CONST deklariert einen Namen.
         self.merke_deklariert(name);
         self.expr(value)?;
         let name_idx = self.ctx.add_const(json!(name));
@@ -3401,13 +3542,9 @@ impl Compiler {
             Some(t) => self.ctx.add_const(json!(t)),
             None => self.ctx.add_const(Value::Null),
         };
-        // Review-Fund: `self.global_slots[name]` paniked, wenn `name` keine
-        // Top-Level-CONST ist (`collect_globals` durchlaeuft nur Top-Level-
-        // Statements) -- ein `CONST` innerhalb einer SUB/FUNCTION oder in
-        // einem verschachtelten Block (IF/SELECT/...) ist vom Parser aus
-        // erlaubt, brachte den Compiler hier aber zum Absturz statt eines
-        // DHRuntimeError. Gleicher Fallback wie emit_namespace_const (ENUM):
-        // ohne Slot auf den namensbasierten DECLARE_CONST zurueckfallen.
+        // `collect_globals` gibt jeder CONST des Hauptprogramms einen Platz,
+        // auch in einem Block; ohne Platz bleibt der Weg ueber den Namen, wie
+        // in emit_namespace_const (ENUM).
         match self.global_slots.get(name) {
             Some(&slot) => self.ctx.emit(oc::DECLARE_GLOBAL_CONST_SLOT, json!([slot as i64, name_idx, type_idx])),
             None => self.ctx.emit(oc::DECLARE_CONST, json!([name_idx, type_idx])),
@@ -3729,7 +3866,7 @@ impl Compiler {
                 .any(|(i, s)| i != bereich && s.contains(&low));
             if woanders {
                 self.warnings.push((zeile, format!(
-                    "'{}' wird hier {}, ist an dieser Stelle aber nicht sichtbar -- den Namen gibt es nur als lokale Variable einer anderen SUB/FUNCTION. Beim Laufen bricht diese Zeile ab (\"Variable '{}' nicht deklariert\"). Wer ihn an beiden Stellen braucht, legt ihn mit DIM auf oberster Ebene an.",
+                    "'{}' wird hier {}, ist an dieser Stelle aber nicht sichtbar -- den Namen gibt es nur in einer anderen SUB/FUNCTION (DIM oder CONST dort). Beim Laufen bricht diese Zeile ab (\"Variable '{}' nicht deklariert\"). Wer ihn an beiden Stellen braucht, legt ihn auf oberster Ebene an.",
                     name, was, name)));
                 continue;
             }
@@ -3774,8 +3911,12 @@ impl Compiler {
             Node::StringLit(s) => Some(W::str_rc(s.as_str())),
             Node::BoolLit(b) => Some(W::Bool(*b)),
             Node::Identifier(name) => {
-                // Ein lokaler Platz oder ein Feld gleichen Namens verdeckt die CONST.
-                if self.ctx.local_slots.contains_key(name) || self.is_field(name) { return None; }
+                // Ein lokaler Platz verdeckt die globale CONST -- es sei denn,
+                // er haelt selbst eine mit festem Wert. Ein Feld ebenso.
+                if let Some(slot) = self.ctx.local_slots.get(name) {
+                    return self.ctx.konst_plaetze.get(slot).filter(|k| k.einsetzen).and_then(|k| k.wert.clone());
+                }
+                if self.is_field(name) { return None; }
                 self.konst_werte.get(&name.to_lowercase()).cloned().flatten()
             }
             Node::UnaryOp { op, operand } if op == "-" =>
@@ -4430,7 +4571,8 @@ impl Compiler {
             // Eine CONST ist keine "Variable" -- und wer `CONST AUSLASSEN`
             // neben `FUNCTION auslassen` schreibt, sieht zwei Namen
             // (Bildzwilling, Befund 9). Die Meldung sagt, warum es einer ist.
-            if !is_local && self.global_consts.contains(&name.to_lowercase()) {
+            if self.ctx.ist_lokale_konst(&name)
+                || (!is_local && self.global_consts.contains(&name.to_lowercase())) {
                 return Err(format!(
                     "Namens-Kollision: '{}' ist zugleich eine Konstante (CONST) und eine SUB/FUNCTION -- \
                      Gross-/Kleinschreibung zaehlt bei Namen nicht, '{}' und '{}' sind derselbe Name. \
@@ -4712,6 +4854,8 @@ impl Compiler {
     fn emit_byref_capture_and_load(&mut self, arg: &Node, leihe: Option<(i64, usize)>) -> Result<ByrefCap, String> {
         match arg {
             Node::Identifier(n) => {
+                // Das Zurueckschreiben waere eine Zuweisung.
+                self.pruefe_konst_ziel(n)?;
                 match leihe {
                     Some((code, slot)) => { self.ctx.emit(code, json!(slot)); }
                     None => self.load_var(n),
@@ -5304,7 +5448,7 @@ impl Compiler {
         self.ctx.emit(oc::UNPACK_TUPLE, json!(targets.len()));
         for tgt in targets {
             match tgt {
-                Node::Identifier(name) => self.store_var(name),
+                Node::Identifier(name) => { self.pruefe_konst_ziel(name)?; self.store_var(name) }
                 Node::MemberAccess { target, name } => {
                     let tmp = self.ctx.alloc_anon_slot("any");
                     self.ctx.emit(oc::STORE_LOCAL, json!(tmp));
@@ -6263,6 +6407,7 @@ impl Compiler {
             let mut ctx = Ctx::new();
             ctx.is_main = false;
             ctx.is_sub = is_sub;
+            ctx.konst_rumpf = konstanten_im_rumpf(body);
             ctx.return_type = if is_sub { String::new() } else { self.typ_norm(rt) };
             ctx.current_class = Some(cname.clone());
             if !is_sub && !self.classes[&cname].abstracts.contains(mname) {
@@ -6377,6 +6522,7 @@ impl Compiler {
         let mut ctx = Ctx::new();
         ctx.is_main = false;
         ctx.is_sub = is_sub;
+        ctx.konst_rumpf = konstanten_im_rumpf(body);
         ctx.return_type = if is_sub { String::new() } else { self.typ_norm(rt) };
         if !is_sub {
             let zeile = self.fn_lines.get(name).copied().unwrap_or(0);
@@ -6487,6 +6633,10 @@ impl Compiler {
                 self.ctx.local_types[self.ctx.local_slots[k.as_str()]].clone()
             };
             let slot = ctx.local_types.len();
+            // Die Kopie einer CONST bleibt eine, mit demselben festen Wert.
+            if let Some(w) = self.ctx.local_slots.get(k.as_str()).and_then(|s| self.ctx.konst_plaetze.get(s)) {
+                ctx.konst_plaetze.insert(slot, w.clone());
+            }
             ctx.local_slots.insert(k.clone(), slot);
             ctx.local_types.push(typ.clone());
             ctx.local_defaults.push(type_default(&typ));
@@ -7338,6 +7488,33 @@ fn collect_global_names(n: &Node) -> Vec<(String, &'static str)> {
         Node::EnumDecl { name, .. } => vec![(name.clone(), "ein ENUM")],
         _ => vec![],
     }
+}
+
+/// Die CONST eines Rumpfs. Jeder Zweig (THEN, ELSE, CASE, CATCH ...) sieht,
+/// was vor ihm angelegt wurde, aber nicht, was der Zweig daneben anlegt.
+fn konstanten_im_rumpf(body: &[Node]) -> KonstRumpf {
+    fn gehe(stmts: &[Node], mut offen: HashMap<String, u32>,
+            alle: &mut std::collections::HashSet<String>, aus: &mut KonstRumpf) {
+        for s in stmts {
+            let n = unwrap_stmt(s);
+            if let Node::Const { name, .. } = n {
+                if !alle.insert(name.clone()) { aus.mehrfach.insert(name.clone()); }
+                let zeile = stmt_line(s);
+                match offen.get(name) {
+                    Some(&erste) => aus.doppelt.push((name.clone(), erste, zeile)),
+                    None => { offen.insert(name.clone(), zeile); }
+                }
+            }
+            for blk in globale_unterbloecke(n) { gehe(blk, offen.clone(), alle, aus); }
+        }
+    }
+    let mut aus = KonstRumpf::default();
+    gehe(body, HashMap::new(), &mut Default::default(), &mut aus);
+    aus
+}
+
+fn konst_ziel_msg(name: &str) -> String {
+    format!("Zuweisung an die Konstante '{}' -- eine CONST behaelt ihren Wert. Was sich aendern soll, ist eine Variable (DIM).", name)
 }
 
 /// Einheitliche Meldung bei Namens-Kollision (mit Hinweis auf die

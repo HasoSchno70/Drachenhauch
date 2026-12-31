@@ -1692,3 +1692,39 @@ erst der volle Lauf von `tests/pruef` fand es.
 
 In derselben Klasse nutzte es kein Programm. Auch das ist ein Bruch fuer
 bestehende Programme und gehoert in die Notizen der naechsten Fassung.
+
+## CONST in einem Unterprogramm (2026-12-29)
+
+Gefunden in Rauchzeichen: `CONST FENSTER = 400` in einer FUNCTION neben einem
+globalen `DIM fenster` rechnete still mit dem Fenster. Eine CONST in einem
+Unterprogramm legte `DECLARE_CONST` naemlich global an:
+
+- Gab es den Namen dort schon (Variable, Konstante, die CONST einer anderen
+  Funktion), wurde sie uebergangen, `--check` schwieg.
+- Mit einem Wert, der erst beim Laufen feststeht (`CONST N = x * 2`), behielt
+  sie fuer immer den vom ersten Aufruf -- auch ohne jede Namensgleichheit.
+- Nach dem ersten Aufruf stand sie im Hauptprogramm.
+
+Jetzt ein lokaler Platz (`stmt_const_lokal`), VM und Maschinencode kennen
+nichts Neues. Eine feste wird weiter eingesetzt (`konst_plaetze`), der
+Schreibschutz liegt beim Uebersetzen (`pruefe_konst_ziel` an jedem
+Schreibweg). Was unterwegs zu beachten war:
+
+- **Zwei Zweige:** `IF a THEN CONST N = 1 ELSE CONST N = "x"` teilen sich einen
+  Platz ohne festen Typ, und eingesetzt wird nichts. Welche CONST hintereinander
+  und welche in verschiedenen Zweigen stehen, sagt ein Vorlauf
+  (`konstanten_im_rumpf`). Eine zweite mit anderem Wert, solange die erste
+  gilt, ist ein Fehler; derselbe feste Wert bleibt erlaubt.
+- **`CONST N = N * 2`** meint rechts den aeusseren Namen, auch im zweiten
+  Zweig und im FINALLY, das der Compiler mehrfach ausgibt.
+- Ein Lambda kopiert sie mit, sie bleibt darin eine Konstante.
+- Nicht angefasst: ein `ENUM` in einem Unterprogramm (weiter global), und der
+  Debugger-Befehl `set` darf eine lokale CONST aendern (sie ist zur Laufzeit
+  ein gewoehnlicher Platz).
+
+Im Repo stehen CONST in Unterprogrammen an zehn Stellen (nur Buecher), keine
+verliess sich auf das Durchsickern. Fuer fremde Programme ist es ein Bruch
+nach `docs/stabilitaet.md` ("Einen Fehler, der bisher still falsch rechnete")
+und gehoert in die Notizen der naechsten Fassung: wer eine CONST in einer SUB
+anlegt und anderswo liest, legt sie auf oberster Ebene an.
+Faelle in `tests/pruef/sprache/konstanten_lokal.dhtest`.
