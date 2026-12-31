@@ -12327,22 +12327,30 @@ pub fn zeiger_englisch(n: &str) -> &str {
 #[cfg(feature = "pdf")]
 fn vorschau_strichzug(img: &mut Image, punkte: &[(f64, f64)], strichel: (f64, f64), farbe: Color) {
     let (an, aus) = (strichel.0.max(1.0), strichel.1.max(1.0));
-    let mut stand = 0.0_f64;              // Lage in der Folge an + aus
+    // Der Rest des laufenden Stuecks wird mitgefuehrt, nicht aus einer Summe
+    // zurueckgerechnet: deren Rundung liess Reste stehen, die `s` nicht mehr
+    // bewegten, und die Schleife endete nie. Jetzt ist jede Runde die letzte
+    // der Strecke oder beginnt ein neues Stueck von mindestens einem Punkt.
+    let mut strich = true;
+    let mut rest = an;
     for w in punkte.windows(2) {
         let (a, b) = (w[0], w[1]);
         let laenge = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
         if laenge <= 0.0 { continue; }
         let mut s = 0.0;
         while s < laenge {
-            let in_folge = stand % (an + aus);
-            let (strich, rest) = if in_folge < an { (true, an - in_folge) } else { (false, an + aus - in_folge) };
             let e = (s + rest).min(laenge);
             if strich {
                 let p = |t: f64| (a.0 + (b.0 - a.0) * t / laenge, a.1 + (b.1 - a.1) * t / laenge);
                 let (p1, p2) = (p(s), p(e));
                 bild_linie(img, p1.0.round() as i32, p1.1.round() as i32, p2.0.round() as i32, p2.1.round() as i32, farbe);
             }
-            stand += e - s;
+            if s + rest <= laenge {
+                strich = !strich;
+                rest = if strich { an } else { aus };
+            } else {
+                rest -= laenge - s;
+            }
             s = e;
         }
     }
