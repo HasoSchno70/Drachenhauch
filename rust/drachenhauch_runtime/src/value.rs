@@ -721,6 +721,105 @@ pub struct Layout {
     pub vorfahren: Vec<String>,
 }
 
+/// Inhalt, der beim Abbau weitere Objekte nach sich ziehen kann. Niemand liest ihn
+/// -- er wartet hier nur auf seine Freigabe.
+#[allow(dead_code)]
+enum Rest {
+    Werte(Vec<Value>),
+    Eintraege(indexmap::IndexMap<String, Value, foldhash::fast::RandomState>),
+}
+
+thread_local! {
+    static ABBAU_TIEFE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static ABBAU_WARTET: RefCell<Vec<Rest>> = const { RefCell::new(Vec::new()) };
+}
+
+/// So tief baut Rust verkettete Objekte ineinander ab, dann wird gesammelt.
+const ABBAU_GRENZE: u32 = 200;
+
+/// Den Inhalt eines Objekts, Feldes oder einer Map freigeben, ohne den Stapel
+/// zu sprengen: eine Kette (`knoten.naechster`) gibt sonst je Glied einen
+/// Aufruf tiefer frei, und eine Million Glieder beendeten das Programm. Ab
+/// `ABBAU_GRENZE` wartet der Rest, bis die aeusserste Ebene ihn abholt.
+fn abbauen(rest: Rest) {
+    let tiefe = ABBAU_TIEFE.get();
+    if tiefe >= ABBAU_GRENZE {
+        // Beim Ende des Threads kann die Liste schon weg sein; dann faellt
+        // `rest` mit der Closure und wird wie frueher abgebaut.
+        let _ = ABBAU_WARTET.try_with(move |w| w.borrow_mut().push(rest));
+        return;
+    }
+    ABBAU_TIEFE.set(tiefe + 1);
+    drop(rest);
+    if tiefe == 0 {
+        while let Ok(Some(r)) = ABBAU_WARTET.try_with(|w| w.borrow_mut().pop()) { drop(r); }
+    }
+    ABBAU_TIEFE.set(tiefe);
+}
+
+impl Drop for Instance {
+    fn drop(&mut self) {
+        if !self.fields.is_empty() { abbauen(Rest::Werte(std::mem::take(&mut self.fields))); }
+    }
+}
+impl Drop for DhArray {
+    fn drop(&mut self) {
+        if let Cells::Val(v) = &mut self.cells {
+            if !v.is_empty() { abbauen(Rest::Werte(std::mem::take(v))); }
+        }
+    }
+}
+impl Drop for DhMap {
+    fn drop(&mut self) {
+        if !self.eintraege.is_empty() { abbauen(Rest::Eintraege(std::mem::take(&mut self.eintraege))); }
+    }
+}
+
+/// Stabil sortieren mit einem Vergleich, dem nichts zu glauben ist: er darf
+/// scheitern (dann endet das Sortieren sofort) und sich widersprechen. Rusts
+/// `sort_by` bricht bei einem Vergleich ohne feste Ordnung ab -- der Mischtrick
+/// `SORT(a, FUNCTION(x, y) RND_INT(3) - 1)` war so ein "interner Fehler".
+pub fn stabil_sortieren<T, E>(werte: Vec<T>, mut vergleich: impl FnMut(&T, &T) -> Result<std::cmp::Ordering, E>) -> Result<Vec<T>, E> {
+    use std::cmp::Ordering::Greater;
+    let n = werte.len();
+    let mut lage: Vec<usize> = (0..n).collect();
+    let mut neu: Vec<usize> = Vec::with_capacity(n);
+    // Kurze Laeufe durch Einfuegen von rechts: jeder Vergleich ist ein Aufruf
+    // von Drachenhauch-Code, und so sind es bei kleinen und bei schon
+    // sortierten Feldern die wenigsten.
+    let mut breite = 8;
+    for lauf in lage.chunks_mut(breite) {
+        for k in 1..lauf.len() {
+            let mut j = k;
+            while j > 0 && vergleich(&werte[lauf[j - 1]], &werte[lauf[j]])? == Greater {
+                lauf.swap(j - 1, j);
+                j -= 1;
+            }
+        }
+    }
+    while breite < n {
+        neu.clear();
+        for links in (0..n).step_by(2 * breite) {
+            let mitte = (links + breite).min(n);
+            let ende = (mitte + breite).min(n);
+            let (mut i, mut j) = (links, mitte);
+            // Schon in Reihenfolge: ein Vergleich statt eines ganzen Laufs.
+            if mitte < ende && vergleich(&werte[lage[mitte - 1]], &werte[lage[mitte]])? == Greater {
+                while i < mitte && j < ende {
+                    if vergleich(&werte[lage[i]], &werte[lage[j]])? == Greater { neu.push(lage[j]); j += 1; }
+                    else { neu.push(lage[i]); i += 1; }
+                }
+            }
+            neu.extend_from_slice(&lage[i..mitte]);
+            neu.extend_from_slice(&lage[j..ende]);
+        }
+        std::mem::swap(&mut lage, &mut neu);
+        breite *= 2;
+    }
+    let mut plaetze: Vec<Option<T>> = werte.into_iter().map(Some).collect();
+    Ok(lage.into_iter().filter_map(|k| plaetze[k].take()).collect())
+}
+
 impl Instance {
     /// Platz eines Feldes (None = gibt es nicht).
     pub fn platz(&self, name: &str) -> Option<usize> {
@@ -1208,5 +1307,41 @@ pub(crate) fn fmt_float(f: f64) -> String {
         format!("-{}", body)
     } else {
         body
+    }
+}
+
+#[cfg(test)]
+mod sortier_tests {
+    use super::stabil_sortieren;
+
+    /// Gleiches Ergebnis wie Rusts stabiles Sortieren, fuer viele Laengen.
+    #[test]
+    fn wie_sort_by_key_und_stabil() {
+        let mut z = 1u64;
+        for n in 0..200usize {
+            let v: Vec<(u64, usize)> = (0..n).map(|k| {
+                z = z.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((z >> 33) % 17, k)
+            }).collect();
+            let mut soll = v.clone();
+            soll.sort_by_key(|x| x.0);
+            assert_eq!(stabil_sortieren::<_, ()>(v, |a, b| Ok(a.0.cmp(&b.0))), Ok(soll));
+        }
+    }
+
+    /// Ein Vergleich, der wuerfelt, verliert nichts und bricht nicht ab; ein
+    /// Fehler beendet das Sortieren sofort.
+    #[test]
+    fn wuerfelnder_und_scheiternder_vergleich() {
+        let mut z = 1u64;
+        let mut ist = stabil_sortieren::<_, ()>((0..500).collect::<Vec<i32>>(), |_, _| {
+            z = z.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            Ok(((z >> 40) % 3).cmp(&1))
+        }).unwrap();
+        ist.sort_unstable();
+        assert_eq!(ist, (0..500).collect::<Vec<i32>>());
+        let mut rufe = 0;
+        assert_eq!(stabil_sortieren(vec![3, 2, 1], |_, _| { rufe += 1; Err("nein") }), Err("nein"));
+        assert_eq!(rufe, 1);
     }
 }

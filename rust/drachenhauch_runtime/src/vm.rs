@@ -2965,23 +2965,20 @@ impl<'p> Vm<'p> {
         }
         let (func, empf) = self.rueckruf_aufloesen(&cb, "SORT")?;
         // Werte herausziehen -> kein Array-Borrow waehrend der Comparator laeuft.
-        let mut vals: Vec<Value> = arr.borrow().cells.to_values();
-        let mut error: Option<String> = None;
-        vals.sort_by(|x, y| {
-            if error.is_some() { return Ordering::Equal; }
-            match self.rueckruf_exec(&cb, func, &empf, vec![x.clone(), y.clone()]) {
-                Ok(Value::Int(i)) => i.cmp(&0),
-                Ok(Value::Float(f)) => f.partial_cmp(&0.0).unwrap_or(Ordering::Equal),
-                Ok(other) => {
-                    error = Some(format!("SORT: Comparator muss INTEGER liefern, erhielt {}", other.type_name()));
-                    Ordering::Equal
-                }
-                Err(e) => { error = Some(e); Ordering::Equal }
+        let vals: Vec<Value> = arr.borrow().cells.to_values();
+        let vals = crate::value::stabil_sortieren(vals, |x, y| {
+            match self.rueckruf_exec(&cb, func, &empf, vec![x.clone(), y.clone()])? {
+                Value::Int(i) => Ok(i.cmp(&0)),
+                Value::Float(f) => Ok(f.partial_cmp(&0.0).unwrap_or(Ordering::Equal)),
+                other => Err(format!("SORT: Comparator muss INTEGER liefern, erhielt {}", other.type_name())),
             }
-        });
-        if let Some(e) = error { return Err(e); }
+        })?;
         {
             let mut ab = arr.borrow_mut();
+            // Der Comparator kann das Feld selbst anfassen (ARRAY_POP).
+            if ab.cells.len() != vals.len() {
+                return Err(format!("SORT: der Comparator hat die Laenge des Feldes geaendert ({} -> {})", vals.len(), ab.cells.len()));
+            }
             for (i, v) in vals.into_iter().enumerate() { ab.cells.set(i, v); }
         }
         Ok(Value::Nil)

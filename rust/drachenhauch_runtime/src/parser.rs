@@ -67,13 +67,19 @@ pub struct Parser {
     /// Warnungen, die nur der Parser sehen kann, weil der Baum keine Klammern
     /// mehr kennt (`a BAND b + c`, siehe `vorrang_pruefen`). Zeile, Text.
     warnungen: Vec<(u32, String)>,
+    /// Wie tief der Ausdruck gerade verschachtelt ist (`tiefer`).
+    ausdruck_tiefe: u32,
 }
+
+/// So tief darf ein Ausdruck verschachtelt sein. Eine Ebene kostet einige KB
+/// Stapel; gemessen am kleinsten, auf dem gelesen wird (8 MB unter Linux).
+const AUSDRUCK_TIEFE_MAX: u32 = 500;
 
 impl Parser {
     pub fn new(toks: Vec<Token>) -> Self {
         Parser { toks, pos: 0, enum_names: HashSet::new(),
                  with_counter: 0, with_stack: Vec::new(), privat: Vec::new(),
-                 bloecke: Vec::new(), warnungen: Vec::new() }
+                 bloecke: Vec::new(), warnungen: Vec::new(), ausdruck_tiefe: 0 }
     }
 
     /// Die Warnungen dieses Laufs (Zeile, Text). Erst nach `parse()` gefuellt.
@@ -2349,7 +2355,20 @@ impl Parser {
     // ------------------------------------------------------ Ausdruecke
     fn expression(&mut self) -> R<Node> {
         if self.check(Tt::Yield) { return self.yield_expr(); }
-        self.or_expr()
+        self.tiefer(Self::or_expr)
+    }
+
+    /// Eine Ebene tiefer lesen. Jede Ebene ist ein Aufruf mehr, hier wie im
+    /// Compiler: ohne Grenze sprengt ein (erzeugter) Quelltext mit
+    /// zigtausend Klammern oder Minuszeichen den Stapel.
+    fn tiefer(&mut self, lesen: fn(&mut Self) -> R<Node>) -> R<Node> {
+        if self.ausdruck_tiefe >= AUSDRUCK_TIEFE_MAX {
+            return self.err(&format!("Ausdruck zu tief verschachtelt (mehr als {} Ebenen)", AUSDRUCK_TIEFE_MAX));
+        }
+        self.ausdruck_tiefe += 1;
+        let r = lesen(self);
+        self.ausdruck_tiefe -= 1;
+        r
     }
 
     fn yield_expr(&mut self) -> R<Node> {
@@ -2381,7 +2400,7 @@ impl Parser {
 
     fn not_expr(&mut self) -> R<Node> {
         if self.matches(Tt::Not) {
-            return Ok(Node::UnaryOp { op: "not".into(), operand: Box::new(self.not_expr()?) });
+            return Ok(Node::UnaryOp { op: "not".into(), operand: Box::new(self.tiefer(Self::not_expr)?) });
         }
         self.comparison()
     }
@@ -2530,11 +2549,11 @@ impl Parser {
 
     fn unary(&mut self) -> R<Node> {
         if self.matches(Tt::Minus) {
-            return Ok(Node::UnaryOp { op: "-".into(), operand: Box::new(self.unary()?) });
+            return Ok(Node::UnaryOp { op: "-".into(), operand: Box::new(self.tiefer(Self::unary)?) });
         }
-        if self.matches(Tt::Plus) { return self.unary(); }
+        if self.matches(Tt::Plus) { return self.tiefer(Self::unary); }
         if self.matches(Tt::Bnot) {
-            return Ok(Node::UnaryOp { op: "bnot".into(), operand: Box::new(self.unary()?) });
+            return Ok(Node::UnaryOp { op: "bnot".into(), operand: Box::new(self.tiefer(Self::unary)?) });
         }
         self.power()
     }
