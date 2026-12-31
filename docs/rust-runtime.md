@@ -155,7 +155,8 @@ neue Builtins, z.B. fuer SID-Charakter ohne Buffer-Bake).
 
 Beide blockieren nicht (`severity:"warning"`), beide zeigen im Editor als Marker:
 
-- **Verdeckte Konstante:** eine lokale Variable heißt wie eine globale CONST.
+- **Verdeckte Konstante:** eine lokale Variable heißt wie eine globale CONST
+  (oder eine lokale CONST mit anderem Wert).
 - **Zweites `DIM` desselben Namens mit anderem Typ.** Die Wirkung ist je nach
   Ebene verschieden und in beiden Fällen still: im Hauptprogramm gewinnt die
   zuletzt *ausgeführte* Deklaration (die Variable wechselt zur Laufzeit den

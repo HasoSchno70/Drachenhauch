@@ -161,7 +161,8 @@ built-ins, e.g. for SID character without a buffer bake).
 
 Neither blocks (`severity:"warning"`), both show up as markers in the editor:
 
-- **Shadowed constant:** a local variable has the same name as a global CONST.
+- **Shadowed constant:** a local variable has the same name as a global CONST
+  (or a local CONST with a different value).
 - **Second `DIM` of the same name with a different type.** The effect depends
   on the level and is silent in both cases: in the main program the
   declaration *executed* last wins (the variable changes its type at run

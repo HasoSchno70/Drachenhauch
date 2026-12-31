@@ -162,6 +162,10 @@ DIM PI AS FLOAT          ' error: cannot be declared again
 
 `FOR i = 1 TO 10` throws as well if `i` was declared as CONST.
 
+Where a `CONST` applies depends, as with `DIM`, on where it stands: in the main
+program everywhere, in a SUB, FUNCTION or method only there. There it shadows a
+global `x` (variable or constant) and gets its value anew on every call.
+
 ## No closures, no nested SUBs
 
 Drachenhauch does not allow a SUB/FUNCTION inside a SUB/FUNCTION. Every routine sees its own local scope + (for methods) fields + globals — that's it. There is no "outer" local scope that could be closed over.
@@ -172,6 +176,7 @@ Drachenhauch does not allow a SUB/FUNCTION inside a SUB/FUNCTION. Every routine 
 |---|---|
 | `x = 5` in a SUB without a local `DIM x` | writes the global `x` (or the field in a method) |
 | `DIM x AS INT` in a SUB | creates a local `x`, shadows |
+| `CONST X = 5` in a SUB | creates a local constant, shadows |
 | `DIM x` in IF/WHILE/FOR | ends up in the enclosing SUB/top-level scope |
 | FOR `i` without a previous DIM | is declared automatically (INTEGER, or FLOAT for FLOAT bounds) |
 | reading FOR `i` after the loop | allowed, holds the end value |
