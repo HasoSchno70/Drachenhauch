@@ -1560,7 +1560,7 @@
   "IMAGE_CONTRAST": "IMAGE (new): contrast, n = -100..100",
   "IMAGE_CONVOLVE": "convolution with a square kernel (3×3, 5×5 …, ARRAY OF FLOAT) -- a new image",
   "IMAGE_COPY": "IMAGE (deep clone)",
-  "IMAGE_CROP": "IMAGE (new, section w × h starting at x,y)",
+  "IMAGE_CROP": "IMAGE (new, section w × h starting at x,y). If it reaches past the edge, only the part inside the image counts; if it lies entirely outside, that is an error",
   "IMAGE_DITHER": "IMAGE — reduce the colour depth and distribute the error. Only 5,6,5,0 / 5,5,5,1 / 4,4,4,4 — anything else is rejected, because raylib would otherwise deliver an unusable format",
   "IMAGE_DRAW_CIRCLE": "filled circle into the image",
   "IMAGE_DRAW_IMAGE": "draw one image into another, blended with opacity; optionally only a section of the source (qw/qh = -1: up to the edge, so tint: alone works too)",
