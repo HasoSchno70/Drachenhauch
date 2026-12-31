@@ -266,7 +266,7 @@ pub fn tcp(host: &str, port: i64, einheit: i64) -> Result<Geraet, String> {
 pub fn rtu(ziel: &str, baud: i64, format: &str, einheit: i64) -> Result<Geraet, String> {
     const F: &str = "MODBUS_RTU";
     let einheit = einheit_pruefen(einheit, F)?;
-    let leitung = if ziel.len() >= 4 && ziel[..4].eq_ignore_ascii_case("tcp:") {
+    let leitung = if ziel.get(..4).is_some_and(|a| a.eq_ignore_ascii_case("tcp:")) {
         let rest = &ziel[4..];
         let (host, port) = rest.rsplit_once(':')
             .and_then(|(h, p)| p.parse::<u16>().ok().filter(|p| *p > 0).map(|p| (h.trim_matches(|c| c == '[' || c == ']'), p)))

@@ -204,3 +204,13 @@ FUNCTION summe(nLokal AS INTEGER) AS INTEGER
     RETURN nLokal + N
 11 Feld 'voll' verdeckt die gleichnamige Konstante
   'voll' umbenennen in vollFeld (2 Stellen)
+
+=== ein umlaut an der naht des namens
+' Die Laenge von `zaehlerx` endete mitten im ü der Zeile -- `dhrt lsp`
+' beendete sich daran schon beim Oeffnen der Datei.
+IMPORT "json"
+DIM z AS STRING : z = "PRINT " + CHR$(34) + "ü" + CHR$(34) + "; zaehlerx"
+DIM j AS JSON_HANDLE : j = JSON_PARSE("{" + CHR$(34) + "d" + CHR$(34) + ":" + CODE_CHECK$(z) + "}")
+PRINT JSON_GET_STRING(j, "d.0.korrekturen.0.titel")
+--- erwartet
+DIM zaehlerx AS INTEGER anlegen

@@ -399,6 +399,22 @@ zweite zeile TRUE
 dateikopf TRUE
 ohne privates TRUE
 
+=== doku referenz und ein umlaut im vierten zeichen
+' `REM ` wurde an Byte 4 gesucht, mitten im ü -- dhrt brach ab.
+IMPORT "helfer.dh"
+dlStarten(["doku", "referenz", CWD$() + "/umlaut.dh"])
+PRINT "rueckgabe "; dlCode
+PRINT "signatur "; (INSTR(dlAus, "SUB tu()") >= 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei umlaut.dh
+aaaü = 1
+SUB tu()
+END SUB
+--- erwartet
+rueckgabe 0
+signatur TRUE
+
 === doku sagt, was es braucht
 IMPORT "helfer.dh"
 dlStarten(["doku", "referenz"])

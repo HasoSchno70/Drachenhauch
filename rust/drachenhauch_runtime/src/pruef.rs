@@ -634,7 +634,7 @@ pub fn pfade(wurzel: &Path, ordner: &Path, nur: Option<&[String]>) -> Vec<Befund
 /// nicht.
 fn ohne_kommentar(zeile: &str) -> &str {
     let t = zeile.trim_start();
-    if t.len() >= 3 && t[..3].eq_ignore_ascii_case("rem") && t[3..].chars().next().map_or(true, char::is_whitespace) {
+    if t.get(..3).is_some_and(|a| a.eq_ignore_ascii_case("rem")) && t[3..].chars().next().map_or(true, char::is_whitespace) {
         return "";
     }
     let b = zeile.as_bytes();

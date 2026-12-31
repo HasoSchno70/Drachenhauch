@@ -769,7 +769,9 @@ fn kopf_ende(zeilen: &[&str]) -> usize {
 /// Die rechte Seite von `name = ...` in dieser Zeile, falls sie so beginnt.
 fn zuweisung_rechts(zeile: &str, name: &str) -> Option<String> {
     let t = zeile.trim_start();
-    if t.len() < name.len() || !t[..name.len()].eq_ignore_ascii_case(name) { return None; }
+    // `get`, nicht `[..]`: die Laenge des Namens kann mitten in einem Umlaut
+    // der Zeile enden (`PRINT "ü"`), und das beendete den Sprachserver.
+    if !t.get(..name.len())?.eq_ignore_ascii_case(name) { return None; }
     let rest = t[name.len()..].trim_start();
     let rest = rest.strip_prefix('=')?;
     Some(crate::symbole::ohne_inline_kommentar(rest).trim().to_string())
@@ -1703,7 +1705,7 @@ impl Server {
         let uri = uri.to_string();
         let basis = basis_von(&uri);
         let warte = self.verzoegerung_ms;
-        std::thread::Builder::new().name("lsp-diagnose".into()).spawn(move || {
+        std::thread::Builder::new().name("lsp-diagnose".into()).stack_size(64 << 20).spawn(move || {
             if warte > 0 { std::thread::sleep(Duration::from_millis(warte)); }
             let aktuell = |g: &Arc<Mutex<HashMap<String, u64>>>| g.lock().map(|m| m.get(&uri) == Some(&gen)).unwrap_or(false);
             if !aktuell(&generation) { return; }

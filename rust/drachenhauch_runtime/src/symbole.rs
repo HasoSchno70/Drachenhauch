@@ -458,7 +458,7 @@ pub fn kommentar_darueber(zeilen: &[&str], idx: usize) -> String {
 /// Der Text hinter `'` bzw. `REM ` -- oder None, wenn die Zeile kein Kommentar ist.
 pub fn kommentar_text(zeile: &str) -> Option<&str> {
     if let Some(r) = zeile.strip_prefix('\'') { return Some(r.trim()); }
-    if zeile.len() >= 3 && zeile[..3].eq_ignore_ascii_case("rem") {
+    if zeile.get(..3).is_some_and(|a| a.eq_ignore_ascii_case("rem")) {
         let rest = &zeile[3..];
         if rest.is_empty() || rest.starts_with(' ') || rest.starts_with('\t') { return Some(rest.trim()); }
     }

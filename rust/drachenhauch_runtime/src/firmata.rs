@@ -282,7 +282,7 @@ fn kommazahl_lesen(d: &[u8; 4]) -> f64 {
 
 /// `tcp:host:port` -> (host, port); IPv6 in eckigen Klammern (`tcp:[::1]:3030`).
 fn tcp_ziel(ziel: &str) -> Option<(String, u16)> {
-    let rest = if ziel.len() >= 4 && ziel[..4].eq_ignore_ascii_case("tcp:") { &ziel[4..] } else { return None };
+    let rest = if ziel.get(..4).is_some_and(|a| a.eq_ignore_ascii_case("tcp:")) { &ziel[4..] } else { return None };
     let (host, port) = rest.rsplit_once(':')?;
     let host = host.trim_start_matches('[').trim_end_matches(']');
     if host.is_empty() {
@@ -310,7 +310,7 @@ fn ohne_seriell(fn_: &str) -> String {
 }
 
 pub fn open(ziel: &str, baud: i64) -> Result<Board, String> {
-    let leitung = if ziel.len() >= 4 && ziel[..4].eq_ignore_ascii_case("tcp:") {
+    let leitung = if ziel.get(..4).is_some_and(|a| a.eq_ignore_ascii_case("tcp:")) {
         let (host, port) = tcp_ziel(ziel).ok_or_else(|| {
             format!("FIRMATA_OPEN: \"{}\" ist kein Netzziel -- so: \"tcp:192.168.1.50:3030\"", ziel)
         })?;
