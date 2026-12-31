@@ -7,6 +7,62 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2027.1
+
+* **A `CONST` inside a SUB, FUNCTION or method applies only there** (#761).
+  In truth it was global: if the name already existed as a variable or
+  constant, it was silently skipped, and the routine calculated with the
+  other value. With a computed value (`CONST N = x * 2`) it kept the one from
+  the first call for good. Now it shadows global names like a `DIM` and is
+  determined anew on every call. Remedy if a program also reads it elsewhere:
+  declare it at the top level.
+* **A field declared twice in one class is an error** (#742). `DIM a AS
+  INTEGER` and further down `DIM a AS STRING` in the same CLASS or STRUCT
+  silently shared one slot, and the later type won. The message now names
+  both lines. Remedy: remove one of them.
+* **A subclass may not declare an inherited field with another type**
+  (#742). Both shared one slot with the type of the subclass, and the
+  methods of the parent class calculated wrongly or only stopped at run
+  time. With the same type it stays allowed. Remedy: rename the field or
+  remove the line.
+* **A field may not have the name of a SUB, FUNCTION or PROPERTY of the same
+  class** (#744). `x.a` was the field and `x.a()` the method; as a callback
+  without parentheses the value of the field came. Next to a PROPERTY, the
+  methods of the class saw the field and everybody else the PROPERTY.
+  Remedy: rename the field, behind a PROPERTY usually with an underscore
+  (`_stand`). Across inheritance it stays allowed.
+* **Windows prints in the fonts of the PDF** (#713). `PDF_PRINT` used Arial,
+  Times New Roman and Courier New for `sans`, `serif` and `mono`, and Arial
+  for a font loaded with `PDF_FONT_LOAD`. Paper now looks like the file. In
+  a file from "Microsoft Print to PDF", text in a font that is not installed
+  in Windows (the built-in ones included) can no longer be searched; that is
+  what `PDF_SAVE` is for.
+* **A render target that draws itself is an error** (#737). So far
+  `RENDERTARGET_DRAW` silently did nothing there; now `RENDERTARGET_END`
+  reports it. Remedy: a second target in between.
+* **`URL_OPEN` reports when the address cannot be opened** (#709). `TRY`
+  catches that error; so far nothing happened. Addresses with `'` or `"` now
+  open instead of being skipped. With `DHRT_NO_INPUT` set, the address is
+  only checked and nothing opens, as with `DOC_OPEN`.
+* **`MODULE_AVAILABLE` is `FALSE` when an own module is there but does not
+  load** (#739). So far it was `TRUE`, and the program did not start in
+  spite of `OPTIONAL`. Now it runs on without the module, and a warning
+  names the reason.
+* **`SERIAL_OPEN` and `FIRMATA_OPEN` switch DTR and RTS on, on Windows too**
+  (#693). Up to 2026.62 DTR stayed off there. A classic UNO (R3, Nano)
+  therefore now restarts on opening on Windows as well and only listens after
+  about two seconds. Remedy: wait briefly after opening.
+* **`MONAT` in a pattern of `TIME_FORMAT$` is now the name of the month.** If
+  you had the word in capitals as literal text in the pattern, put it in front
+  with `+`. `Monat` stays text.
+* **`SERIAL_WRITE` and `SERIAL_WRITE_BYTES` send everything and wait for
+  it.** Until now a call ended with the read limit from `SERIAL_TIMEOUT`; at
+  9600 baud 210 of 50000 bytes arrived, and only the return value said so. A
+  program that sends the rest itself runs unchanged. If you send a lot at
+  once while drawing, split it into pieces.
+
+[All notes for 2027.1](../releases/release-2027.1.en.md)
+
 ## 2026.62
 
 * **Photos stand upright by their EXIF orientation.** `LOADIMAGE`/

@@ -7,6 +7,64 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2027.1
+
+* **Eine `CONST` in einer SUB, FUNCTION oder Methode gilt nur dort** (#761).
+  In Wahrheit war sie global: Gab es den Namen schon als Variable oder
+  Konstante, wurde sie still übergangen, und das Unterprogramm rechnete mit
+  dem fremden Wert. Mit einem berechneten Wert (`CONST N = x * 2`) behielt sie
+  für immer den vom ersten Aufruf. Jetzt verdeckt sie Globales wie ein `DIM`
+  und wird bei jedem Aufruf neu bestimmt. Abhilfe, wenn ein Programm sie
+  auch anderswo liest: auf oberster Ebene anlegen.
+* **Ein Feld, das zweimal in einer Klasse steht, ist ein Fehler** (#742).
+  `DIM a AS INTEGER` und weiter unten `DIM a AS STRING` in derselben CLASS
+  oder demselben STRUCT teilten sich still einen Platz, und der spätere Typ
+  galt. Jetzt nennt die Meldung beide Zeilen. Abhilfe: eine der beiden
+  streichen.
+* **Eine Unterklasse darf ein geerbtes Feld nicht mit anderem Typ anlegen**
+  (#742). Beide teilten sich einen Platz mit dem Typ der Unterklasse, und
+  die Methoden der Elternklasse rechneten falsch oder brachen erst beim
+  Laufen ab. Mit demselben Typ bleibt es erlaubt. Abhilfe: das Feld anders
+  nennen oder die Zeile streichen.
+* **Ein Feld heißt nicht wie eine SUB, FUNCTION oder PROPERTY derselben
+  Klasse** (#744). `x.a` war das Feld und `x.a()` die Methode; als Rückruf
+  ohne Klammern kam der Wert des Feldes. Neben einer PROPERTY sahen die
+  Methoden der Klasse das Feld und alle anderen die PROPERTY. Abhilfe: das
+  Feld umbenennen, hinter einer PROPERTY üblich mit Unterstrich (`_stand`).
+  Über die Vererbung bleibt es erlaubt.
+* **Windows druckt in den Schriften des PDFs** (#713). `PDF_PRINT` nahm für
+  `sans`, `serif` und `mono` Arial, Times New Roman und Courier New, und
+  für eine mit `PDF_FONT_LOAD` geladene Schrift Arial. Jetzt sieht das
+  Papier aus wie die Datei. In einer Datei aus „Microsoft Print to PDF“
+  lässt sich Text in einer Schrift, die nicht in Windows installiert ist
+  (auch in den eingebauten), nicht mehr suchen; dafür ist `PDF_SAVE` da.
+* **Ein Render-Ziel, das sich selbst zeichnet, ist ein Fehler** (#737).
+  Bisher tat `RENDERTARGET_DRAW` dort still nichts; jetzt meldet es
+  `RENDERTARGET_END`. Abhilfe: ein zweites Ziel dazwischen.
+* **`URL_OPEN` meldet, wenn sich die Adresse nicht öffnen lässt** (#709).
+  Das ist ein Fehler, den `TRY` fängt; bisher geschah nichts. Adressen mit
+  `'` oder `"` gehen jetzt auf statt übergangen zu werden. Ist
+  `DHRT_NO_INPUT` gesetzt, wird nur geprüft und nichts geöffnet, wie bei
+  `DOC_OPEN`.
+* **`MODULE_AVAILABLE` ist `FALSE`, wenn ein eigenes Modul zwar da ist, aber
+  nicht lädt** (#739). Bisher war es `TRUE`, und das Programm startete trotz
+  `OPTIONAL` nicht. Jetzt läuft es ohne das Modul weiter, und eine Warnung
+  nennt den Grund.
+* **`SERIAL_OPEN` und `FIRMATA_OPEN` schalten DTR und RTS an, auch unter
+  Windows** (#693). Bis 2026.62 blieb DTR dort aus. Ein klassischer UNO (R3,
+  Nano) startet darum jetzt auch unter Windows beim Öffnen neu und hört erst
+  nach etwa zwei Sekunden zu. Abhilfe: nach dem Öffnen kurz warten.
+* **`MONAT` in einem Muster von `TIME_FORMAT$` ist jetzt der Name des
+  Monats.** Wer das Wort in Großbuchstaben wörtlich im Muster hatte, setzt es
+  mit `+` davor. `Monat` bleibt Text.
+* **`SERIAL_WRITE` und `SERIAL_WRITE_BYTES` schicken alles und warten
+  darauf.** Bisher endete ein Aufruf mit der Lesefrist aus `SERIAL_TIMEOUT`;
+  bei 9600 Baud kamen von 50000 Bytes 210 an, und nur der Rückgabewert sagte
+  es. Ein Programm, das den Rest selbst nachschickt, läuft unverändert. Wer
+  viel auf einmal schickt und dabei zeichnet, teilt es in Stücke.
+
+[Alle Notizen zu 2027.1](releases/release-2027.1.md)
+
 ## 2026.62
 
 * **Fotos stehen nach ihrer EXIF-Ausrichtung aufrecht.** `LOADIMAGE`/
