@@ -46,7 +46,7 @@ einen Bruch ankündigt.
 
 Ab 2027 erscheint eine stabile Fassung **je Vierteljahr** (März, Juni,
 September, Dezember), und die Nummer zählt jedes Jahr neu: auf 2026.62
-folgt 2027.1, dann 2027.2 bis 2027.4. Eine Mindestfassung (`"dhrt": ">=
+folgt 2027.1, dann 2027.2 und so weiter. Eine Mindestfassung (`"dhrt": ">=
 2026.62"` in einer `paket.json`) vergleicht Jahr und Nummer als Zahlen, 2027.1
 ist also neuer als 2026.62. Nur eine Sicherheitslücke oder ein schwerer
 Fehler bekommt eine Fassung außer der Reihe, mit der nächsten Nummer.

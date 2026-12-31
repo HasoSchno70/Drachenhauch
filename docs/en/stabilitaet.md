@@ -45,7 +45,7 @@ break.
 
 From 2027 a stable version comes out **once a quarter** (March, June,
 September, December), and the number starts again each year: 2026.62 is
-followed by 2027.1, then 2027.2 to 2027.4. A minimum version (`"dhrt": ">=
+followed by 2027.1, then 2027.2 and so on. A minimum version (`"dhrt": ">=
 2026.62"` in a `paket.json`) compares year and number as numbers, so 2027.1
 is newer than 2026.62. Only a security hole or a serious bug gets a version
 out of turn, with the next number.

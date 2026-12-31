@@ -506,8 +506,8 @@ was nicht brechen darf) und Büchern; nach dem Merge
 Installer, Pakete und Prüfsummen und legt einen Release-**Entwurf** an, den der
 Nutzer veröffentlicht.
 
-**Takt (ab 2027):** eine Fassung je Vierteljahr, je Jahr neu gezählt (2027.1
-bis 2027.4; außer der Reihe nur bei Sicherheitslücke oder schwerem Fehler) --
+**Takt (ab 2027):** eine Fassung je Vierteljahr, je Jahr neu gezählt (2027.1,
+2027.2 …; außer der Reihe nur bei Sicherheitslücke oder schwerem Fehler) --
 keine Fassung „zwischendurch“ vorschlagen. Was auf `main` landet, erscheint
 in der **Vorschau**: `vorschau.yml` baut sonntags (und von Hand) die Pakete
 und ersetzt die Dateien des Vorab-Releases `vorschau`; `DHRT_VORSCHAU` beim
