@@ -240,7 +240,7 @@ image-webp = { version = "0.2.4", optional = true }
 tiff = { version = "0.11.3", optional = true }
 
 [target.'cfg(not(target_os = "emscripten"))'.dependencies]
-mimalloc = { version = "0.1", default-features = false }
+mimalloc = { version = "3.7", default-features = false }
 # Mikrofon (MIC_*, src/mikrofon.rs): dieselbe cpal-Fassung, die Kira fuer die
 # Ausgabe mitbringt -- hier nur direkt benannt, fuer den Eingang. Im Web gibt
 # es kein cpal (Kira benutzt dort ein eigenes Backend).
