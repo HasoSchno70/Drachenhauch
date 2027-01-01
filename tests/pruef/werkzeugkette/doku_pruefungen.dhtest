@@ -372,8 +372,8 @@ WRITEALL("probe/probe.md", "[tot](drachenhauch/gibtsnicht.py)" + z + _
     "[lebt](rust/build_wasm.py)" + z + "[ordner](docs/)" + z + _
     "[mit Zeile](rust/drachenhauch_runtime/src/lexer.rs:114)" + z + _
     "[netz](https://example.invalid/x.py)" + z + _
-    "`drachenhauch/interpreter.py` als Inline-Code ist geduldet" + z + _
-    "[klick](drachenhauch/interpreter.py)" + z)
+    "`drachenhauch/vm.py` als Inline-Code ist geduldet" + z + _
+    "[klick](drachenhauch/vm.py)" + z)
 CHDIR(ARG$(0))
 dlStarten(["pruef", "pfade", fall + "/probe", "--nur", "probe.md"])
 DIM alles AS STRING : alles = dlAus + dlErr
@@ -385,7 +385,7 @@ FOR i = 0 TO LEN(zeilen) - 1
 NEXT
 PRINT "rueckgabe "; dlCode; ", befunde "; befunde
 PRINT "toter link "; (INSTR(alles, "gibtsnicht.py") >= 0)
-PRINT "geduldeter pfad als link "; (INSTR(alles, "[...](drachenhauch/interpreter.py)") >= 0)
+PRINT "geduldeter pfad als link "; (INSTR(alles, "[...](drachenhauch/vm.py)") >= 0)
 --- argumente
 {sammlung}/../../..
 --- datei helfer.dh
