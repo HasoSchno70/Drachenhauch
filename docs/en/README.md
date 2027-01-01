@@ -25,13 +25,12 @@ Drachenhauch is a BASIC dialect with Pascal-strict typing and OOP, for games and
 - **[Standard built-ins](builtins-core.md)** — math, strings, bitwise, maps, file I/O, conversion, time/random
 - **[Command names](builtins-namen.md)** — how commands are named, and the new names for the old ones (`IMAGE_LOAD` for `LOADIMAGE`, `KEY_DOWN` for `KEYPRESSED` …)
 - **[Graphics built-ins](builtins-grafik.md)** — SCREEN, CLS, BOX, CIRCLE, LOADIMAGE, sound, tilemap, input, **`LOAD_ASSETS`** (bulk preloader), **sprite atlas + batch draw**, **Z-layer rendering**
-- **[Performance](../intern/PERFORMANCE.md)** (German) — historical benchmark numbers + a list of optimizations shipped (the Python paths they were compared against have been removed since stage B; production = `dhrt`)
 
 ### Modules
 
 Each module is activated with `IMPORT "<name>"` and provides its own commands.
 
-> **All modules also run in the native runtime (dhrt)** — most of them are always included there; `db`/`net`/`http` (= `html`) are already part of the standard dev build (`python rust/build_runtime.py`), hardware (`serial`/`usb`/`wifi`/`bt`) is added with `--hardware`. Every module document has a section **"In the native runtime (dhrt)"** at the bottom with its feature flag and peculiarities; overview in [rust-runtime.md](rust-runtime.md).
+> **All modules are part of the `dhrt` runtime** — most of them are always included; `db`/`net`/`http` (= `html`) are already part of the standard dev build (`python rust/build_runtime.py`), hardware (`serial`/`usb`/`wifi`/`bt`) is added with `--hardware`. Every module document has a section **"In the native runtime (dhrt)"** at the bottom with its feature flag and peculiarities; overview in [rust-runtime.md](rust-runtime.md).
 
 | Module | What it does | Docs |
 |---|---|---|
@@ -53,18 +52,18 @@ Each module is activated with `IMPORT "<name>"` and provides its own commands.
 | `ecs` | Entity component system with sparse-set storage + **bulk system ops** (`ECS_INTEGRATE_FLOAT`, `ECS_SCALE_FLOAT`, …) | [module-ecs.md](module-ecs.md) |
 | `vec2` | Immutable 2D vector with operator overloading (`+ - * / = <>`), lerp, reflect, polar | [module-vec2.md](module-vec2.md) |
 | `input` | Action-based input mapping, multi-key bindings, edge detection (PRESSED/RELEASED), virtual axis | [module-input.md](module-input.md) |
-| `regex` | Python-compatible pattern matching with a pattern cache: `REGEX_MATCH/TEST/FIND/REPLACE/SPLIT` | [module-regex.md](module-regex.md) |
+| `regex` | Regular expressions in Python notation, compiled once and remembered: `REGEX_MATCH/TEST/FIND/REPLACE/SPLIT` | [module-regex.md](module-regex.md) |
 | `audio` | Extended audio API: channels, pause/resume/fade, pan, music position, tone generation (sine/square/saw/triangle/noise) | [module-audio.md](module-audio.md) |
 | Microphone | Level, pitch, spectrum, waveform and recording from the input (`MIC_*`, module `audio`) | [module-mikrofon.md](module-mikrofon.md) |
 | `webcam` | Pictures from a camera into an IMAGE: V4L2, Media Foundation, AVFoundation | [module-webcam.md](module-webcam.md) |
 | `curves` | Animation curves: Bezier, Catmull-Rom, Hermite, smoothstep — pure functions, no state | [module-curves.md](module-curves.md) |
-| `net` | TCP + UDP via stdlib sockets, non-blocking by default, UTF-8 encoding | [module-net.md](module-net.md) |
-| `html` | HTTP GET/POST/DOWNLOAD and HTML parsing — pure stdlib, no pip needed | [module-html.md](module-html.md) |
+| `net` | TCP and UDP, non-blocking by default, text as UTF-8 | [module-net.md](module-net.md) |
+| `html` | HTTP GET/POST, downloads, reading HTML | [module-html.md](module-html.md) |
 | `cloud` | Cloud save + leaderboard against the self-hostable reference server (`cloudserver/`) | [module-cloud.md](module-cloud.md) |
-| `bt` | Bluetooth Low Energy (BLE) — scan, connect, read/write characteristics (Python: `bleak`, native: `btleplug`) | [module-bt.md](module-bt.md) |
-| `serial` | RS-232 / USB COM — open, read/write, available, flush, timeout (Python: `pyserial`, native: `serialport`) | [module-serial.md](module-serial.md) |
+| `bt` | Bluetooth Low Energy (BLE) — scan, connect, read/write characteristics | [module-bt.md](module-bt.md) |
+| `serial` | RS-232 / USB COM — open, read/write, available, flush, timeout | [module-serial.md](module-serial.md) |
 | `usb` | USB HID via `hidapi` — custom controllers, maker boards, programmers | [module-usb.md](module-usb.md) |
-| `wifi` | Wi-Fi management (Windows only, via `netsh wlan`): scan, connect, disconnect, profiles | [module-wifi.md](module-wifi.md) |
+| `wifi` | Wi-Fi management (Windows, Linux, macOS): scan, connect, disconnect, profiles | [module-wifi.md](module-wifi.md) |
 | `tiled` | [Tiled](https://www.mapeditor.org/) map loader (JSON). Tile layers, object layers, tile + object properties | [module-tiled.md](module-tiled.md) |
 | `tile_collide` | Box-vs-tilemap collision: TILE_SWEEP_X/Y with the separate-axis pattern. Classic platformer | [module-tile-collide.md](module-tile-collide.md) |
 | `controller` | Character controller with coyote time, jump buffer, variable jump height. Classic "feel-good" platformer mechanics | [module-controller.md](module-controller.md) |
@@ -96,7 +95,7 @@ Each module is activated with `IMPORT "<name>"` and provides its own commands.
 ### Designs and investigations
 
 Papers that **weigh** something rather than describe it — measured,
-designed, recommended; none of it is decided.
+designed, recommended. What became of it is stated at the top of each paper.
 
 - **[General-purpose audit 2](../intern/allzweck-audit-2.md)** (German) — what a
   language you are supposed to build software with is missing; eight points,
@@ -128,7 +127,7 @@ designed, recommended; none of it is decided.
 - **[Plugins of the IDE](ide-plugins.md)** — own commands, panels, events and code helpers as a program of their own
 - **[Sprite editor](sprite-editor.md)** (`examples/189_sprite_editor.dh`) — pixel art with frames, layers, selection mask, GIF, atlas export
 - **[Tilemap editor](tilemap-editor.md)** (`examples/187_tilemap_editor.dh`) — build levels, read and write Tiled JSON
-- **[Drachenhauch Studio](studio.md)** (`studio/studio.dh`) — the IDE for programs with a user interface in the style of Xojo; stage 1: design windows with library, alignment guides and inspector
+- **[Drachenhauch Studio](studio.md)** (`studio/studio.dh`) — the IDE for programs with a user interface in the style of Xojo: design windows, write events, databases and reports, run and build
 - **[Particle editor](particle-editor.md)** (`examples/185_partikel_editor.dh`) — tune effects live
 - **[Animation editor](anim-editor.md)** (`examples/198_anim_fsm_editor.dh`) — state machine for sprite animations
 - **[Score editor](score-editor.md)** (`examples/199_notenblatt.dh`) — set notes instead of filling tracker rows
@@ -146,12 +145,11 @@ Working notes, not user documentation — they explain why something is the way 
 - **[How dhrt is built](architektur.md)** — a tour for contributors: the way of a program through the runtime, how a command is found, checking with counter-checks, a glossary of the German words in the code
 - **[Stumbling blocks](stolpersteine.md)** — friction points of the language, collected while writing the textbook
 - **Doc checker** — `dhrt pruef` sends every `basic` block through the front-end chain (`bloecke`), checks command names in tables and prose (`namen`), the counts in the README (`zaehlungen`), key constants (`konstanten`), paths/links (`pfade`) and the handle kinds of the command families in the index (`handles`). Hooked into the test suite; until September 2026 it was two Python scripts in `tools/`
-- **[Rust front-end port](../intern/rust-frontend-port.md)** (German) and **[runtime migration](rust-runtime.md)** — how `dhrt` came about
+- **[The runtime in detail](rust-runtime.md)** — what `dhrt` does area by area, building, checking without a screen, export
 - **[Design: namespaces](../intern/entwurf-namensraeume.md)** (German) — WP I of the general-purpose roadmap. All four stages have been built by now; the document remains as a record of the decisions
 - **[Design: interfaces](../intern/entwurf-schnittstellen.md)** (German) — `INTERFACE`/`IMPLEMENTS` weighed again: class types are not checked at all today, and the large programs use no inheritance; recommendation: check class types first, then interfaces after a trial in Funkenflug (path C built since 2026-12-08)
-- **[Design: removing the Python parser](../intern/entwurf-python-parser-entfernen.md)** (German) — measured what still depends on the second parser, and what a cut would cost
 - **[Design: making it findable](../intern/entwurf-sichtbarkeit.md)** (German) — how search engines and AI assistants find Drachenhauch: English README, a website with the manual and `llms.txt`, and what to do outside the repository
-- **[Design: sets](../intern/entwurf-set-builtins.md)** (German) — the last open WP-J point, re-scoped after measuring again
+- **[Design: sets](../intern/entwurf-set-builtins.md)** (German) — why sets are commands on a MAP and not a type of their own
 - **[Design: TASK_START](../intern/entwurf-task-start.md)** (German) — DH code in the background; three ways, and the third avoids the Send problem entirely
 - **[Design: multiple OS windows](../intern/entwurf-native-fenster.md)** (German) — why there is one window per process, four ways; built is way B: a second window as a second `dhrt` with a text channel (`WINDOW_OPEN`)
 - **[Design: phasing out Python](../intern/entwurf-python-abbau.md)** (German) — 110,000 lines of Python measured (58 % tests, 32,000 IDE and editors, two thirds of the installer); ways: toolchain/LSP into dhrt, IDE and editors in Drachenhauch, tests as `dhrt test`; recommendation: toolchain first, then the IDE
@@ -178,66 +176,8 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: input methods (IME)](../intern/entwurf-eingabemethoden.md)** (German) — measured: storage is Unicode, display is Latin-1 (the euro sign is a question mark); ways: character set, composition window, preedit, SDL; recommendation: first see, then type
 - **[Design: accessibility](../intern/entwurf-barrierefreiheit.md)** (German) — the UIA tree of a dhrt window is empty, measured; AccessKit, speech output and craftsmanship as the ways; recommendation: craftsmanship right away, then AccessKit with Windows first
 - **[Design: printing](../intern/entwurf-drucken.md)** (German) — no raylib for paper: building blocks checked, four ways; recommendation: draw the page ourselves (GDI/CUPS as targets of the pdf module), plus a command that opens a file
-- **[Release 2027.1](../releases/release-2027.1.en.md)** — what is new in this version
-- **[Release 2026.62](../releases/release-2026.62.en.md)** — what is new in this version
-- **[Release 2026.61](../releases/release-2026.61.en.md)** — what is new in this version
-- **[Release 2026.60](../releases/release-2026.60.en.md)** — what is new in this version
-- **[Release 2026.59](../releases/release-2026.59.en.md)** — what is new in this version
-- **[Release 2026.58](../releases/release-2026.58.en.md)** — what is new in this version
-- **[Release 2026.57](../releases/release-2026.57.en.md)** — what is new in this version
-- **[Release 2026.56](../releases/release-2026.56.en.md)** — what is new in this version
-- **[Release 2026.55](../releases/release-2026.55.en.md)** — what is new in this version
-- **[Release 2026.54](../releases/release-2026.54.en.md)** — what is new in this version
-- **[Release 2026.53](../releases/release-2026.53.en.md)** — what is new in this version
-- **[Release 2026.52](../releases/release-2026.52.en.md)** — what is new in this version
-- **[Release 2026.51](../releases/release-2026.51.en.md)** — what is new in this version
-- **[Release 2026.50](../releases/release-2026.50.en.md)** — what is new in this version
-- **[Release 2026.49](../releases/release-2026.49.en.md)** — what is new in this version
-- **[Release 2026.48](../releases/release-2026.48.en.md)** — what is new in this version
-- **[Release 2026.47](../releases/release-2026.47.en.md)** — what is new in this version
-- **[Release 2026.46](../releases/release-2026.46.en.md)** — what is new in this version
-- **[Release 2026.45](../releases/release-2026.45.md)** (German) — what is new in this version
-- **[Release 2026.44](../releases/release-2026.44.md)** (German) — what is new in this version
-- **[Release 2026.43](../releases/release-2026.43.md)** (German) — what is new in this version
-- **[Release 2026.42](../releases/release-2026.42.md)** (German) — what is new in this version
-- **[Release 2026.41](../releases/release-2026.41.md)** (German) — what is new in this version
-- **[Release 2026.40](../releases/release-2026.40.md)** (German) — what is new in this version
-- **[Release 2026.39](../releases/release-2026.39.md)** (German) — what is new in this version
-- **[Release 2026.38](../releases/release-2026.38.md)** (German) — what is new in this version
-- **[Release 2026.37](../releases/release-2026.37.md)** (German) — what is new in this version
-- **[Release 2026.36](../releases/release-2026.36.md)** (German) — what is new in this version
-- **[Release 2026.35](../releases/release-2026.35.md)** (German) — what is new in this version
-- **[Release 2026.34](../releases/release-2026.34.md)** (German) — what is new in this version
-- **[Release 2026.33](../releases/release-2026.33.md)** (German) — the version before
-- **[Release 2026.32](../releases/release-2026.32.md)** (German) — and the one before that
-- **[Release 2026.31](../releases/release-2026.31.md)** (German) — and the one before that
-- **[Release 2026.30](../releases/release-2026.30.md)** (German) — and the one before that
-- **[Release 2026.29](../releases/release-2026.29.md)** (German) — and the one before that
-- **[Release 2026.28](../releases/release-2026.28.md)** (German) — and the one before that
-- **[Release 2026.27](../releases/release-2026.27.md)** (German) — and the one before that
-- **[Release 2026.26](../releases/release-2026.26.md)** (German) — and the one before that
-- **[Release 2026.25](../releases/release-2026.25.md)** (German) — and the one before that
-- **[Release 2026.24](../releases/release-2026.24.md)** (German) — and the one before that
-- **[Release 2026.23](../releases/release-2026.23.md)** (German) — and the one before that
-- **[Release 2026.22](../releases/release-2026.22.md)** (German) — and the one before that
-- **[Release 2026.21](../releases/release-2026.21.md)** (German) — and the one before that
-- **[Release 2026.20](../releases/release-2026.20.md)** (German) — and the one before that
-- **[Release 2026.19](../releases/release-2026.19.md)** (German) — and the one before that
-- **[Release 2026.18](../releases/release-2026.18.md)** (German) — and the one before that
-- **[Release 2026.17](../releases/release-2026.17.md)** (German) — and the one before that
-- **[Release 2026.16](../releases/release-2026.16.md)** (German) — and the one before that
-- **[Release 2026.15](../releases/release-2026.15.md)** (German) — and the one before that
-- **[Release 2026.14](../releases/release-2026.14.md)** (German) — and the one before that
-- **[Release 2026.13](../releases/release-2026.13.md)** (German) — and the one before that
-- **[Release 2026.12](../releases/release-2026.12.md)** (German) — and the one before that
-- **[Release 2026.11](../releases/release-2026.11.md)** (German) — and the one before that
-- **[Release 2026.10](../releases/release-2026.10.md)** (German) — and the one before that
-- **[Release 2026.9](../releases/release-2026.9.md)** (German) — and the one before that
-- **[Release 2026.8](../releases/release-2026.8.md)** (German) — and the one before that
+- **Notes for every version** — in `docs/releases/`; the [changelog](aenderungen.md) links to each of them
 - **[General-purpose roadmap](../intern/allzweck-roadmap.md)** (German) — what is missing so that you can write *anything* with it and not just games (current, audit 2026-08)
-- **[General-purpose audit, second round](../intern/allzweck-audit-2.md)** (German) — what is still missing after the completed roadmap for people to *choose* Drachenhauch for building software (2026-08-23)
-- **[Command set roadmap](../intern/befehlssatz-roadmap.md)** (German) and **[GUI design note](../intern/gui-module-design.md)** (German) — historical, with a reading note
-- **[Renaming GameBasic → Drachenhauch](../intern/umbenennung-drachenhauch.md)** (German) — the checklist from 2026-08
 
 ## First program
 

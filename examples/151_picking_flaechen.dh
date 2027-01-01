@@ -1,4 +1,4 @@
-' 151_picking_flaechen.dh -- Picking auf echter Geometrie (native-only, F6)
+' 151_picking_flaechen.dh -- Picking auf echter Geometrie
 '
 ' Bisher liess sich der Mausstrahl nur gegen HUELLKOERPER testen (PICK_BOX /
 ' PICK_SPHERE) oder gegen ein ganzes Modell. Eine einzelne FLAECHE -- eine

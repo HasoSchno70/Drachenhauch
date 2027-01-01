@@ -138,7 +138,7 @@ PRINT "Status: ", HTTP_STATUS()
 PRINT body
 ```
 
-**Default-Timeout: 10 Sekunden.** Bei Timeout, Verbindungsfehler oder 4xx/5xx-Status wirft die Funktion `DHRuntimeError` mit Status-Code in der Meldung. Nach einem 4xx/5xx ist `HTTP_STATUS()` weiterhin lesbar — nützlich für `TRY/CATCH`-Pattern. Kam gar keine Antwort (kein Netz, Zeitgrenze), ist es 0, nicht der Status der vorigen Antwort:
+**Default-Timeout: 10 Sekunden.** Bei Timeout, Verbindungsfehler oder 4xx/5xx-Status wirft die Funktion einen Laufzeitfehler mit Status-Code in der Meldung. Nach einem 4xx/5xx ist `HTTP_STATUS()` weiterhin lesbar — nützlich für `TRY/CATCH`-Pattern. Kam gar keine Antwort (kein Netz, Zeitgrenze), ist es 0, nicht der Status der vorigen Antwort:
 
 ```basic
 TRY

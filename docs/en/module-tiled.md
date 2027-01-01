@@ -357,4 +357,4 @@ Complete workflow including collision: see the [tile_collide module](module-tile
 
 ## In the native runtime (dhrt)
 
-`tiled` runs natively (always included, JSON loader via serde_json) and is **bit-identical** to the Python paths — including external tilesets, tile/object properties and bulk ops (`TILED_FILL_RECT`/`REPLACE`/`COUNT_GID`/`FLOOD_FILL`).
+`tiled` runs natively (always included, JSON loader via serde_json), including external tilesets, tile/object properties and bulk ops (`TILED_FILL_RECT`/`REPLACE`/`COUNT_GID`/`FLOOD_FILL`).

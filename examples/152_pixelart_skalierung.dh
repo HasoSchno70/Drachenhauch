@@ -1,4 +1,4 @@
-' 152_pixelart_skalierung.dh -- IMAGE_SCALE vs. IMAGE_SCALE_NN (native-only, F6)
+' 152_pixelart_skalierung.dh -- IMAGE_SCALE vs. IMAGE_SCALE_NN
 '
 ' IMAGE_SCALE glaettet bilinear. Fuer Fotos ist das richtig -- fuer PIXELGRAFIK
 ' ist es der klassische Anfaengerfehler: aus harten Kanten werden Verlaeufe,

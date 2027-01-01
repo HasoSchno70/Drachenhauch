@@ -1143,7 +1143,7 @@ SUB szene_abspann()
 END SUB
 
 ' ----------------------------------------------------------------------
-'  Platzhalter fuer die noch nicht gebauten Szenen
+'  Szenenwechsel
 ' ----------------------------------------------------------------------
 ' Beim Szenenwechsel den Zustand umstellen.
 '

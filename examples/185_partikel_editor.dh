@@ -2,8 +2,7 @@
 '  DRACHENHAUCH -- Partikel-Editor
 ' ============================================================
 '  Alle Parameter des `particles`-Moduls live einstellen, mit echter
-'  Vorschau, und das Ergebnis als DH-Code mitnehmen. Das Gegenstueck
-'  zum Qt-Werkzeug `dhparticles` -- hier in Drachenhauch selbst.
+'  Vorschau, und das Ergebnis als DH-Code mitnehmen.
 '
 '  Die Vorschau ist KEINE Nachbildung: sie treibt ein echtes
 '  PARTICLE_SYSTEM mit denselben Aufrufen, die auch im Spiel stehen.

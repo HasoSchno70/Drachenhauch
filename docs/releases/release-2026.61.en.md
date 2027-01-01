@@ -125,7 +125,7 @@ Extensions"); if they are missing, the message says which. New is
   redirected ones).
 
 **No empty console window on Windows**
-([manual](../en/rust-runtime.md#step-7-standalone-export-dhrt---export--ide))
+([manual](../en/rust-runtime.md#standalone-export-dhrt---export--ide))
 -- Next to `dhrt.exe` lies `dhrtw.exe`, the same runtime as a window
 program. The installer starts the IDE, the Studio, the tools and double
 clicks through it; "Run with Drachenhauch" stays with the console. If a

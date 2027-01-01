@@ -1,4 +1,4 @@
-' 95_pbr.dh -- Physically Based Rendering (native-only, F6)
+' 95_pbr.dh -- Physically Based Rendering
 '
 ' Die native Beleuchtung nutzt das Cook-Torrance-PBR-Modell. Pro Modell:
 '   MODEL_PBR(modell, metalness, roughness)   je 0..1

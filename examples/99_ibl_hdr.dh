@@ -1,4 +1,4 @@
-' 99_ibl_hdr.dh -- Echtes HDR-Cubemap-IBL (native-only, F6)
+' 99_ibl_hdr.dh -- Echtes HDR-Cubemap-IBL
 '
 ' LIGHT_ENV_HDR(pfad$ [, intensitaet]) laedt ein equirectangulares .hdr-Panorama
 ' und berechnet einmalig die IBL-Maps (Irradiance + Prefilter + BRDF-LUT). Der

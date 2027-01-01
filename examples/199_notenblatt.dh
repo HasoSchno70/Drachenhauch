@@ -1,8 +1,7 @@
 ' ============================================================
-'  DRACHENHAUCH -- Notenblatt (Weg B, der dritte der vier fehlenden Editoren)
+'  DRACHENHAUCH -- Notenblatt
 ' ============================================================
-'  Komponieren in Notensatz-Darstellung wie im Qt-Notenblatt-Editor dhscore
-'  (docs/score-editor.md), aber IN Drachenhauch: fuenf Linien je Spur,
+'  Komponieren in Notensatz-Darstellung (docs/score-editor.md): fuenf Linien je Spur,
 '  Violin- oder Bassschluessel, Hilfslinien, Vorzeichen, Haelse, Faehnchen,
 '  Balken, Pausen, Bindeboegen, Fingersatz, Staccato. Oben die Werkzeuge
 '  (Dauer, Vorzeichen, Modus, Tempo), links je Spur Name, Schluessel und

@@ -24,10 +24,10 @@ project), and a `.dhstudio` or `.dhform` in the project tree opens in the
 studio. The studio replaces the former form designer (until 2026.45). The
 IDE's start screen offers it right after the intro ("Modern – the Studio").
 
-**Status: stage 4.** Projects with several windows, modules and classes,
+**What it can do.** Projects with several windows, modules and classes,
 events and a code field per method; starting, building and errors shown at
 the method they belong to; timers, menus, dialogs that wait, images and a
-debugger. On top of that custom controls and databases in the project.
+debugger. On top of that custom controls, databases and reports in the project.
 
 ## The user interface
 

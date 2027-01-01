@@ -136,4 +136,4 @@ Solid-Detection wird beim ersten Aufruf pro Map gecached — kein wiederholtes P
 
 ## In der nativen Runtime (dhrt)
 
-`tile_collide` laeuft nativ (immer dabei) und ist **bit-identisch** zu den Python-Pfaden — der Achsen-Sweep (`TILE_SWEEP_X/Y`) inkl. Tile-Snapping und Solid-Detection wurde 1:1 portiert.
+`tile_collide` laeuft nativ (immer dabei), samt Achsen-Sweep (`TILE_SWEEP_X/Y`), Tile-Snapping und Solid-Detection.

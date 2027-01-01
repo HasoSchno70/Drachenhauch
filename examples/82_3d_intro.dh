@@ -1,4 +1,4 @@
-' 82_3d_intro.dh -- 3D mit dem g3d-Modul (NUR native Runtime: F6 / --native).
+' 82_3d_intro.dh -- 3D mit dem g3d-Modul.
 '
 ' Zeigt Kamera, Boden-Gitter, gefuellte + Drahtgitter-Koerper, Linien und ein
 ' 2D-HUD ueber der Szene. Kamera kreist langsam um den Ursprung.

@@ -6,7 +6,7 @@ The 3D counterpart to [`physics2d`](module-physics2d.md) — and the big
 difference from the [`physics`](module-physics.md) module, which only provides stateless
 collision maths: here real dynamic bodies are simulated.
 
-> **Native runtime only** (`dhrt` / F6 in the editor). The `PHYS_WORLD` holds the
+> The `PHYS_WORLD` holds the
 > simulation pipeline; individual bodies are addressed via an **integer index**
 > (the return value of `PHYS3D_ADD_*`). The type is also called
 > `PHYS3D_WORLD` (like `PHYS2D_WORLD`); `DIM w AS PHYS3D_WORLD` is the same.

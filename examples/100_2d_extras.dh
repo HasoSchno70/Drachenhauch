@@ -1,5 +1,5 @@
 ' 100_2d_extras.dh -- 2D-Extras (Batch 1): dicke Linien, runde Rechtecke,
-' Gradienten, Splines. Grafik laeuft nur nativ in dhrt (F6 / --native).
+' Gradienten, Splines.
 
 SCREEN(640, 400, "2D-Extras", 1)
 

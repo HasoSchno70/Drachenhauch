@@ -128,8 +128,7 @@ pub const GEDULDET: &[(&str, &str)] = &[
     ("ERROR_TRACE$", "allzweck-roadmap.md: WP F, ausdruecklich gestrichen"),
     ("NAME", "CLAUDE.md: Platzhalter in der Builtin-Anleitung (`NAME(a, b [, c])`)"),
     ("BITAND", "builtins-core.md/stolpersteine.md: als ENTFERNT beschrieben (heute der Operator BAND)"),
-    ("DECLARE_GLOBAL_SLOT", "entwurf-maschinencode.md, PERFORMANCE.md: Bytecode-Opcode, kein Builtin"),
-    ("DECLARE_GLOBAL_CONST_SLOT", "PERFORMANCE.md: Bytecode-Opcode, kein Builtin"),
+    ("DECLARE_GLOBAL_SLOT", "entwurf-maschinencode.md: Bytecode-Opcode, kein Builtin"),
 ];
 
 /// Bibliotheken in Drachenhauch, deren SUBs und FUNCTIONs das Handbuch wie
@@ -535,39 +534,17 @@ pub fn konstanten(ordner: &Path) -> Vec<Befund> {
 /// ein Link verspricht "hier kannst du hinspringen".
 pub const GEDULDETE_PFADE: &[(&str, &str)] = &[
     ("examples/197_form_designer.dh", "Form-Designer, 2026-11-10 entfernt (das Studio ersetzt ihn) -- nur noch in Entwuerfen genannt"),
-    ("drachenhauch/interpreter.py", "Tree-Walker, mit Stufe B entfernt -- nur in historischen Notizen"),
     ("drachenhauch/parser.py", "Python-Parser, 2026-08-19 entfernt (Stufe C) -- nur noch im Entwurf genannt"),
-    ("drachenhauch/ast_nodes.py", "AST-Knoten des Python-Parsers, mit ihm entfernt"),
-    ("tests/test_rust_parser_parity.py", "Parity gegen den entfernten Python-Parser"),
     ("drachenhauch/serialize.py", "Python-Bytecode-Serializer, mit Stufe B entfernt"),
     ("drachenhauch/vm.py", "Python-Bytecode-VM, mit Stufe B entfernt"),
-    ("drachenhauch/export.py", "Python-Export, von dhrts Bundler abgeloest"),
-    ("drachenhauch/modules/gui.py", "Modul-Implementierung, in Rust reimplementiert"),
-    ("drachenhauch/modules/ui.py", "Modul-Implementierung, in Rust reimplementiert"),
-    ("tests/test_modules_gui.py", "Test der entfernten Python-Module"),
-    ("tests/test_rust_compiler_parity.py", "Paritaets-Test gegen den entfernten Python-Compiler"),
-    ("gb_native/src/broadphase.rs", "PyO3-Helfer-Crate, nach physics.rs portiert und entfernt"),
-    ("drachenhauch/modules/x.py", "Platzhalter in einer Anleitung, kein echter Pfad"),
-    ("examples/NN_gui.dh", "Platzhalter (NN = laufende Nummer), kein echter Pfad"),
     ("/program.dh", "virtueller Pfad im WASM-Dateisystem des Web-Playgrounds"),
     ("web/program.dh", "virtueller Pfad im WASM-Dateisystem des Web-Playgrounds"),
-    ("modules/ecs_py.py", "Python-ECS, mit Stufe B entfernt -- nur in historischen Notizen"),
-    ("rust/build.py", "Cython/PyO3-Build, mit Stufe B entfernt -- nur in historischen Notizen"),
-    ("drachenhauch/lsp/features.py", "Python-Sprachserver, 2026-09-06 durch `dhrt lsp` abgeloest (Weg A)"),
-    ("drachenhauch/lsp/server.py", "Python-Sprachserver, 2026-09-06 durch `dhrt lsp` abgeloest (Weg A)"),
-    ("tests/test_lsp_features.py", "Test des entfernten Python-Sprachservers"),
-    ("tests/test_lsp_server.py", "Test des entfernten Python-Sprachservers"),
     ("tools/gen_builtin_prosa.py", "Prosa-Generator, 2026-09-06 durch `dhrt doku prosa` abgeloest"),
     ("tools/pruef_docs.py", "Doku-Pruefer, 2026-09-06 durch `dhrt pruef bloecke` abgeloest"),
     ("tools/pruef_doku_aussagen.py", "Doku-Pruefer, 2026-09-06 durch `dhrt pruef` abgeloest"),
     ("tests/test_dhrt_call.py", "2026-09-16 nach tests/pruef/werkzeugkette/dhrt_call.dhtest umgezogen"),
-    ("tests/test_dhrt_werkzeuge.py", "2026-09-16 nach tests/pruef/werkzeugkette/dhrt_werkzeuge.dhtest umgezogen"),
     ("vscode-drachenhauch/build_grammar.py", "Grammatik-Generator, 2026-09-06 durch `dhrt doku grammatik` abgeloest"),
     ("drachenhauch/doku.py", "Quelltext-Referenz, 2026-09-06 durch `dhrt doku referenz` abgeloest"),
-    ("tests/test_ide.py", "IDE-Tests, bis Stufe 38 (2026-09-13) nach tests/pruef/werkzeug_ide*.dhtest gezogen"),
-    ("tests/test_pilot_tracker.py", "Tracker-Pilot, in Stufe 40 (2026-09-13) nach tests/pruef/werkzeuge/werkzeug_tracker.dhtest gezogen"),
-    ("tests/test_pilot_rechnungen.py", "Rechnungen-Pilot, in Stufe 41 (2026-09-13) nach tests/pruef/werkzeuge/werkzeug_rechnungen.dhtest gezogen"),
-    ("tests/test_pilot_sprite_auswahl.py", "Sprite-Pilot, in Stufe 43 (2026-09-13) nach tests/pruef/werkzeuge/werkzeug_sprite.dhtest gezogen"),
 ];
 
 /// Alle Dateien und Verzeichnisse des Repos (ohne target/, __pycache__,
@@ -1515,11 +1492,11 @@ mod tests {
         std::fs::create_dir_all(dir.join("rust")).unwrap();
         std::fs::write(dir.join("rust/build_wasm.py"), "").unwrap();
         std::fs::write(dir.join("docs/probe.md"),
-            "[tot](drachenhauch/gibtsnicht.py)\n[lebt](rust/build_wasm.py)\n[ordner](docs/)\n[mit Zeile](rust/build_wasm.py:114)\n[netz](https://example.invalid/x.py)\n`drachenhauch/interpreter.py` ist geduldet\n[klick](drachenhauch/interpreter.py) nicht als Link\n").unwrap();
+            "[tot](drachenhauch/gibtsnicht.py)\n[lebt](rust/build_wasm.py)\n[ordner](docs/)\n[mit Zeile](rust/build_wasm.py:114)\n[netz](https://example.invalid/x.py)\n`drachenhauch/vm.py` ist geduldet\n[klick](drachenhauch/vm.py) nicht als Link\n").unwrap();
         let f = pfade(&dir, &dir.join("docs"), Some(&["probe.md".to_string()]));
         assert_eq!(f.len(), 2, "{:?}", f);
         assert!(f[0].2.contains("gibtsnicht.py"));
-        assert!(f[1].2.contains("interpreter.py"));
+        assert!(f[1].2.contains("/vm.py"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

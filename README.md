@@ -227,7 +227,6 @@ Full documentation lives in [docs/en/](docs/en/README.md) — the English transl
 - **[Command names](docs/en/builtins-namen.md)** — how commands are named (`IMAGE_LOAD`, `KEY_DOWN`, `FILE_EXISTS`, `TIME_NOW` …), the recommended way per area, and the new names for the old ones; the old ones keep working
 - **[Standard built-ins](docs/en/builtins-core.md)** — math, strings, maps, file I/O, …
 - **[Graphics built-ins](docs/en/builtins-grafik.md)** — native runtime (dhrt/raylib), Z-layers, sprite atlas, asset preloader
-- **[Performance](docs/intern/PERFORMANCE.md)** (German) — benchmark numbers + optimizations shipped (spec ops, inline caches, typed arrays, ECS bulk ops, …)
 - **Modules** — 57 of them, [table below](#modules)
 - **[IDE](docs/en/ide.md)** — the development environment, written in Drachenhauch itself: tabs, project tree, completion, help on the word, snippets, multi-cursor, folding, split view, project-wide refactorings, **debugger** (incl. conditional breakpoints), **profiler**, git blame/diff, manual in a window, welcome page with an example gallery
 - **[Drachenhauch Studio](docs/en/studio.md)** (`studio/studio.dh`) — GUI applications in the style of Xojo: window designer with alignment guides, inspector, navigator, code per event, layout containers, custom controls, databases with queries, reports (PDF, print, preview), menus, timers, images, dialogs, project templates, German and English interface, projects in two languages, start/build/debug; example projects `examples/studio/rechnungen/` and [Kuehlschrank-Drachenhauch](https://github.com/HasoSchno70/Kuehlschrank-Drachenhauch) (a fridge manager with 13 windows and 5 custom controls, its own repository)
@@ -282,11 +281,10 @@ Full documentation lives in [docs/en/](docs/en/README.md) — the English transl
 
 | Module | What for |
 |---|---|
-| `g3d` | 3D: camera, models (OBJ/GLTF), skeletal animation, PBR, HDR IBL, shadows, normal maps, picking — see [graphics built-ins](docs/en/builtins-grafik.md) |
 | [`particles`](docs/en/module-particles.md) | particle emitters with gravity, colour gradient over lifetime, five render modes |
 | [`imgfx`](docs/en/module-imgfx.md) | scale, rotate, flip, tint images — including a crisp mode for pixel art |
 | SVG | `LOADIMAGE("logo.svg")`, `IMAGE_FROM_SVG` — drawn at any size, an SVG is rasterised again and stays sharp; fonts too are baked at the size they appear — see [graphics built-ins](docs/en/builtins-grafik.md) |
-| [`g3d`](docs/en/module-g3d.md) | 3D: camera, primitives, models, skeletal animation, lights, shadows, PBR |
+| [`g3d`](docs/en/module-g3d.md) | 3D: camera, primitives, models (OBJ/GLTF), skeletal animation, lights, shadows, PBR, HDR IBL, normal maps, picking |
 | [`audio`](docs/en/module-audio.md) | on **Kira**: channels, buses, real-time effects (filter/reverb/delay/distortion/compressor/EQ), synthesis, sampler, `.mod`/`.xm` playback, seeking through music (`AUDIO_MUSIC_SEEK`), spatial audio, sample-accurate clock. [Modulators](docs/en/module-audio-modulatoren.md) keep running on the audio thread even when the frame rate drops |
 
 **User interface**
@@ -355,7 +353,7 @@ itself.
 | Instruments | 18 ready-made ones with envelope, vibrato and detune, all editable; every note may bring its own instrument |
 | Editing | volume, portamento and effect per note; block selection with copy, transpose, interpolate; mute/solo and a mixer fader per channel; undo across the whole song |
 | Playback | on an audio clock, not frame-driven — sixteenths stay in time even when the frame rate wobbles |
-| Output | song JSON (the same as the former Qt version's), WAV with stereo and Amiga panning, DH code as a standalone player |
+| Output | song JSON, WAV with stereo and Amiga panning, DH code as a standalone player |
 
 ### Web playground
 
@@ -428,11 +426,11 @@ Pipeline: **source → preprocessor → lexer → parser → compiler → VM**; 
 | 2D | primitives, text, images, input; z-layers, sprite atlas, render targets, blend modes, procedural textures |
 | 3D | camera + primitives ([demo](examples/82_3d_intro.dh)), OBJ/GLTF models, procedural meshes up to heightmap terrain, **skeletal animation** for rigged GLTF/IQM ([demo](examples/108_skeletal_anim.dh)), billboards, ray hits and mouse picking — on real surfaces, not just bounding volumes ([demo](examples/151_picking_flaechen.dh)) |
 | Lighting | physically based (Cook-Torrance), up to 4 lights, `MODEL_PBR` for metalness and roughness ([demo](examples/95_pbr.dh)); emissive glow ([demo](examples/110_emissive_glow.dh)), PCF shadows ([demo](examples/93_shadows.dh)), normal maps ([demo](examples/94_normalmap.dh)), depth fog ([demo](examples/92_fog.dh)) and environment light — analytical ([demo](examples/96_ibl.dh)) as well as real HDR cubemap IBL ([demo](examples/99_ibl_hdr.dh)) |
-| Sound | **Kira** on its own audio thread (replaced raylib audio on 2026-06-13): sounds, music, `.mod`/`.xm` through a pure-Rust player |
+| Sound | **Kira** on its own audio thread: sounds, music, `.mod`/`.xm` through a pure-Rust player |
 | Interface | `gui` with 34 retained-mode widget kinds (themes, dragging, z-order, focus, FUNCREF callbacks) and `ui` in immediate mode |
 | Frame and loop | game loop (`DELTA`/`FPS`/`SETFPS`), GPU shaders and post-processing (`SHADER_LOAD`/`POSTFX`), TTF fonts ([demo](examples/87_ttf_fonts.dh)), gamepad |
 | Recording input | `AUTOMATION_RECORD`/`PLAY` for attract mode, replayable bug reports and automated playtests ([docs](docs/en/automation.md), [demo](examples/153_automation.dh)) |
-| Modules | **all of them** — including the formerly Python-only ones: `regex`, `tiled`, `tile_collide`, `controller`, extended `audio`; plus feature-gated `db` (rusqlite), `net`, `mqtt`, `html` (ureq) and the hardware side `serial`, `firmata`, `usb`, `wifi`, `bt` |
+| Modules | **all of them** — always included `regex`, `tiled`, `tile_collide`, `controller`, extended `audio`; plus feature-gated `db` (rusqlite), `net`, `mqtt`, `html` (ureq) and the hardware side `serial`, `firmata`, `usb`, `wifi`, `bt` |
 | Shipping | `dhrt --export file.dh` (or Ctrl+F6 in the IDE) bundles bytecode + `assets/` into a standalone `.exe`, with the smallest runtime that has every command the program calls (16 MB without a window, 35 MB for a game; `--voll` for the full one) |
 
 Only the build script still needs Python. The heavier modules come in with
@@ -455,7 +453,7 @@ rust/drachenhauch_runtime/target/release/dhrt test tests/pruef
 
 Checks live in **test collections** (`tests/pruef/*.dhtest`, format in [docs/en/werkzeuge.md](docs/en/werkzeuge.md)): per case a program and its expected output, plus image probes, WAV probes, attached files, and real keyboard and mouse recordings for the tools and the IDE. Every case runs as its own `dhrt` process; whatever needs a window or sound skips itself when there is none. On top of that come Rust `#[test]`s (`cargo test` in `rust/drachenhauch_runtime`).
 
-**CI** builds `dhrt` itself on every push and runs the collections on Windows (with graphics), Linux and macOS (without graphics); in addition, a `cargo check` on all three systems proves the Rust core compiles platform-independently. Until 2026-09-20 all of this ran through pytest — the Python tests were deleted along with the Python part, and whatever lasting thing they checked now lives in collections.
+**CI** builds `dhrt` itself on every push and runs the collections on Windows (with graphics), Linux and macOS (without graphics); in addition, a `cargo check` on all three systems proves the Rust core compiles platform-independently.
 
 ## License
 

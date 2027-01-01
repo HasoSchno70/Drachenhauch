@@ -253,7 +253,6 @@ END FUNCTION
 DIM teile AS INTEGER
 DIM eigene AS INTEGER
 FOR i = 0 TO LEN(roh) - 1
-    IF INSTR(roh[i], "_smoketest") >= 0 THEN CONTINUE
     IF eigenesModul(ordner + "/" + roh[i]) THEN
         eigene = eigene + 1
         CONTINUE

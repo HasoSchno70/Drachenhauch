@@ -240,7 +240,7 @@ Gemessen, nicht vermutet — Zahlen aus `stolpersteine.dh` vom 16.08.2026.
    wie viele; `--mit-daten` nimmt eine vorbereitete Datenbank ausdrücklich
    doch mit. Und er **räumt** seinen `_dist`-Ordner, aber nur den selbst
    gewählten und nur wenn darin eine Exe mit unserem Payload liegt.
-   → [docs/rust-runtime.md](../../docs/rust-runtime.md#schritt-7-standalone-export-dhrt---export--ide)
+   → [docs/rust-runtime.md](../../docs/rust-runtime.md#standalone-export-dhrt---export--ide)
 
 ### Offen
 

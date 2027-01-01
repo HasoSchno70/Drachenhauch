@@ -1,4 +1,4 @@
-' 92_fog.dh -- Tiefen-Fog fuer beleuchtete Szenen (native-only, F6)
+' 92_fog.dh -- Tiefen-Fog fuer beleuchtete Szenen
 '
 ' LIGHT_FOG(farbe, dichte) -- exponentieller Fog fuer MODEL_LIT-Modelle.
 '   dichte 0 = aus; ferne Objekte verblassen zur Fog-Farbe (Tiefe/Stimmung).

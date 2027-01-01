@@ -1,6 +1,6 @@
 # Modul `regex`
 
-Python-kompatibles Regex-Matching mit Pattern-Cache. Praktisch fuer Text-Verarbeitung, Score-Parser, Save-File-Migration, Chat-Filter, Highscore-Listen, alles wo `INSTR` zu schwach wird.
+Regulaere Ausdruecke in der Schreibweise von Python, einmal uebersetzt und gemerkt. Praktisch fuer Text-Verarbeitung, Score-Parser, Save-File-Migration, Chat-Filter, Highscore-Listen, alles wo `INSTR` zu schwach wird.
 
 ```basic
 IMPORT "regex"
@@ -22,7 +22,7 @@ IMPORT "regex"
 
 ## Pattern-Syntax
 
-Die Patterns sind **Python-Regex** (`re`-Modul). Die wichtigsten Bausteine:
+Die Muster folgen der Schreibweise von Pythons `re`. Die wichtigsten Bausteine:
 
 | Pattern | Bedeutung |
 |---|---|
@@ -161,9 +161,9 @@ END IF
 
 ## Edge-Cases
 
-- **Pattern ungueltig:** Wenn das Pattern Regex-Sicht ungueltig ist (z.B. unbalanced Klammern), wirft `regex` einen `DHRuntimeError` mit der Python-Fehlermeldung.
+- **Ungueltiges Muster:** Ist das Muster kein gueltiger regulaerer Ausdruck (z.B. eine Klammer ohne Gegenstueck), ist das ein Laufzeitfehler, der die Stelle nennt.
 - **Leerer Text:** `REGEX_FIND("", ".*")` matched (das `.*` matcht den leeren String). `REGEX_FIND("", "x")` liefert `""`.
-- **REGEX_SPLIT mit Pattern, das den Anfang matcht:** liefert leeren ersten String. Standard-Python-Verhalten.
+- **REGEX_SPLIT mit Pattern, das den Anfang matcht:** liefert leeren ersten String.
 
 ## In der nativen Runtime (dhrt)
 

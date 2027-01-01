@@ -1,87 +1,29 @@
-# Native Rust-Runtime (raylib) — Migration
+# Die Laufzeit `dhrt` im Einzelnen
 
-> **⚠️ Lesehinweis (Stufe B).** Dieses Dokument beschreibt die Migration *und*
-> verweist vielfach auf die damalige Verifikation „bit-identisch zu den
-> Python-Pfaden" (Tree-Walker / Python-VM / Cython-VM) und auf
-> `interpreter.py`/`vm.py`/`serialize.py`. Diese Python-Pfade und -Dateien sind
-> **alle entfernt** — `dhrt` ist heute die **einzige** Runtime und kompiliert den
-> Quelltext selbst. Korrektheit sichern jetzt die **Pruefsammlungen**
-> (`tests/pruef/*.dhtest`, `dhrt test tests/pruef`) + Rust-`#[test]`s. Die „bit-identisch"-Stellen unten sind also historische
-> Port-Verifikations-Notizen, kein aktueller Mehr-Pfad-Zustand.
+`dhrt` ist Lexer, Parser, Compiler und VM in einem Programm, geschrieben in
+Rust mit raylib und Kira. Diese Seite geht Bereich für Bereich durch, was es
+tut und wie es gebaut ist. Den kürzeren Überblick gibt
+[Wie dhrt gebaut ist](architektur.md).
 
-Das Ziel war zunächst bescheiden: ein **vierter** Ausführungspfad neben
-Tree-Walker, Python-VM und Cython-VM — eine **native Rust-Runtime**, die
-denselben Bytecode ausführt und (später) Grafik über **raylib** rendert. Die
-Python-Toolchain (Lexer → Parser → Compiler) sollte unverändert bleiben, Rust
-nur die Ausführung des kompilierten `Module`s übernehmen. Am Ende blieb von
-den vier Pfaden genau einer übrig, und der bringt sein Frontend selbst mit.
+> **Lesehinweis.** Der Text ist mit der Laufzeit gewachsen. Wo „bit-identisch“
+> steht, wurde damals gegen die Python-Fassung verglichen; die gibt es nicht
+> mehr, und heute sichern die Prüfsammlungen (`dhrt test tests/pruef`) und
+> Rust-`#[test]`s das Verhalten.
 
-## Migrationsplan (inkrementell, nichts wegwerfen)
+## Module und ihre Cargo-Features
 
-1. **Bytecode-Format einfrieren/serialisieren** — `.dhc` schreiben (Python) +
-   lesen (Rust). ✅ *erledigt (Spike)*
-2. **Rust-VM-Kern** — Dispatch-Schleife + Skalar-Ops + Control-Flow. Test:
-   Konsolen-Programme, `stdout == Python-VM`. ✅ *erledigt (Spike)*
-3. Strings/Arrays/Maps/Structs in Rust nachziehen (echte Rust-Typen statt
-   geboxt — die Typ-Strenge von Drachenhauch hilft). ✅ *erledigt*
-4. raylib einbinden, Grafik-Builtins nach Rust. ✅ *erledigt (Core-2D)*
-5. Module portieren (gui/ui/physics …). ✅ *erledigt — ALLE Module nativ inkl.
-   ui (komplett, mit UI_TABLE) + gui (komplett, mit GUI_TABLE + Callbacks)*
-6. 3D-Builtins auf raylibs Mesh/Kamera-API. ✅ *Core-Primitive erledigt (`g3d`)*
-7. Editor: „Export → native Exe bundeln". ✅ *erledigt (Bytecode + Assets in
-   eine standalone `.exe` gebündelt — siehe unten)*
+Schwere Module hängen an einem Cargo-Feature, damit ein exportiertes Programm
+schlank bleibt.
 
-**Dev-Run-Loop** (quer zu den Schritten): `dhrt run <datei.dh>` — ein
-Befehl, der die Quelle selbst uebersetzt und ausfuehrt. ✅ *erledigt* (siehe
-unten; bis 2026-09-21 gab es davor noch den Python-Starter `dhrun.py`).
-
-## Offen / nächste Schritte (Stand 2026-06-01)
-
-Schritte 1–6 fertig; zusätzlich nativ: **Audio inkl. echter FFT** (`AUDIO_FFT`),
-**Game-Loop** (`DELTA`/`FPS`/`SETFPS`/`SET_FULLSCREEN`/`SETWINDOWTITLE`/
-`SAVESCREENSHOT`; raylibs eigenes Bildschirmfoto auf F12 ist abgeschaltet, F12 gehört dem Programm), **Shader/Post-Processing** (`SHADER_LOAD`/`SET`/`SET2`/`SET3`/
-`POSTFX`, CRT/Bloom/Vignette), **TTF-Fonts** (`LOADFONT`/`SETFONT`/
-`TEXT_SPACING`). Die native Runtime deckt damit ein komplettes
-2D/3D-Spiel mit Sound, Menüs/Tabellen und GPU-Effekten ab.
-
-**Lohnende nächste Hebel (raylib bietet noch mehr):**
-- **3D-Stack vollständig:** Modelle, GenMesh inkl. Heightmap, Texturen,
-  **Normal-Maps**, **PBR + analytisches IBL** (`LIGHT_ENV`) **+ echtes
-  HDR-Cubemap-IBL** (`LIGHT_ENV_HDR`), Billboards, Ray-Kollision/Picking,
-  Beleuchtung, **Fog**, **Schatten**, **Kamera-Modi** — siehe unten.
-- 2D-Politur **erledigt (2026-06-04):** 2D-Extras (`LINEW`/`BOXROUND`/`RECTROUND`/
-  `GRADIENTV`/`GRADIENTH`/`SPLINE`, dual-path), Blend-Modes (`BLEND_MODE`, nativ),
-  prozedurale Texturen (`GENTEX_PERLIN`/`GRADIENT`/`CHECKED`/`COLOR`, nativ),
-  Clipboard + Drag&Drop (`CLIPBOARD_GET/SET`, `FILES_DROPPED`/`FILE_DROPPED`,
-  nativ), **Render-Targets** (`RENDERTARGET_NEW`/`BEGIN`/`END`/`DRAW`, dual-path —
-  dhrt: eigener Command-Buffer pro Target, beim FLIP vor der Hauptszene auf die
-  RenderTexture gerendert). Sound-Pan existiert bereits (`AUDIO_PAN`). Demos
-  `examples/100_2d_extras.dh`, `101_blend_gentex.dh`, `102_render_target.dh`.
-- **Noch offen (klein):** Sound-Aliase (`LoadSoundAlias`, ueberlappende Wiedergabe
-  desselben Sounds); Render-Target-Trails (aktuell pro Frame transparent gecleart).
-
-**Voll-Native-Portierung (laufend):** Ziel ist, ALLE Module nativ zu machen,
-sodass nur die Editoren Python brauchen. Schwere/optionale Module sind dabei
-feature-gated (Standard-`.exe` bleibt schlank).
-
-- **Phase 1 — ERLEDIGT (Spiel-Logik, always-on):** `regex` (Crate `regex`,
+- **Spiel-Logik (immer dabei):** `regex` (Crate `regex`,
   Pattern-Cache, `\1`→`${1}`-Replacement-Übersetzung), `tiled` (TILED_*, 36 —
   JSON-Loader via serde_json, Properties, Objekte, Bulk-Ops inkl. Flood-Fill),
   `tile_collide` (TILE_*, 4 — Box-Sweep-Port), `controller` (CHAR_*, 24 —
-  Platformer-Physik). Alle bit-identisch zu den Python-Pfaden verifiziert
+  Platformer-Physik). Geprüft
   (`tiled`/`tile_collide`/`controller` gegen `examples/levels/level1.json`,
   `examples/77_tiled_platformer.dh` rendert nativ).
-- **Phase 2 — ERLEDIGT (erweitertes `audio`, `graphics`-Gate):** AUDIO_* (27 —
-  Mixer-Lifecycle, Channel-Playback mit Volume/Pan/Pause/Resume/Stop,
-  Music-Streaming mit Volume/Position/Queue, Ton-Generierung AUDIO_TONE/
-  AUDIO_NOISE via In-RAM-WAV → `new_wave_from_memory`/`new_sound_from_wave`).
-  Funktional (Audio gehoert nicht zur bit-identischen Garantie). SOUND/
-  AUDIO_CHANNEL = INTEGER-Handles; raylib hat keine eigenstaendigen Mixer-Channels, daher
-  steuert ein „Channel" die Wiedergabe genau seines Sounds (Volume per Handle
-  getrackt, da raylib keinen Getter hat). Fade/loops=N werden vereinfacht
-  (raylib kann das nicht direkt). *(Stand 2026-06-01, also vor dem
-  Backend-Wechsel: seit dem 13.06. laeuft Audio auf Kira, und dort sind
-  Fades native Tweens und `loops=N` in der `AUDIO_*`-Familie umgesetzt.)*
+- **Erweitertes `audio` (Feature `graphics`):** siehe den nächsten Abschnitt
+  und [module-audio.md](module-audio.md).
 
 ### Audio-Backend: Kira (cpal) — loeste 2026-06-13 raylib-Audio ab
 
@@ -109,10 +51,9 @@ geleakt (`Box::into_raw` → `'static`-Borrow fuer den Player) und vom Sound im
 `Drop` wieder freigegeben (Player zuerst fallen lassen, dann `Box::from_raw`).
 Stream-Formate (ogg/mp3/wav/flac) streamen via Kira von Platte.
 
-Naheliegende Ausbauten dank Kira (Mixer-Tracks/Effekte): **Busse**
-(SFX-/Musik-Master getrennt) und **Echtzeit-Effekte** (Filter/Reverb/Delay als
-neue Builtins, z.B. fuer SID-Charakter ohne Buffer-Bake).
-- **Phase 3 — ERLEDIGT (Daten/Netz, feature-gated):**
+Mixer-Busse und Echtzeit-Effekte beschreibt [module-audio.md](module-audio.md).
+
+- **Daten und Netz (je ein Feature):**
   - `db` (DB_*, 17, Feature `db` → `rusqlite` bundled): SQLite, `?`-Binding,
     DB_QUERY laedt Zeilen eager (vermeidet self-referenzielle Cursor). DB_CONN/
     DB_RESULT = INTEGER-Handles. **Bit-identisch** verifiziert (CRUD, rowid,
@@ -127,7 +68,7 @@ neue Builtins, z.B. fuer SID-Charakter ohne Buffer-Bake).
   - **Cargo-Features:** `db`/`net`/`http` + Aggregat `full`. `build_runtime.py`
     baut Standard-Dev `graphics db net http` (`--no-data` laesst sie weg).
     Wenn ein Feature fehlt, liefert der Builtin den „nicht verfuegbar"-Fehler.
-- **Phase 4 — ERLEDIGT (Hardware/IoT, feature-gated):**
+- **Hardware (je ein Feature):**
   - `serial` (SERIAL_*, 10, Feature `serial` → `serialport`): RS-232/USB-COM.
     Ports/Open/Read/Write/Readline/Available/Flush/Timeout. Nativ COM1 erkannt.
   - `usb` (USB_*, 9, Feature `usb` → `hidapi`): HID. List/Open/Open_Path/Read/
@@ -135,7 +76,7 @@ neue Builtins, z.B. fuer SID-Charakter ohne Buffer-Bake).
   - `wifi` (WIFI_*, 8, Feature `wifi`, Windows via `netsh wlan`, Linux via
     `nmcli`, macOS via `networksetup`/`airport`): Available/Current/Signal/
     Scan/Connect/Disconnect/Profiles/Delete. Windows-Zweig verifiziert;
-    Linux/macOS neu (2026-07, Cross-Platform-Migration Phase 3) und NICHT
+    Linux/macOS (seit 2026-07) NICHT
     auf echter Hardware getestet, siehe docs/module-wifi.md.
   - `bt` (BT_*, 8, Feature `bt` → `btleplug`+`tokio`): BLE, async->sync ueber
     globale tokio-Runtime (block_on pro Aufruf). Scan/Connect/Services/
@@ -177,11 +118,7 @@ Beide blockieren nicht (`severity:"warning"`), beide zeigen im Editor als Marker
   (Zustand je `Ctx`, also automatisch pro Funktion getrennt), Tests
   `tests/pruef/werkzeugkette/dhrt_check.dhtest`.
 
-**Voll-Native-Portierung KOMPLETT (2026-06-03):** alle 12 zuvor Python-only-
-Module laufen jetzt nativ in dhrt. Nur die Editoren brauchten damals noch
-Python (seit 2026-09-21 auch sie nicht mehr).
-
-### Echtes HDR-Cubemap-IBL (`LIGHT_ENV_HDR`) — erledigt
+### Echtes HDR-Cubemap-IBL (`LIGHT_ENV_HDR`)
 
 Ersetzt die analytische `LIGHT_ENV`-Näherung durch echte Environment-Maps aus
 einem `.hdr`. Port von raylibs `shaders_basic_pbr` / learnopengl-IBL, rein über
@@ -247,15 +184,12 @@ dhrt run examples\30_shapes.dh
 ```
 
 `dhrt` bringt sein eigenes Frontend mit (preprocess → lex → parse → compile →
-VM, alles in Rust) — **kein Python, keine `.dhc` auf der Platte**. Gestartet
+VM, alles in Rust) — **keine `.dhc` auf der Platte**. Gestartet
 wird im Verzeichnis der Quelldatei (damit relative Asset-Pfade wie
 `LOADIMAGE("assets/…")` stimmen); den Ort des Aufrufers hinterlegt `dhrt` als
 `DHRT_START_DIR`. Argumente fürs Programm stehen hinter `--`
 (`dhrt run spiel.dh -- level2`); `dhrt run --bilder N datei.dh` beendet das
 Programm nach N Bildern von selbst. `dhrt datei.dh` ohne `run` tut dasselbe.
-
-Bis 2026-09-21 gab es davor den Python-Starter `dhrun.py` (`--native`); er ist
-mit der Python-Werkzeugkette entfernt.
 
 **In der IDE** (`dhrt run ide/ide.dh`, siehe [ide.md](ide.md)): F5 startet
 das Programm als eigenen `dhrt run`-Prozess; Output und Laufzeitfehler
@@ -345,13 +279,10 @@ darum genügen für zusammengesetzte Meldungen die Teile (`{} -- Aufruf: {}`,
 Die IDE und das Studio setzen `DHRT_LANG` auf die Sprache ihrer Oberfläche;
 die folgt ohne Einstellung der Laufzeit, also dem System.
 
-## Schritt 1: `.dhc`-Serialisierung
+## `.dhc`-Serialisierung
 
 Ein übersetztes Programm ist eine selbstbeschreibende JSON-Datei (`.dhc`).
-JSON ist für den Spike bewusst gewählt (debuggbar); ein kompaktes Binärformat
-ist später drop-in möglich. Anfangs schrieb sie die Python-Toolchain
-(`drachenhauch/serialize.py`); heute erzeugt `dhrt` sie selbst — ansehen lässt
-sie sich mit
+JSON ist bewusst gewählt: es lässt sich ansehen, mit
 
 ```
 dhrt --dumpbc <datei.dh>
@@ -377,13 +308,10 @@ bleiben, da `bool` in Python ein `int`-Subtyp ist und `1` ≠ `1.0` in Drachenha
 Code-Instruktionen: `[op:int, arg]`, `arg` mit demselben Encoding. Die Rust-VM
 weiß pro Opcode, welche Struktur `arg` hat (Index, Slot, Name, Tupel).
 
-**Noch nicht serialisierbar:** Laufzeit-Handles im const-Pool
-(IMAGE/SOUND/MAP/ARRAY/Instanzen). Diese kommen mit Schritt 3.
+## VM-Kern
 
-## Schritt 2: Rust-VM-Kern
-
-Standalone-Crate [`rust/drachenhauch_runtime/`](../rust/drachenhauch_runtime) (getrennt vom
-PyO3-Helper-Crate `rust/gb_native/`). Binary `dhrt`.
+Eigene Crate [`rust/drachenhauch_runtime/`](../rust/drachenhauch_runtime),
+Programm `dhrt`. Ohne Grafik baut sie allein mit Cargo:
 
 ```
 cd rust/drachenhauch_runtime
@@ -397,17 +325,17 @@ Arithmetik (ADD/SUB/MUL/DIV/MOD/POW/NEG/INT_DIV) inkl. der spezialisierten
 `_NN`-Opcodes, Vergleiche, Bitwise, Control-Flow (JUMP/JUMP_IF_*), User-Calls
 (CALL_USER/RETURN/RETURN_VOID), PRINT, HALT.
 
-**Bit-Identitäts-kritische Semantik** (1:1 aus `drachenhauch/vm.py`):
+**Bit-Identitäts-kritische Semantik**:
 - `_fmt`: `NIL`/`TRUE`/`FALSE`; float-ganzzahlig → `{:.1f}` (immer Fixpunkt,
   auch `1e16` → `10000000000000000.0`), nicht-ganzzahlig → Python-`repr` mit
   E-Notation-Schwelle (`decpt <= -4` oder `> 16`), nachgebaut über Rusts `{:e}`.
   Bit-identisch verifiziert für kleine (`1e-09`), normale und große Beträge.
-- DIV: int/int mit Rest 0 → int, sonst float; `b==0` wirft.
-- INT_DIV (`\`): Trunkierung Richtung 0 (= Rust `i64`-Division).
+- DIV (`/`): immer FLOAT; `b==0` wirft.
+- INT_DIV (`\`): rundet nach unten wie `FLOOR`, auch bei negativen Zahlen.
 - MOD: Ergebnis-Vorzeichen = Vorzeichen des Divisors (Python-Semantik).
 - integer-Coercion: float-ohne-Nachkomma OK, `bool` wirft.
 
-**Seit Schritt 3 zusätzlich:** Name-Globals (`DECLARE_NAME`/`DECLARE_CONST`),
+**Dazu:** Name-Globals (`DECLARE_NAME`/`DECLARE_CONST`),
 Tupel (`BUILD_TUPLE`/`UNPACK_TUPLE`/`BUILD_TUPLE_DYN`), `IN`, Slicing, Arrays
 (multidim, `LOAD/STORE_INDEX`, `DECLARE_ARRAY_*`), Maps, String-Index, OOP
 (`NEW_INSTANCE`, Felder, Member, Methoden, `LOAD_SELF`, Properties, Operator-
@@ -420,16 +348,10 @@ und eine **Registry pure/deterministischer Builtins** (`builtins.rs`): `STR$`,
 `TRIM$`/`SPLIT$`/`JOIN$`, `PADL$`/`PADR$`/`SPACE$`/`REPEAT$`/`HEX$`/`FORMAT$`,
 `RGB`, `MAP*`, `SORT`/`REVERSE`/`ARRAY_INDEXOF`, `RANGE`, Comprehension-Helfer.
 
-**Seit Schritt 4 zusätzlich:** `RND`/`RANDOMIZE`/`MILLIS`/`TIMER` (PRNG bzw.
-SystemTime — NICHT bit-identisch, per Definition).
+**Nicht bit-identisch, per Definition:** `RND`/`RANDOMIZE`/`MILLIS`/`TIMER` (Zufall bzw.
+Systemzeit).
 
-**Noch nicht im Kern:** Datei-I/O, ENUM/STATIC-Namespaces (deren const-Pool-
-Handles noch nicht serialisierbar sind), Module (`IMPORT` → Schritt 5),
-Bulk-Draws (`PLOTS`/`BOXES`/…), Layer/Atlas. *(Diese sind inzwischen alle
-implementiert — siehe die jeweiligen Schritte unten.)*
-
-**Coroutines/`YIELD` — nativ unterstützt (Frame-Snapshot):** Die Python-VMs
-treiben Coroutinen thread-basiert; die native Rust-VM nutzt stattdessen einen
+**Coroutines/`YIELD` (Frame-Snapshot):** Die VM nutzt einen
 **Frame-Snapshot** (keine OS-Threads → raylib-Main-Thread bleibt sicher,
 deterministisch per Konstruktion). `dispatch` liefert `Step::Return | Yield`;
 bei `YIELD_VALUE` (Opcode 115) wird der Frame (`ip`/`locals`/`stack`/
@@ -442,17 +364,10 @@ selbst eine Coroutine): nur der oberste Coroutine-Frame muss fortsetzbar sein,
 verschachtelte normale Calls laufen weiter rekursiv auf dem nativen Stack.
 `CORO_*`-Builtins laufen über `try_coro` (brauchen VM-State); `FOR EACH`/
 Comprehension über eine Coroutine drainen via `__comp_iter`. Verifiziert
-bit-identisch zu allen drei Python-Pfaden inkl. Standalone-`.exe`
+in der VM wie in der exportierten `.exe`
 ([examples/98_coroutines.dh](../examples/98_coroutines.dh)).
 
-### Validierung
-
-`stdout` der Rust-VM ist bit-identisch zur Python-VM (modulo OS-Newline:
-Python schreibt auf Windows `\r\n`, Rust `\n` — semantisch identisch).
-Verifiziert per Vollsweep: **30 Beispiele bit-identisch** (inkl. OOP, Arrays,
-Maps, Tupel, Strings, alle Benchmarks), 0 echte Mismatches.
-
-## Schritt 4: raylib-Grafik
+## Grafik (raylib)
 
 Grafik ist **feature-gated** (`graphics`, default aus): der pure VM-Kern baut
 ohne C-Toolchain. Mit Grafik wird raylib 6.2 über
@@ -477,15 +392,10 @@ Voraussetzungen (Windows): VS C++ Build Tools (liefern `cl.exe` + gebündeltes
 cmake), LLVM für `libclang.dll` (`winget install LLVM.LLVM`). `cl.exe` findet die
 `cc`-Crate automatisch; cmake-PATH und `LIBCLANG_PATH` setzt `build_runtime.py`.
 
-**Cross-Platform (Linux/macOS): experimentell, noch nicht auf echter Hardware
-verifiziert** — Entwicklung/CI laufen bisher ausschließlich unter Windows.
-`build_runtime.py` erkennt seit Kurzem das Betriebssystem und sucht auf
-Linux/macOS `cmake`/`clang` nur über `PATH` (Paketmanager-Installation
-vorausgesetzt: `apt install cmake clang libclang-dev` bzw.
-`brew install cmake llvm`), statt wie unter Windows feste Pfade abzusuchen.
-Das `wifi`-Feature bleibt vorerst Windows-only (`netsh`-basiert) — auf
-anderen Systemen baut es zwar mit, `WIFI_*`-Builtins scheitern aber zur
-Laufzeit mit einer klaren Fehlermeldung.
+**Linux und macOS:** `build_runtime.py` sucht `cmake`/`clang` dort über `PATH`
+(`apt install cmake clang libclang-dev` bzw. `brew install cmake llvm`). Die CI
+baut und prüft auf allen drei Systemen. `WIFI_*` arbeitet unter Windows mit
+`netsh`, unter Linux mit `nmcli`.
 
 ### Builtins ([`graphics.rs`](../rust/drachenhauch_runtime/src/graphics.rs))
 
@@ -518,7 +428,7 @@ werden. Farben sind `&HRRGGBB`-INTEGER → raylib `Color`.
 
 **Vordefinierte Globals:** Farben (`BLACK`/`WHITE`/`RED`/…), Tasten (`KEY_*` als
 SDL2-Keycodes, in `KEYPRESSED` auf raylib-Keys gemappt) und `PI` werden
-mit Python-identischen Werten vorregistriert (`register_default_globals`).
+vorregistriert (`register_default_globals`).
 
 ### Headless-Verifizierung
 
@@ -568,29 +478,26 @@ Verifiziert (visuell per Screenshot) an allen 7 IMPORT-freien Grafik-Beispielen:
 `39_textscroll`, `40_parallax`, `75_preloader` (LOAD_ASSETS + Alias-Cache),
 `76_layers_atlas` (ATLAS_LOAD + BATCH_DRAW + Z-Layer-Compositing).
 
-## Schritt 5: Module (IMPORT)
+## Module (IMPORT)
 
-Modul-Builtins erreichen den Compiler automatisch: `IMPORT "x"` lädt im
-Preprocessor das Python-Modul `drachenhauch.modules.x`, dessen `@builtin`-
-Decorators die `BUILTINS`-Registry füllen → der Compiler emittiert
-`CALL_BUILTIN`. Die Rust-VM muss nur die jeweiligen Builtins implementieren —
-**keine Serializer-Änderung nötig**.
+`IMPORT "x"` schaltet im Preprocessor (`preprocess.rs`, MODULES) das Modul frei;
+die Signaturen seiner Befehle stehen in `daten/builtin_index.json`, und der
+Compiler macht aus jedem Aufruf ein `CALL_BUILTIN`. Die VM sucht den Befehl in
+der Familie des Moduls.
 
-**Portiert (pur, bit-identisch verifiziert):**
+**Die Module im Kern:**
 - `vec2` — `Value::Vec2(f64,f64)` (immutabler Wert-Typ) + Operator-Overloading
   (`+`/`-`/`*`/`/` via `module_op`, vor User-Operatoren). `VEC2_NEW/ZERO/X/Y/
   LENGTH/LENGTH_SQ/NORMALIZE/DOT/CROSS/DISTANCE/LERP/PERP/REFLECT/ANGLE/FROM_ANGLE`.
 - `curves` — `CURVE_LERP/SMOOTHSTEP/SMOOTHERSTEP/BEZIER/BEZIER2/CATMULL/CATMULL2/HERMITE`.
 - `physics` (pure) — `PHYSICS_BOX_BOX/CIRCLE_CIRCLE/BOX_CIRCLE/POINT_BOX/POINT_CIRCLE/
   DISTANCE/DISTANCE2/LENGTH/NORM_X/NORM_Y/REFLECT_X/REFLECT_Y/RAY_BOX/RAY_CIRCLE`.
-  (Broadphase mit externem Typ noch nicht.)
+  Dazu die Broadphase `PHYSICS_BROAD_*` mit eigenem Handle-Typ.
 - `input` — `INPUT_BIND/UNBIND/RESET/UPDATE/HELD/PRESSED/RELEASED/AXIS/BOUND`.
   Edge-Detection über prev/cur-Snapshots; Tastenstatus via raylib (`INPUT_UPDATE`
-  ohne Fenster = keine Tasten → Konsolen-Demos bit-identisch). **Gamepad** ist
-  nun nativ: die `JOY_BUTTON_*`/`JOY_DPAD_*`-
+  ohne Fenster = keine Tasten → Konsolen-Demos bit-identisch). **Gamepad:** die `JOY_BUTTON_*`/`JOY_DPAD_*`-
   Bind-Codes (negativ) sind als Globals registriert und `key_down(negativer Code)`
-  pollt über `IsGamepadButtonDown` **alle** verbundenen Pads (wie Pythons
-  `_poll_joysticks_into`) — `INPUT_BIND("jump", JOY_BUTTON_A)` + `INPUT_HELD/
+  pollt über `IsGamepadButtonDown` **alle** verbundenen Pads — `INPUT_BIND("jump", JOY_BUTTON_A)` + `INPUT_HELD/
   PRESSED` funktionieren. `INPUT_JOY_COUNT` (zusammenhängend ab Slot 0),
   `INPUT_JOY_NAME(idx)`, `INPUT_JOY_AXIS(pad, "left_x"|…|"rt")` (Deadzone 0.15
   für Sticks) über raylibs Gamepad-API. Achsen-Namen → `GamepadAxis`-Indizes
@@ -622,7 +529,7 @@ Decorators die `BUILTINS`-Registry füllen → der Compiler emittiert
 `ENDOFFILE`/`WRITELINE`/`WRITE`/`FILEEXISTS` (`Value::File`). Bit-identisch.
 
 - `astar` — A*-Pathfinding (`Value::AStar`, [astar.rs](../rust/drachenhauch_runtime/src/astar.rs)
-  portiert aus dem PyO3-Helper `gb_native`). `ASTAR_NEW/CLEAR/WIDTH/HEIGHT/SET_WALL/
+  eigener Rechenkern). `ASTAR_NEW/CLEAR/WIDTH/HEIGHT/SET_WALL/
   SET_PASSABLE/IS_WALL/SET_DIAGONAL/SET_HEURISTIC/SET_DIAGONAL_COST/FIND/PATH_LEN/
   PATH_X/PATH_Y/PATH_COST/CLEAR_PATH`. Bit-identisch inkl. counter-FIFO-Tie-Break.
 
@@ -645,58 +552,48 @@ Decorators die `BUILTINS`-Registry füllen → der Compiler emittiert
 - `ui` (Immediate-Mode) — `UI_LABEL/BUTTON/CHECKBOX/SLIDER/PROGRESS/PANEL/RADIO/
   END_FRAME/RESET` + Theme (`UI_THEME_SET/GET`, `UI_METRIC_SET/GET`,
   `UI_THEME_PRESET` dark/light/retro/contrast). State per String-ID auf der VM.
-  **Neu portiert:** `UI_TEXTFIELD`/`UI_TEXTFIELD_SET` (Tastatur via neuem
+  `UI_TEXTFIELD`/`UI_TEXTFIELD_SET` (Tastatur via
   `Graphics::pop_text_input` = raylib `get_char_pressed`-Drain, Backspace-Edge,
   blinkender Caret) und `UI_WINDOW_BEGIN/END` (verschiebbare Immediate-Mode-
   Fenster: Offset-Threading durch ALLE Widgets via `UiState.offset_x/y`,
   Input-Gating überdeckter Fenster via `ui_mouse_gated`, Titel-Drag +
   Einklapp-Pfeil, Z-Order über Vorframe-Hit-Test `active_win`/`hover_win` in
   `UI_END_FRAME`). Beide per Headless-Screenshot verifiziert.
-  **`UI_TABLE`** ist nun ebenfalls portiert: fixierte Kopfzeile, V/H-Scroll
+  **`UI_TABLE`**: fixierte Kopfzeile, V/H-Scroll
   (Mausrad + Scrollbalken-Drag inkl. Track-Klick), Per-Zelle-Text- und
   -Hintergrundfarben, Hover-/Selektions-Highlight, klickbare Zeilen
   (Rueckgabe = geklickte Zeile) + `UI_TABLE_SELECTED`/`SET_SELECTED`/
   `HEADER_CLICK` (Sortier-Hook). State per id in `UiState.tables`; nutzt den
-  neuen Clip-Stack + Mausrad. Verifiziert per Screenshot
+  Clip-Stack + Mausrad. Verifiziert per Screenshot
   ([examples/43_ui_table.dh](../examples/43_ui_table.dh), Zell-Farben +
   beide Scrollbars).
 
-**`gui` (Retained-Mode)** — Kern portiert ([gui.rs](../rust/drachenhauch_runtime/src/gui.rs)):
+**`gui` (Retained-Mode)** ([gui.rs](../rust/drachenhauch_runtime/src/gui.rs)):
 Window + Button/Label/Checkbox/Slider/TextInput/Panel, Drag/Z-Order/Fokus/Close,
 programmierbares Theme (`GUI_THEME_SET/GET/PRESET`, `GUI_METRIC_SET/GET`,
 `GUI_SET_COLOR`), Polling (`GUI_CLICKED/CHECKED/VALUE/TEXT`, Setter). Handles =
 INTEGER (Window = Index, Widget = `(win<<20)|idx`); Z-Order über separate
 `z_order`-Liste, damit Handles stabil bleiben. Render per Screenshot verifiziert
-(`examples/45_gui.dh`); Interaktion ist ein 1:1-Port der (getesteten) Python-
-Logik — headless nicht klickbar testbar. **FUNCREF-Callbacks**
+(`examples/45_gui.dh`); die Interaktion
+prüfen die Sammlungen in `tests/pruef/gui/` mit eingespielter Bedienung. **FUNCREF-Callbacks**
 (`GUI_ON_CLICK`/`GUI_ON_CHANGE`) feuern: `update()` sammelt ausgeloeste Handler
 in `pending`, die VM leert die Queue nach `GUI_UPDATE` und ruft sie (parameter-
 los) via `exec` auf — so kann ein Callback die GUI sicher verändern, neue
 Events landen nächsten Frame.
 
-**`GUI_TABLE`** ist nativ portiert: fixierte Kopfzeile, V/H-Scroll
+**`GUI_TABLE`**: fixierte Kopfzeile, V/H-Scroll
 (Mausrad + Scrollbalken-Drag), Hover-/Selektions-Highlight, klickbare Zeilen,
 `GUI_TABLE_HEADERS/ROWS/COL_WIDTHS/SELECTED/SET_SELECTED/CLICKED/ROW_COUNT` +
 `GUI_ON_CHANGE` bei Selektionswechsel. Layout aus einer Quelle (`table_geom`).
-Dafür hat die Grafik neu: **Mausrad** (`pop_mouse_wheel`) und einen
+Darunter liegen das **Mausrad** (`pop_mouse_wheel`) und ein
 **Clip-Stack** (`push_clip`/`pop_clip` → raylib-Scissor mit Verschnitt). Render
 per Screenshot verifiziert ([examples/84_gui_table.dh](../examples/84_gui_table.dh));
 Rust-Unit-Tests decken Callback-Queueing, Tabellen-Layout (`table_geom`) und
-Press→Selektion ab (`build_runtime.py --test`). *Noch offen:* der Immediate-
-Mode-`UI_TABLE` (separates Modul `ui`).
+Press→Selektion ab (`build_runtime.py --test`).
 
-**Tabellen komplett:** `UI_TABLE` (Immediate-Mode) **und** `GUI_TABLE`
-(Retained) sind nativ. Hardware/Netzwerk + `regex` bleiben außen vor.
-
-**ENUM / STATIC CONST:** `_EnumNamespace`/`_ClassStaticNamespace` werden als
+**ENUM / STATIC CONST** werden als
 `{"ns": {name, members}}` serialisiert und in Rust als `Value::Namespace`
-geladen; `LOAD_MEMBER` löst Member case-insensitiv auf. Damit gibt es **keine
-serialize-Fehler mehr** (vorher 6).
-
-**Nicht geplant:** Hardware/Netzwerk-Module (`bt`/`serial`/`usb`/`wifi`/`net`/
-`html`/`db`) und `regex` (Python-`re` nicht bit-identisch nachbaubar). Das
-erweiterte `audio`-Modul (Kanäle, Pan, Ton-Generierung) bleibt vorerst
-Python-only — die **Core-Audio-Builtins** sind aber nativ (siehe unten).
+geladen; `LOAD_MEMBER` löst Member case-insensitiv auf.
 
 ## Audio (Core: SFX + Stream-Musik)
 
@@ -734,7 +631,7 @@ endliche Wiederholungen braucht, nimmt die `AUDIO_*`-Familie: `AUDIO_PLAY`
 reicht `loops` bis zu `start_slot` durch und zählt sie herunter.
 Demo: [examples/83_audio.dh](../examples/83_audio.dh).
 
-## Schritt 6: 3D-Grafik (Modul `g3d`)
+## 3D-Grafik (Modul `g3d`)
 
 3D setzt raylibs Pipeline voraus. Das Modul `g3d` registriert die Builtins
 (damit der Compiler `CALL_BUILTIN` emittiert); gerendert wird über raylibs
@@ -959,7 +856,7 @@ Screenshot verifiziert (Größen-Skalierung, Spacing, zentrierter Text via
 ## Showcase-Demos
 
 [examples/97_pbr_reactor.dh](../examples/97_pbr_reactor.dh) — **„PBR REACTOR"**,
-das Fullscreen-Schaustück der **neuen** Grafik-Pipeline: chrom­glänzende
+das Fullscreen-Schaustück der Grafik-Pipeline: chrom­glänzende
 **PBR**-Kugeln (eine pro FFT-Band, geglättet = sanftes „Atmen") um einen
 rotierenden Chrom-Knoten auf einem spiegelnden Metallboden, mit **Szenenwechsel
 alle 14 s** (RING → WAVE → HELIX), beleuchtet per **Image-Based-Lighting**
@@ -986,10 +883,10 @@ CC-BY 4.0) liegt **nicht** im Repo (zu groß) — einmalig holen mit
 `dhrt run examples/assets/download_cybermatic.dh`. Die Demo läuft auch ohne (stumm,
 via `FILEEXISTS`-Guard). Provenienz/Lizenz: `examples/assets/CREDITS_cybermatic.txt`.
 
-## Schritt 7: Standalone-Export (`dhrt --export` / IDE)
+## Standalone-Export (`dhrt --export` / IDE)
 
-Ein Drachenhauch-Programm zu einer eigenständigen `.exe` bündeln, die **ohne
-Python** läuft — Spiele ausliefern ohne Toolchain beim Endnutzer.
+Ein Drachenhauch-Programm zu einer eigenständigen `.exe` bündeln, die **für sich
+allein** läuft — ohne Toolchain beim Endnutzer.
 
 **Prinzip (kein Recompile):** Der kompilierte Bytecode (`.dhc`) wird an eine
 Kopie von `dhrt.exe` **angehängt**. `dhrt` erkennt beim Start den Payload und
@@ -1022,7 +919,9 @@ extrahiert den Bytecode.
 > **Signieren kann nur, wer die Datei in der Hand hat.** Ein Zertifikat des
 > Drachenhauch-Herausgebers hilft exportierten Spielen nicht — die entstehen auf
 > fremden Rechnern. Wer seine Spiele signiert ausliefern will, braucht ein
-> eigenes Zertifikat und signiert die fertige `.exe` selbst. Ist ein Payload da (Bundle-Modus), wechselt `dhrt` ins Exe-Verzeichnis
+> eigenes Zertifikat und signiert die fertige `.exe` selbst.
+
+Ist ein Payload da (Bundle-Modus), wechselt `dhrt` ins Exe-Verzeichnis
 (damit relative Asset-Pfade beim Doppelklick von überall stimmen) und führt den
 eingebetteten Bytecode aus. Ohne Payload bleibt der Dev-Modus (`dhrt datei.dhc`).
 Beide Pfade teilen sich `run_dhc_text(text, label)`.
@@ -1031,8 +930,6 @@ Beide Pfade teilen sich `run_dhc_text(text, label)`.
 `dhrt` übersetzt die Quelle zu `.dhc`, hängt `<gbc><len><magic>` an eine Kopie
 der **eigenen** Exe und schreibt `<out>/<name>.exe`. Der `assets/`-Ordner neben
 der Quelle wird mitkopiert (Konvention für `LOADIMAGE("assets/…")` & Co.).
-Bis 2026-09-21 gab es daneben die Python-Fassung `drachenhauch/export.py`
-(`dhrun.py --export`); sie ist entfernt.
 
 **Aufruf:**
 ```

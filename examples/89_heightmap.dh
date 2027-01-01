@@ -1,4 +1,4 @@
-' 89_heightmap.dh -- Terrain aus einer Heightmap (native-only, F6)
+' 89_heightmap.dh -- Terrain aus einer Heightmap
 '
 ' MESH_HEIGHTMAP(bild, groesse_x, groesse_y, groesse_z) -> MODEL
 '   bild        : (Graustufen-)Image via LOADIMAGE -- Helligkeit = Hoehe

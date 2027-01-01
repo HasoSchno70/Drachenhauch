@@ -13,9 +13,7 @@ Ein kompletter, detailreicher Sprite- und Tile-Satz für einen generischen Platt
 ## Figuren (animiert)
 
 Pro Figur: `.png` (horizontaler Strip für `SPRITE_NEW(sheet, 32, 32)`) +
-`.gif` (Vorschau). Die `.dhsprite`-Dateien daneben (Format des Qt-Sprite-Editors
-`dhsprites`) stammen aus der früheren Python-Fassung des Generators und werden
-nicht mehr neu geschrieben. Im Master-Sheet heißen die Frames `<figur>_<frame>`.
+`.gif` (Vorschau). Im Master-Sheet heißen die Frames `<figur>_<frame>`.
 
 | Datei | Frames | Animationen |
 |---|---|---|
