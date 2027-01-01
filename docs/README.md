@@ -25,13 +25,12 @@ Drachenhauch ist ein BASIC-Dialekt mit Pascal-strikter Typisierung und OOP, für
 - **[Standard-Built-ins](builtins-core.md)** — Math, Strings, Bitwise, Maps, File-I/O, Konvertierung, Zeit/Random
 - **[Befehlsnamen](builtins-namen.md)** — wie Befehle heißen, und die neuen Namen für die alten (`IMAGE_LOAD` statt `LOADIMAGE`, `KEY_DOWN` statt `KEYPRESSED` …)
 - **[Grafik-Built-ins](builtins-grafik.md)** — SCREEN, CLS, BOX, CIRCLE, LOADIMAGE, Sound, Tilemap, Eingabe, **`LOAD_ASSETS`** (Bulk-Preloader), **Sprite-Atlas + Batch-Draw**, **Z-Layer-Rendering**
-- **[Performance](intern/PERFORMANCE.md)** — historische Bench-Zahlen + Liste umgesetzter Optimierungen (die verglichenen Python-Pfade sind seit Stufe B entfernt; Produktion = `dhrt`)
 
 ### Module
 
 Jedes Modul wird mit `IMPORT "<name>"` aktiviert und stellt eigene Befehle bereit.
 
-> **Alle Module laufen auch in der nativen Runtime (dhrt)** — die meisten sind dort immer dabei; `db`/`net`/`http` (= `html`) sind im Standard-Dev-Build (`python rust/build_runtime.py`) schon dabei, Hardware (`serial`/`usb`/`wifi`/`bt`) kommt zusätzlich mit `--hardware` dazu. Jede Modul-Doku hat unten einen Abschnitt **„In der nativen Runtime (dhrt)"** mit Feature-Flag und Eigenheiten; Überblick in [rust-runtime.md](rust-runtime.md).
+> **Alle Module stecken in der Laufzeit `dhrt`** — die meisten sind immer dabei; `db`/`net`/`http` (= `html`) sind im Standard-Dev-Build (`python rust/build_runtime.py`) schon dabei, Hardware (`serial`/`usb`/`wifi`/`bt`) kommt zusätzlich mit `--hardware` dazu. Jede Modul-Doku hat unten einen Abschnitt **„In der nativen Runtime (dhrt)"** mit Feature-Flag und Eigenheiten; Überblick in [rust-runtime.md](rust-runtime.md).
 
 | Modul | Was es kann | Doku |
 |---|---|---|
@@ -53,18 +52,18 @@ Jedes Modul wird mit `IMPORT "<name>"` aktiviert und stellt eigene Befehle berei
 | `ecs` | Entity-Component-System mit Sparse-Set-Storage + **Bulk-System-Ops** (`ECS_INTEGRATE_FLOAT`, `ECS_SCALE_FLOAT`, …) | [module-ecs.md](module-ecs.md) |
 | `vec2` | Immutable 2D-Vektor mit Operator-Overloading (`+ - * / = <>`), Lerp, Reflect, Polar | [module-vec2.md](module-vec2.md) |
 | `input` | Action-basiertes Input-Mapping, Multi-Key-Bindings, Edge-Detection (PRESSED/RELEASED), virtuelle Achse | [module-input.md](module-input.md) |
-| `regex` | Python-kompatible Pattern-Matching mit Pattern-Cache: `REGEX_MATCH/TEST/FIND/REPLACE/SPLIT` | [module-regex.md](module-regex.md) |
+| `regex` | Reguläre Ausdrücke in der Schreibweise von Python, einmal übersetzt und gemerkt: `REGEX_MATCH/TEST/FIND/REPLACE/SPLIT` | [module-regex.md](module-regex.md) |
 | `audio` | Erweiterte Audio-API: Channels, Pause/Resume/Fade, Pan, Music-Position, Tone-Generation (Sine/Square/Saw/Triangle/Noise) | [module-audio.md](module-audio.md) |
 | Mikrofon | Pegel, Tonhoehe, Spektrum, Wellenform und Aufnahme vom Eingang (`MIC_*`, Modul `audio`) | [module-mikrofon.md](module-mikrofon.md) |
 | `webcam` | Bilder einer Kamera in ein IMAGE: V4L2, Media Foundation, AVFoundation | [module-webcam.md](module-webcam.md) |
 | `curves` | Animation-Kurven: Bezier, Catmull-Rom, Hermite, Smoothstep — pure Functions, kein State | [module-curves.md](module-curves.md) |
-| `net` | TCP + UDP via stdlib-Sockets, non-blocking by default, UTF-8-Encoding | [module-net.md](module-net.md) |
-| `html` | HTTP-GET/POST/DOWNLOAD und HTML-Parsing — pure stdlib, kein pip noetig | [module-html.md](module-html.md) |
+| `net` | TCP und UDP, von Haus aus nicht blockierend, Text als UTF-8 | [module-net.md](module-net.md) |
+| `html` | HTTP GET/POST, Downloads, HTML auslesen | [module-html.md](module-html.md) |
 | `cloud` | Cloud-Save + Leaderboard gegen den selbst hostbaren Referenz-Server (`cloudserver/`) | [module-cloud.md](module-cloud.md) |
-| `bt` | Bluetooth Low Energy (BLE) — Scan, Connect, Read/Write Characteristics (Python: `bleak`, nativ: `btleplug`) | [module-bt.md](module-bt.md) |
-| `serial` | RS-232 / USB-COM — Open, Read/Write, Available, Flush, Timeout (Python: `pyserial`, nativ: `serialport`) | [module-serial.md](module-serial.md) |
+| `bt` | Bluetooth Low Energy (BLE) — Scan, Connect, Read/Write Characteristics | [module-bt.md](module-bt.md) |
+| `serial` | RS-232 / USB-COM — Open, Read/Write, Available, Flush, Timeout | [module-serial.md](module-serial.md) |
 | `usb` | USB-HID via `hidapi` — Custom-Controller, Maker-Boards, Programmer | [module-usb.md](module-usb.md) |
-| `wifi` | WiFi-Management (Windows-only via `netsh wlan`): Scan, Connect, Disconnect, Profile | [module-wifi.md](module-wifi.md) |
+| `wifi` | WLAN verwalten (Windows, Linux, macOS): Scan, Connect, Disconnect, Profile | [module-wifi.md](module-wifi.md) |
 | `tiled` | [Tiled](https://www.mapeditor.org/)-Map-Loader (JSON). Tile-Layer, Object-Layer, Tile- + Object-Properties | [module-tiled.md](module-tiled.md) |
 | `tile_collide` | Box-vs-Tilemap-Kollision: TILE_SWEEP_X/Y mit separat-Achsen-Pattern. Klassischer Platformer | [module-tile-collide.md](module-tile-collide.md) |
 | `controller` | Character-Controller mit Coyote-Time, Jump-Buffer, Variable-Jump-Height. Klassische "feel-good"-Platformer-Mechanik | [module-controller.md](module-controller.md) |
@@ -96,7 +95,7 @@ Jedes Modul wird mit `IMPORT "<name>"` aktiviert und stellt eigene Befehle berei
 ### Entwürfe und Untersuchungen
 
 Papiere, die etwas **abwägen**, statt etwas zu beschreiben — gemessen,
-entworfen, empfohlen; entschieden ist nichts davon.
+entworfen, empfohlen. Was daraus geworden ist, steht in jedem Papier oben.
 
 - **[Allzweck-Audit 2](intern/allzweck-audit-2.md)** — was einer Sprache fehlt, mit
   der man Software bauen soll; acht Punkte, abgearbeitet
@@ -127,7 +126,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Plugins der IDE](ide-plugins.md)** — eigene Befehle, Leisten, Ereignisse und Code-Hilfen als eigenes Programm
 - **[Sprite-Editor](sprite-editor.md)** (`examples/189_sprite_editor.dh`) — Pixel-Art mit Einzelbildern, Ebenen, Auswahlmaske, GIF, Atlas-Export
 - **[Tilemap-Editor](tilemap-editor.md)** (`examples/187_tilemap_editor.dh`) — Level bauen, Tiled-JSON lesen und schreiben
-- **[Drachenhauch Studio](studio.md)** (`studio/studio.dh`) — die IDE für Programme mit Oberfläche im Stil von Xojo; Stufe 1: Fenster entwerfen mit Bibliothek, Ausrichtungslinien und Inspektor
+- **[Drachenhauch Studio](studio.md)** (`studio/studio.dh`) — die IDE für Programme mit Oberfläche im Stil von Xojo: Fenster entwerfen, Ereignisse schreiben, Datenbanken und Berichte, Starten und Bauen
 - **[Partikel-Editor](particle-editor.md)** (`examples/185_partikel_editor.dh`) — Effekte live einstellen
 - **[Animations-Editor](anim-editor.md)** (`examples/198_anim_fsm_editor.dh`) — Zustandsautomat für Sprite-Animationen
 - **[Notenblatt](score-editor.md)** (`examples/199_notenblatt.dh`) — Noten setzen statt Tracker-Zeilen füllen
@@ -145,13 +144,12 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Wie dhrt gebaut ist](architektur.md)** — Führung für Mitwirkende: der Weg eines Programms durch die Laufzeit, wie ein Befehl gefunden wird, Prüfen mit Gegenprobe, Glossar der deutschen Begriffe im Code
 - **[Stolpersteine](stolpersteine.md)** — Reibungspunkte der Sprache, beim Schreiben des Lehrbuchs gesammelt
 - **Doku-Prüfer** — `dhrt pruef` schickt jeden `basic`-Block durch die Front-End-Kette (`bloecke`), prüft Befehlsnamen in Tabellen/Fließtext (`namen`), die Zählungen im README (`zaehlungen`), Tasten-Konstanten (`konstanten`), Pfade/Links (`pfade`) und die Handle-Arten der Befehlsfamilien im Index (`handles`). Hängt an der Testsuite; bis September 2026 zwei Python-Skripte in `tools/`
-- **[Rust-Front-End-Portierung](intern/rust-frontend-port.md)** und **[Runtime-Migration](rust-runtime.md)** — wie `dhrt` entstand
+- **[Die Laufzeit im Einzelnen](rust-runtime.md)** — was `dhrt` Bereich für Bereich tut, Bau, Prüfen ohne Bildschirm, Export
 - **[Entwurf: Namensräume](intern/entwurf-namensraeume.md)** — WP I der Allzweck-Roadmap. Alle vier Stufen sind inzwischen gebaut; das Dokument bleibt als Protokoll der Entscheidungen
 - **[Entwurf: Schnittstellen](intern/entwurf-schnittstellen.md)** — `INTERFACE`/`IMPLEMENTS` neu abgewogen: Klassentypen werden heute gar nicht geprüft, die großen Programme nutzen keine Vererbung; Empfehlung: erst Klassentypen prüfen, dann Schnittstellen nach einer Probe in Funkenflug (Weg C seit 2026-12-08 gebaut)
-- **[Entwurf: Python-Parser entfernen](intern/entwurf-python-parser-entfernen.md)** — gemessen, was noch am zweiten Parser hängt, und was ein Schnitt kostet
 - **[Entwurf: Auffindbar machen](intern/entwurf-sichtbarkeit.md)** — wie Suchmaschinen und KI-Assistenten Drachenhauch finden: englisches README, Website mit Handbuch und `llms.txt`, und was außerhalb des Repositorys zu tun ist
-- **[Entwurf: Mengen](intern/entwurf-set-builtins.md)** — der letzte offene WP-J-Punkt, nach dem Nachmessen neu zugeschnitten
-- **[Entwurf: Felder mit eigener Untergrenze](intern/entwurf-feld-untergrenze.md)** — `DIM tage[1 TO 31]`, `DIM feld[-10 TO 10, -10 TO 10]`: die Grenzen gehören zum Feld, nicht zur Variable; was das an Befehlen, Meldungen und Maschinencode berührt (noch nicht gebaut)
+- **[Entwurf: Mengen](intern/entwurf-set-builtins.md)** — warum es Mengen als Befehle auf einer MAP gibt und keinen eigenen Typ
+- **[Entwurf: Felder mit eigener Untergrenze](intern/entwurf-feld-untergrenze.md)** — `DIM tage[1 TO 31]`, `DIM feld[-10 TO 10, -10 TO 10]`: die Grenzen gehören zum Feld, nicht zur Variable; was das an Befehlen, Meldungen und Maschinencode berührt; gebaut
 - **[Entwurf: TASK_START](intern/entwurf-task-start.md)** — DH-Code im Hintergrund; drei Wege, und der dritte umgeht das Send-Problem ganz
 - **[Entwurf: Mehrere OS-Fenster](intern/entwurf-native-fenster.md)** — warum es ein Fenster je Prozess gibt, vier Wege; gebaut ist Weg B: ein zweites Fenster als zweiter `dhrt` mit Textkanal (`WINDOW_OPEN`)
 - **[Entwurf: Python abbauen](intern/entwurf-python-abbau.md)** — 110 000 Zeilen Python gemessen (58 % Tests, 32 000 IDE und Editoren, zwei Drittel des Installers); Wege Werkzeugkette/LSP nach dhrt, IDE und Editoren in Drachenhauch, Tests als `dhrt test`; Empfehlung: Werkzeugkette zuerst, dann die IDE
@@ -181,66 +179,8 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: Drachenhauch Studio](intern/entwurf-studio.md)** — eine eigenständige IDE für Programme mit Oberfläche im Stil von Xojo: Projekt als Ordner, Fenster als Klasse mit Ereignis-Methoden, Layout-Editor, Bibliothek, Inspektor, Starten und Bauen; fünf Stufen
 - **[Entwurf: Berichte im Studio](intern/entwurf-berichte.md)** — gedruckte Seiten aus den Daten des Projekts (Rechnung, Liste): Bänder mit Gruppen und Summen, Quelle mit Parametern, Entwurf auf einer Seite in mm, PDF/Drucken/Vorschau im Programm; drei Stufen
 - **[Entwurf: Drucken](intern/entwurf-drucken.md)** — kein raylib fuers Papier: geprüfte Bausteine, vier Wege; Empfehlung: die Seite selbst zeichnen (GDI/CUPS als Ziele des pdf-Moduls), dazu ein Befehl, der eine Datei öffnet
-- **[Release 2027.1](releases/release-2027.1.md)** — was in dieser Fassung neu ist
-- **[Release 2026.62](releases/release-2026.62.md)** — was in dieser Fassung neu ist
-- **[Release 2026.61](releases/release-2026.61.md)** — was in dieser Fassung neu ist
-- **[Release 2026.60](releases/release-2026.60.md)** — was in dieser Fassung neu ist
-- **[Release 2026.59](releases/release-2026.59.md)** — was in dieser Fassung neu ist
-- **[Release 2026.58](releases/release-2026.58.md)** — was in dieser Fassung neu ist
-- **[Release 2026.57](releases/release-2026.57.md)** — was in dieser Fassung neu ist
-- **[Release 2026.56](releases/release-2026.56.md)** — was in dieser Fassung neu ist
-- **[Release 2026.55](releases/release-2026.55.md)** — was in dieser Fassung neu ist
-- **[Release 2026.54](releases/release-2026.54.md)** — was in dieser Fassung neu ist
-- **[Release 2026.53](releases/release-2026.53.md)** — was in dieser Fassung neu ist
-- **[Release 2026.52](releases/release-2026.52.md)** — was in dieser Fassung neu ist
-- **[Release 2026.51](releases/release-2026.51.md)** — was in dieser Fassung neu ist
-- **[Release 2026.50](releases/release-2026.50.md)** — was in dieser Fassung neu ist
-- **[Release 2026.49](releases/release-2026.49.md)** — was in dieser Fassung neu ist
-- **[Release 2026.48](releases/release-2026.48.md)** — was in dieser Fassung neu ist
-- **[Release 2026.47](releases/release-2026.47.md)** — was in dieser Fassung neu ist
-- **[Release 2026.46](releases/release-2026.46.md)** — was in dieser Fassung neu ist
-- **[Release 2026.45](releases/release-2026.45.md)** — was in dieser Fassung neu ist
-- **[Release 2026.44](releases/release-2026.44.md)** — was in dieser Fassung neu ist
-- **[Release 2026.43](releases/release-2026.43.md)** — was in dieser Fassung neu ist
-- **[Release 2026.42](releases/release-2026.42.md)** — was in dieser Fassung neu ist
-- **[Release 2026.41](releases/release-2026.41.md)** — was in dieser Fassung neu ist
-- **[Release 2026.40](releases/release-2026.40.md)** — was in dieser Fassung neu ist
-- **[Release 2026.39](releases/release-2026.39.md)** — was in dieser Fassung neu ist
-- **[Release 2026.38](releases/release-2026.38.md)** — was in dieser Fassung neu ist
-- **[Release 2026.37](releases/release-2026.37.md)** — was in dieser Fassung neu ist
-- **[Release 2026.36](releases/release-2026.36.md)** — was in dieser Fassung neu ist
-- **[Release 2026.35](releases/release-2026.35.md)** — was in dieser Fassung neu ist
-- **[Release 2026.34](releases/release-2026.34.md)** — was in dieser Fassung neu ist
-- **[Release 2026.33](releases/release-2026.33.md)** — die Fassung davor
-- **[Release 2026.32](releases/release-2026.32.md)** — und die davor
-- **[Release 2026.31](releases/release-2026.31.md)** — und die davor
-- **[Release 2026.30](releases/release-2026.30.md)** — und die davor
-- **[Release 2026.29](releases/release-2026.29.md)** — und die davor
-- **[Release 2026.28](releases/release-2026.28.md)** — und die davor
-- **[Release 2026.27](releases/release-2026.27.md)** — und die davor
-- **[Release 2026.26](releases/release-2026.26.md)** — und die davor
-- **[Release 2026.25](releases/release-2026.25.md)** — und die davor
-- **[Release 2026.24](releases/release-2026.24.md)** — und die davor
-- **[Release 2026.23](releases/release-2026.23.md)** — und die davor
-- **[Release 2026.22](releases/release-2026.22.md)** — und die davor
-- **[Release 2026.21](releases/release-2026.21.md)** — und die davor
-- **[Release 2026.20](releases/release-2026.20.md)** — und die davor
-- **[Release 2026.19](releases/release-2026.19.md)** — und die davor
-- **[Release 2026.18](releases/release-2026.18.md)** — und die davor
-- **[Release 2026.17](releases/release-2026.17.md)** — und die davor
-- **[Release 2026.16](releases/release-2026.16.md)** — und die davor
-- **[Release 2026.15](releases/release-2026.15.md)** — und die davor
-- **[Release 2026.14](releases/release-2026.14.md)** — und die davor
-- **[Release 2026.13](releases/release-2026.13.md)** — und die davor
-- **[Release 2026.12](releases/release-2026.12.md)** — und die davor
-- **[Release 2026.11](releases/release-2026.11.md)** — und die davor
-- **[Release 2026.10](releases/release-2026.10.md)** — und die davor
-- **[Release 2026.9](releases/release-2026.9.md)** — und die davor
-- **[Release 2026.8](releases/release-2026.8.md)** — und die davor
-- **[Allzweck-Roadmap](intern/allzweck-roadmap.md)** — was fehlt, damit man damit *alles* schreiben kann und nicht nur Spiele (aktuell, Audit 2026-08)
-- **[Allzweck-Audit, zweite Runde](intern/allzweck-audit-2.md)** — was nach der abgearbeiteten Roadmap noch fehlt, damit man Drachenhauch zum Software-Bauen *wählt* (2026-08-23)
-- **[Befehlssatz-Roadmap](intern/befehlssatz-roadmap.md)** und **[GUI-Design-Notiz](intern/gui-module-design.md)** — historisch, mit Lesehinweis
-- **[Umbenennung GameBasic → Drachenhauch](intern/umbenennung-drachenhauch.md)** — die Checkliste von 2026-08
+- **Notizen zu jeder Fassung** — liegen in `docs/releases/`; das [Änderungsprotokoll](aenderungen.md) führt zu jeder einzelnen
+- **[Allzweck-Roadmap](intern/allzweck-roadmap.md)** — was fehlt, damit man damit *alles* schreiben kann und nicht nur Spiele (Audit 2026-08, abgearbeitet)
 
 ## Erstes Programm
 

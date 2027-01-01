@@ -543,7 +543,6 @@ als Ausgangspunkt:
 
 ## Python-Parser entfernt (✅ ERLEDIGT 2026-08-19)
 
-> **[entwurf-python-parser-entfernen.md](entwurf-python-parser-entfernen.md).**
 > Beim Ausführen war Python längst nicht mehr beteiligt — ein zweiter Parser
 > lebte aber weiter und kostete bei jeder Sprachänderung Doppelarbeit (zuletzt
 > bei `PRIVATE` und den punktierten Typnamen). Entfernt sind **2450 Zeilen**

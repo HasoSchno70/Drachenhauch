@@ -90,8 +90,7 @@ gemergt.
 (Aufrufe, Kommazahlen, Ganzzahlen, Felder, Objekte, Text, Maps, Builtins).
 Jedes misst seinen Kern selbst und gibt ihn als `ZEIT <ms>` aus -- die
 Wandzeit traegt rund 40 ms Start mit. `--gegen pfad\zu\dhrt.exe` misst eine
-zweite Laufzeit abwechselnd mit und gibt A/B aus. Erste Tabelle in
-`docs/intern/PERFORMANCE.md` (Messbank). Ein echtes Spiel ist nicht dabei: es
+zweite Laufzeit abwechselnd mit und gibt A/B aus. Ein echtes Spiel ist nicht dabei: es
 braucht ein Fenster, und die Bank soll auf jeder Maschine laufen.
 
 **Der erste Fund der Bank:** `LEFT$`/`RIGHT$`/`MID$`/`INSTR` legten je Aufruf

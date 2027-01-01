@@ -215,7 +215,6 @@ Vollständige Doku im [docs/](docs/README.md)-Ordner:
 - **[Sprachreferenz](docs/sprache.md)** — Variablen, Typen, `ENUM`, `SELECT CASE`, Funktionen mit Defaults und Named Arguments (auch an eingebauten Befehlen: `CIRCLE(x: 10, y: 20, r: 5)`), Klassen, Try/Catch, f-Strings, Escape-Folgen mit `!"…\n…"`, Coroutines (`YIELD` + `CORO_*`)
 - **[Standard-Built-ins](docs/builtins-core.md)** — Math, Strings, Maps, File-I/O, …
 - **[Grafik-Built-ins](docs/builtins-grafik.md)** — native Runtime (dhrt/raylib), Z-Layer, Sprite-Atlas, Asset-Preloader
-- **[Performance](docs/intern/PERFORMANCE.md)** — Bench-Zahlen + umgesetzte Optimierungen (Spec-Ops, IC, Typed Arrays, ECS Bulk-Ops, …)
 - **Module** — 57 Stück, [Tabelle unten](#module)
 - **[IDE](docs/ide.md)** — die Entwicklungsumgebung, selbst in Drachenhauch geschrieben: Reiter, Projektbaum, Vervollständigung, Hilfe zum Wort, Schnipsel, Mehrfach-Marken, Faltung, geteilte Ansicht, Umbauten über das ganze Projekt, **Debugger** (auch bedingte Haltepunkte), **Profiler**, git blame/diff, Handbuch im Fenster, Willkommensseite mit Beispiel-Galerie
 - **[Drachenhauch Studio](docs/studio.md)** (`studio/studio.dh`) — Anwendungen mit Oberfläche im Stil von Xojo: Fenster-Entwurf mit Ausrichtungslinien, Inspektor, Navigator, Code je Ereignis, Layout-Behälter, eigene Controls, Datenbanken mit Abfragen, Berichte (PDF, Druck, Vorschau), Menüs, Timer, Bilder, Dialoge, Projektvorlagen, deutsche und englische Oberfläche, Projekte in zwei Sprachen, Starten/Bauen/Debuggen; Beispielprojekte `examples/studio/rechnungen/` und [Kuehlschrank-Drachenhauch](https://github.com/HasoSchno70/Kuehlschrank-Drachenhauch) (eine Kühlschrank-Verwaltung mit 13 Fenstern und 5 eigenen Controls, eigenes Repo)
@@ -270,11 +269,10 @@ Vollständige Doku im [docs/](docs/README.md)-Ordner:
 
 | Modul | Wofür |
 |---|---|
-| `g3d` | 3D: Kamera, Modelle (OBJ/GLTF), Skelett-Animation, PBR, HDR-IBL, Schatten, Normal-Maps, Picking — siehe [Grafik-Built-ins](docs/builtins-grafik.md) |
 | [`particles`](docs/module-particles.md) | Partikel-Emitter mit Schwerkraft, Farbverlauf über die Lebenszeit, fünf Zeichenarten |
 | [`imgfx`](docs/module-imgfx.md) | Bilder skalieren, drehen, spiegeln, einfärben — auch kantentreu für Pixelgrafik |
 | SVG | `LOADIMAGE("logo.svg")`, `IMAGE_FROM_SVG` — in jeder Größe gezeichnet, wird ein SVG neu gerastert und bleibt scharf; auch Schriften werden in der Größe gebacken, in der sie erscheinen — siehe [Grafik-Builtins](docs/builtins-grafik.md) |
-| [`g3d`](docs/module-g3d.md) | 3D: Kamera, Grundkörper, Modelle, Skelett-Animation, Licht, Schatten, PBR |
+| [`g3d`](docs/module-g3d.md) | 3D: Kamera, Grundkörper, Modelle (OBJ/GLTF), Skelett-Animation, Licht, Schatten, PBR, HDR-IBL, Normal-Maps, Picking |
 | [`audio`](docs/module-audio.md) | auf **Kira**: Kanäle, Busse, Echtzeit-Effekte (Filter/Hall/Echo/Verzerrer/Kompressor/EQ), Synthese, Sampler, `.mod`/`.xm`-Wiedergabe, Musik anspringen (`AUDIO_MUSIC_SEEK`), räumliches Audio, taktgenaue Uhr. [Modulatoren](docs/module-audio-modulatoren.md) laufen auf dem Audio-Thread weiter, auch wenn die Bildrate einbricht Einen Klang **anschauen und sichern**: `AUDIO_SOUND_WAVE` (Kurve zum Zeichnen) und `AUDIO_SAVE_WAV`. **Sprechen**: `SPEAK` lässt die Systemstimme jeden Text sagen — als Klang auf dem Bus `speech`, mit Warteschlange, `SPEAK_SOUND` für räumliche Stimmen und WAV; läuft ein Bildschirmleser, spricht der. |
 
 **Oberfläche**
@@ -343,7 +341,7 @@ Drachenhauch selbst.
 | Instrumente | 18 fertige mit Hüllkurve, Vibrato und Detune, alle änderbar; je Note ein eigenes Instrument möglich |
 | Bearbeiten | je Note Lautstärke, Portamento und Effekt; Blockauswahl mit Kopieren, Transponieren, Interpolieren; Stumm/Solo und Mixer-Regler je Kanal; Rückgängig über den ganzen Song |
 | Wiedergabe | auf einer Audio-Uhr, nicht bildgetrieben — Sechzehntel bleiben im Takt, auch wenn die Bildrate schwankt |
-| Ausgabe | Song-JSON (dasselbe wie das der früheren Qt-Fassung), WAV mit Stereo und Amiga-Panning, DH-Code als eigenständiger Abspieler |
+| Ausgabe | Song-JSON, WAV mit Stereo und Amiga-Panning, DH-Code als eigenständiger Abspieler |
 
 ### Web-Playground
 
@@ -405,14 +403,14 @@ Gebaut wird mit `rust/build_wasm.py`, das Gerüst liegt in `web/`.
 | `193_gui_dialoge.dh` | **Dialoge im gui-Modul** — eigene Knopfsätze, Frage mit Eingabefeld, eigene Fenster modal |
 | `192_gui_listen.dh` | **Listen im gui-Modul** — Einträge einzeln, Sinnbilder, Kästchen, Mehrfachauswahl, Doppelklick |
 | `191_gui_formular.dh` | **Text und Formular im gui-Modul** — umbrechende Beschriftung, Ausrichtung, Passwort-, Zahlen- und Nur-Lesen-Feld, Enter/ESC als Standard- und Abbrechen-Knopf |
-| `190_tracker.dh` | **der Tracker, geschrieben IN Drachenhauch** — Patterns, Reihenfolge, 18 Instrumente, Effekte je Note, Wiedergabe auf einer Audio-Uhr, dasselbe JSON wie `dhtracker`, WAV-Mischung und DH-Code |
+| `190_tracker.dh` | **der Tracker, geschrieben IN Drachenhauch** — Patterns, Reihenfolge, 18 Instrumente, Effekte je Note, Wiedergabe auf einer Audio-Uhr, WAV-Mischung und DH-Code |
 | `189_sprite_editor.dh` | **der Sprite-Editor, geschrieben IN Drachenhauch** — zwoelf Werkzeuge, Ebenen, Einzelbilder, Zwiebelhaut, Spiegeln und Vierteldrehen, Streifen- und Atlas-Ausgabe |
 | `188_bild_erzeugen.dh` | **ein Bild herstellen statt nur anzeigen** — Malprogramm mit durchsichtigen Ebenen, Radierer und PNG-Export |
 | `187_tilemap_editor.dh` | **der Tilemap-Editor, geschrieben IN Drachenhauch** — sechs Werkzeuge, Auswahl mit Zwischenablage, Rueckgaengig, Ebenen (mit Umsortieren), Objekt-Ebenen, mehrere Tilesets, echtes Tiled-JSON |
 | `186_farbe_und_datum.dh` | **Farbwaehler und Datumswaehler** — zwei neue Widget-Arten, beide ohne Maus bedienbar |
 | `185_partikel_editor.dh` | **der Partikel-Editor, geschrieben IN Drachenhauch** — 17 Regler, echte Vorschau, DH-Code-Export, Rueckgaengig/Wiederholen |
 | `184_codefeld.dh` | **das TEXTAREA als Code-Feld** — Syntax-Einfaerbung, Zeilennummern, aktive Zeile, Tabulator |
-| `183_sfx_generator.dh` | **der SFX-Generator, geschrieben IN Drachenhauch** — 16 Regler, Wellenform-Anzeige, WAV-Export, Rueckgaengig/Wiederholen; das Gegenstueck zum Qt-Werkzeug `dhsfx` |
+| `183_sfx_generator.dh` | **der SFX-Generator, geschrieben IN Drachenhauch** — 16 Regler, Wellenform-Anzeige, WAV-Export, Rueckgaengig/Wiederholen |
 | `182_gui_tastatur_massstab.dh` | **Bedienung ohne Maus**, `GUI_SCALE` fuer HiDPI und ein modaler Dialog im eigenen Thema |
 | `157_gui_tabelle.dh`, `158_gui_tabelle_sqlite.dh` | **professionelle Tabelle** — sortieren, filtern, Zellen bearbeiten; die zweite an einer echten SQLite-Datenbank |
 | `159_esp32_bruecke.dh` | **ESP32 anbinden** — Messwerte empfangen, Befehle zurückschicken (Sketch in [esp32/](esp32/)) |
@@ -443,11 +441,11 @@ Pipeline: **Source → Preprocessor → Lexer → Parser → Compiler → VM**, 
 | 2D | Primitive, Text, Bilder, Eingabe; Z-Ebenen, Sprite-Atlas, Render-Ziele, Mischmodi, prozedurale Texturen |
 | 3D | Kamera + Grundkörper ([Demo](examples/82_3d_intro.dh)), Modelle in OBJ/GLTF, prozedurale Netze bis zum Höhenfeld-Gelände, **Skelett-Animation** geriggter GLTF/IQM ([Demo](examples/108_skeletal_anim.dh)), Billboards, Strahl-Treffer und Maus-Auswahl — auch auf echter Fläche statt nur Hüllkörper ([Demo](examples/151_picking_flaechen.dh)) |
 | Beleuchtung | physikalisch (Cook-Torrance), bis 4 Lichter, `MODEL_PBR` für Metall und Rauheit ([Demo](examples/95_pbr.dh)); Eigenleuchten ([Demo](examples/110_emissive_glow.dh)), Schlagschatten mit PCF ([Demo](examples/93_shadows.dh)), Normal-Maps ([Demo](examples/94_normalmap.dh)), Tiefennebel ([Demo](examples/92_fog.dh)) und Umgebungslicht — analytisch ([Demo](examples/96_ibl.dh)) wie als echte HDR-Cubemap ([Demo](examples/99_ibl_hdr.dh)) |
-| Klang | **Kira** auf eigenem Audio-Thread (löste 2026-06-13 raylibs Audio ab): Klänge, Musik, `.mod`/`.xm` über einen reinen Rust-Abspieler |
+| Klang | **Kira** auf eigenem Audio-Thread: Klänge, Musik, `.mod`/`.xm` über einen reinen Rust-Abspieler |
 | Oberfläche | `gui` mit 34 Widget-Arten (bleibender Zustand, Themen, Ziehen, Z-Reihenfolge, Fokus, FUNCREF-Rückrufe) und `ui` im Immediate-Mode |
 | Bild und Ablauf | Spielschleife (`DELTA`/`FPS`/`SETFPS`), GPU-Shader und Nachbearbeitung (`SHADER_LOAD`/`POSTFX`), TTF-Schriften ([Demo](examples/87_ttf_fonts.dh)), Gamepad |
 | Eingabe aufzeichnen | `AUTOMATION_RECORD`/`PLAY` für Demo-Modus, nachspielbare Fehlerberichte und automatische Spieltests ([Doku](docs/automation.md), [Demo](examples/153_automation.dh)) |
-| Module | **alle** — auch die früher Python-eigenen: `regex`, `tiled`, `tile_collide`, `controller`, das erweiterte `audio`; dazu per Feature `db` (rusqlite), `net`, `mqtt`, `html` (ureq) und die Hardware-Seite `serial`, `firmata`, `usb`, `wifi`, `bt` |
+| Module | **alle** — immer dabei `regex`, `tiled`, `tile_collide`, `controller`, das erweiterte `audio`; dazu per Feature `db` (rusqlite), `net`, `mqtt`, `html` (ureq) und die Hardware-Seite `serial`, `firmata`, `usb`, `wifi`, `bt` |
 | Ausliefern | `dhrt --export datei.dh` (oder Strg+F6 in der IDE) bündelt Bytecode + `assets/` zu einer eigenständigen `.exe`, mit der kleinsten Laufzeit, die alle Befehle des Programms hat (16 MB ohne Fenster, 35 MB für ein Spiel; `--voll` für die volle) |
 
 Python braucht nur noch das Bauskript. Die schweren Module kommen mit
@@ -455,7 +453,7 @@ Python braucht nur noch das Bauskript. Die schweren Module kommen mit
 lässt sie wieder weg**, was der häufigste Grund dafür ist, dass ein Hardware-Beispiel
 plötzlich nicht mehr läuft. Ein Schaustück, das fast alles davon gleichzeitig zeigt:
 [examples/97_pbr_reactor.dh](examples/97_pbr_reactor.dh) — ein tonreaktiver Ring aus
-Chrom-Kugeln mit IBL, Schatten, Bloom und Stereo-Techno. Plan und Stand in
+Chrom-Kugeln mit IBL, Schatten, Bloom und Stereo-Techno. Einzelheiten in
 [docs/rust-runtime.md](docs/rust-runtime.md).
 
 `dhrt run datei.dh` wechselt ins Verzeichnis der Datei, damit relative `IMPORT`- und Asset-Pfade stimmen. Debug-Einstiege: `dhrt --tokens`/`--ast`/`--preprocess`/`--runsrc`. Die **Spielwiese im Browser** ist dieselbe Runtime als WebAssembly: `rust/build_wasm.py datei.dh` erzeugt `web/dhrt.{js,wasm}`, die Zeichenschleife gibt jedes Bild ab (ASYNCIFY), und teilbare Links packen die Quelle in den URL-Hash.
@@ -470,7 +468,7 @@ rust/drachenhauch_runtime/target/release/dhrt test tests/pruef
 
 Geprüft wird in **Prüfsammlungen** (`tests/pruef/*.dhtest`, Format in [docs/werkzeuge.md](docs/werkzeuge.md)): je Fall ein Programm und seine erwartete Ausgabe, dazu Bildproben, WAV-Proben, Beilagen, echte Tasten- und Mausaufnahmen für die Werkzeuge und die IDE. Jeder Fall läuft als eigener `dhrt`-Prozess; ohne Fenster oder Ton überspringt sich, was sie braucht. Dazu Rust-`#[test]`s (`cargo test` in `rust/drachenhauch_runtime`).
 
-Die **CI** baut `dhrt` bei jedem Push selbst und fährt die Sammlungen auf Windows (mit Grafik), Linux und macOS (ohne Grafik); dazu prüft ein `cargo check` auf allen drei Systemen, dass der Rust-Kern plattformunabhängig kompiliert. Bis 2026-09-20 lief das Ganze über pytest — die Python-Tests sind mit dem Python-Teil gelöscht, was sie Bleibendes prüften, steht seither in Sammlungen.
+Die **CI** baut `dhrt` bei jedem Push selbst und fährt die Sammlungen auf Windows (mit Grafik), Linux und macOS (ohne Grafik); dazu prüft ein `cargo check` auf allen drei Systemen, dass der Rust-Kern plattformunabhängig kompiliert.
 
 ## Lizenz
 

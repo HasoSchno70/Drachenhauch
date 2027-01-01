@@ -1,6 +1,7 @@
 # Entwurf: Felder mit eigener Untergrenze
 
-**Stand:** 2026-10-30, entschieden 2026-10-31 (Abschnitt 11); nichts davon gebaut.
+**Stand:** 2026-10-30, entschieden 2026-10-31 (Abschnitt 11). **Gebaut**; Handbuch:
+[sprache.md](../sprache.md), Prüfungen `tests/pruef/sprache/feld_untergrenze.dhtest`.
 
 ```
 DIM tage[1 TO 31] AS INTEGER
