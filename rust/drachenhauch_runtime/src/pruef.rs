@@ -1492,11 +1492,11 @@ mod tests {
         std::fs::create_dir_all(dir.join("rust")).unwrap();
         std::fs::write(dir.join("rust/build_wasm.py"), "").unwrap();
         std::fs::write(dir.join("docs/probe.md"),
-            "[tot](drachenhauch/gibtsnicht.py)\n[lebt](rust/build_wasm.py)\n[ordner](docs/)\n[mit Zeile](rust/build_wasm.py:114)\n[netz](https://example.invalid/x.py)\n`drachenhauch/interpreter.py` ist geduldet\n[klick](drachenhauch/interpreter.py) nicht als Link\n").unwrap();
+            "[tot](drachenhauch/gibtsnicht.py)\n[lebt](rust/build_wasm.py)\n[ordner](docs/)\n[mit Zeile](rust/build_wasm.py:114)\n[netz](https://example.invalid/x.py)\n`drachenhauch/vm.py` ist geduldet\n[klick](drachenhauch/vm.py) nicht als Link\n").unwrap();
         let f = pfade(&dir, &dir.join("docs"), Some(&["probe.md".to_string()]));
         assert_eq!(f.len(), 2, "{:?}", f);
         assert!(f[0].2.contains("gibtsnicht.py"));
-        assert!(f[1].2.contains("interpreter.py"));
+        assert!(f[1].2.contains("/vm.py"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
