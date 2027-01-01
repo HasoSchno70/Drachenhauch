@@ -136,4 +136,4 @@ Solid detection is cached on the first call per map — no repeated property loo
 
 ## In the native runtime (dhrt)
 
-`tile_collide` runs natively (always included) and is **bit-identical** to the Python paths — the axis sweep (`TILE_SWEEP_X/Y`) including tile snapping and solid detection was ported 1:1.
+`tile_collide` runs natively (always included), including the axis sweep (`TILE_SWEEP_X/Y`), tile snapping and solid detection.

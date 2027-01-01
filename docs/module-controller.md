@@ -195,4 +195,4 @@ Der waagerechte Stoss klingt von selbst ab: nach rund 0,1 s ist er halb so stark
 
 ## In der nativen Runtime (dhrt)
 
-`controller` laeuft nativ (immer dabei) und ist **bit-identisch** zu den Python-Pfaden — die komplette Platformer-Physik (Coyote-Time, Jump-Buffer, Variable-Jump) wurde 1:1 portiert (ueber eine 40-Frame-Simulation verifiziert).
+`controller` laeuft nativ (immer dabei), samt der kompletten Platformer-Physik (Coyote-Time, Jump-Buffer, Variable-Jump).

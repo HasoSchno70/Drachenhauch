@@ -195,4 +195,4 @@ The horizontal push fades by itself: after about 0.1 s it is half as strong, aft
 
 ## In the native runtime (dhrt)
 
-`controller` runs natively (always included) and is **bit-identical** to the Python paths — the complete platformer physics (coyote time, jump buffer, variable jump) was ported 1:1 (verified over a 40-frame simulation).
+`controller` runs natively (always included), including the complete platformer physics (coyote time, jump buffer, variable jump).

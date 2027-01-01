@@ -126,7 +126,7 @@ oder PowerShell brauchte:
   OneDrive, Heim; unter Windows auch umgeleitete).
 
 **Kein leeres Konsolenfenster unter Windows**
-([Handbuch](../rust-runtime.md#schritt-7-standalone-export-dhrt---export--ide))
+([Handbuch](../rust-runtime.md#standalone-export-dhrt---export--ide))
 -- Neben `dhrt.exe` liegt `dhrtw.exe`, dieselbe Laufzeit als
 Fensterprogramm. Der Installer startet IDE, Studio, Werkzeuge und
 Doppelklicks darüber; „Mit Drachenhauch ausführen“ bleibt bei der

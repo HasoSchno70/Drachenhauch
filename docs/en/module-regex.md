@@ -1,6 +1,6 @@
 # Module `regex`
 
-Python-compatible regex matching with a pattern cache. Handy for text processing, score parsers, save-file migration, chat filters, highscore lists — anything where `INSTR` falls short.
+Regular expressions in Python notation, compiled once and remembered. Handy for text processing, score parsers, save-file migration, chat filters, highscore lists — anything where `INSTR` falls short.
 
 ```basic
 IMPORT "regex"
@@ -22,7 +22,7 @@ IMPORT "regex"
 
 ## Pattern syntax
 
-The patterns are **Python regex** (`re` module). The most important building blocks:
+The patterns follow the notation of Python's `re`. The most important building blocks:
 
 | Pattern | Meaning |
 |---|---|
@@ -161,9 +161,9 @@ END IF
 
 ## Edge cases
 
-- **Invalid pattern:** If the pattern is invalid from the regex point of view (e.g. unbalanced parentheses), `regex` throws a `DHRuntimeError` with the Python error message.
+- **Invalid pattern:** If the pattern is not a valid regular expression (e.g. an unbalanced parenthesis), that is a run-time error naming the spot.
 - **Empty text:** `REGEX_FIND("", ".*")` matches (the `.*` matches the empty string). `REGEX_FIND("", "x")` returns `""`.
-- **REGEX_SPLIT with a pattern that matches the start:** returns an empty first string. Standard Python behaviour.
+- **REGEX_SPLIT with a pattern that matches the start:** returns an empty first string.
 
 ## In the native runtime (dhrt)
 

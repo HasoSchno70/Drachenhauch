@@ -211,7 +211,7 @@ CAMERA3D_VIEW(MAT4_LOOKAT(VEC3_NEW(5,5,5), VEC3_ZERO(), VEC3_NEW(0,1,0)))
 - f32 internally → small rounding deviations for non-exact values (use
   `ROUND(...)` for comparisons).
 - `MODEL_MATRIX` / `MODEL_INSTANCED` / `CAMERA3D_VIEW` / `CAMERA3D_PROJECTION`
-  are **native-only** (dhrt / F6) — they need the raylib 3D pipeline.
+  need a window (the 3D output of raylib); the pure maths does not.
 
 Demos: [examples/103_m3d.dh](../../examples/103_m3d.dh) (MODEL_MATRIX),
 [examples/104_instancing.dh](../../examples/104_instancing.dh) (MODEL_INSTANCED).

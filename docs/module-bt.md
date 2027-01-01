@@ -147,7 +147,7 @@ Für proprietäre Geräte stehen die UUIDs im Hersteller-Datenblatt.
 
 ## Fehlerbehandlung
 
-Alle Operationen werfen `DHRuntimeError` mit aussagekräftiger Meldung. Typische Ursachen: Gerät außer Reichweite, BT-Adapter aus, falsche UUID, Charakteristik unterstützt die angeforderte Operation nicht.
+Scheitert ein Befehl, ist das ein Laufzeitfehler, der den Grund nennt. Typische Ursachen: Gerät außer Reichweite, BT-Adapter aus, falsche UUID, Charakteristik unterstützt die angeforderte Operation nicht.
 
 ```basic
 TRY

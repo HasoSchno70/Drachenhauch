@@ -147,7 +147,7 @@ For proprietary devices, the UUIDs are in the manufacturer's data sheet.
 
 ## Error handling
 
-All operations throw `DHRuntimeError` with a meaningful message. Typical causes: device out of range, BT adapter off, wrong UUID, the characteristic does not support the requested operation.
+If a command fails, that is a run-time error naming the reason. Typical causes: device out of range, BT adapter off, wrong UUID, the characteristic does not support the requested operation.
 
 ```basic
 TRY
