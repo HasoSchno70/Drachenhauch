@@ -1,5 +1,5 @@
-' 83_audio.dh -- Sound + Musik (Core-Audio), laeuft nativ in dhrt (F6/--native;
-' Audio nur in der nativen Runtime). Builtins:
+' 83_audio.dh -- Sound + Musik (Core-Audio).
+' Befehle:
 '   LOADSOUND(pfad$) -> SOUND        PLAYSOUND(sound[, loops, lautstaerke])
 '   STOPSOUND(sound)                 PLAYMUSIC(pfad$[, loops, lautstaerke])
 '   STOPMUSIC()

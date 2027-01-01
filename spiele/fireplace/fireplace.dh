@@ -16,7 +16,7 @@
 '    wind.mp3       -- optional, selbst beilegen (siehe CREDITS.txt)
 '  Laeuft auch OHNE die Dateien (prozeduraler Ersatz-Kamin, stumm).
 '
-'  Native:  dhrt run fireplace\fireplace.dh
+'  Native:  dhrt run spiele\fireplace\fireplace.dh
 ' =====================================================================
 
 IMPORT "particles"

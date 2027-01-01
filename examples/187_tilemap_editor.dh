@@ -1,7 +1,7 @@
 ' ============================================================
-'  DRACHENHAUCH -- Tilemap-Editor (dritter Editor-Pilot)
+'  DRACHENHAUCH -- Tilemap-Editor
 ' ============================================================
-'  Nachbau des Qt-Werkzeugs `dhtilemap` in Drachenhauch selbst.
+'  Handbuch: docs/tilemap-editor.md.
 '
 '  Die ersten beiden Piloten (SFX-Generator, Partikel-Editor) waren
 '  REGLER-Editoren: viele Zahlen, eine Vorschau, kein Dateiformat. Dieser

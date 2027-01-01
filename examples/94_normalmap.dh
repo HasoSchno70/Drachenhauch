@@ -1,4 +1,4 @@
-' 94_normalmap.dh -- Normal-Mapping (native-only, F6)
+' 94_normalmap.dh -- Normal-Mapping
 '
 ' MODEL_TEXTURE_NORMAL(modell, bild) -- eine Normal-Map (via LOADIMAGE) auf ein
 ' MODEL_LIT-Modell legen. Die Oberflaeche bekommt feine Beleuchtungs-Details

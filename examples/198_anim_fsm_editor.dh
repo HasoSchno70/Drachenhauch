@@ -1,15 +1,15 @@
 ' ============================================================
-'  DRACHENHAUCH -- Anim-FSM-Editor (Weg B, der zweite der vier fehlenden Editoren)
+'  DRACHENHAUCH -- Anim-FSM-Editor
 ' ============================================================
-'  Animations-Zustandsmaschinen fuer das animfsm-Modul zeichnen, wie im
-'  Qt-Editor dhanim (docs/anim-editor.md), aber IN Drachenhauch: Knoten sind
+'  Animations-Zustandsmaschinen fuer das animfsm-Modul zeichnen
+'  (docs/anim-editor.md): Knoten sind
 '  Zustaende (an eine Sprite-Animation gebunden), Pfeile sind Uebergaenge mit
 '  UND-verknuepften Bedingungen. Der Graph liegt in der Mitte und wird mit
 '  den normalen Zeichenbefehlen gemalt; links das Dokument (Sprite-Blatt,
 '  Parameter), rechts der Inspektor fuer den gewaehlten Zustand oder Uebergang.
 '
 '  Das Modell ist das .dhanim-JSON (json-Modul) -- dieselbe Datei, die
-'  ANIM_FSM_LOAD liest und der Qt-Editor schreibt. Jede Aenderung schreibt ins
+'  ANIM_FSM_LOAD liest. Jede Aenderung schreibt ins
 '  JSON, Rueckgaengig ist ein JSON-Text je Stand. Was der Inspektor nicht
 '  kennt, laeuft unveraendert mit durch.
 '

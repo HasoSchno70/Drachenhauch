@@ -1,4 +1,4 @@
-' 96_ibl.dh -- Image-Based-Lighting (analytische Umgebung, native-only, F6)
+' 96_ibl.dh -- Image-Based-Lighting (analytische Umgebung)
 '
 ' LIGHT_ENV(himmel_farbe, boden_farbe, intensitaet) -- die Umgebung ist ein
 ' vertikaler Gradient. Metalle (MODEL_PBR metalness=1) spiegeln sie; roughness

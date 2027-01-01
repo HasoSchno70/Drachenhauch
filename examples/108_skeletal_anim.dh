@@ -1,4 +1,4 @@
-' 108_skeletal_anim.dh -- Skelett-Animation (GLTF) -- native-only (F6)
+' 108_skeletal_anim.dh -- Skelett-Animation (GLTF)
 '
 ' raylib laedt geriggte Modelle (GLTF/IQM) inkl. ihrer Skelett-Animationen.
 ' dhrt exponiert sie ueber:

@@ -1,4 +1,4 @@
-' 93_shadows.dh -- Shadow-Mapping (native-only, F6)
+' 93_shadows.dh -- Shadow-Mapping
 '
 ' SHADOW_ENABLE([aufloesung])  Shadow-Mapping an (Depth-FBO + Light-Space-Matrix)
 ' SHADOW_AREA(groesse, distanz) abgedeckter Bereich + Licht-Kamera-Abstand

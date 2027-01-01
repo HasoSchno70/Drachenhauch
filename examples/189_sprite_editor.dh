@@ -1,7 +1,7 @@
 ' ============================================================
-'  DRACHENHAUCH -- Sprite-Editor (vierter Editor-Pilot)
+'  DRACHENHAUCH -- Sprite-Editor
 ' ============================================================
-'  Nachbau des Qt-Werkzeugs `dhsprites` in Drachenhauch selbst.
+'  Handbuch: docs/sprite-editor.md.
 '
 '  Der schwerste der vier Faelle -- und der einzige, bei dem vorher
 '  ausdruecklich stand, dass die Faktoren der anderen NICHT gelten: Ebenen,

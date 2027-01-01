@@ -79,8 +79,8 @@ Name: "assocdh"; Description: ".dh-Dateien mit der Drachenhauch IDE verknuepfen"
 Name: "assocstudio"; Description: "Studio-Projekte (.dhstudio) mit dem Drachenhauch Studio verknuepfen"; GroupDescription: "Optionen:"
 
 [InstallDelete]
-; --- Reste der GameBasic-Installation --- (dieselben wie in Drachenhauch.iss:
-; wer von GameBasic gleich auf die Fassung ohne Python wechselt, soll nicht
+; --- Reste der GameBasic-Installation (wer von
+; GameBasic gleich auf die Fassung ohne Python wechselt, soll nicht
 ; rund 80 MB und 225 verwaiste Beispieldateien behalten)
 Type: filesandordirs; Name: "{autopf}\GameBasic"
 Type: filesandordirs; Name: "{commondocs}\GameBasic"
@@ -202,7 +202,7 @@ Root: HKA; Subkey: "Software\Classes\DrachenhauchStudio.Projekt\DefaultIcon"; Va
 Root: HKA; Subkey: "Software\Classes\DrachenhauchStudio.Projekt\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#Starter}"" run ""{app}\studio\studio.dh"" -- ""%1"""; Tasks: assocstudio
 
 [Code]
-// --- Registry-Reste der GameBasic-Installation --- (wie in Drachenhauch.iss)
+// --- Registry-Reste der GameBasic-Installation ---
 // Die ProgID `GameBasic.Source` gehoert uns. `.gb` NUR, wenn es noch auf uns
 // zeigt: `.gb` ist auch die Endung fuer Game-Boy-ROMs, und ein Emulator, der
 // sie inzwischen haelt, geht uns nichts an.

@@ -2,8 +2,7 @@
 '  DRACHENHAUCH -- Tracker (Musik-Editor)
 ' ============================================================
 '  Ein mehrspuriger Tracker, geschrieben IN Drachenhauch auf dem eigenen
-'  gui-Modul. Das Gegenstueck zum Qt-Werkzeug `dhtracker` -- und der fuenfte
-'  Pilot, der misst, ob die Sprache fuer ihre eigenen Werkzeuge taugt.
+'  gui-Modul. Handbuch: docs/tracker.md.
 '
 '  Was er kann:
 '    Patterns (1..64 Reihen) x Kanaele (4..32, der LETZTE ist der Schlagzeug-

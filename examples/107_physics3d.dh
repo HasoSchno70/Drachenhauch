@@ -1,4 +1,4 @@
-' 107_physics3d.dh -- echte 3D-Starrkoerper-Physik (Rapier3D) -- native-only (F6)
+' 107_physics3d.dh -- echte 3D-Starrkoerper-Physik (Rapier3D)
 '
 ' Das physics3d-Modul ist ein VOLLER Solver (Schwerkraft, Kollision, Restitution),
 ' im Gegensatz zum physics-Modul (nur Kollisions-Helfer). Eine PHYS_WORLD haelt

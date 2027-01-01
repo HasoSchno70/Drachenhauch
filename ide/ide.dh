@@ -1,9 +1,8 @@
 ' ============================================================
-'  DRACHENHAUCH -- die IDE in Drachenhauch (Weg C, Stand 23)
+'  DRACHENHAUCH -- die IDE in Drachenhauch
 ' ============================================================
 '  Eine Entwicklungsumgebung, geschrieben in der Sprache, die sie
-'  bedient. Sie soll die Qt-IDE abloesen; bis sie gleichzieht, bleibt
-'  die Qt-IDE im Installer (docs/intern/entwurf-python-abbau.md, Weg C).
+'  bedient. Handbuch: docs/ide.md; wie sie entstand: geschichte/ide.md.
 '
 '  Stand 1 kann: Dateien in Reitern oeffnen, bearbeiten, sichern;
 '  Projektbaum; Syntax-Einfaerbung des sichtbaren Ausschnitts; Fehler-

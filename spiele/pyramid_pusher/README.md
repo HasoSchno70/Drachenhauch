@@ -9,7 +9,7 @@ gelöst, springt die Schatztruhe auf und zeigt den **Code** zur nächsten Kammer
 ## Starten
 
 ```
-dhrt run pyramid_pusher\pyramid_pusher.dh
+dhrt run spiele\pyramid_pusher\pyramid_pusher.dh
 ```
 
 …oder im **Drachenhauch-Editor** öffnen und **F5** drücken (läuft nativ über dhrt).
@@ -148,8 +148,10 @@ dhrt run spiele/pyramid_pusher/levels/_authoring/make_levels.dh
 ## Tests (headless, ohne Grafik)
 
 ```
-dhrt run pyramid_pusher\_test_headless.dh   # Parser + Codes
-dhrt run pyramid_pusher\_test_logic.dh      # Schieben/Undo/Lösung
+dhrt run spiele\pyramid_pusher\_test_headless.dh   # Parser + Codes
+dhrt run spiele\pyramid_pusher\_test_logic.dh      # Schieben/Undo/Lösung
+dhrt run spiele\pyramid_pusher\_test_bonus.dh      # Bonus-Kammern lösbar
+dhrt run spiele\pyramid_pusher\_test_hint.dh       # Hinweis-Löser
 ```
 
 ## Schatzkarte & Kapitel

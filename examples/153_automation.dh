@@ -1,4 +1,4 @@
-' 153_automation.dh -- Eingabe aufzeichnen und abspielen (native-only, F6)
+' 153_automation.dh -- Eingabe aufzeichnen und abspielen
 '
 ' raylib schreibt den kompletten Eingabe-Zustand jedes Frames mit (Tasten,
 ' Maus, Rad, Gamepad) und kann ihn spaeter wieder einspeisen. Drei Dinge, fuer

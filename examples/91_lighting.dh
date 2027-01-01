@@ -1,4 +1,4 @@
-' 91_lighting.dh -- Beleuchtung + Kamera-Modi (native-only, F6)
+' 91_lighting.dh -- Beleuchtung + Kamera-Modi
 '
 ' Beleuchtung (Blinn-Phong, bis zu 4 Lichter):
 '   LIGHT_ENABLE()                      Shader laden/aktivieren

@@ -26,4 +26,4 @@ body:
     id: fassung
     attributes:
       label: "Fassung und System / Version and system"
-      description: "dhrt --version, z. B. 2026.52 unter Windows 11 / e.g. 2026.52 on Windows 11"
+      description: "dhrt --version, z. B. 2027.1 unter Windows 11 / e.g. 2027.1 on Windows 11"

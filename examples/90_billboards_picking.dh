@@ -1,4 +1,4 @@
-' 90_billboards_picking.dh -- Billboards + Ray-Kollision/Picking (native-only, F6)
+' 90_billboards_picking.dh -- Billboards + Ray-Kollision/Picking
 '
 ' BILLBOARD(bild, x,y,z, groesse, farbe)
 '     Textur im 3D-Raum, die immer zur Kamera zeigt (Baeume/Sprites/Funken).
